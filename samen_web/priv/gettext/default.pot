@@ -1,0 +1,237 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "A language is chosen by the person it is for, on their own profile."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Default language of this workspace"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Language"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Language of your pages and emails"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Save"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The app's language (%{language})"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The language could not be saved right now. Try again."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The language was not saved: you cannot change it, or the app does not offer it."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The language was saved."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The workspace's language"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The default language of this workspace could not be read right now. Reload the page."
+msgstr ""
+
+#: lib/samen/web/chat.ex
+#, elixir-autogen, elixir-format
+msgid "%{person} mentioned you in a conversation."
+msgstr ""
+
+#: lib/samen/web/auth/oidc_controller.ex
+#, elixir-autogen, elixir-format
+msgid "A new sign-in method was linked to your account."
+msgstr ""
+
+#: lib/samen/web/auth/reauth.ex
+#, elixir-autogen, elixir-format
+msgid "A recovery code was used to confirm a change to how you sign in. If this wasn't you, secure your account immediately."
+msgstr ""
+
+#: lib/samen/web/auth/session_controller.ex
+#, elixir-autogen, elixir-format
+msgid "A recovery code was used to sign in to your account. If this wasn't you, secure your account immediately."
+msgstr ""
+
+#: lib/samen/web/auth/session_controller.ex
+#, elixir-autogen, elixir-format
+msgid "A session was signed out on your account. If this wasn't you, secure your account immediately."
+msgstr ""
+
+#: lib/samen/web/operator/fleet_resolve_live.ex
+#, elixir-autogen, elixir-format
+msgid "Accounts"
+msgstr ""
+
+#: lib/samen/web/operator/fleet_resolve_live.ex
+#, elixir-autogen, elixir-format
+msgid "All accounts"
+msgstr ""
+
+#: lib/samen/web/auth/session_controller.ex
+#, elixir-autogen, elixir-format
+msgid "All other sessions were signed out on your account. If this wasn't you, secure your account immediately."
+msgstr ""
+
+#: lib/samen/web/operator/fleet_resolve_live.ex
+#, elixir-autogen, elixir-format
+msgid "Operator plane"
+msgstr ""
+
+#: lib/samen/web/operator/fleet_resolve_live.ex
+#, elixir-autogen, elixir-format
+msgid "This tenant could not be resolved."
+msgstr ""
+
+#: lib/samen/web/auth/totp_enroll_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication was disabled on your account."
+msgstr ""
+
+#: lib/samen/web/auth/totp_enroll_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication was enabled on your account."
+msgstr ""
+
+#: lib/samen/web/operator/fleet_resolve_live.ex
+#, elixir-autogen, elixir-format
+msgid "Unknown fleet handle"
+msgstr ""
+
+#: lib/samen/web/auth/totp_enroll_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Your two-factor recovery codes were regenerated — the old codes no longer work."
+msgstr ""
+
+#: lib/samen/web/crm/contact_live.ex
+#, elixir-autogen, elixir-format
+msgid "Another contact has the same email address, so the emails from it are shown with neither:"
+msgstr ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "More than one billing customer has an email address of this company's domain, so none of them is chosen. Set an anchor below to name the right one."
+msgstr ""
+
+#: lib/samen/web/crm/mailbox_live.ex
+#, elixir-autogen, elixir-format
+msgid "One contact cannot be found by email address yet. No email is read or sent until it can; none is lost."
+msgid_plural "%{count} contacts cannot be found by email address yet. No email is read or sent until they can; none is lost."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/samen/web/crm/mailbox_live.ex
+#, elixir-autogen, elixir-format
+msgid "One email address is on more than one contact. Its emails are shown with none of them; they are on the company when its domain is known."
+msgid_plural "%{count} email addresses are on more than one contact. Their emails are shown with none of them; they are on the company when its domain is known."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "The billing customers of this workspace cannot be found by their domain yet; that is prepared once after an upgrade. An anchor set below links the company now."
+msgstr ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "more than one billing customer has this domain"
+msgstr ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "the billing customers cannot be found by domain yet"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "A time zone is chosen by the person it is for, on their own profile."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Default time zone of this workspace"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The app's time zone (%{time_zone})"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The default time zone of this workspace could not be read right now. Reload the page."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The time zone could not be saved right now. Try again."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The time zone was not saved: you cannot change it, or there is no such time zone."
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The time zone was saved."
+msgstr ""
+
+#: lib/samen/web/automation/editor_live.ex
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "The workspace's time zone"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Time zone"
+msgstr ""
+
+#: lib/samen/web/settings/language_forms.ex
+#, elixir-autogen, elixir-format
+msgid "Time zone of your pages and emails"
+msgstr ""
+
+#: lib/samen/web/automation/editor_live.ex
+#, elixir-autogen, elixir-format
+msgid "The workflow keeps this time zone when that of the workspace changes."
+msgstr ""
+
+#: lib/samen/web/automation/editor_live.ex
+#, elixir-autogen, elixir-format
+msgid "Time zone of these times"
+msgstr ""

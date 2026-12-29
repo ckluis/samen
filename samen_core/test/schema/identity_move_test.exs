@@ -61,6 +61,18 @@ defmodule Samen.Schema.IdentityMoveTest do
     def down, do: Moved.down(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
+  # steps D100 and D102 of the upgrade guide, for an app with an Identity of its own
+  defmodule Language do
+    use Samen.Migration
+
+    def change do
+      for name <- ["language", "time_zone"] do
+        alter table(:doo_org), do: add(:"doo_#{name}", :text)
+        alter table(:dou_user), do: add(:"dou_#{name}", :text)
+      end
+    end
+  end
+
   # the module a deployed app has today: Identity mounted under the app's own namespace, on the abbrevs the registry gives it
   defmodule Elixir.Driftwood.Operator do
     use Ash.Domain, validate_config_inclusion?: false
@@ -95,7 +107,7 @@ defmodule Samen.Schema.IdentityMoveTest do
       q("UPDATE tam_table SET tam_resource = $1 WHERE tam_resource = $2", [former, inspect(module)])
     end
 
-    Scratch.migrate(repo(), [{@v1, One}])
+    Scratch.migrate(repo(), [{@v1, One}, {@v1 + 1, Language}])
 
     # the resources of both namespaces are compiled on the test repo: here it is the scratch database
     before = TestRepo.get_dynamic_repo()
@@ -110,7 +122,7 @@ defmodule Samen.Schema.IdentityMoveTest do
   defp repo, do: Scratch.Repo
   defp q(sql, params \\ []), do: repo().query!(sql, params).rows
   defp upgrade_steps, do: Scratch.migrate(repo(), @identity)
-  defp move, do: Scratch.migrate(repo(), [{@v1, One}, {@v2, Two}])
+  defp move, do: Scratch.migrate(repo(), [{@v1, One}, {@v1 + 1, Language}, {@v2, Two}])
   defp stamp, do: q("SELECT sch_version FROM samen_schema_version WHERE sch_component = 'samen'")
   defp rows, do: Map.new(Step.tables(), &{&1, q("SELECT to_jsonb(t) FROM #{&1} t ORDER BY 1")})
   defp indexes(shape), do: for({table, %{"indexes" => indexes}} <- shape, {name, _} <- indexes, do: {table, name})
@@ -224,6 +236,21 @@ defmodule Samen.Schema.IdentityMoveTest do
       end
 
       # POSITIVE CONTROL: with all of them it moves
+      move()
+      assert stamp() == [[2]]
+    end
+
+    test "the columns for a language and a time zone, which the app added itself, are no difference; any other column is, and so is a language every row must have" do
+      upgrade_steps()
+      q("ALTER TABLE dou_user ADD COLUMN dou_shoe_size TEXT")
+      assert_raise AdoptionError, ~r/dou_shoe_size/, fn -> move() end
+      q("ALTER TABLE dou_user DROP COLUMN dou_shoe_size")
+      q("ALTER TABLE dou_user ALTER COLUMN dou_language SET NOT NULL")
+      assert_raise AdoptionError, ~r/dou_language/, fn -> move() end
+      assert stamp() == [[1]]
+
+      # POSITIVE CONTROL: the language as step D100 makes it
+      q("ALTER TABLE dou_user ALTER COLUMN dou_language DROP NOT NULL")
       move()
       assert stamp() == [[2]]
     end

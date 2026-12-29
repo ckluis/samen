@@ -435,12 +435,13 @@ default-branch caches.
 |---|---|
 | `scripts/sabotage new <slug> --app A --test-file F… --must-fail "<literal>"… [--number N] [--description …] [--base REF] -- <lib file>…` | turns the working-tree edit of the named files into `scripts/sabotages/NNN-<slug>.patch` (next number = highest + 1), header in the existing `# SABOTAGE / # Flips … / # APP / # TEST_FILES / # MUST_FAIL` format |
 | `scripts/sabotage reanchor <n…>` | 3-way re-anchors patches that stopped applying, with proof, or refuses |
+| `scripts/sabotage reauthor <n…>` | proves a patch whose diff was written again by hand: header unchanged, applies, named tests fail |
 | `scripts/sabotage-lanes.sh [--lanes N] [--working-tree] [selection flags]` | the corpus in N lanes (`--shard i/N` per lane) |
 | `scripts/sabotage.sh --shard i/n` | a deterministic partition of whatever the other filters selected; also prints `elapsed: Ns` per patch |
 | `scripts/counts --check \| --write \| --list [--only a,b]` | CLAUDE.md's counts, between `<!--count:NAME-->…<!--/count-->` |
 | `scripts/mutate.sh --list-targets` | the (file, app) rows of the selected set, no lint/enumeration (what `counts` reads) |
 
-`scripts/sabotage` is a dispatcher: `new` / `reanchor`, anything else is `sabotage.sh`.
+`scripts/sabotage` is a dispatcher: `new` / `reanchor` / `reauthor`, anything else is `sabotage.sh`.
 
 **`sabotage new` — the order that cannot go wrong.** The ADR-052 accident (edit a file that holds uncommitted
 fixes, `git diff`, `git checkout`) is made impossible by the workflow it documents in its `--help`: *stage the

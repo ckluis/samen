@@ -100,7 +100,8 @@ defmodule Samen.VaultPitrTest do
     {:ok, att} = Vault.shred(subject_id)
     assert att.state == :shredded
 
-    # 4. Restore the dump into a FRESH database.
+    # 4. Restore the dump into a FRESH database. The repo on it ends with this test, before the drop.
+    on_exit(fn -> Samen.TestDb.drop!(Keyword.put(src, :database, @restore_db)) end)
     recreate_db!(src, @restore_db)
     {rout, rcode} = psql_restore(src, @restore_db, dump_path)
     assert rcode == 0, "psql restore failed:\n#{rout}"

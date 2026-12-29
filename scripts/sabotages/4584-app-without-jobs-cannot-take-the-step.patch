@@ -1,0 +1,19 @@
+# SABOTAGE: an app without a table of jobs cannot take the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: an app without a table of jobs has none that waits
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..29edaf75c 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Schema.EarlierEngines do
+ 
+   defp jobs(repo, worker) do
+     case repo.query!("SELECT to_regclass('oban_jobs')::text").rows do
+-      [[nil]] ->
++      [[:never]] ->
+         []
+ 
+       _table ->

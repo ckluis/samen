@@ -1,0 +1,18 @@
+# SABOTAGE: An app with one language offers the choice
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: an app with one language shows no choice
+diff --git a/samen_web/lib/samen/web/settings/language_forms.ex b/samen_web/lib/samen/web/settings/language_forms.ex
+index 285867c41..e78061ce2 100644
+--- a/samen_web/lib/samen/web/settings/language_forms.ex
++++ b/samen_web/lib/samen/web/settings/language_forms.ex
+@@ -26,7 +26,6 @@ defmodule Samen.Web.Settings.LanguageForms do
+     ~H"""
+     <%= if not operator_plane?(@mount) do %>
+       <.card
+-        :if={Languages.choice?()}
+         field={:language}
+         title={gettext("Language")}
+         own={gettext("Language of your pages and emails")}

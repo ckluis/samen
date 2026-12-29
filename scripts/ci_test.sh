@@ -70,6 +70,8 @@
 #          never written; a probe that writes it anyway is repaired and FAILS), a finishing probe sweeps only its
 #          OWN scratch dirs, the HTTP port ranges are disjoint, and the manifest has flagship/post/deploy
 #          non-serial but gen_agent (which writes into samen_core/lib + test) still serial.
+#   GENDB    a gen probe's databases are dropped however it ended: those it recorded and made, and no other; a drop that fails is a
+#          warning, and GEN_PROBE_KEEP_DATABASES=1 keeps them.
 #   NARROW   (P5) a step may exclude `<app>/test/*_test.exs` from its key only where it never runs ExUnit on that
 #          app: the narrowing removes exactly the `_test.exs` files and nothing Mix compiles or a probe copies;
 #          editing an excluded file keeps the key and the quick selection, editing an included one changes both.
@@ -183,6 +185,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # The marker that lets the driver honour its SAMEN_CI_TEST_* seams at all (docs/ci.md): only this script sets it.
 export SAMEN_CI_SELFTEST=ci_test.sh
+# A directory that runs of single cases share for as long as one test run lasts (ci_driver_guard_test.exs); a run on its own uses $T.
+SHARED="${SAMEN_CI_TEST_SHARED:-$T}"; unset SAMEN_CI_TEST_SHARED
+[[ -d "$SHARED" ]] || SHARED="$T"
 
 pass=0
 fail=0
@@ -194,6 +199,22 @@ hasnt() { if grep -qE -- "$2" "$1"; then bad "$3 — unexpected /$2/:"; grep -E 
 eq()    { if [[ "$1" == "$2" ]]; then ok; else bad "$3 — got [$1], want [$2]"; fi; }
 count() { grep -cxF -- "$2" "$1" 2>/dev/null || true; }
 jsonget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2], {"d": d}))' "$@"; }
+
+# full_plan <file> — the real nightly plan with its selection. It lists every mutant (about a minute), so the cases that need it build it
+# once in $SHARED: the first one builds, the others wait for it, and build their own when that one is gone without a plan.
+full_plan() {
+  local d="$SHARED/full_plan" rc=0 pid
+  if mkdir "$d" 2>/dev/null; then
+    echo $$ > "$d/pid"
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$d/plan" 2>&1 || rc=$?
+    echo "$rc" > "$d/rc.new" && mv "$d/rc.new" "$d/rc"
+  fi
+  for _ in 1 2 3 4 5; do [[ -s "$d/pid" ]] && break; sleep 1; done
+  pid="$(cat "$d/pid" 2>/dev/null || true)"
+  while [[ ! -s "$d/rc" ]] && [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; do sleep 1; done
+  if [[ -s "$d/rc" ]]; then cp "$d/plan" "$1"; return "$(cat "$d/rc")"; fi
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$1" 2>&1
+}
 
 # mkrepo <name> — a git repo with an explicit app graph: core ← web ← vert_a / vert_b (the verticals
 # name ONLY web, so reaching core proves the expansion is transitive); docs/.
@@ -1293,7 +1314,7 @@ case_C7DB() {
   scratch="$(grep -rnE '(@[a-z_]*db|database:) +"samen_core_[a-z_0-9]+"' "$ROOT/samen_core/test" "$ROOT/samen_core/config/test.exs" | grep -v '/support/' || true)"
   nfound="$(printf '%s\n' "$scratch" | grep -c . || true)"
   unsuffixed="$(printf '%s\n' "$scratch" | grep -v 'SAMEN_TEST_DB_SUFFIX' | grep . || true)"
-  eq "$nfound" 6 "C7: positive control — the samen_core test DB names were found (main, multinode, backup src + scratch, opmigration, pitr)"
+  eq "$nfound" 8 "C7: positive control — the samen_core test DB names were found (main, multinode, backup src + scratch + primary + branch, opmigration, pitr)"
   eq "${unsuffixed:-none}" none "C7: every samen_core scratch database name appends SAMEN_TEST_DB_SUFFIX (two lanes can never collide)"
   # ... and so do the PITR drill databases of demo and driftwood: both drills drop and create them, so a fixed name is a
   # database two checkouts in that step at once would drop under each other
@@ -1324,6 +1345,18 @@ case_C8() {
   hasnt "$T/c8" '^FAIL: ' "C8: no assertion failed"
 }
 
+# REAUTHOR: `scripts/sabotage reauthor` verifies a hand re-authored patch — header byte-identical to the committed one,
+# applies, flips its named test, tree restored byte-exact — and never edits the patch.
+case_REAUTHOR() {
+  bash "$ROOT/scripts/sabotage_tooling_test.sh" reauthor > "$T/reauthor" 2>&1
+  eq "$?" 0 "REAUTHOR: scripts/sabotage_tooling_test.sh reauthor passes"
+  has "$T/reauthor" '^PASS: A1: a valid re-authored patch passes' "REAUTHOR: positive control — a valid re-author passes"
+  has "$T/reauthor" '^PASS: A2: a header changed by one byte is refused' "REAUTHOR: a changed header is refused"
+  has "$T/reauthor" '^PASS: A3: a mutation that no longer flips its named test is refused' "REAUTHOR: a mutation that no longer flips is refused"
+  has "$T/reauthor" '^PASS: A1: \.\.\. the command never edits the patch' "REAUTHOR: ... and it never edits the patch"
+  hasnt "$T/reauthor" '^FAIL: ' "REAUTHOR: no assertion failed"
+}
+
 # SABNEW (ADR-053 P3): `scripts/sabotage new` — every refusal (interpolated MUST_FAIL, MUST_FAIL absent from the
 # source, compile/migration breaker, captured UNSTAGED fix, no anchor against origin/main, no flip) deletes the
 # patch and leaves the tree exactly as it was; the staged-fix workflow succeeds without capturing or losing the fix.
@@ -1352,6 +1385,7 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N4: \.\.\. tree exactly as it was' "SABNEW: a refusal after the counts were written puts CLAUDE.md and the docs back byte-identical"
   has "$T/sabnew2" '^PASS: N15: a sabotage that empties the file is refused' "SABNEW: a sabotage that empties a file is refused"
   has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
+  has "$T/sabnew2" '^PASS: N16: a sabotage that deletes 81 lines is refused' "SABNEW: a sabotage that deletes more lines than the limit is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
   "$ROOT/scripts/sabotage" > "$T/sabnone" 2>&1; eq "$?" 2 "SABNEWREFUSE: scripts/sabotage without a subcommand is refused"
   has "$T/sabnone" 'scripts/sabotage new <slug>' "SABNEWREFUSE: ... and prints its usage"
@@ -1363,6 +1397,7 @@ case_SABNEWKEPT() {
   eq "$?" 0 "SABNEWKEPT: scripts/sabotage_tooling_test.sh new-refusals-b passes"
   has "$T/sabnew4" '^PASS: N12: \.\.\. and the pre-command file \(WIP included\) is KEPT' "SABNEW: unstaged WIP captured beside the sabotage is never lost (kept copy)"
   has "$T/sabnew4" '^PASS: N13: \.\.\. quoting the sweep.s own reason' "SABNEW: a double sweep that cannot run is reported as that, with its reason"
+  has "$T/sabnew4" '^PASS: N11: a second patch with a number that is taken stops the run' "SABNEW: two patches with one number stop the run"
   hasnt "$T/sabnew4" '^FAIL: ' "SABNEWKEPT: no assertion failed"
 }
 
@@ -1578,7 +1613,7 @@ open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2
   has "$T/p5" 'prompts/from-v1.md: missing' "DOCS upgrade: ... naming the prompt"
   cp "$P" "$U/docs/upgrade/prompts/from-v1.md"
   # the REAL guide and prompt pass, and the upgrade check runs on a default `scripts/docs_check` (named files skip it)
-  has "$T/d15" '^DOCS_CHECK: upgrade OK \(1 guide' "DOCS upgrade: the real guide and prompt pass"
+  has "$T/d15" '^DOCS_CHECK: upgrade OK \(2 guide' "DOCS upgrade: the real guides and prompts pass"
 }
 
 # LOCALPATHS: no tracked file names a path on someone's machine. The fixture is a tiny git repo; each defect is ONE
@@ -2033,12 +2068,90 @@ STUB
   # 7. the driver strips the probe seam from every step: inherited, it would arm the generator's dependency cache everywhere
   mkrepo gpenv
   { echo "$APPS"
-    printf '[step seams]\ncmd = echo "helper=${SAMEN_GEN_DEPS_CACHE_HELPER:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
+    printf '[step seams]\ncmd = echo "helper=${SAMEN_GEN_DEPS_CACHE_HELPER:-unset} record=${SAMEN_TEST_DB_RECORD:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
   } > "$SAMEN_CI_MANIFEST"
-  SAMEN_GEN_DEPS_CACHE_HELPER=/stray/helper.py SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
+  SAMEN_GEN_DEPS_CACHE_HELPER=/stray/helper.py SAMEN_TEST_DB_RECORD=/stray/record SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
   eq "$RC" 0 "GENPROBE: the seam-stripping run passes"
-  eq "$(cat "$CI_TEST_RUNS")" "helper=unset control=kept" \
-    "GENPROBE: no step inherits the probe seam (positive control: another SAMEN_ variable still passes through)"
+  eq "$(cat "$CI_TEST_RUNS")" "helper=unset record=unset control=kept" \
+    "GENPROBE: no step inherits a probe seam (positive control: another SAMEN_ variable still passes through)"
+}
+
+# GENDB: run_gen_probe drops the databases the probe recorded (`Samen.TestDb.record!/1`), however the probe ended, and no other.
+# The server is a directory with a file per database that holds its oid; `psql` is a stub that reads and removes them.
+case_GENDB() {
+  local F="$T/gd" B="$T/gdbin" S="$T/gdserver"
+  rm -rf "$F" "$B"; mkdir -p "$F/samen_core/priv" "$B" "$T/gd.tmp"
+  printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
+  cat > "$B/mix" <<'STUB'
+#!/usr/bin/env bash
+# make <name> <oid>: a database, recorded first, as `Samen.TestDb.reset!/1` does. put: one nobody recorded.
+put() { echo "$2" > "$GD_SERVER/$1"; }
+make() { printf '%s\t%s\n' "$1" "$(cat "$GD_SERVER/$1" 2>/dev/null || echo -)" >> "$SAMEN_TEST_DB_RECORD"; put "$1" "$2"; }
+[[ "$1" == run ]] || exit 0
+echo "record=${SAMEN_TEST_DB_RECORD:-none}" > "$GD_SERVER/../gd.env"
+case "$GD_MODE" in
+  made) make genpostfp_ab_test 101; make genpostfp_ab_test 102; make genpostfp_ab_test_downcheck_00ff00ff 103 ;;
+  flag) make genflaga_ab_test_scratch_flagdev_12 104; make genflaga_ab_test_scratch_flagprod_13 105 ;;
+  keys) make genkeys_cifp_ab_test 113; make genkeys_cifp_cd_test 114 ;;
+  others) put genpostfp_zz_test 106; make genflag_ab_test 107; make samen_core_test 108
+          printf 'genpost_kept_test\t%s\n' "$(cat "$GD_SERVER/genpost_kept_test")" >> "$SAMEN_TEST_DB_RECORD"; make genpost_again_test 109 ;;
+  straggler) make genpost_ab_test 110; ( sleep 1.5; put genpost_ab_test 111 ) >/dev/null 2>&1 & ;;
+  writer) d="$(mktemp -d "$REPO_ROOT/_gen_post_scratch.XXXXXX")"
+    ( end=$((SECONDS + 5)); while [[ $SECONDS -lt $end ]]; do mkdir -p "$d/app"; echo x >> "$d/app/f"; sleep 0.1; done ) >/dev/null 2>&1 &
+    make genpost_ab_test 115 ;;
+  killed) make genpost_ab_test 112; kill -s "$GD_SIGNAL" "$GD_GUARD_PID"; sleep 0.3 ;;
+esac
+exit "${GD_RC:-0}"
+STUB
+  cat > "$B/psql" <<'STUB'
+#!/usr/bin/env bash
+sql="${@: -1}"
+case "$sql" in
+  "SELECT oid FROM pg_database WHERE datname = '"*) n="${sql#*= \'}"; cat "$GD_SERVER/${n%\'}" 2>/dev/null; exit 0 ;;
+  'DROP DATABASE IF EXISTS "'*) n="${sql#*\"}"; n="${n%\"}"
+    if [[ "$n" == "${GD_BUSY:-}" ]]; then echo "ERROR: database is being accessed by other users"; exit 1; fi
+    echo "$n" >> "$GD_SERVER/../gd.dropped"; rm -f "$GD_SERVER/$n"; exit 0 ;;
+esac
+echo "unexpected: $*" >> "$GD_SERVER/../gd.dropped"; exit 1
+STUB
+  chmod +x "$B/mix" "$B/psql"
+  gd() { # gd <probe> <mode> [env…]
+    local probe="$1" mode="$2"; shift 2
+    rm -rf "$S" "$T/gd.dropped"; mkdir -p "$S"; : > "$T/gd.dropped"
+    echo 7 > "$S/genpost_kept_test"; echo 8 > "$S/genpost_again_test"; echo 9 > "$S/genpostfp_old_test"
+    env PATH="$B:$PATH" REPO_ROOT="$F" GD_SERVER="$S" GD_MODE="$mode" TMPDIR="$T/gd.tmp" "$@" \
+      bash -c 'export GD_GUARD_PID=$$; source "'"$ROOT"'/scripts/gen_probe_guard.sh"; run_gen_probe "$0" "stub probe"' "$probe" > "$T/gd.out" 2>&1
+    RC=$?; LEFT="$(cd "$S" && ls | tr '\n' ' ')"
+  }
+  local old="genpost_again_test genpost_kept_test genpostfp_old_test "
+  gd priv/gen_post_probe.exs made
+  eq "$RC,$LEFT" "0,$old" "GENDB: a probe that passes leaves no database it made"
+  has "$T/gd.env" '^record=/.*samen_ci_probe_tmp\..*/databases$' "GENDB: ... the record lies in its private directory"
+  gd priv/gen_post_probe.exs made GD_RC=3
+  eq "$RC,$LEFT" "3,$old" "GENDB: ... and neither does one that fails, whose exit code is kept"
+  gd priv/gen_app_flagship_probe.exs flag; eq "$RC,$LEFT" "0,$old" "GENDB: the development and production databases of the flagship probe go too"
+  gd priv/gen_app_key_store_probe.exs keys GEN_KEY_STORE_PART=ci; eq "$RC,$LEFT" "0,$old" "GENDB: ... and the two of the key store probe, whose part is in the name"
+  local sig
+  for sig in INT TERM; do
+    gd priv/gen_post_probe.exs killed GD_SIGNAL="$sig"; eq "$LEFT" "$old" "GENDB: SIG$sig: the database is dropped"
+  done
+  # what the probe did not make: one it did not record, another probe's, one that is no probe's, and one it recorded but never replaced
+  gd priv/gen_post_probe.exs others
+  eq "$RC,$LEFT" "0,genflag_ab_test genpost_kept_test genpostfp_old_test genpostfp_zz_test samen_core_test " "GENDB: only names of this probe that it recorded and made are dropped"
+  eq "$(cat "$T/gd.dropped")" genpost_again_test "GENDB: ... among them one that was there before and that the probe made anew"
+  has "$T/gd.out" 'warn: "samen_core_test" is no database name of this probe; not dropped' "GENDB: ... and a foreign name is reported"
+  gd priv/gen_post_probe.exs straggler; eq "$LEFT" "$old" "GENDB: a database that a process of the probe makes after it ended is dropped as well"
+  gd priv/gen_post_probe.exs writer; eq "$LEFT$(cd "$F" && ls -d _gen_* 2>/dev/null)" "$old" "GENDB: ... and an app that such a process still writes to is removed"
+  gd priv/gen_post_probe.exs made GD_BUSY=genpostfp_ab_test
+  eq "$RC,$LEFT" "0,${old/genpostfp_old/genpostfp_ab_test genpostfp_old}" "GENDB: a database in use stays, and the probe passes"
+  has "$T/gd.out" '^genpostfp_ab_test: ERROR: database is being accessed by other users' "GENDB: ... with a warning that names it"
+  gd priv/gen_post_probe.exs made GEN_PROBE_KEEP_DATABASES=1
+  eq "$(cat "$T/gd.dropped" | wc -l | tr -d ' ')" 0 "GENDB: GEN_PROBE_KEEP_DATABASES=1 drops nothing"
+  has "$T/gd.out" 'kept database genpostfp_ab_test ' "GENDB: ... and names what it kept"
+  gd priv/gen_agent_probe.exs none SAMEN_TEST_DB_RECORD=/stray; has "$T/gd.env" '^record=none$' "GENDB: a probe that makes no database of its own keeps no record"
+  eq "$(ls "$T/gd.tmp" | wc -l | tr -d ' ')" 0 "GENDB: nothing is left in the temporary directory"
+  # a drop by pattern would take the databases of another run
+  eq "$(grep -lE 'datname (~|LIKE)' "$ROOT"/samen_core/priv/gen_*_probe.exs "$ROOT/scripts/gen_probe_guard.sh" | wc -l | tr -d ' ')" 0 "GENDB: no probe looks databases up by a pattern"
 }
 
 # GENHEX: `mix deps.get` in a freshly generated app (no mix.lock) makes Hex resolve against the registry and persist its
@@ -2100,6 +2213,54 @@ STUB
   : > "$T/gh.log"
   gh priv/gen_post_probe.exs GEN_PROBE_SHARED_HEX=1 > "$T/gh5" 2>&1
   has "$T/gh.log" " hex $hx " "GENHEX: positive control — with GEN_PROBE_SHARED_HEX=1 the probe sees the shared home"
+}
+
+# GENGET: a probe's `mix deps.get` is asked again when Hex could not be reached (scripts/gen_probe_bin/mix), and only then: a
+# resolution that fails and a package the registry does not have are answers, judged once. The stub `mix` prints what Hex 2.5 prints.
+case_GENGET() {
+  local F="$T/gg" B="$T/ggbin"
+  rm -rf "$F" "$B" "$T/gg.tmp"; mkdir -p "$F/samen_core/priv" "$B" "$T/gg.tmp"
+  printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
+  cat > "$B/mix" <<'STUB'
+#!/usr/bin/env bash
+# `mix run <probe>` is the probe: it fetches, by the name `mix` as the generator does. `mix deps.get` fails GG_FAILS times as GG_KIND.
+case "$1" in
+  run) mix deps.get --only prod; rc=$?; mix other; exit $rc ;;
+  deps.get)
+    echo "get $*" >> "$GG_LOG"
+    [[ $(grep -c '^get ' "$GG_LOG") -gt ${GG_FAILS:-0} ]] && { echo "all fetched"; exit 0; }
+    case "$GG_KIND" in
+      record) printf 'Failed to fetch record for jason from registry (using cache instead)\n{:failed_connect, []}\n** (Mix) No package with name jason (from: mix.exs) in registry\n' ;;
+      tarball) printf 'Request failed (503)\n** (Mix) Package fetch failed and no cached copy available (https://repo.hex.pm/tarballs/jason-1.4.5.tar)\n' ;;
+      missing) printf 'Failed to fetch record for jasn from registry (using cache instead)\nThis could be because the package does not exist, it was spelled incorrectly or you don'"'"'t have permissions to it\n** (Mix) No package with name jasn (from: mix.exs) in registry\n' ;;
+      gone) printf 'Request failed (404)\n** (Mix) Package fetch failed and no cached copy available (https://repo.hex.pm/tarballs/jason-9.tar)\n' ;;
+      resolution) printf 'Failed to fetch record for plug from registry (using cache instead)\nBecause "your app" depends on "jason ~> 99.0" which doesn'"'"'t match any versions, version solving failed.\n** (Mix) Hex dependency resolution failed\n' ;;
+      other) echo '** (Mix) Could not start Hex' ;;
+    esac
+    exit 3 ;;
+  other) echo "other" >> "$GG_LOG"; exit 0 ;;
+esac
+exit 0
+STUB
+  chmod +x "$B/mix"
+  gg() { # gg <failures> <kind> -> RC, the number of `mix deps.get` in N
+    : > "$T/gg.log"
+    env PATH="$B:$PATH" REPO_ROOT="$F" GG_LOG="$T/gg.log" TMPDIR="$T/gg.tmp" HEX_HOME="$T/gg.hex" GEN_PROBE_GET_PAUSES="0 0 0" GG_FAILS="$1" GG_KIND="$2" \
+      bash -c 'set -euo pipefail; source "'"$ROOT"'/scripts/gen_probe_guard.sh"; run_gen_probe priv/gen_post_probe.exs "stub probe"' > "$T/gg.out" 2>&1
+    RC=$?; N="$(grep -c '^get ' "$T/gg.log")"
+  }
+  gg 0 record; eq "$RC,$N" "0,1" "GENGET: control — a fetch that works is asked once"
+  has "$T/gg.log" '^get deps.get --only prod$' "GENGET: ... with its arguments"
+  has "$T/gg.log" '^other$' "GENGET: ... and every other mix command goes to the real mix"
+  gg 2 record; eq "$RC,$N" "0,3" "GENGET: a registry that could not be reached twice is asked a third time, and the probe passes"
+  has "$T/gg.out" 'Hex could not be reached \(try 2\); again in 0 s' "GENGET: ... saying so"
+  gg 1 tarball; eq "$RC,$N" "0,2" "GENGET: a package that could not be downloaded is asked again"
+  gg 9 record; eq "$RC,$N" "3,4" "GENGET: a registry that stays away fails the probe after four tries, with the exit code of mix"
+  gg 9 resolution; eq "$RC,$N" "3,1" "GENGET: a resolution that fails is judged once, also when a record came from the cache"
+  gg 9 missing; eq "$RC,$N" "3,1" "GENGET: a package the registry does not have is judged once"
+  gg 9 gone; eq "$RC,$N" "3,1" "GENGET: ... and so is a version it does not have"
+  gg 9 other; eq "$RC,$N" "3,1" "GENGET: any other failure is passed on at once"
+  eq "$(ls "$T/gg.tmp" | wc -l | tr -d ' ')" 0 "GENGET: nothing is left in the temporary directory"
 }
 
 # GENHEXRO: the registry verify/repair is the HANDS-OFF invariant (CLAUDE.md); the private HEX_HOME is only a temp dir. The
@@ -2525,7 +2686,8 @@ print(all(d <= m * (a + b * w) + 1e-9 for w, d in obs), m > 1.0, c.cost_model([[
 case_TIMEOUT() {
   local W="$ROOT/.github/workflows" tsv="$ROOT/ci/actions_timeouts.tsv" mode
   for mode in pr full; do
-    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json $([[ $mode == full ]] && echo "--selection --base HEAD") > "$T/to.$mode" 2>&1
+    if [[ $mode == full ]]; then full_plan "$T/to.full"
+    else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json > "$T/to.$mode" 2>&1; fi
     eq "$?" 0 "TIMEOUT: the real $mode plan builds"
     eq "$(jsonget "$T/to.$mode" 'all(isinstance(j["timeout_min"], int) and 15 <= j["timeout_min"] <= 360 for j in d["jobs"])')" True "TIMEOUT: every $mode job has a timeout_min in [15, 360]"
   done
@@ -2865,6 +3027,12 @@ PY
   printf "$hdr"'+++ /dev/null\n@@ -1,1 +0,0 @@\n-x = 1\n' > "$L/scripts/sabotages/3-z.patch"
   bash "$L/scripts/sabotage_lint.sh" > "$T/sr8b" 2>&1; eq "$?" 1 "SABRATE: a patch that empties a file FAILS the lint"
   has "$T/sr8b" '3-z.patch — leaves lib/z.ex empty' "SABRATE: ... naming the patch and the file"
+  # one number, one patch: `--range N-N` and `reanchor N` name exactly one (the control sr5a/sr8: other numbers pass)
+  rm -f "$L/scripts/sabotages/3-z.patch"; cp "$L/scripts/sabotages/1-x.patch" "$L/scripts/sabotages/11-x.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr9" 2>&1; eq "$?" 0 "SABRATE: positive control — patches 1 and 11 pass the lint"
+  mv "$L/scripts/sabotages/11-x.patch" "$L/scripts/sabotages/01-other.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr9a" 2>&1; eq "$?" 1 "SABRATE: a second patch with number 1 FAILS the lint, with a leading zero too"
+  has "$T/sr9a" 'x.patch|01-other.patch' "SABRATE: ... naming both"; has "$T/sr9a" 'its number 1 is taken by' "SABRATE: ... and the number"
   ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
   has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
@@ -3877,8 +4045,13 @@ case_WLCOST() {
   for i in 1 2 3; do wl_slice 3 "$i" "$W/r1" "$W/a.tsv"; done > "$W/a.all"
   eq "$(cmp -s "$W/a.all" "$W/a.tsv" && echo same || echo differs)" same "WLCOST: ... and the slices still hold every mutant once"
   # the real tree: ONE listing, every slice of the manifest's own count
-  if [[ -s "$T/to.full" ]]; then cp "$T/to.full" "$W/plan.full" # TIMEOUT built the same plan in this run (~1 min: it lists every mutant)
-  else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$W/plan.full" 2>&1; fi
+  full_plan "$W/plan.full"
+  # two cases at once build it once and read the same; one that was ended while it built holds nobody up
+  mkdir -p "$W/sh" "$W/gone/full_plan"; ( exit 0 ) & i=$!; wait "$i"; echo "$i" > "$W/gone/full_plan/pid"
+  printf '#!/bin/sh\necho x >> "%s/built"; sleep 1; echo plan; exit 3\n' "$W" > "$W/ci"; chmod +x "$W/ci"
+  ( CI="$W/ci" SHARED="$W/sh"; full_plan "$W/p1"; echo $? > "$W/p1.rc" ) & ( CI="$W/ci" SHARED="$W/sh"; full_plan "$W/p2"; echo $? > "$W/p2.rc" ) & wait
+  eq "$(cat "$W/built" "$W/p1" "$W/p1.rc" "$W/p2" "$W/p2.rc" | tr '\n' ' ')" "x plan 3 plan 3 " "WLCOST: two cases at once build the nightly plan once, and both get it with its exit"
+  ( CI="$W/ci" SHARED="$W/gone"; full_plan "$W/p3" ); eq "$?/$(cat "$W/p3")" "3/plan" "WLCOST: ... and a case that ended while it built it holds up no other"
   ( cd "$ROOT" && bash scripts/mutate.sh --list ) > "$W/real.list" 2>&1
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$W/plan.full" "$W/real.list" "$SA" "$ROOT" "$W" > "$W/real.out" 2>&1 <<'PYEOF'
 import importlib.util, json, os, re, subprocess, sys
@@ -4482,7 +4655,7 @@ PY
   has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENDB GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

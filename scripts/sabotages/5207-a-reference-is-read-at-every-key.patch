@@ -1,0 +1,19 @@
+# SABOTAGE: a generated form reads what a reference offers in its template
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: what a reference offers is read when the page loads, not in the form
+diff --git a/samen_core/lib/samen/gen/field_edit.ex b/samen_core/lib/samen/gen/field_edit.ex
+index 73c611170..c58d10c52 100644
+--- a/samen_core/lib/samen/gen/field_edit.ex
++++ b/samen_core/lib/samen/gen/field_edit.ex
+@@ -297,7 +297,7 @@ defmodule Samen.Gen.FieldEdit do
+       "boolean" -> choice(source, "[{#{word(source, "Yes")}, \"true\"}, {#{word(source, "No")}, \"false\"}]")
+       "enum" -> choice(source, options(source, f.values))
+       "priority" -> choice(source, options(source, Enum.map(Samen.Type.Priority.values(), &to_string/1)))
+-      "ref" -> choice(source, "@#{FieldSpec.attribute(f)}_choices")
++      "ref" -> choice(source, "Samen.Web.References.options(#{f.ref.module}, #{title(f)}, scope(@org_id, @samen_principal_ref), @record && @record.#{FieldSpec.attribute(f)})")
+     end
+   end
+ 

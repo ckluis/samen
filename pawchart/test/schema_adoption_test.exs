@@ -22,11 +22,13 @@ defmodule PawChart.SchemaAdoptionTest do
 
   @migrations Path.expand("../priv/repo/migrations", __DIR__)
 
-  setup do
+  # The host's migrations run once, before the tests and outside of their time limit: on a busy machine they alone took longer. Each test
+  # gets a copy of that database.
+  setup_all do
     base = PawChart.Repo.config()
-    db = "#{Keyword.fetch!(base, :database)}_scratch_adopt_#{:rand.uniform(1_000_000)}"
-    config = base |> Keyword.delete(:pool) |> Keyword.put(:pool_size, 5) |> Keyword.put(:database, db)
-    :ok = Samen.TestDb.reset!(config)
+    built = scratch(base)
+    :ok = Samen.TestDb.reset!(built)
+    on_exit(fn -> Samen.TestDb.drop!(built) end)
     previous_role = Application.fetch_env(:pawchart, :aud_event_app_role)
     Application.put_env(:pawchart, :aud_event_app_role, Keyword.fetch!(base, :username))
 
@@ -37,14 +39,27 @@ defmodule PawChart.SchemaAdoptionTest do
       end
     end)
 
-    on_exit(fn -> Samen.TestDb.drop!(config) end)
-    start_supervised!({ScratchRepo, config})
-
     previous = Code.get_compiler_option(:ignore_module_conflict)
     Code.put_compiler_option(:ignore_module_conflict, true)
     on_exit(fn -> Code.put_compiler_option(:ignore_module_conflict, previous || false) end)
+
+    {:ok, repo} = ScratchRepo.start_link(built)
     Ecto.Migrator.run(ScratchRepo, @migrations, :up, to_exclusive: 20_261_201_100_000, log: false, migration_lock: false)
+    Supervisor.stop(repo)
+    %{base: base, built: built[:database]}
+  end
+
+  setup %{base: base, built: built} do
+    config = scratch(base)
+    :ok = Samen.TestDb.copy!(config, built)
+    on_exit(fn -> Samen.TestDb.drop!(config) end)
+    start_supervised!({ScratchRepo, config})
     :ok
+  end
+
+  defp scratch(base) do
+    db = "#{Keyword.fetch!(base, :database)}_scratch_adopt_#{System.unique_integer([:positive])}"
+    base |> Keyword.delete(:pool) |> Keyword.merge(pool_size: 5, database: db)
   end
 
   defp everything do

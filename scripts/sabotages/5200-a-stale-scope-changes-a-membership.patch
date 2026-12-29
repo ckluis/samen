@@ -1,0 +1,20 @@
+# SABOTAGE: a generic change of a membership trusts the role in the caller's scope
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: judge the role the acting person holds now, not the one in the scope
+# MUST_FAIL: a generic change waits for a demotion that is under way, and is refused after it
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..21d8e0511 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -55,6 +55,8 @@ defmodule Samen.Identity.MembershipWrite do
+     end
+   end
+ 
++  defp role_now(%{context: %{private: %{actor: %{role: role}}}}, _org_id, [_ | _]), do: role
++
+   defp role_now(changeset, org_id, []) do
+     actor = acting(changeset)
+     if person_of?(changeset, uuid(actor[:id]), org_id), do: nil, else: actor[:role]

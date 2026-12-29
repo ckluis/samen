@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/auth/confirm_code_test.exs
 # MUST_FAIL: the resend mail carries the code and the link, and the subject has no code
 diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
-index 6948b941..345a86ae 100644
+index d82b510..37e72b6 100644
 --- a/samen_core/lib/samen/delivery/auth_mailer.ex
 +++ b/samen_core/lib/samen/delivery/auth_mailer.ex
-@@ -164,7 +164,7 @@ defmodule Samen.Delivery.AuthMailer do
-         {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
+@@ -260,7 +260,7 @@ defmodule Samen.Delivery.AuthMailer do
+         {subject, text_body, html_body} = Rendering.auth_content(context, token, language(context, opts), [code: Keyword.get(opts, :code)] ++ link_opts)
  
          %{
 -          subject: subject,

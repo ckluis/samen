@@ -13,17 +13,17 @@ defmodule Samen.Automation.SavedCheck do
   """
   use Ash.Resource.Validation
 
-  alias Samen.Automation.{Action, Steps}
+  alias Samen.Automation.Action
 
   @impl true
   def validate(changeset, _opts, _context) do
-    # The list that mirrors saved steps is not judged: `Samen.Automation.Steps.Validate` judged the steps.
-    if Ash.Changeset.changing_attribute?(changeset, :actions) and not is_map_key(changeset.context, :automation_list_of_steps) do
+    # Steps that are given as steps are judged by `Samen.Automation.Steps.Validate`.
+    if actions = Ash.Changeset.get_argument(changeset, :actions) do
       resource_key = Ash.Changeset.get_attribute(changeset, :resource_key)
-      stored = List.wrap(changeset.data.actions || [])
+      stored = actions(changeset.data)
 
-      changeset
-      |> Ash.Changeset.get_attribute(:actions)
+      actions
+      |> Samen.Automation.Definition.normalize()
       |> refused(resource_key)
       |> Enum.reject(fn {_position, action, _reason} -> action in stored end)
       |> case do
@@ -60,7 +60,7 @@ defmodule Samen.Automation.SavedCheck do
   @spec stored(module()) :: [struct()]
   def stored(workflow_module) do
     workflow_module
-    |> Ash.Query.select([:id, :org_id, :status, :actions, :conditions, :resource_key, :steps, :steps_from_digest])
+    |> Ash.Query.select([:id, :org_id, :status, :conditions, :resource_key, :steps])
     |> Ash.Query.sort(:id)
     # authz-scope: an operator check over every organisation; its callers return ids and reasons and write nothing
     |> Ash.read!(authorize?: false)
@@ -73,12 +73,10 @@ defmodule Samen.Automation.SavedCheck do
   end
 
   # Every action the workflow runs, step after step.
-  defp actions(workflow) do
-    case Steps.of_workflow(workflow) do
-      {:ok, steps} -> for %{"kind" => "actions", "config" => %{"actions" => actions}} <- steps, action <- actions, do: action
-      {:error, _reason} -> workflow.actions
-    end
-  end
+  defp actions(%{steps: steps}) when is_list(steps),
+    do: for(%{"kind" => "actions", "config" => %{"actions" => actions}} <- steps, action <- actions, do: action)
+
+  defp actions(_no_steps), do: []
 
   @doc "`{position (from 1), action, reason}` of every action that a save would refuse."
   @spec refused([map()] | nil, String.t() | nil) :: [{pos_integer(), map(), atom()}]

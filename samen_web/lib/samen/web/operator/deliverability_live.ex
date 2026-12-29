@@ -44,6 +44,7 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
   import Samen.UI
   import Samen.Web.Operator.Live
 
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Operator.DeliverabilityReads
   alias Samen.Web.Operator.Impersonation
 
@@ -54,12 +55,14 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
       |> assign_mount(session)
       |> Impersonation.assign_identity(session, params)
 
-    {:ok, load(socket, Map.get(params, "org_id"))}
+    org_id = Map.get(params, "org_id")
+    {:ok, LoadOnce.mounted(socket, session, org_id, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {:noreply, load(socket, Map.get(params, "org_id") || socket.assigns[:org_id])}
+    org_id = Map.get(params, "org_id") || socket.assigns[:org_id]
+    {:noreply, LoadOnce.params(socket, org_id, &load(&1, org_id))}
   end
 
   # T150 — the open-session-with-reason affordance the denied state renders. Opens a REAL

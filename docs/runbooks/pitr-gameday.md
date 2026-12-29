@@ -97,11 +97,12 @@ headline incident, and why the "detect" step below is measured as its own line.
    point `t_contract_committed − ε` (just before the contract COMMITted).
    ```
    # Neon CLI / API (operator step — needs NEON_API_KEY):
-   neonctl branches create --project-id "$NEON_PROJECT" \
+   neon branches create --project-id "$NEON_PROJECT" \
      --name "restore-$(date +%s)" \
-     --parent main --parent-timestamp "$PRE_CONTRACT_ISO8601"
+     --parent "$PRE_CONTRACT_ISO8601"      # a time in place of a parent: the default branch as it was then
    ```
-2. **Validate** the branch: point a throwaway app instance at the branch's connection
+2. **Validate** the branch: compare its tables with a manifest of the primary if you have one of that time
+   ([real-accounts.md](real-accounts.md) section 1), and point a throwaway app instance at the branch's connection
    string and run the app validation suite. Confirm the schema is pre-contract and
    the app reads it cleanly.
 3. **Prove key-store exclusion** (load-bearing PII claim, §runs data / §limits; the file store only, an app on the managed store

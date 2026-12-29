@@ -1,0 +1,19 @@
+# SABOTAGE: A page of the operator does not follow the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: is in the operator's own language, on a customer's records too
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 70058a733..2abd271fe 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -92,8 +92,6 @@ defmodule Samen.Web.Operator.Authz do
+ 
+     case role do
+       role when role in @roles ->
+-        # the operator's own language, on a customer's page too
+-        Samen.Web.Language.put_operator(mount, session)
+ 
+         {:cont,
+          socket

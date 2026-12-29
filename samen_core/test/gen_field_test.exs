@@ -108,6 +108,37 @@ defmodule Samen.Gen.FieldTest do
     assert Map.take(tree(dir), [@index, @show, @form]) == at_once
   end
 
+  test "what a reference offers is read when the page loads, not in the form", %{dir: dir} do
+    resource!(dir, "Client", "clt", ["name:string:required"])
+    resource!(dir, "Invoice", "ivo", ~w(number:string client:ref:Client payer:ref:Client))
+    [page, form] = dir |> read(@form) |> String.split("def render(assigns) do")
+
+    for name <- ~w(client_id payer_id) do
+      assert page =~ "|> assign(#{name}_choices: Samen.Web.References.options(Widgetco.Crm.Client, :name, scope, record && record.#{name}))"
+      assert form =~ "options={@#{name}_choices}"
+    end
+
+    assert page =~ "|> load_allowed(org_id, id, ref) |> assign_choices(scope(org_id, ref))"
+    refute form =~ "References."
+  end
+
+  test "on the list, what a reference offers is read when the form for a new entry opens, and with every load while it is open", %{dir: dir} do
+    resource!(dir, "Client", "clt", ["name:string:required"])
+    resource!(dir, "Invoice", "ivo", ~w(number:string client:ref:Client payer:ref:Client))
+    [page, form] = dir |> read(@index) |> String.split("def render(assigns) do")
+
+    for name <- ~w(client_id payer_id) do
+      assert page =~ "|> assign(#{name}_choices: Samen.Web.References.options(Widgetco.Crm.Client, :name, scope))"
+      assert form =~ "options={@#{name}_choices}"
+    end
+
+    assert page =~ "|> assign(new_form: create_form(scope)) |> assign_choices(scope)"
+    [_, opened] = String.split(page, ~s|def handle_event("new", _params, socket) do|)
+    assert opened |> String.split("  end\n") |> hd() =~ "|> assign_choices(scope("
+    assert page =~ "defp assign_choices(%{assigns: %{show_new: false}} = socket, _scope), do: socket"
+    refute form =~ "References."
+  end
+
   test "a field goes into a resource of the plain scaffold, screens included", %{dir: dir} do
     resource!(dir, "Invoice", "ivo", [], archivable: true)
     plan = field!(dir, "paid_on:date")
@@ -152,7 +183,7 @@ defmodule Samen.Gen.FieldTest do
 
     for {rel, line, instead, looked_for} <- [
           {@resource, "  attributes do\n", "  attributes  do\n", "`attributes do`"},
-          {@index, ~s(<span class="sr-only">Actions</span>), "Actions", "the Actions column"},
+          {@index, ~s[<span class="sr-only">{gettext("Actions")}</span>], "Actions", "the Actions column"},
           {@show, "</table>", "</table >", "the end of the details table"},
           {@form, ~s(variant="primary" type="submit"), ~s(type="submit" variant="primary"), "submit button"}
         ] do

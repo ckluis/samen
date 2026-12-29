@@ -6,8 +6,7 @@ defmodule Samen.Backup.Restore do
   file — only by RESTORING it into a scratch database and querying it back. This
   behaviour is that restore step, kept behind an adapter exactly like
   `Samen.Files.Storage` and `Samen.Delivery.Provider` so the verification LOGIC is
-  host-agnostic and the real cloud restore target (Neon PITR branch / an S3-hosted
-  `pg_dump` artifact — L1/L3, credential-gated) is a swappable, FAIL-HONEST seam.
+  host-agnostic and the restore target is a swappable, FAIL-HONEST seam.
 
   ## Fail-honest contract (ADR-014/024/026)
 
@@ -21,6 +20,9 @@ defmodule Samen.Backup.Restore do
   runs `pg_restore` of a real `pg_dump` artifact into a real scratch database and
   hands back a live connection, so the verifier checks bytes that actually
   round-tripped through Postgres.
+
+  `Samen.Backup.Restore.RestoredDatabase` takes the address of a database that is restored already, such as a branch of a hosted
+  Postgres at a point in time.
 
   A `restore/2` implementation returns:
 
@@ -52,8 +54,8 @@ defmodule Samen.Backup.Restore.NotConfigured do
   rather than pretending a restore succeeded.
 
   A backup-verification run against this adapter can only ever return
-  `{:error, :not_configured}` — NEVER `{:ok, _}`. Wiring a real target (the
-  credential-gated L1/L3 Neon-PITR / S3-artifact restore) is an operator TODO.
+  `{:error, :not_configured}` — NEVER `{:ok, _}`. An app names its target in
+  `config :samen_core, :backup_verification`.
   """
   @behaviour Samen.Backup.Restore
 

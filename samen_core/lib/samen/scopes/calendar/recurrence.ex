@@ -1,36 +1,17 @@
 defmodule Samen.Scopes.Calendar.Recurrence do
   @moduledoc """
-  Pure, dependency-free recurrence-rule expansion (F2; spec §F2/§F8) — the
+  Pure recurrence-rule expansion (F2; spec §F2/§F8) — the
   substrate `Samen.Scopes.Calendar.Event.recurrence` map is expanded into a
   BOUNDED list of occurrence start instants over a caller-supplied window.
 
-  ## Timezone / DST safety — deliberately NOT the digest fixed-offset shape
+  ## The time zone of an event
 
-  `Samen.Notifications.Digest.to_local/2` (the C8 digest scheduler) is a
-  documented, NAMED gap: it shifts a UTC instant by a FIXED per-zone offset
-  that does not model daylight-saving transitions, because `samen_core`
-  carries no tzdata dependency (INV-4). Recurrence expansion does NOT repeat
-  that shape — it never converts to/from a "local" wall-clock zone at all.
+  An event that repeats stays at the same time on the clock of its zone (`time_zone:`, the event's `timezone`): 9:00 in New York is 9:00 there
+  in January and in July, and another moment in UTC. The calendar date steps forward (day, week, month or year, per `:freq`) on the clock of that zone.
+  A time that does not exist in the night the clock goes forward is the first moment after the gap, and of a time that exists twice it is the first
+  (`Samen.TimeZones.to_utc/2`). The first occurrence is `starts_at` itself, whichever of the two that is. What comes back is UTC, as an event stores it.
 
-  Every `Event.starts_at`/`ends_at` is a `utc_datetime_usec` (UTC, always).
-  Expansion steps the CALENDAR DATE component forward (day/week/month/year,
-  per `:freq`) while holding the UTC time-of-day fixed, then reconstructs a
-  UTC `DateTime` from the stepped date + the original time-of-day. This is
-  pure calendar arithmetic over a SINGLE fixed zone (UTC) — a total order of
-  UTC instants, each exactly `interval` calendar units apart — so it can
-  never silently drift the way a fixed-offset "local hour" reinterpretation
-  would across a DST boundary (there IS no local reinterpretation step to get
-  wrong). `Event.timezone` is carried on the resource purely as DISPLAY
-  metadata for a future calendar VIEW (WS-G2) to render occurrences in the
-  organizer's zone — expansion arithmetic never reads it, so it cannot
-  reproduce the digest gap.
-
-  A caller that genuinely wants "the 9am LOCAL wall-clock instant, DST-aware,
-  in America/New_York" needs an IANA tzdata source this foundry does not
-  carry (INV-4); this module is honest about not providing that and instead
-  guarantees the weaker, ALWAYS-CORRECT property: occurrences are exactly
-  `interval` calendar units apart on the UTC calendar, deterministically,
-  every time, for every input (no seasonal branch, nothing to get wrong).
+  Without `time_zone:`, and for `"Etc/UTC"`, the default of an event, or a name that is no zone, the clock is that of UTC.
 
   ## Bounded expansion (done-criterion 1 — no infinite expansion)
 
@@ -41,6 +22,8 @@ defmodule Samen.Scopes.Calendar.Recurrence do
   function; the cap applies even to a rule with neither `:count` nor
   `:until` and an unbounded-looking window.
   """
+
+  alias Samen.TimeZones
 
   @default_max_occurrences 366
   @freqs [:daily, :weekly, :monthly, :yearly]
@@ -143,6 +126,7 @@ defmodule Samen.Scopes.Calendar.Recurrence do
 
   Options:
 
+    * `:time_zone` — the zone on whose clock the event stays at the same time, the event's `timezone` (default `"Etc/UTC"`).
     * `:max_occurrences` — the hard safety cap (default #{@default_max_occurrences}).
 
   ALWAYS returns a plain list (bounded — see moduledoc). A non-recurring
@@ -180,13 +164,18 @@ defmodule Samen.Scopes.Calendar.Recurrence do
     until = Map.get(rule, :until)
 
     step_date = date_stepper(freq, interval)
-    time = DateTime.to_time(starts_at)
-    date0 = DateTime.to_date(starts_at)
+    zone = if TimeZones.known?(opts[:time_zone]), do: opts[:time_zone], else: "Etc/UTC"
+    local = TimeZones.shift(starts_at, zone)
+    time = DateTime.to_time(local)
+    date0 = DateTime.to_date(local)
 
     0
     |> Stream.iterate(&(&1 + 1))
     |> Stream.take(max)
-    |> Stream.map(fn n -> reconstruct(step_date.(date0, n), time, starts_at) end)
+    |> Stream.map(fn
+      0 -> starts_at
+      n -> step_date.(date0, n) |> NaiveDateTime.new!(time) |> TimeZones.to_utc(zone)
+    end)
     |> Stream.take_while(fn dt -> not past_bound?(dt, window_to, until) end)
     |> Enum.take(count_limit || max)
     |> Enum.filter(&in_window?(&1, window_from, window_to))
@@ -199,15 +188,6 @@ defmodule Samen.Scopes.Calendar.Recurrence do
 
   defp in_window?(dt, from, to) do
     DateTime.compare(dt, from) != :lt and DateTime.compare(dt, to) != :gt
-  end
-
-  # Reconstruct a UTC DateTime from a stepped Date + the ORIGINAL time-of-day
-  # (hour/min/sec/microsecond) — the fixed-clock-face step this module's DST
-  # safety rests on (see moduledoc). `anchor` supplies the microsecond
-  # precision/calendar the new DateTime is built with.
-  defp reconstruct(%Date{} = date, %Time{} = time, %DateTime{microsecond: {_, precision}}) do
-    {:ok, dt} = DateTime.new(date, time, "Etc/UTC")
-    %{dt | microsecond: {elem(dt.microsecond, 0), precision}}
   end
 
   defp date_stepper(:daily, interval), do: fn date, n -> Date.add(date, n * interval) end

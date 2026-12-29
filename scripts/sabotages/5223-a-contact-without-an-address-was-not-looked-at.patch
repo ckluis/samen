@@ -1,0 +1,19 @@
+# SABOTAGE: a contact made without an address leaves its organization not ready
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: after a bulk create, and one without an address holds none
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 48f2c5873..6310e9fdf 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Pii.Lookup do
+   defp made(resource, type, org_id, values) do
+     Enum.reduce_while(Info.lookups(resource), {:ok, {org_id, []}}, fn %{name: name, by: by}, {:ok, {_org_id, acc}} ->
+       made =
+-        case Map.get(values, name, if(type == :create, do: :cleared)) do
++        case Map.get(values, name, if(type == :create, do: nil)) do
+           nil -> :keep
+           :cleared -> {:ok, []}
+           {:plaintext, plaintext} when is_binary(org_id) -> fingerprints(by, org_id, Value.all(by, plaintext))

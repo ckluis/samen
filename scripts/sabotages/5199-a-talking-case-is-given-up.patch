@@ -1,0 +1,19 @@
+# SABOTAGE: a CI driver case that goes on writing is given up after the first wait
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: RUNCASE a case is waited for as long as it says something, and given up when it is silent
+diff --git a/samen_core/test/meta/ci_driver_guard_test.exs b/samen_core/test/meta/ci_driver_guard_test.exs
+index 77052b742..e190123a8 100644
+--- a/samen_core/test/meta/ci_driver_guard_test.exs
++++ b/samen_core/test/meta/ci_driver_guard_test.exs
+@@ -58,7 +58,7 @@ defmodule Samen.Meta.CiDriverGuard do
+   defp finished!(case, name, log, said, silent_ms) do
+     with nil <- Task.yield(case, silent_ms) do
+       now = File.stat!(log).size
+-      if now > said, do: finished!(case, name, log, now, silent_ms), else: flunk("scripts/ci_test.sh #{name} wrote nothing for #{silent_ms} ms")
++      if now < said, do: finished!(case, name, log, now, silent_ms), else: flunk("scripts/ci_test.sh #{name} wrote nothing for #{silent_ms} ms")
+     else
+       {:ok, result} -> result
+       {:exit, reason} -> flunk("scripts/ci_test.sh #{name} could not be run: #{inspect(reason)}")

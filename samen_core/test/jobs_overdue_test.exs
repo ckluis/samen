@@ -14,11 +14,10 @@ defmodule Samen.Jobs.OverdueTest do
   alias SamenCore.Support.{AutomationFixture, OutreachFixture}
   alias SamenCore.Support.AutomationFixture.{Escalation, Reminder, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
-  alias SamenCore.Support.OutreachFixture.{Enrollment, Sequence}
   alias SamenCore.TestRepo
 
   @domains [AutomationFixture, OutreachFixture, Samen.AI.Domain]
-  @resources [Workflow, Reminder, Escalation, Enrollment, Run]
+  @resources [Workflow, Reminder, Escalation, Run]
   @week 7 * 24 * 3600
   @minute 60
 
@@ -71,14 +70,6 @@ defmodule Samen.Jobs.OverdueTest do
     chain = for minutes <- [0, 30], do: %{"after_minutes" => minutes, "recipient" => "org", "channel" => "in_app"}
     key = "k-#{System.unique_integer([:positive])}"
     create!(Escalation, :open, %{org_id: org, kind: "test", dedupe_key: key, subject_ref: "samen:x:1", deadline_at: ago(late), chain: chain})
-  end
-
-  defp row!(Enrollment, org, late) do
-    sequence = create!(Sequence, :create, %{org_id: org, name: "s", status: :active, steps: [%{"delay_minutes" => 0, "subject" => "a", "body" => "b"}]})
-
-    Enrollment
-    |> create!(:enroll, %{org_id: org, sequence_id: sequence.id, person_id: Ash.UUID.generate()})
-    |> update!(:system_advance, %{next_send_at: ago(late)})
   end
 
   defp row!(Run, org, late) do

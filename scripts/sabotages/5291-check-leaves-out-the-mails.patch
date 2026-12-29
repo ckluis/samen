@@ -1,0 +1,19 @@
+# SABOTAGE: The check of the dates does not read a mail
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/dates_test.exs
+# MUST_FAIL: it reads the files people see: a web layer, a template, a mail; and no other
+diff --git a/samen_core/lib/samen/lint/dates.ex b/samen_core/lib/samen/lint/dates.ex
+index df2246a9f..614ee01b9 100644
+--- a/samen_core/lib/samen/lint/dates.ex
++++ b/samen_core/lib/samen/lint/dates.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Lint.Dates do
+     for path <- Text.files(root), source = File.read!(Path.join(root, path)), seen?(path, source), do: {path, source}
+   end
+ 
+-  defp seen?(path, source), do: path =~ @seen or path =~ ~r/\.heex$/ or source =~ ~r/~H"|\b(text|html)_body\b/
++  defp seen?(path, source), do: path =~ @seen or path =~ ~r/\.heex$/ or source =~ ~r/~H"|\b(never)_body\b/
+ 
+   @doc "The findings of one file, by line."
+   @spec scan_source(String.t(), String.t()) :: [finding()]

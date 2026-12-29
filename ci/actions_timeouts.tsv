@@ -22,6 +22,7 @@
 # time of a slice is about half the limit.
 # 2026-12-23: long steps were divided and short ones merged (docs/ci.md §10), so the rows of job names that no longer exist are gone.
 # The jobs that replaced them have never run under their new names; each has the 60 min default until a run gives it a row.
+# 2026-12-26: the two legs of the upgrade rehearsal, over the nightly runs of 2026-12-25 and 2026-12-26 (they are jobs of their own since then).
 # job	observed_max_min	timeout_min	runs
 app_driftwood	8.9	20	60
 kms_container_drill	5.9	15	1
@@ -32,3 +33,5 @@ mutation_watchlist*	29.8	60	260
 preflight	5.5	15	52
 sabotage_changed	29.8	60	13
 sabotage_corpus_*	34.9	70	1353
+upgrade_rehearsal_first	31.4	65	4
+upgrade_rehearsal_second	16.0	35	5

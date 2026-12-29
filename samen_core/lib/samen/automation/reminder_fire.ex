@@ -18,6 +18,8 @@ defmodule Samen.Automation.ReminderFire do
   #      + object refs, never plaintext").
   use Ash.Resource.Change
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
   import Ash.Query
 
@@ -52,7 +54,7 @@ defmodule Samen.Automation.ReminderFire do
         recipient_id: reminder.recipient_id,
         event_type: "reminder_due",
         channel: :in_app,
-        rendered_body: "You have a reminder due for #{reminder.subject_ref}.",
+        rendered_body: fn -> gettext("You have a reminder due for %{record}.", record: reminder.subject_ref) end,
         subject_ref: reminder.subject_ref,
         metadata: %{"reminder_id" => to_string(reminder.id)}
       },

@@ -1,0 +1,19 @@
+# SABOTAGE: The connection of the inbox shows what the request read
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: load once for the request, and the connection shows the same
+diff --git a/samen_web/lib/samen/web/notifications/inbox_live.ex b/samen_web/lib/samen/web/notifications/inbox_live.ex
+index 8275236ae..b803f3f30 100644
+--- a/samen_web/lib/samen/web/notifications/inbox_live.ex
++++ b/samen_web/lib/samen/web/notifications/inbox_live.ex
+@@ -84,7 +84,7 @@ defmodule Samen.Web.Notifications.InboxLive do
+     ref = Samen.Web.Settings.Reads.principal_ref(socket.assigns[:samen_mount], params, session)
+ 
+     # `reuse: false`: a notification sent between the request and this connection is read, not missed
+-    {:ok, socket |> assign(principal_ref: ref) |> LoadOnce.mounted(session, org_id, &load(assign_actor(&1, org_id), org_id), reuse: false)}
++    {:ok, socket |> assign(principal_ref: ref) |> LoadOnce.mounted(session, org_id, &load(assign_actor(&1, org_id), org_id))}
+   end
+ 
+   @impl true

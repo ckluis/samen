@@ -31,6 +31,9 @@ defmodule Samen.Schema.SuiteMove do
   #
   #     config :samen_core, :schema_extras, %{"mfl_file" => ["mfl_file_search_gin_idx", "mfl_file_search_vector_trg"]}
   #
+  # A column that a later step of the framework adds is known (`@later`): an app that had the suite as its own module when that release came
+  # added it itself, and moves the suite afterwards. The later step then takes the column.
+  #
   # A declared one is listed and left alone. A unique index, and a column the framework's inserts would have to fill, stay refused.
   #
   # ## An index under another name
@@ -38,7 +41,7 @@ defmodule Samen.Schema.SuiteMove do
   # A step can say that deployed apps have one of its indexes under a second name (`also:`). The index is then taken as it is, with that
   # name, when everything else of its definition is what the shape says.
 
-  alias Samen.Schema.{Adopt, Ctx, Rollback, SuiteMerge, Version}
+  alias Samen.Schema.{Adopt, Component, Ctx, Rollback, SuiteMerge, Version}
   alias Samen.Suite.Names
 
   @type suites :: keyword(module())
@@ -57,6 +60,12 @@ defmodule Samen.Schema.SuiteMove do
           where: String.t() | nil,
           late?: boolean()
         }
+
+  # by group: the columns that steps 12 and 14 add
+  @later %{
+    identity: %{"{org}_org" => ["{org}_language", "{org}_time_zone"], "{user}_user" => ["{user}_language", "{user}_time_zone"]},
+    automation: %{"{workflow}_workflow" => ["{workflow}_schedule_time_zone"]}
+  }
 
   @row_limit 1_000_000
   @listed_duplicates 20
@@ -178,8 +187,21 @@ defmodule Samen.Schema.SuiteMove do
   end
 
   defp with_names(ctx, group, prefixes, step) do
-    shape = step.shape(group) |> render(prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
-    %{ctx | snapshot: shape, extras: Application.get_env(:samen_core, :schema_extras, %{})}
+    shape = step.shape(group) |> render(prefixes) |> without_removed(ctx, render_pairs(step, group, prefixes)) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
+    later = @later |> Map.get(group, %{}) |> render(prefixes)
+    %{ctx | snapshot: shape, extras: Map.merge(later, Application.get_env(:samen_core, :schema_extras, %{}), fn _table, a, b -> a ++ b end)}
+  end
+
+  defp render_pairs(step, group, prefixes) do
+    if Component.optional?(step, :removed_later, 1), do: for({table, column} <- step.removed_later(group), do: {render(table, prefixes), render(column, prefixes)}), else: []
+  end
+
+  # the shape without the columns a later step removes and this database does not have
+  defp without_removed(shape, ctx, removed) do
+    Enum.reduce(removed, shape, fn {table, column}, shape ->
+      sql = "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2"
+      if ctx.repo.query!(sql, [table, column]).rows == [], do: update_in(shape, [table, "columns"], &Map.delete(&1, column)), else: shape
+    end)
   end
 
   # the shape as this database names it: an index the table has under its other name, and not under its own, is expected there

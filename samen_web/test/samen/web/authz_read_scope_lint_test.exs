@@ -185,12 +185,13 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # (The ceiling is 62: two reads of the system plane over every organisation were added, neither on a tenant surface: the
     # sweep that ends workflow runs whose job is lost, `Samen.Automation.RunRecoveryWorker`, and the operator's list of held
     # overdue rows, `Samen.Jobs.Overdue`.)
-    # (The ceiling is 63: `Samen.Automation.Convert` walks the workflow runs of every organisation when an operator goes back to
-    # the release before. It has no organization pin because a run whose workflow is gone is parked too; it is started from a
-    # command and has no tenant surface.)
-    # (The ceiling is 64: `Samen.Scope.ApiKeyReach` lists the live API keys of every organisation for the operator after Billing and
+    # (The ceiling is 63: `Samen.Scope.ApiKeyReach` lists the live API keys of every organisation for the operator after Billing and
     # Support moved. It is started from a command, selects ids and scopes only, and has no tenant surface.)
-    assert sanctioned in 47..64
+    # (The ceiling is 64: `Samen.Identity.Language.of_person/3` reads the language of a person for a mail. It is keyed on the credential id
+    # with no organization pin when no organization is named, because a credential has none, and it selects ids and the language only.)
+    # (The ceiling is 65: `Samen.Mailbox.match_again/1` goes over the stored emails of every organisation that are on no record. It is started
+    # from a command, matches each email within its own organisation, and has no tenant surface.)
+    assert sanctioned in 47..65
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

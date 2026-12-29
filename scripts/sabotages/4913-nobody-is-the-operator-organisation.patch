@@ -1,0 +1,19 @@
+# SABOTAGE: A caller without an organisation is taken for the operator organisation.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: code that asks without Ash's authorization takes nobody without an organisation for the operator organisation
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 365a1552b..b3071a7e3 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -138,7 +138,7 @@ defmodule Samen.Suites do
+     operator_side?(id) and org_id == operator_org_id(repo)
+   end
+ 
+-  defp operator?(_id_or_module, _actor, _repo), do: false
++  defp operator?(_id_or_module, _actor, _repo), do: true
+ 
+   @doc "The suites the config switches off, in the order of `ids/0`."
+   @spec off() :: [id()]

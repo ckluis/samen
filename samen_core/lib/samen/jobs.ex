@@ -152,18 +152,17 @@ defmodule Samen.Jobs do
       audit_verify: 1,
       reveal: 5,
       # ADR-039 §4.1/§6.3/§7.3 (T39/T41/T118) — the E1 workflow dispatch/run queue
-      # and the E4/E5 + outreach TIMER fan-out queue (a different load shape than
+      # and the E4/E5 TIMER fan-out queue (a different load shape than
       # rule dispatch, so its own queue per the blueprint's own moduledoc). These
-      # back `Samen.Automation.DispatchWorker`, `Samen.Sequences.SendWorker`
-      # and the approvals-escalation / reminder / sequence-step AshOban triggers.
-      # Canonical (not driftwood-only) since B-OBAN: any host mounting the Automation,
-      # Outreach or Approvals scopes enqueues here, and an unconfigured queue is a
+      # back `Samen.Automation.DispatchWorker`
+      # and the approvals-escalation / reminder AshOban triggers.
+      # Canonical (not driftwood-only) since B-OBAN: any host mounting the Automation
+      # or Approvals scopes enqueues here, and an unconfigured queue is a
       # permanent silent stall rather than an error.
       automation: 3,
-      # ADR-061 §5: the steps of the runs (`Samen.Automation.StepWorker`). Its own queue, so the release before this one,
-      # which does not know it, never takes a job whose steps it would not understand.
+      # ADR-061 §5: the steps of the runs (`Samen.Automation.StepWorker`).
       automation_steps: 3,
-      # ADR-061 §9: the steps and the emails of the runs that send emails, for the same reason.
+      # ADR-061 §9: the steps and the emails of the runs that send emails, so that a slow mail provider keeps no other run waiting.
       automation_emails: 3,
       automation_timers: 2,
       # ADR-014 §7: a campaign's job runs for minutes at the configured rate, so it does not share a queue with the webhooks.

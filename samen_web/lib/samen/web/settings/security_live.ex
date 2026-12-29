@@ -48,6 +48,7 @@ defmodule Samen.Web.Settings.SecurityLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Adoption
   alias Samen.Web.Reads.Guard
@@ -81,14 +82,14 @@ defmodule Samen.Web.Settings.SecurityLive do
     org_id = CurrentOrg.resolve(mount, params, session)
     user_id = Reads.current_user_id(mount, params, session)
 
-    {:ok, load(assign(socket, return_to: nil), org_id, user_id)}
+    {:ok, socket |> assign(return_to: nil) |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     user_id = Samen.Web.Settings.Reads.reresolve_user(socket, params, org_id)
-    {:noreply, load(assign(socket, return_to: return_path(uri)), org_id, user_id)}
+    {:noreply, socket |> assign(return_to: return_path(uri)) |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @doc false

@@ -1,0 +1,19 @@
+# SABOTAGE: the address is read again from what the action answers, which lacks it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: by the address of an earlier token that is set again
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..831771878 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -195,7 +195,7 @@ defmodule Samen.Pii.Lookup do
+     Enum.reduce_while(written, :ok, fn {name, value}, :ok ->
+       again? = value == :read_again or (value != [] and org_id != stored.org_id)
+ 
+-      case if(again?, do: read(resource, name, stored.org_id, [stored])[stored.id], else: {:ok, value}) do
++      case if(again?, do: read(resource, name, stored.org_id, [record])[record.id], else: {:ok, value}) do
+         {:ok, fingerprints} -> {:cont, put(repo!(resource), [row(stored.id, name, stored.org_id, fingerprints)])}
+         :unreadable -> {:halt, {:error, :unavailable}}
+       end

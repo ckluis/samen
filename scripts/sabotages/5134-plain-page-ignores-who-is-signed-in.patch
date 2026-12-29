@@ -1,0 +1,19 @@
+# SABOTAGE: A page that is no LiveView does not follow the signed-in person
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: is in the language of who is signed in, else in what this browser chose, else in what it asks for
+diff --git a/samen_web/lib/samen/web/language.ex b/samen_web/lib/samen/web/language.ex
+index 6c9b3ba2e..945d36d0f 100644
+--- a/samen_web/lib/samen/web/language.ex
++++ b/samen_web/lib/samen/web/language.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Web.Language do
+ 
+   defp of_request(conn, namespace) do
+     session = session(conn)
+-    if person = signed_in(session, namespace), do: Reader.of_person(mods(namespace), person), else: %{language: chosen_here(conn, session), time_zone: nil}
++    if person = signed_in(session, namespace) && nil, do: Reader.of_person(mods(namespace), person), else: %{language: chosen_here(conn, session), time_zone: nil}
+   end
+ 
+   # a route without a pipeline has no session

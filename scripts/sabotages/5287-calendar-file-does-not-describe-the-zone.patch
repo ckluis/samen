@@ -1,0 +1,19 @@
+# SABOTAGE: A calendar file names a zone and does not describe it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ics_time_zone_test.exs
+# MUST_FAIL: an event that repeats names its zone, and the file describes the zone
+diff --git a/samen_web/lib/samen/web/ics.ex b/samen_web/lib/samen/web/ics.ex
+index 17437172e..6de9387a0 100644
+--- a/samen_web/lib/samen/web/ics.ex
++++ b/samen_web/lib/samen/web/ics.ex
+@@ -166,7 +166,7 @@ defmodule Samen.Web.Ics do
+   defp vtimezones(events) do
+     events
+     |> Enum.group_by(&zone/1, & &1.starts_at)
+-    |> Map.delete(@utc)
++    |> Map.take([@utc])
+     |> Enum.sort()
+     |> Enum.map_join("", fn {zone, starts} -> vtimezone(zone, Enum.min(starts, DateTime)) end)
+   end

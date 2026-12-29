@@ -207,7 +207,24 @@ defmodule Samen.Notifications.DigestTest do
   # 5. Timezone-awareness.
 
   describe "timezone-aware: different zones become due at different UTC instants" do
-    test "a UTC recipient is due at 09:00Z; an LA recipient (UTC-8) is NOT yet due at 09:00Z" do
+    test "summer time counts, and the digest stays at the same local hour when the clock changes" do
+      due = &Digest.due?(:daily, "America/New_York", &1, &2)
+      # 8:00 in New York is 12:00 UTC in July and 13:00 UTC in January
+      assert {due.(nil, ~U[2026-07-10 11:59:00Z]), due.(nil, ~U[2026-07-10 12:00:00Z])} == {false, true}
+      assert {due.(nil, ~U[2026-01-10 12:59:00Z]), due.(nil, ~U[2026-01-10 13:00:00Z])} == {false, true}
+      # the night of 8 March has 23 hours: the next morning is another day all the same
+      assert due.(~U[2026-03-07 13:00:00Z], ~U[2026-03-08 12:00:00Z])
+      refute due.(~U[2026-03-08 12:00:00Z], ~U[2026-03-08 23:00:00Z])
+    end
+
+    test "a weekly digest waits seven days on the clock there; a name that is no zone is the app's default" do
+      weekly = &Digest.due?(:weekly, "Asia/Tokyo", ~U[2026-07-01 23:00:00Z], &1)
+      assert {weekly.(~U[2026-07-07 23:00:00Z]), weekly.(~U[2026-07-08 23:00:00Z])} == {false, true}
+      assert {Digest.due?(:daily, "Mars/Base", nil, ~U[2026-07-10 07:59:00Z]), Digest.due?(:daily, "Mars/Base", nil, ~U[2026-07-10 08:00:00Z])} == {false, true}
+      assert to_string(Digest.to_local(~U[2026-07-01 12:00:00Z], "Europe/Paris")) =~ "14:00:00+02:00"
+    end
+
+    test "a UTC recipient is due at 09:00Z; an LA recipient is NOT yet due at 09:00Z" do
       org = org_id()
       utc_rec = recipient_id()
       la_rec = recipient_id()
@@ -218,14 +235,14 @@ defmodule Samen.Notifications.DigestTest do
       create_notification(org, utc_rec, "invoice.created")
       create_notification(org, la_rec, "invoice.created")
 
-      # 09:00 UTC = 01:00 LA — before the LA recipient's local send hour (08:00).
+      # 09:00 UTC = 02:00 LA — before the LA recipient's local send hour (08:00).
       t = ~U[2026-07-23 09:00:00Z]
       results = Digest.run(t, run_opts())
 
       assert {:sent, ^org, ^utc_rec, _} = Enum.find(results, &match?({_, ^org, ^utc_rec, _}, &1))
       assert {:skipped, ^org, ^la_rec, :not_due} = Enum.find(results, &match?({_, ^org, ^la_rec, _}, &1))
 
-      # 17:00 UTC = 09:00 LA — now due.
+      # 17:00 UTC = 10:00 LA — now due.
       t2 = ~U[2026-07-23 17:00:00Z]
       results2 = Digest.run(t2, run_opts())
       assert {:sent, ^org, ^la_rec, _} = Enum.find(results2, &match?({_, ^org, ^la_rec, _}, &1))

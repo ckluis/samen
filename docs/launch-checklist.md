@@ -22,49 +22,31 @@ without it degrades gracefully but is not a breach · **[DRILL]** = a production
       and `docs/adr/ADR-024-generated-deploy-fail-honest.md` + the generated `runbook.md` (deploy).
 - [ ] Confirm the tree is green: `./ci.sh` ends `ROOT CI: ALL PASSED`.
 
-## 1 · Auth — turn on the launch gate **[BLOCKER]**
+## 1 · Sign-in **[BLOCKER]**
 
-The dev/dogfood path trusts a `?org=<uuid>` query param as identity. A real launch MUST derive
-the tenant actor from an authenticated session. The seam is built (ADR-031); you arm it and bring
-the credentials.
+An app from `mix samen.gen.app` has sign-in, sign-up, invitations, two-factor codes and OIDC, and asks for them in production by itself: it does not start with
+`auth_required?: false`.
 
-- [ ] **Arm the gate.** Set `config :driftwood, :auth_required?, true` in your prod config. This
-      flips `Samen.Web.CurrentOrg`'s actor derivation to fail-closed: no authenticated principal →
-      no actor; an org outside the user's authorized set → never resolved.
-- [ ] **Bring an identity provider.** Either:
-  - run **`mix phx.gen.auth`** in the host and have its `log_in_user` call
-    `Samen.Web.Auth.put_current_user(conn, user_id)` on success; or
-  - wire an **external IdP** (OIDC/SAML) callback that does the same; or
-  - for a bounded internal launch, provision **`config :driftwood, :auth_credentials`** records
-    (the reference PBKDF2 verifier — see ADR-031 §4). NEVER commit a credential to the repo.
-- [ ] **Point the membership seam at real rows.** For production, change the router's
-      `:authorized_orgs` label from `{Driftwood.Auth, :authorized_org_ids, []}` to a function over
-      `Identity.Membership` (the authorization source of truth), so a user's org set is their real
-      memberships, not the credential store.
-- [ ] **Verify.** An unauthenticated request to a tenant route redirects to `/login`; a logged-in
-      user only ever reaches their own orgs; `?org=<someone-else>` lands them on their own org.
-- [ ] *(carry)* Operator-plane (SaaS-staff) auth: the `/operator/*` surfaces still assume a
-      trusted seat. Gate them with the same principal seam before exposing them off-localhost.
+- [ ] **Make the first operator** on the packaged release: `bin/<app> eval '<App>.Release.operator_create(["you@example.com"])'` (the generated `docs/runbooks/deploy.md`
+      has the order). Only an owner or admin of the organization that `:operator_org_id` names opens `/operator/*`.
+- [ ] **OIDC, if you want it:** configure your provider (`Samen.Web.Auth.Oidc`). SAML is not built ([sso-saml-seam.md](guides/sso-saml-seam.md)).
+- [ ] **An app that keeps its own sign-in**, such as `driftwood` here, sets `config :<app>, :auth_required?, true`, calls `Samen.Web.Auth.put_current_user(conn, user_id)`
+      after a good password, and points `:authorized_orgs` and `:operator_authority` at real memberships ([ADR-031](adr/ADR-031-byo-auth-launch-onramp.md)). Its
+      `:auth_credentials` and `:operator_roster` are empty in this repository; never commit one.
+- [ ] **Verify.** Without signing in, a page leads to `/login`. A person only reaches their own organizations, and `?org=<another>` does not change that. A tenant's owner does not
+      reach `/operator`.
 
-## 2 · Email delivery — bring an ESP **[HONESTY]**
+## 2 · Email **[HONESTY]**
 
-Outbound email today routes through the fail-honest delivery boundary (`Samen.Delivery.Adapter`):
-`LocalSink` captures in dev; the `Smtp`/`Api` skeletons return `{:error, :not_configured}` rather
-than faking a send. A marketing "send" will not actually deliver until you wire a provider.
+- [ ] **Choose:** a generated app has Postmark wired and starts in production with `POSTMARK_SERVER_TOKEN` and `MAIL_FROM`, or with `MAIL_PROVIDER=none` and no mail at all. For
+      Amazon SES or Resend take their package; for another service write a `Samen.Delivery.Provider` ([byo-esp.md](guides/byo-esp.md)). `Samen.Delivery.Smtp` and `Samen.Delivery.Api` send nothing.
+- [ ] **Verify** with one real message: `mix samen.smoke.postmark` (or `.ses`, `.resend`), then an invitation from the app. A provider without its settings refuses the send.
 
-- [ ] **Follow `docs/guides/byo-esp.md`** — implement the `Samen.Delivery.Adapter` behaviour in
-      your HOST (gen_smtp, or an HTTP ESP: SendGrid/Postmark/SES), supply creds via config, and
-      confirm `configured?/1` returns `true` only when creds are present.
-- [ ] **Verify** a real send reaches `:delivered` only via a configured adapter returning
-      `{:ok, receipt}` (Invariant D1) — an unconfigured adapter blocks, never lies.
+## 3 · Billing **[HONESTY]**
 
-## 3 · Billing — bring live Stripe keys **[HONESTY]**
-
-The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true}}` (labeled).
-
-- [ ] Implement the `SyncAdapter` behaviour against the live Stripe API; supply live keys via
-      secrets (never committed). Until then, billing is a governed mirror with a stubbed sync —
-      honest, but not moving real money.
+- [ ] `mix samen.gen.app --billing stripe` writes an app that sells its own plans through `samen_stripe`. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; until both are there, the page lists the
+      plans and says that payments are not set up.
+- [ ] **Verify** with test keys first: buy a plan, see it on `/operator/billing`, and cancel it in Stripe. This was never run against Stripe here.
 
 ## 4 · Secrets & KMS — real key material **[BLOCKER]**
 
@@ -125,7 +107,6 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 ## The honest boundary, restated
 
-Every item above is a place where samen **refuses rather than pretends**: an unconfigured ESP
-blocks the send, a stubbed Stripe sync is labeled, a missing KMS secret raises at boot, and — as
-of F2 — an unauthenticated prod request gets no actor. The launch gate is walking this list until
-each fail-honest boundary is backed by the real provider you bring.
+Every item above is a place where samen **refuses rather than pretends**: an unconfigured email service blocks the send, a page without payment keys says so,
+a missing key-store secret stops the start, and a request without a sign-in gets no actor in production. The launch gate is walking this list until
+each boundary is backed by the real provider you bring. The commands for the parts that were never run here are in [real-accounts.md](runbooks/real-accounts.md).

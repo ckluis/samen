@@ -48,7 +48,8 @@ defmodule Samen.Automation.NonPiiPredicates do
   def validate(changeset, _opts, _context) do
     resource_key = Ash.Changeset.get_attribute(changeset, :resource_key)
     conditions = Ash.Changeset.get_attribute(changeset, :conditions)
-    actions = Ash.Changeset.get_attribute(changeset, :actions)
+    # The actions a save gives as steps are judged with them (`Samen.Automation.Steps.Validate`).
+    actions = Ash.Changeset.get_argument(changeset, :actions)
 
     case check(conditions, actions, resource_key) do
       :ok ->

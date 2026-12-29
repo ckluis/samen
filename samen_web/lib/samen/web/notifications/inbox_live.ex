@@ -53,6 +53,7 @@ defmodule Samen.Web.Notifications.InboxLive do
 
   alias Samen.Web.Automation
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Notifications.PubSub, as: NotificationsPubSub
   alias Samen.Web.Notifications.Reads
@@ -82,7 +83,8 @@ defmodule Samen.Web.Notifications.InboxLive do
     # id AND the member's real role. No label, no param (outside the disarmed dev legs) names a user.
     ref = Samen.Web.Settings.Reads.principal_ref(socket.assigns[:samen_mount], params, session)
 
-    {:ok, load(socket |> assign(principal_ref: ref) |> assign_actor(org_id), org_id)}
+    # `reuse: false`: a notification sent between the request and this connection is read, not missed
+    {:ok, socket |> assign(principal_ref: ref) |> LoadOnce.mounted(session, org_id, &load(assign_actor(&1, org_id), org_id), reuse: false)}
   end
 
   @impl true
@@ -91,8 +93,7 @@ defmodule Samen.Web.Notifications.InboxLive do
 
     # A user id is PER ORG: a switch of the (authorized) org re-derives the actor from the principal
     # `mount/3` resolved, never from a param.
-    socket = assign(socket, return_to: return_path(uri))
-    {:noreply, load(assign_actor(socket, org_id), org_id)}
+    {:noreply, socket |> assign(return_to: return_path(uri)) |> LoadOnce.params(org_id, &load(assign_actor(&1, org_id), org_id))}
   end
 
   # Re-derive the acting user + role in `org_id` from the principal reference, and the state of that

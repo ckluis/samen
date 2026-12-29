@@ -48,6 +48,7 @@ defmodule Samen.Web.Files.UploadLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.TenantActor
   require TenantActor
@@ -82,7 +83,7 @@ defmodule Samen.Web.Files.UploadLive do
         max_entries: 1,
         max_file_size: @max_file_size_bytes
       )
-      |> load(org_id)
+      |> LoadOnce.mounted(session, org_id, &load(&1, org_id))
 
     {:ok, socket}
   end
@@ -94,7 +95,7 @@ defmodule Samen.Web.Files.UploadLive do
     socket =
       socket
       |> assign(org_id: org_id, return_to: return_path(uri), upload_result: nil, upload_error: nil)
-      |> load(org_id)
+      |> LoadOnce.params(org_id, &load(&1, org_id))
 
     {:noreply, socket}
   end

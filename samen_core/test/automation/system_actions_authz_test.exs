@@ -168,7 +168,7 @@ defmodule Samen.Automation.SystemActionsAuthzTest do
 
       for role <- @roles do
         assert {:error, %Ash.Error.Forbidden{}} =
-                 run |> Ash.Changeset.for_update(:start, %{}, scope: scope(org, role)) |> Ash.update(),
+                 run |> Ash.Changeset.for_update(:advance, %{to: :running, seq: 0}, scope: scope(org, role)) |> Ash.update(),
                "#{role} started a run"
       end
     end

@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/outcome_test.exs
 # MUST_FAIL: each page that words an outcome does it for a signed code only
 diff --git a/samen_web/lib/samen/web/settings/reveal_approvals_live.ex b/samen_web/lib/samen/web/settings/reveal_approvals_live.ex
-index e77cbb688..871cb8e9d 100644
+index 7a6b033eb..dd6f3e97e 100644
 --- a/samen_web/lib/samen/web/settings/reveal_approvals_live.ex
 +++ b/samen_web/lib/samen/web/settings/reveal_approvals_live.ex
-@@ -81,7 +81,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
+@@ -82,7 +82,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
      {:noreply,
       socket
       |> assign(return_to: return_path(uri))
 -     |> status_notice(Samen.Web.Outcome.code(socket, :reveal_approvals, org_id, params))
 +     |> status_notice(params["status"])
-      |> load(org_id, user_id)}
+      |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))}
    end
  

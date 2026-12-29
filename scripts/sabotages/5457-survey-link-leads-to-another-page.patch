@@ -1,0 +1,19 @@
+# SABOTAGE: the page of the survey is not where the link in the mail leads
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/public_surface_test.exs
+# MUST_FAIL: the addresses that a mail or another service holds are where the macros put them, and in the list
+diff --git a/samen_web/lib/samen/web/router.ex b/samen_web/lib/samen/web/router.ex
+index 87dc165b0..2050e1d63 100644
+--- a/samen_web/lib/samen/web/router.ex
++++ b/samen_web/lib/samen/web/router.ex
+@@ -2466,7 +2466,7 @@ defmodule Samen.Web.Router do
+   # T78 (spec §I5) — the unauthenticated tenant-portal path.
+   defp default_path(:kb), do: "/portal"
+   # T79 (spec §I6) — the unauthenticated CSAT survey-response path.
+-  defp default_path(:csat), do: "/support/csat"
++  defp default_path(:csat), do: "/support/survey"
+ 
+   defp session_name(kind, path) do
+     :"samen_#{kind}_#{path |> String.replace(~r/[^a-zA-Z0-9]/, "_") |> String.trim("_")}"

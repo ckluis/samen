@@ -1,0 +1,19 @@
+# SABOTAGE: the emails of an address two contacts have are not counted
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: M2 PERSON ambiguity: TWO org people sharing a counterparty address
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 9c1041fce..c28b5d342 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Mailbox.Sync do
+       {subject_key, subject_id} = anchor(person, company)
+ 
+       with {:ok, record} <- insert_record(message, connection, config, counterparty, subject_key, subject_id, company),
+-           do: {:ok, record, if(person == :ambiguous, do: :ambiguous, else: :matched)}
++           do: {:ok, record, :matched}
+     end
+   end
+ 

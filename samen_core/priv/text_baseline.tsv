@@ -17,12 +17,10 @@ lib/samen/automation/actions/enqueue_reminder.ex	1
 lib/samen/automation/escalation_advance.ex	1
 lib/samen/automation/no_open_runs.ex	2
 lib/samen/automation/non_pii_predicates.ex	4
-lib/samen/automation/notify.ex	4
 lib/samen/automation/run_hold.ex	1
 lib/samen/automation/saved_check.ex	2
 lib/samen/automation/schedule_advance.ex	1
 lib/samen/automation/schedule_arm.ex	1
-lib/samen/automation/steps/save.ex	1
 lib/samen/automation/steps/unfold.ex	2
 lib/samen/automation/steps/validate.ex	2
 lib/samen/automation/tenant_rearm.ex	1
@@ -34,14 +32,12 @@ lib/samen/cdc/never_read_current.ex	4
 lib/samen/custom_fields/change.ex	5
 lib/samen/custom_objects/record_change.ex	11
 lib/samen/delivery/prod_guard.ex	7
-lib/samen/delivery/rendering.ex	26
 lib/samen/delivery/stopped_address.ex	1
 lib/samen/deploy.ex	2
 lib/samen/egress/url_validation.ex	1
 lib/samen/feature_flags/non_pii_targeting.ex	2
 lib/samen/files/chokepoint_guard.ex	5
 lib/samen/gen/app.ex	6
-lib/samen/gen/field_edit.ex	1
 lib/samen/gen/field_spec.ex	1
 lib/samen/identity/account_boot.ex	2
 lib/samen/identity/audit_account_opened.ex	1
@@ -55,7 +51,6 @@ lib/samen/kms/database_backed.ex	2
 lib/samen/kms/move.ex	1
 lib/samen/kms/store_health.ex	19
 lib/samen/migration/expand_contract.ex	8
-lib/samen/notifications/digest.ex	6
 lib/samen/observability/param_filter.ex	5
 lib/samen/pii.ex	1
 lib/samen/pii/free_text_scan.ex	7
@@ -70,7 +65,7 @@ lib/samen/replay/player.ex	2
 lib/samen/reveal/grants.ex	1
 lib/samen/reveal/probe_guard.ex	1
 lib/samen/schema/diff.ex	1
-lib/samen/schema/errors.ex	4
+lib/samen/schema/errors.ex	6
 lib/samen/schema/status.ex	2
 lib/samen/scopes/calendar/ends_after_starts.ex	2
 lib/samen/scopes/calendar/recurrence_guard.ex	1
@@ -78,14 +73,11 @@ lib/samen/scopes/cms/published_visibility.ex	2
 lib/samen/scopes/crm/blueprint.ex	2
 lib/samen/scopes/identity/blueprint.ex	1
 lib/samen/scopes/marketing/blueprint.ex	5
-lib/samen/scopes/outreach/blueprint.ex	2
 lib/samen/scopes/primitives/blueprint.ex	1
 lib/samen/scopes/primitives/search_index_pii_change.ex	2
 lib/samen/scopes/sales_ops/already_converted.ex	1
 lib/samen/scopes/support/sla_deadline.ex	1
 lib/samen/scopes/work/cycle_guard.ex	2
-lib/samen/sequences.ex	2
-lib/samen/sequences/answer.ex	1
 lib/samen/sequences/door.ex	1
 lib/samen/support/chat/transcript.ex	3
 lib/samen/support/inbound/ingest.ex	4
@@ -100,4 +92,4 @@ lib/samen/verifiers/embeddable_no_pii.ex	6
 lib/samen/verifiers/tnt_boundary.ex	5
 lib/samen/versioning/select_for_version.ex	4
 lib/samen/wide_event/sinks/otlp.ex	5
-total	337
+total	296

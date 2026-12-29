@@ -20,7 +20,7 @@ defmodule Samen.Automation.ObservabilityTest do
   ## Done-criterion 2 — kill-switch red + control, switch state audited
 
   A killed workflow's ALREADY-QUEUED run finalizes `:skipped/:killed` (red) —
-  the RunWorker re-check, the load-bearing half (T39's F5 finding: dispatch's
+  the re-check before a run starts, the load-bearing half (T39's F5 finding: dispatch's
   own filter would never even enqueue it; this proves the SECOND check
   independently, by enqueueing directly). An untouched sibling workflow fires
   normally in the SAME drain (control — the kill is per-workflow, not
@@ -48,10 +48,10 @@ defmodule Samen.Automation.ObservabilityTest do
   Two `RunRecord.open!/2` calls for the SAME (workflow_id, event_id) — the
   at-least-once/retry shape — upsert onto ONE row, never two.
 
-  ## Sabotage target — the RunWorker kill re-check
+  ## Sabotage target — the engine's kill re-check
 
   `scripts/sabotages/38-t42-runworker-kill-recheck-bypass.patch` neutralizes
-  `RunWorker.kill_switch/1` to always `:ok`; the NAMED red test above
+  `Samen.Automation.Engine.kill_switch/1` to always `:ok`; the NAMED red test above
   ("an already-queued run of a killed workflow finalizes :skipped/:killed")
   must fail.
   """
@@ -355,7 +355,7 @@ defmodule Samen.Automation.ObservabilityTest do
       apply(Ash.Changeset, :for_update, [forged, :finalize, %{}, [authorize?: false]])
     end
 
-    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(forged, []) end)
+    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.skip!(forged, :killed) end)
 
     assert log =~ "[error]"
     assert log =~ "write failed write=run_record_finalize org=#{org}"
@@ -368,9 +368,9 @@ defmodule Samen.Automation.ObservabilityTest do
     wf = create_workflow!(org2, owner, conditions: [], actions: [])
     args = %{"org_id" => org2, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "subject_ref" => "ref"}
     run = RunRecord.open!(wf, args)
-    log2 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(started(run), []) end)
+    log2 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.fail!(started(run), [], :write_failed) end)
     refute log2 =~ "run_record_finalize"
-    assert [%{state: :succeeded}] = runs_for(org2, wf.id)
+    assert [%{state: :failed}] = runs_for(org2, wf.id)
   end
 
   test "RED: a finalize that answers {:error, _} (an invalid state transition) is reported by name and org, never as a debug line" do
@@ -380,9 +380,9 @@ defmodule Samen.Automation.ObservabilityTest do
     run = RunRecord.open!(wf, args)
 
     # CONTROL: the first finalize is quiet and terminal
-    log1 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.succeed!(started(run), []) end)
+    log1 = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.fail!(started(run), [], :write_failed) end)
     refute log1 =~ "run_record_finalize"
-    assert [%{state: :succeeded}] = runs_for(org, wf.id)
+    assert [%{state: :failed}] = runs_for(org, wf.id)
 
     # the injected failure is real: a second finalize of the same, already-terminal Run is refused by the state machine
     [terminal] = runs_for(org, wf.id)
@@ -391,7 +391,7 @@ defmodule Samen.Automation.ObservabilityTest do
     log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = RunRecord.fail!(terminal, [], :action_failed) end)
     assert log =~ "[error]"
     assert log =~ "write failed write=run_record_finalize org=#{org}"
-    assert [%{state: :succeeded}] = runs_for(org, wf.id), "the refused finalize changed nothing"
+    assert [%{state: :failed, error_kind: :write_failed}] = runs_for(org, wf.id), "the refused finalize changed nothing"
   end
 
   test "row 3 — a non-matching condition -> Run row :skipped/:conditions_unmet, never :running" do
@@ -458,7 +458,7 @@ defmodule Samen.Automation.ObservabilityTest do
 
     # Kill AFTER creation but BEFORE the trigger — DispatchWorker's own filter
     # (status active AND disabled_by_operator_at IS NULL) would never even
-    # enqueue a run for `killed` normally; enqueue the RunWorker job DIRECTLY
+    # enqueue a run for `killed` normally; enqueue the run's job DIRECTLY
     # (bypassing DispatchWorker) to prove the SECOND, already-queued-half
     # check independently — exactly T39's F5 methodology.
     {:ok, killed} =
@@ -472,7 +472,7 @@ defmodule Samen.Automation.ObservabilityTest do
 
     {:ok, _job} =
       Oban.insert(
-        Samen.Automation.RunWorker.new(%{
+        Samen.Automation.StepWorker.new(%{
           "org_id" => org,
           "workflow_id" => to_string(killed.id),
           "trigger_kind" => "manual",
@@ -595,7 +595,7 @@ defmodule Samen.Automation.ObservabilityTest do
 
     Application.put_env(:samen_core, Samen.Delivery.Chokepoint, suppression_module: SuppressAll)
 
-    # This workflow's Context (built by RunWorker.fire/5) carries `webhook_secret`
+    # This workflow's Context (built by the engine) carries `webhook_secret`
     # (every Workflow gets one at create, ADR-039 §5.3) AND the subject's real
     # attribute values — exactly the material Reactor's raw error term embeds
     # (this suite's own log output shows the full Context inside
@@ -671,7 +671,7 @@ defmodule Samen.Automation.ObservabilityTest do
     # the shape `Oban.insert/1` answers with: an invalid job changeset whose changes.args IS the envelope
     changeset =
       %{"org_id" => org, "workflow_id" => Ash.UUID.generate(), "definition" => pinned}
-      |> Samen.Automation.RunWorker.new()
+      |> Samen.Automation.StepWorker.new()
       |> Ecto.Changeset.add_error(:args, "rejected")
 
     assert inspect(changeset) =~ secret, "the injected failure must carry the secret the report must not repeat"
@@ -784,14 +784,14 @@ defmodule Samen.Automation.ObservabilityTest do
     end
 
     ExUnit.CaptureLog.capture_log(fn ->
-      assert :ok = Samen.Automation.RunWorker.perform(run_job(args.("not-a-uuid")))
+      assert :ok = Samen.Automation.StepWorker.perform(run_job(args.("not-a-uuid")))
     end)
 
     assert notified(org, owner) == 0
     assert [%{state: :skipped, error_kind: :internal_error}] = runs_for(org, wf.id)
 
     # POSITIVE CONTROL: the same workflow against the readable record fires
-    assert :ok = Samen.Automation.RunWorker.perform(run_job(args.(to_string(target.id))))
+    assert :ok = Samen.Automation.StepWorker.perform(run_job(args.(to_string(target.id))))
     assert notified(org, owner) == 1
   end
 
@@ -825,7 +825,7 @@ defmodule Samen.Automation.ObservabilityTest do
     # `Nope.Missing` does not resolve at all.
     for key <- ["String", "Nope.Missing"] do
       ExUnit.CaptureLog.capture_log(fn ->
-        assert :ok = Samen.Automation.RunWorker.perform(run_job(args.(key)))
+        assert :ok = Samen.Automation.StepWorker.perform(run_job(args.(key)))
       end)
     end
 
@@ -833,7 +833,7 @@ defmodule Samen.Automation.ObservabilityTest do
     assert [%{state: :skipped, error_kind: :internal_error}, %{state: :skipped, error_kind: :internal_error}] = runs_for(org, wf.id)
 
     # POSITIVE CONTROL: the same workflow and record under the real resource key fires
-    assert :ok = Samen.Automation.RunWorker.perform(run_job(args.(@target_key)))
+    assert :ok = Samen.Automation.StepWorker.perform(run_job(args.(@target_key)))
     assert notified(org, owner) == 1
   end
 
@@ -866,12 +866,12 @@ defmodule Samen.Automation.ObservabilityTest do
     target = create_target!(org)
 
     # POSITIVE CONTROL: the record is there -> the neq gate passes on its real value and the run fires
-    assert :ok = Samen.Automation.RunWorker.perform(run_job(subject_args(wf, org, to_string(target.id), "created")))
+    assert :ok = Samen.Automation.StepWorker.perform(run_job(subject_args(wf, org, to_string(target.id), "created")))
     assert notified(org, owner) == 1
 
     # RED: the record id names nothing (deleted between the event and the run), for both record events
     for event <- ["created", "updated"] do
-      assert :ok = Samen.Automation.RunWorker.perform(run_job(subject_args(wf, org, Ash.UUID.generate(), event)))
+      assert :ok = Samen.Automation.StepWorker.perform(run_job(subject_args(wf, org, Ash.UUID.generate(), event)))
     end
 
     assert notified(org, owner) == 1
@@ -892,11 +892,11 @@ defmodule Samen.Automation.ObservabilityTest do
         actions: @notify
       )
 
-    assert :ok = Samen.Automation.RunWorker.perform(run_job(subject_args(plain, org, Ash.UUID.generate(), "destroyed")))
+    assert :ok = Samen.Automation.StepWorker.perform(run_job(subject_args(plain, org, Ash.UUID.generate(), "destroyed")))
     assert notified(org, owner) == 1
     assert [%{state: :succeeded}] = runs_for(org, plain.id)
 
-    assert :ok = Samen.Automation.RunWorker.perform(run_job(subject_args(gated, org, Ash.UUID.generate(), "destroyed")))
+    assert :ok = Samen.Automation.StepWorker.perform(run_job(subject_args(gated, org, Ash.UUID.generate(), "destroyed")))
     assert notified(org, owner) == 1
     assert [%{state: :skipped, error_kind: :no_subject_record}] = runs_for(org, gated.id)
   end
@@ -913,7 +913,7 @@ defmodule Samen.Automation.ObservabilityTest do
 
     run = fn wf, changed ->
       args = wf |> subject_args(org, Ash.UUID.generate(), "destroyed") |> Map.put("changed", changed)
-      assert :ok = Samen.Automation.RunWorker.perform(run_job(args))
+      assert :ok = Samen.Automation.StepWorker.perform(run_job(args))
     end
 
     # RED on the previous round: a soft destroy (archive) names the stamped attribute in `changed`; the condition is satisfied
@@ -956,12 +956,12 @@ defmodule Samen.Automation.ObservabilityTest do
 
     ExUnit.CaptureLog.capture_log(fn ->
       # not the last attempt: retryable, nothing finalized, nothing fired
-      assert {:error, :unavailable} = Samen.Automation.RunWorker.perform(job.(1))
+      assert {:error, :unavailable} = Samen.Automation.StepWorker.perform(job.(1))
       assert [%{state: :queued}] = runs_for(org, wf.id)
       assert notified(org, owner) == 0
 
       # the last attempt: terminal, visible on the run
-      assert :ok = Samen.Automation.RunWorker.perform(job.(3))
+      assert :ok = Samen.Automation.StepWorker.perform(job.(3))
       assert [%{state: :skipped, error_kind: :internal_error}] = runs_for(org, wf.id)
     end)
 
@@ -969,7 +969,7 @@ defmodule Samen.Automation.ObservabilityTest do
 
     # POSITIVE CONTROL: a retry against a healed read fires (a fresh workflow run: the first is already terminal)
     wf2 = create_workflow!(org, owner, conditions: [], actions: @notify)
-    assert :ok = Samen.Automation.RunWorker.perform(%Oban.Job{args: subject_args(wf2, org, to_string(target.id), "created"), attempt: 2, max_attempts: 3})
+    assert :ok = Samen.Automation.StepWorker.perform(%Oban.Job{args: subject_args(wf2, org, to_string(target.id), "created"), attempt: 2, max_attempts: 3})
     assert notified(org, owner) == 1
     assert [%{state: :succeeded}] = runs_for(org, wf2.id)
   end
@@ -1042,7 +1042,7 @@ defmodule Samen.Automation.ObservabilityTest do
         "chain" => []
       }
 
-      ExUnit.CaptureLog.capture_log(fn -> assert :ok = Samen.Automation.RunWorker.perform(run_job(args)) end)
+      ExUnit.CaptureLog.capture_log(fn -> assert :ok = Samen.Automation.StepWorker.perform(run_job(args)) end)
       [run] = runs_for(org, wf.id)
       run
     end
@@ -1161,11 +1161,11 @@ defmodule Samen.Automation.ObservabilityTest do
       }
 
       # Pinned as a list of actions: what a run does that began with one, also when its escalation has become steps since.
-      args = SamenCore.Support.AutomationReleaseBefore.put_pin(args, wf)
+      args = SamenCore.Support.AutomationReleaseBefore.put_pin(args, Map.put(wf, :actions, [compensable, Map.put(breaker, "kind", "zz_break")]))
 
       log =
         ExUnit.CaptureLog.capture_log(fn ->
-          assert :ok = Samen.Automation.RunWorker.perform(run_job(args))
+          assert :ok = Samen.Automation.StepWorker.perform(run_job(args))
         end)
 
       [run] = runs_for(org, wf.id)
@@ -1445,10 +1445,7 @@ defmodule Samen.Automation.ObservabilityTest do
     |> Ash.create!(authorize?: false)
   end
 
-  defp started(run) do
-    {:ok, started} = RunRecord.claim(run)
-    started
-  end
+  defp started(run), do: run |> Ash.Changeset.for_update(:advance, %{to: :running, seq: 0}, authorize?: false) |> Ash.update!(authorize?: false)
 
   defp drain, do: SamenCore.Support.AutomationDrain.all()
 

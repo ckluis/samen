@@ -1,0 +1,19 @@
+# SABOTAGE: the module an app builds its own lists with is not on the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: pages, what they read, what is not built yet and the commands for an earlier release are internal; what holds parts of pages is not
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 4a7086e59..c7738e489 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -90,7 +90,7 @@ defmodule Samen.Surface do
+ 
+   # promised although the lines above cover them: `use Samen.Web.ListLive` in a page of an app, what a generated page calls, and what a
+   # route written by hand names (docs/upgrade/from-v0.1.0.md)
+-  @kept_modules ["Samen.Web.ListLive"]
++  @kept_modules ["Samen.Web.ListLives"]
+   @kept_functions ["function Samen.Web.Settings.Reads.principal_ref/3", "function Samen.Web.Auth.AccountController.resend_verification/2"]
+ 
+   @doc "The documented modules that are not promised: names, with a dot at the end everything below one, and with `*` for a part of a name."

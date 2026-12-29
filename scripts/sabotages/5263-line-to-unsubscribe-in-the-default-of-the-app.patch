@@ -1,0 +1,19 @@
+# SABOTAGE: The line to unsubscribe does not follow the organization that writes
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: the survey and the line to unsubscribe are in the default of the organization that writes
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 41e7dfbbe..ac56aaf4e 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Marketing.Email do
+   # The line with the link is in the default language of the organization that writes: its reader has no account.
+   defp with_link(content, link, org_id) do
+     {text_line, html_line} =
+-      Languages.with_language(Language.of_recipient(org_id), fn ->
++      Languages.with_language(Language.of_recipient(org_id) && nil, fn ->
+         {dgettext("mail", "Unsubscribe: %{link}", link: link), dgettext("mail", "Unsubscribe")}
+       end)
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: enrolling a contact whose run is still open says that they were enrolled
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: a contact is enrolled by a run of the workflow, and once only while it is open
+diff --git a/samen_core/lib/samen/sequences/door.ex b/samen_core/lib/samen/sequences/door.ex
+index 84bc67faa..8f451bf66 100644
+--- a/samen_core/lib/samen/sequences/door.ex
++++ b/samen_core/lib/samen/sequences/door.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Sequences.Door do
+          {:ok, _queued} <- Automation.trigger_manual(attrs, scope: actor && %Samen.Scope{actor: actor}) do
+       :ok
+     else
+-      {:ok, true} -> {:error, :already_enrolled}
++      {:ok, true} -> :ok
+       {:error, _reason} = error -> error
+     end
+   end

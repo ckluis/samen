@@ -1,8 +1,8 @@
 # ADR-064 — Languages: Gettext in the framework, and a check on new text
 
-- **Status:** **ACCEPTED (2026-12-26); the plumbing and the check are BUILT.** The language of a user and of an organisation follows with version 12 of the schema.
+- **Status:** **ACCEPTED (2026-12-26); the plumbing, the check, the choice of a language, the mails and notices, and the files of an app are BUILT.** The pages of the framework follow.
 - **Date:** 2026-12-26
-- **Governs:** `Samen.Languages`, `Samen.Languages.Backend`, `Samen.Gettext`, `Samen.Web.Gettext`, `Samen.Lint.Text` and the modules under it, `mix samen.verify.text`, `mix samen.text.wrap`.
+- **Governs:** `Samen.Languages`, `Samen.Languages.Backend`, `Samen.Gettext`, `Samen.Web.Gettext`, `Samen.Identity.Language`, `Samen.Web.Language`, `Samen.Lint.Text` and the modules under it, `Samen.Languages.Files`, `mix samen.verify.text`, `mix samen.text.{wrap,language,merge,status}`.
 - **Builds on:** ADR-016 (the kit and its templates), ADR-062 (Samen as a dependency).
 
 ---
@@ -31,6 +31,23 @@ somebody from another process sets that person's language there. A language is w
 **D5. The pseudo-language `en_XA` is English in brackets**, made at run time. A word on a page without brackets did not come through Gettext. It is for development and tests, and samen_core
 does not start with it in production.
 
+**D11. A person chooses per organisation, and an organisation has a default** (`language` on `User` and `Org`, version 12 of the schema). The order is the person's own, the organisation's, the
+app's. A person has a `User` in each organisation, so somebody can work in two languages. Neither column holds a default: empty means "as the organisation" or "as the app", and follows
+when that changes. The columns are plain text about a setting and hold no personal data. Rejected: a language on the credential, which no page of an organisation could show or export.
+
+**D12. The language is set where the page learns who looks at it**: in the three `on_mount` gates of the framework, because the first render and the live one are two processes. An operator's page
+is in the operator's own language, on a customer's data too. Before sign-in it is what this browser chose earlier, then what it asks for; the first render hands that to the live one in the
+session of the page. The choice is a plain form whose answer is a new page, because an open page keeps the texts it was made with.
+
+**D13. A mail is in the language of who gets it.** The function that makes its text takes the language as a required argument, so a caller cannot leave it out, and the mailer derives it from
+the recipient. An invitation goes to somebody without an account and is in the default of the organisation that invites. A mail to a customer or a subscriber, who
+has no account either, is in the default of the organisation that writes. A notice is worded when it is stored, because its text is in the vault: the sender hands over a function, and the engine
+calls it in the language of the recipient. Older notices keep their language.
+
+**D14. A failed read of a language never stops a page or a mail.** It is reported and the app's default is used. With one language nothing is read.
+
+**D15. `mix samen.verify.routes` names a page that does not set the language** in an app that offers more than one. An app with one language has nothing to do.
+
 ## 4. The check
 
 **D6. `mix samen.verify.text` counts the texts outside Gettext per file, and the counts only go down** (`priv/text_baseline.tsv`). A file that is not listed has none, so a new page is right from
@@ -47,3 +64,14 @@ function returns under another name; the pseudo-language shows it on the page. A
 
 **D10. A script changes what needs no judgement and names the rest** (`mix samen.text.wrap`): a text beside a value or an inline tag is part of a sentence, and a sentence is one text. The
 sabotages are carried over it by `scripts/sabotage_rewrap.py`, which refuses a file that somebody also changed by hand.
+
+## 6. The files of an app
+
+**D16. An app translates the framework in files of its own, beside its own texts.** `priv/gettext` holds the texts of the app, `priv/samen_gettext` those of the framework, each a directory per language. They
+are two directories because `mix gettext.extract` empties what the app's code does not use, and because Gettext takes every directory inside `priv/gettext` for a language.
+
+**D17. A changed text is in English until somebody looked.** Gettext marks the translation of a text that changed a little as `fuzzy` and goes on using it, so "Delete this company?" could speak for
+"Delete this contact?". `mix samen.text.merge` takes such a translation out of use and keeps it as a comment above the text. Rejected: a rule at run time that skips what is marked, because Gettext does not hand the mark on.
+
+**D18. A generated app starts with an empty baseline.** Its pages, and the screens the generators add, pass through Gettext; the step in its `ci.sh` keeps it so. An app from before gets a backend with its first new screens and
+decides itself when to begin with the check (`mix samen.verify.text --write-baseline`).

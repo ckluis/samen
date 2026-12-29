@@ -53,6 +53,10 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
 - Add an agent: `mix samen.gen.agent --scope <Scope> --name <Name> [--tools a,b]`. The first one also edits `config/config.exs` and adds
   the migration for the agent tables, then prints the steps that remain (recompile `samen_core`, migrate, re-dump `schema.dict.json`,
   choose a model provider). `mix samen.verify.agent_install` names anything missing; without it a run answers `:not_installed`.
+- Words on a page or in a mail pass through Gettext: `use Gettext, backend: Acme.Gettext`, then `{gettext("Save")}`, and a value inside
+  a sentence is `gettext("Renews on %{date}.", date: d)`. `mix samen.verify.text` names a text that does not. A language: `mix samen.text.language nl`.
+- A date, a time or a number on a page or in a mail goes through `Samen.Format`, which writes it in the reader's language and time zone; the reader's
+  day is `Samen.TimeZones.today()`. `mix samen.verify.dates` names one written by hand. Stored values, exports and the API stay in UTC.
 - Every generator refuses unknown flags and refuses to overwrite; there is no dry-run, so read the task's
   `mix help samen.gen.<kind>` before running it.
 

@@ -18,6 +18,9 @@ defmodule Samen.Web.CRM.MailboxLive do
     3. **Connected** — the connection rows, with the 🔒 mailbox address resolved
        through `Samen.Api.PiiResolution` (tenant clear / operator `••••`).
 
+  A connected mailbox says two more things (`Samen.Web.CRM.Reads.mailbox_matching_result/2`): how many contacts cannot be found by their
+  address yet, while no email is read, and how many addresses are on more than one contact, whose emails go to none of them.
+
   A host that has not mounted `Samen.Scopes.Mailbox` at all also lands in state 1:
   `Samen.Web.CRM.Reads.mailbox_connections/2` returns `[]` because the resource does
   not exist — never a fabricated row.
@@ -29,6 +32,7 @@ defmodule Samen.Web.CRM.MailboxLive do
   resolver returned it — `%Masked{}` renders `••••` via `Phoenix.HTML.Safe`.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1, writable?: 1]
@@ -36,6 +40,7 @@ defmodule Samen.Web.CRM.MailboxLive do
 
   alias Samen.Web.CRM.Reads
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Reads.Guard
   alias Samen.Web.TenantActor
   require TenantActor
@@ -45,13 +50,13 @@ defmodule Samen.Web.CRM.MailboxLive do
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id), org_id)}
+    {:ok, socket |> assign(org_id: org_id) |> LoadOnce.mounted(session, org_id, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri)) |> LoadOnce.params(org_id, &load(&1, org_id))}
   end
 
   @doc false
@@ -63,6 +68,7 @@ defmodule Samen.Web.CRM.MailboxLive do
       org_id: nil,
       connections: [],
       connections_error: false,
+      matching: nil,
       provider_configured: Samen.Mailbox.provider_configured?(),
       scope_mounted: false,
       connect_notice: nil
@@ -96,6 +102,7 @@ defmodule Samen.Web.CRM.MailboxLive do
       org_id: org_id,
       connections: [],
       connections_error: false,
+      matching: nil,
       provider_configured: Samen.Mailbox.provider_configured?(),
       scope_mounted: false,
       connect_notice: nil
@@ -113,11 +120,19 @@ defmodule Samen.Web.CRM.MailboxLive do
         {:error, _denied} -> {[], false}
       end
 
+    # asked only of an organization with a mailbox; a failed read says nothing here and is reported
+    matching =
+      case connections != [] and Reads.mailbox_matching_result(mount, scope) do
+        {:ok, matching} -> matching
+        _ -> nil
+      end
+
     socket
     |> ensure_return_to()
     |> assign(
       no_org: false,
       org_id: org_id,
+      matching: matching,
       connections: connections,
       connections_error: connections_error,
       # The fail-honest predicate — read from the adapter itself, never assumed.
@@ -183,6 +198,20 @@ defmodule Samen.Web.CRM.MailboxLive do
                   </div>
                 </div>
               <% true -> %>
+                <p :if={@matching && @matching.missing > 0} id="mailbox-not-ready" role="status" class="lane" style="margin:0 0 8px">
+                  {ngettext(
+                    "One contact cannot be found by email address yet. No email is read or sent until it can; none is lost.",
+                    "%{count} contacts cannot be found by email address yet. No email is read or sent until they can; none is lost.",
+                    @matching.missing
+                  )}
+                </p>
+                <p :if={@matching && @matching.shared > 0} id="mailbox-shared-addresses" class="lane" style="margin:0 0 8px">
+                  {ngettext(
+                    "One email address is on more than one contact. Its emails are shown with none of them; they are on the company when its domain is known.",
+                    "%{count} email addresses are on more than one contact. Their emails are shown with none of them; they are on the company when its domain is known.",
+                    @matching.shared
+                  )}
+                </p>
                 <.data_table>
                   <:head>
                     <th style="width:40%">Mailbox</th>

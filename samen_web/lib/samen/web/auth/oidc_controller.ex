@@ -24,6 +24,8 @@ defmodule Samen.Web.Auth.OidcController do
   """
   use Phoenix.Controller, formats: [:html]
 
+  use Gettext, backend: Samen.Web.Gettext
+
   import Plug.Conn
 
   alias Samen.Auth.DeviceLabel
@@ -183,7 +185,7 @@ defmodule Samen.Web.Auth.OidcController do
       Mount.resource(mount, User),
       credential_id,
       "sso_linked",
-      "A new sign-in method was linked to your account."
+      fn -> gettext("A new sign-in method was linked to your account.") end
     )
   end
 

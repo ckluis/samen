@@ -84,6 +84,10 @@ defmodule Samen.Files.Erasure do
   # residue for the operator to retry, not a reason to abort the crypto-shred. Each
   # per-file delete runs in its own savepoint (`Samen.Files.delete_file/3`'s transaction),
   # so its rollback on a blob-delete failure is contained.
+  #
+  # A read that says which files the subject has must succeed: a spec whose rows cannot be read stops the erasure with
+  # `{:error, {:files_unreadable, file_resource}}` and rolls its transaction back. The marker of `Samen.Erasure.pending/1`
+  # stays, and the same erasure run again finishes the work.
 
   require Logger
   require Ash.Query
@@ -98,15 +102,28 @@ defmodule Samen.Files.Erasure do
     * `:org_id`     — the subject's org, for the blob-delete audit attribution.
     * `:actor_id`   — who initiated the erasure (recorded in the audit row).
 
-  Returns a per-spec report list (each entry a token-only map) the erasure report embeds.
+  Returns `{:ok, report}`, a list with a token-only map per spec that the erasure report embeds, or
+  `{:error, {:files_unreadable, file_resource}}` when the files of the subject cannot be read. Every spec is read before
+  the first blob is deleted.
   """
-  @spec erase_subject(String.t(), module(), keyword()) :: [map()]
+  @spec erase_subject(String.t(), module(), keyword()) :: {:ok, [map()]} | {:error, {:files_unreadable, String.t()}}
   def erase_subject(subject_id, repo, opts \\ []) when is_binary(subject_id) do
     specs = opts |> specs() |> check_specs!()
     org_id = Keyword.get(opts, :org_id)
     actor_id = Keyword.get(opts, :actor_id)
 
-    Enum.map(specs, &erase_one_spec(&1, subject_id, repo, org_id, actor_id))
+    with {:ok, found} <- find_all(specs, subject_id, repo) do
+      # A file that two specs find (somebody's own upload, about themselves) is gone after the first that deleted it.
+      {reports, _gone} =
+        Enum.map_reduce(found, MapSet.new(), fn {spec, rows}, gone ->
+          rows = Enum.reject(rows, &MapSet.member?(gone, {spec.file_module, &1.id}))
+          results = erase_one_spec(spec, rows, repo, org_id, actor_id)
+          deleted = for %{refs_remaining: _, file_id: id} <- results, do: {spec.file_module, id}
+          {report(spec, results), Enum.into(deleted, gone)}
+        end)
+
+      {:ok, reports}
+    end
   end
 
   @doc "The specs an erasure with `opts` uses: `:file_specs`, or those the app registered."
@@ -147,55 +164,62 @@ defmodule Samen.Files.Erasure do
     end
   end
 
-  defp erase_one_spec(spec, subject_id, repo, org_id, actor_id) do
+  defp find_all(specs, subject_id, repo) do
+    Enum.reduce_while(specs, {:ok, []}, fn %{file_module: file_mod, subject_field: field} = spec, {:ok, found} ->
+      case find_subject_files(file_mod, field, subject_id, repo) do
+        {:ok, rows} -> {:cont, {:ok, found ++ [{spec, rows}]}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp erase_one_spec(spec, rows, repo, org_id, actor_id) do
     file_mod = Map.fetch!(spec, :file_module)
-    subject_field = Map.fetch!(spec, :subject_field)
     hold_fun = Map.get(spec, :hold?)
     storage = Map.get(spec, :storage, Samen.Files.Storage.Local)
     storage_config = Map.get(spec, :storage_config, %{})
 
-    rows = find_subject_files(file_mod, subject_field, subject_id)
+    Enum.map(rows, fn row ->
+      # RETENTION-HOLD exception (fail-honest): a blob the org has a legitimate legal /
+      # retention obligation for is NOT deleted by erasure — the delete is recorded as
+      # SKIPPED under hold, never silently dropped and never silently deleted-under-hold.
+      # Where the predicate fails, whether the file must be kept is not known: it stays, as an error.
+      case hold(hold_fun, row) do
+        :held ->
+          %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
 
-    results =
-      Enum.map(rows, fn row ->
-        # RETENTION-HOLD exception (fail-honest): a blob the org has a legitimate legal /
-        # retention obligation for is NOT deleted by erasure — the delete is recorded as
-        # SKIPPED under hold, never silently dropped and never silently deleted-under-hold.
-        # Where the predicate fails, whether the file must be kept is not known: it stays, as an error.
-        case hold(hold_fun, row) do
-          :held ->
-            %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
+        {:failed, what} ->
+          Logger.error("[Samen.Files.Erasure] the :hold? of #{inspect(file_mod)} (#{inspect(spec.subject_field)}) failed for file #{inspect(Map.get(row, :id))}: #{what}; the file is kept")
+          %{file_id: Map.get(row, :id), blob_deleted: false, error: :hold_failed}
 
-          {:failed, what} ->
-            Logger.error("[Samen.Files.Erasure] the :hold? of #{inspect(file_mod)} (#{inspect(subject_field)}) failed for file #{inspect(Map.get(row, :id))}: #{what}; the file is kept")
-            %{file_id: Map.get(row, :id), blob_deleted: false, error: :hold_failed}
+        :free ->
+          # without an org_id the audit event names the row's own (`Samen.Files.delete_file/3`)
+          scope = %{org_id: org_id, actor_id: actor_id}
 
-          :free ->
-            # without an org_id the audit event names the row's own (`Samen.Files.delete_file/3`)
-            scope = %{org_id: org_id, actor_id: actor_id}
+          case Samen.Files.delete_file(scope, row,
+                 file_module: file_mod,
+                 repo: repo,
+                 storage: storage,
+                 storage_config: storage_config
+               ) do
+            {:ok, res} ->
+              res
 
-            case Samen.Files.delete_file(scope, row,
-                   file_module: file_mod,
-                   repo: repo,
-                   storage: storage,
-                   storage_config: storage_config
-                 ) do
-              {:ok, res} ->
-                res
+            {:error, reason} ->
+              Logger.warning(
+                "[Samen.Files.Erasure] blob delete failed for file " <>
+                  "#{inspect(Map.get(row, :id))} (#{inspect(file_mod)}): #{inspect(reason)}"
+              )
 
-              {:error, reason} ->
-                Logger.warning(
-                  "[Samen.Files.Erasure] blob delete failed for file " <>
-                    "#{inspect(Map.get(row, :id))} (#{inspect(file_mod)}): #{inspect(reason)}"
-                )
+              %{file_id: Map.get(row, :id), blob_deleted: false, error: reason}
+          end
+      end
+    end)
+  end
 
-                %{file_id: Map.get(row, :id), blob_deleted: false, error: reason}
-            end
-        end
-      end)
-
+  defp report(spec, results) do
     %{
-      "file_resource" => inspect(file_mod),
+      "file_resource" => inspect(spec.file_module),
       "files_erased" => length(results),
       "blobs_deleted" => Enum.count(results, &(Map.get(&1, :blob_deleted) == true)),
       "holds_skipped" => Enum.count(results, &(Map.get(&1, :held) == true)),
@@ -228,23 +252,22 @@ defmodule Samen.Files.Erasure do
   # the `:archived` read is archived-only (`Samen.Archival.OnlyArchived`), so for an
   # archivable resource we union both — a row is either live or archived, never both, so
   # the two sets are disjoint.
-  defp find_subject_files(file_mod, subject_field, subject_id) do
-    live = read_subject_files(file_mod, file_mod, subject_field, subject_id)
+  defp find_subject_files(file_mod, subject_field, subject_id, repo) do
+    archived = fn ->
+      if Samen.Info.archivable?(file_mod),
+        do: read_subject_files(Samen.Archival.archived_query(file_mod), file_mod, subject_field, subject_id, repo),
+        else: {:ok, []}
+    end
 
-    archived =
-      if Samen.Info.archivable?(file_mod) do
-        read_subject_files(Samen.Archival.archived_query(file_mod), file_mod, subject_field, subject_id)
-      else
-        []
-      end
-
-    live ++ archived
+    with {:ok, live} <- read_subject_files(file_mod, file_mod, subject_field, subject_id, repo),
+         {:ok, archived} <- archived.(),
+         do: {:ok, live ++ archived}
   end
 
   # A subject id is any valid string; a column of another type (a UUID) that cannot hold it has no row about the subject.
   # Asked anyway, the read is refused inside the erasure's transaction, which the refusal rolls back.
-  defp read_subject_files(queryable, resource, subject_field, subject_id) do
-    if holdable?(resource, subject_field, subject_id), do: read_rows(queryable, resource, subject_field, subject_id), else: []
+  defp read_subject_files(queryable, resource, subject_field, subject_id, repo) do
+    if holdable?(resource, subject_field, subject_id), do: read_rows(queryable, resource, subject_field, subject_id, repo), else: {:ok, []}
   end
 
   # Select EVERY attribute of the resource so the spec's `:hold?` predicate can read
@@ -252,21 +275,29 @@ defmodule Samen.Files.Erasure do
   # `retained_until` timestamp / …) — the minimal retention-hold mechanism needs no
   # dedicated schema column. `storage_key`/`org_id`/`id` (needed by `delete_file/3` and the
   # report) are in that set. Vault-routed columns select as opaque tokens, never plaintext.
-  defp read_rows(queryable, resource, subject_field, subject_id) do
+  #
+  # In a transaction Ash answers a failed read with a rollback, which ends this one and not the erasure's: the erasure is
+  # told by the return value and rolls back itself.
+  defp read_rows(queryable, resource, subject_field, subject_id, repo) do
     select = resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
 
-    queryable
-    |> Ash.Query.filter(^Ash.Expr.ref(subject_field) == ^subject_id)
-    |> Ash.Query.ensure_selected(select)
+    query =
+      queryable
+      |> Ash.Query.filter(^Ash.Expr.ref(subject_field) == ^subject_id)
+      |> Ash.Query.ensure_selected(select)
+
     # authz-scope: about-a-subject erasure sweep — cross-org BY DESIGN (every row the subject
     # appears in must be reachable to erase); pinned to the subject id, vaulted columns stay opaque tokens
-    |> Ash.read!(authorize?: false)
+    case repo.transaction(fn -> Ash.read!(query, authorize?: false) end) do
+      {:ok, rows} -> {:ok, rows}
+      {:error, reason} -> unreadable(resource, reason)
+    end
   rescue
-    e ->
-      Logger.error(
-        "[Samen.Files.Erasure] read of subject files failed for #{inspect(queryable)}: #{inspect(e)}"
-      )
+    e -> unreadable(resource, e)
+  end
 
-      []
+  defp unreadable(resource, reason) do
+    Samen.Observability.Failure.report(:file_erasure, nil, reason)
+    {:error, {:files_unreadable, inspect(resource)}}
   end
 end

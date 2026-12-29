@@ -105,30 +105,35 @@ defmodule Samen.Web.MembersCoreTest do
 
   defp details(subject_id), do: Samen.AuditEvent.for_subject(Repo, subject_id) |> Enum.map(& &1.detail)
 
+  defp somebody!(host, :owner), do: host
+  defp somebody!(host, role), do: with_role!(host, role)
+
   defp invite_status(id), do: (Identity.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:status]) |> Ash.read_one!(authorize?: false)).status
 
   describe "who may manage whom" do
-    test "the whole table: an owner manages admin, member and viewer; an admin member and viewer; nobody else anybody" do
-      host = SpineAccounts.register!()
-      org = host.org.id
-      actors = %{owner: host, admin: with_role!(host, :admin), member: with_role!(host, :member), viewer: with_role!(host, :viewer)}
-      allowed = %{owner: [:admin, :member, :viewer], admin: [:member, :viewer], member: [], viewer: []}
+    # Every account costs a password hash, so each row of the table is a test of its own.
+    for {actor_role, allowed} <- [owner: [:admin, :member, :viewer], admin: [:member, :viewer], member: [], viewer: []] do
+      test "the whole table: #{actor_role} manages #{if allowed == [], do: "nobody", else: Enum.join(allowed, ", ")}, and nobody else" do
+        host = SpineAccounts.register!()
+        org = host.org.id
+        actor_role = unquote(actor_role)
+        actor = somebody!(host, actor_role)
 
-      for {actor_role, actor} <- actors, target_role <- [:owner, :admin, :member, :viewer] do
-        target = with_role!(host, target_role)
-        to = if target_role == :viewer, do: :member, else: :viewer
-        change = Members.change_role(mods(), scope(actor, org, actor_role), target.membership_id, target_role, to)
-        may? = target_role in allowed[actor_role]
+        for target_role <- [:owner, :admin, :member, :viewer] do
+          target = with_role!(host, target_role)
+          to = if target_role == :viewer, do: :member, else: :viewer
+          change = Members.change_role(mods(), scope(actor, org, actor_role), target.membership_id, target_role, to)
 
-        if may? do
-          assert {:ok, %{from: ^target_role, to: ^to}} = change
-          assert membership(target.user_id, org).role == to
-          assert {:ok, %{}} = Members.remove(mods(), scope(actor, org, actor_role), target.membership_id, to)
-          assert membership(target.user_id, org).status == "removed"
-        else
-          assert {:error, :forbidden} = change
-          assert {:error, :forbidden} = Members.remove(mods(), scope(actor, org, actor_role), target.membership_id, target_role)
-          assert %{role: ^target_role, status: "active"} = membership(target.user_id, org)
+          if Enum.member?(unquote(allowed), target_role) do
+            assert {:ok, %{from: ^target_role, to: ^to}} = change
+            assert membership(target.user_id, org).role == to
+            assert {:ok, %{}} = Members.remove(mods(), scope(actor, org, actor_role), target.membership_id, to)
+            assert membership(target.user_id, org).status == "removed"
+          else
+            assert {:error, :forbidden} = change
+            assert {:error, :forbidden} = Members.remove(mods(), scope(actor, org, actor_role), target.membership_id, target_role)
+            assert %{role: ^target_role, status: "active"} = membership(target.user_id, org)
+          end
         end
       end
     end
@@ -371,23 +376,131 @@ defmodule Samen.Web.MembersCoreTest do
       assert {:ok, _inv, _raw} = Invite.create(mods(), scope(host, org), %{email: target.email, role: :member})
     end
 
-    test "a removed admin is told of no accepted invitation and their old organisation caps no session" do
+    test "a removed and a suspended admin are told of no accepted invitation and that organisation caps no session of theirs" do
       host = SpineAccounts.register!()
       org = host.org.id
       gone = with_role!(host, :admin)
+      suspended = with_role!(host, :admin)
       stays = with_role!(host, :admin)
       {:ok, _} = Members.remove(mods(), scope(host, org), gone.membership_id, :admin)
-      before = notices(gone.user_id)
+      set!(suspended.membership_id, %{status: "suspended"})
+      before = {notices(gone.user_id), notices(suspended.user_id)}
       with_role!(host, :member)
-      assert notices(gone.user_id) == before
+      assert {notices(gone.user_id), notices(suspended.user_id)} == before
       assert notices(stays.user_id) > 0
 
       Identity.Org |> Ash.get!(org, authorize?: false) |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:max_concurrent_sessions, 1) |> Ash.update!()
 
-      for account <- [gone, stays], _ <- 1..2, do: {:ok, _, _} = SessionCreate.create(mods(), account.credential.id)
+      for account <- [gone, suspended, stays], _ <- 1..2, do: {:ok, _, _} = SessionCreate.create(mods(), account.credential.id)
       assert live_sessions(gone) == 2
+      assert live_sessions(suspended) == 2
       assert live_sessions(stays) == 1
+    end
+  end
+
+  # What the host's own code does with a membership, without `Members`.
+  describe "the generic update and destroy" do
+    defp generic(membership_id, action, attrs, scope) do
+      row = Ash.get!(Identity.Membership, membership_id, authorize?: false)
+      changeset = Ash.Changeset.for_action(row, action, attrs, scope: scope)
+      if action == :destroy, do: Ash.destroy(changeset, scope: scope), else: Ash.update(changeset, scope: scope)
+    end
+
+    test "write an audit row for a changed role, a changed status and a deletion, and none for no change" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+      target = with_role!(host, :member)
+      acts = scope(host, org)
+      before = details(target.user_id)
+
+      assert {:ok, _} = generic(target.membership_id, :update, %{role: :member, status: "active"}, acts)
+      assert details(target.user_id) == before
+      assert {:ok, _} = generic(target.membership_id, :update, %{role: :viewer}, acts)
+      assert {:ok, _} = generic(target.membership_id, :update, %{status: "suspended"}, acts)
+      assert :ok = generic(target.membership_id, :destroy, %{}, acts)
+
+      assert Enum.sort(details(target.user_id) -- before) == [
+               "identity.auth.membership_deleted role=viewer invitations=0",
+               "identity.auth.membership_status status=active->suspended invitations=0",
+               "identity.role_changed role=member->viewer"
+             ]
+
+      assert %{actor_id: actor_id, correlation_id: ^org} = Samen.AuditEvent.for_subject(Repo, target.user_id) |> Enum.find(&(&1.detail =~ "membership_deleted"))
+      assert actor_id == SpineAccounts.user_id(host, org)
+
+      # `Members` writes its own row, and only that one
+      other = with_role!(host, :member)
+      before = details(other.user_id)
+      assert {:ok, _} = Members.remove(mods(), acts, other.membership_id, :member)
+      assert details(other.user_id) -- before == ["identity.auth.member_removed role=member keys=0 invitations=0"]
+    end
+
+    test "withdraw the open invitation of a person who is deleted or removed, and not of one who is suspended" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+
+      for {action, attrs, left} <- [{:destroy, %{}, "revoked"}, {:update, %{status: "removed"}, "revoked"}, {:update, %{status: "suspended"}, "pending"}] do
+        person = SpineAccounts.register!()
+        {:ok, early, _raw} = Invite.create(mods(), scope(host, org), %{email: person.email, role: :admin})
+        {:ok, :added} = AccountCreate.join(person.email, host.org, :member, mods())
+        row = membership(SpineAccounts.user_id(person, org), org)
+        generic(row.id, action, attrs, scope(host, org))
+        assert {action, attrs, invite_status(early.id)} == {action, attrs, left}
+      end
+    end
+
+    test "revoke the keys of a person who is removed, for good, and not of one who is suspended" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+      acts = scope(host, org)
+      [removed, suspended] = for _ <- 1..2, do: with_role!(host, :member)
+      [key, kept] = for person <- [removed, suspended], do: key!(person, org, :member)
+
+      assert {:ok, _} = generic(removed.membership_id, :update, %{status: "removed"}, acts)
+      assert {:ok, _} = generic(suspended.membership_id, :update, %{status: "suspended"}, acts)
+      assert {key_live?(key), key_live?(kept)} == {false, true}
+      assert "identity.auth.membership_status status=active->removed invitations=0 keys=1" in details(removed.user_id)
+
+      {:ok, _inv, raw} = Invite.create(mods(), acts, %{email: removed.email, role: :member})
+      assert {:ok, %{membership: %{status: "active"}}} = Invite.accept(mods(), raw)
+      refute key_live?(key)
+    end
+
+    test "are refused to a person whose membership is gone, whatever role the scope names" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+      admin = with_role!(host, :admin)
+      target = with_role!(host, :member)
+      acts = put_in(scope(admin, org, :admin).actor[:membership_id], admin.membership_id)
+
+      # CONTROL: while the membership is there
+      assert {:ok, _} = generic(target.membership_id, :update, %{role: :viewer}, acts)
+      assert :ok = generic(admin.membership_id, :destroy, %{}, scope(host, org))
+      assert {:error, %Ash.Error.Forbidden{}} = generic(target.membership_id, :update, %{role: :member}, acts)
+      assert {:error, %Ash.Error.Forbidden{}} = generic(target.membership_id, :destroy, %{}, acts)
+      assert %{role: :viewer} = membership(target.user_id, org)
+    end
+
+    test "judge the role the acting person holds now, not the one in the scope" do
+      host = SpineAccounts.register!()
+      org = host.org.id
+      admin = with_role!(host, :admin)
+      target = with_role!(host, :member)
+      stale = scope(admin, org, :admin)
+
+      assert {:ok, _} = generic(target.membership_id, :update, %{role: :viewer}, stale)
+
+      for change <- [%{role: :member}, %{role: :admin, status: "suspended"}] do
+        set!(admin.membership_id, change)
+        assert {:error, %Ash.Error.Forbidden{}} = generic(target.membership_id, :update, %{role: :member}, stale)
+        assert {:error, %Ash.Error.Forbidden{}} = generic(target.membership_id, :destroy, %{}, stale)
+        assert %{role: :viewer, status: "active"} = membership(target.user_id, org)
+      end
+
+      # CONTROL: an actor of the host without a membership keeps the role of its scope
+      service = %Samen.Scope{actor: %{id: "billing-service", org_id: org, role: :admin, verified?: true, kind: :tenant, plane: :tenant}}
+      assert {:ok, _} = generic(target.membership_id, :update, %{role: :member}, service)
     end
   end
 
@@ -437,6 +550,23 @@ defmodule Samen.Web.MembersCoreTest do
       assert {:error, :forbidden} = Task.await(removal, 30_000)
       assert membership(target.user_id, org).status == "active"
       assert {:ok, _} = Members.remove(mods(), scope(host, org), target.membership_id, :member)
+    end
+
+    test "a generic change waits for a demotion that is under way, and is refused after it", %{made: made} do
+      host = made!(made)
+      org = host.org.id
+      admin = with_role!(host, :admin) |> track(made)
+      target = with_role!(host, :member) |> track(made)
+
+      {demotion, holder} =
+        hold_inside(fn hold -> Members.change_role(Map.put(mods(), :before_owner_check, hold), scope(host, org), admin.membership_id, :admin, :viewer) end)
+
+      change = SpineAccounts.own_connection(fn -> generic(target.membership_id, :update, %{role: :viewer}, scope(admin, org, :admin)) end)
+      assert SpineAccounts.waits_for_lock?(change)
+      send(holder, :go)
+      assert {:ok, _} = Task.await(demotion, 30_000)
+      assert {:error, %Ash.Error.Forbidden{}} = Task.await(change, 30_000)
+      assert membership(target.user_id, org).role == :member
     end
 
     test "two owners who act on each other are both refused and both stay owners", %{made: made} do

@@ -6,15 +6,15 @@
 # TEST_FILES: test/automation/observability_test.exs
 # MUST_FAIL: a host action failing with a NON-ATOM error does not raise
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index 09d20970..29451181 100644
+index 83284af6b..419834132 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -473,7 +473,7 @@ defmodule Samen.Automation.Engine do
+@@ -895,7 +895,7 @@ defmodule Samen.Automation.Engine do
          # answer a non-atom kind (a tuple or string carrying a value), which must neither be interpolated (it raises, and
          # Oban retries the job, re-running the actions) nor printed.
          bounded = RunRecord.safe_error_kind(error_kind || :action_failed)
--        Logger.warning("[Automation.RunWorker] workflow #{wf.id} action(s) failed: error_kind=#{bounded}")
-+        Logger.warning("[Automation.RunWorker] workflow #{wf.id} action(s) failed: error_kind=#{error_kind}")
+-        Logger.warning("[Automation.Engine] workflow #{wf.id} action(s) failed: error_kind=#{bounded}")
++        Logger.warning("[Automation.Engine] workflow #{wf.id} action(s) failed: error_kind=#{bounded && error_kind}")
          {"failed", outcomes, error_kind}
      end
    end

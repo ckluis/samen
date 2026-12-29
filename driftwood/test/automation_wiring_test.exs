@@ -9,7 +9,7 @@ defmodule Driftwood.AutomationWiringTest do
   require Ash.Query
 
   alias Samen.Scopes.Automation.{Escalation, Reminder, Run, Transition, Workflow}
-  alias Samen.Automation.{Advance, RunRecord, RunWorker}
+  alias Samen.Automation.{Advance, Engine, RunRecord}
 
   setup do
     org = Ash.UUID.generate()
@@ -30,7 +30,8 @@ defmodule Driftwood.AutomationWiringTest do
       "subject_ref" => "samen:workflow:#{workflow.id}:manual"
     }
 
-    :ok = RunWorker.perform(%Oban.Job{id: System.unique_integer([:positive]), args: args, attempt: 1})
+    :ok = Engine.start(args, %Oban.Job{id: System.unique_integer([:positive]), args: args, attempt: 1, max_attempts: 3})
+    for queue <- [:automation, :automation_steps], do: Oban.drain_queue(queue: queue, with_recursion: true)
     workflow
   end
 

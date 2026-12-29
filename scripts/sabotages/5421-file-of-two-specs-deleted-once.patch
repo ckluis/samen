@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure deletes and counts a file once, however many specs find it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: a file that two specs find is deleted once and is no error of the second
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index 8ae3fa323..b17963299 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Files.Erasure do
+       # A file that two specs find (somebody's own upload, about themselves) is gone after the first that deleted it.
+       {reports, _gone} =
+         Enum.map_reduce(found, MapSet.new(), fn {spec, rows}, gone ->
+-          rows = Enum.reject(rows, &MapSet.member?(gone, {spec.file_module, &1.id}))
++          rows = Enum.reject(rows, &MapSet.member?(gone, &1.id))
+           results = erase_one_spec(spec, rows, repo, org_id, actor_id)
+           deleted = for %{refs_remaining: _, file_id: id} <- results, do: {spec.file_module, id}
+           {report(spec, results), Enum.into(deleted, gone)}

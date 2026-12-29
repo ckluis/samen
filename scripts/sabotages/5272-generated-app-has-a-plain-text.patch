@@ -1,0 +1,19 @@
+# SABOTAGE: A page of a generated app has a text outside Gettext
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/gen_app_texts_test.exs
+# MUST_FAIL: the app itself, with every surface
+diff --git a/samen_core/priv/templates/home_live_ex.eex b/samen_core/priv/templates/home_live_ex.eex
+index 8bd8d7aaa..360c9258b 100644
+--- a/samen_core/priv/templates/home_live_ex.eex
++++ b/samen_core/priv/templates/home_live_ex.eex
+@@ -38,7 +38,7 @@ defmodule <%= module %>Web.HomeLive do
+     ~H"""
+     <.app_shell>
+       <:sidebar>
+-        <.sidebar title="<%= module %>" subtitle={gettext("Samen vertical")}>
++        <.sidebar title="<%= module %>" subtitle="Samen vertical">
+           <.module_nav mount={@samen_mount} org_id={@org_q} active={nil}>
+             <:extra>
+               <.nav_group label={gettext("Product")}>

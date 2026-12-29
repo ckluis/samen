@@ -274,9 +274,9 @@ defmodule Samen.Delivery.StoppedAddressTest do
 
     test "after that person was erased", ctx do
       {:ok, %{specs: specs}} = BlindIndexErasure.plan(resources: [Marketing.Subscriber])
-      assert [%{"resource" => "Delivery.StoppedAddress", "rows_tombstoned" => 1}] = BlindIndexErasure.erase_subject(ctx.person.id, Repo, bidx_specs: specs)
+      assert [%{"resource" => "Delivery.StoppedAddress", "rows_tombstoned" => 1}, _] = BlindIndexErasure.erase_subject(ctx.person.id, Repo, bidx_specs: specs)
       assert stopped(ctx) == ["bea"]
-      assert [%{"rows_tombstoned" => 0}] = BlindIndexErasure.erase_subject(ctx.person.id, Repo, bidx_specs: specs)
+      assert [%{"rows_tombstoned" => 0}, _] = BlindIndexErasure.erase_subject(ctx.person.id, Repo, bidx_specs: specs)
     end
   end
 
@@ -293,7 +293,7 @@ defmodule Samen.Delivery.StoppedAddressTest do
     Repo.query!("DROP TABLE dlv_stopped_address")
     assert BlindIndex.indexed_values(resources) == :none
     {:ok, %{specs: specs}} = BlindIndexErasure.plan(resources)
-    assert [%{"rows_tombstoned" => 0}] = BlindIndexErasure.erase_subject(person.id, Repo, bidx_specs: specs)
+    assert [%{"rows_tombstoned" => 0}, _] = BlindIndexErasure.erase_subject(person.id, Repo, bidx_specs: specs)
   end
 
   test "an app that writes to nobody keeps no list, and does without the table", ctx do

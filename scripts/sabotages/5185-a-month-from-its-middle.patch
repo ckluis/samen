@@ -1,0 +1,19 @@
+# SABOTAGE: buckets that start in the middle of a month are filled with whole calendar months
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/grouped_reads_cost_test.exs
+# MUST_FAIL: a chart over months reads them in one statement and the total in another
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index 34afa2b92..22276445b 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -778,7 +778,7 @@ defmodule Samen.Web.Reads do
+     grouped = grouped_measure(base.resource, measure)
+     within = fn from, to -> Ash.Query.do_filter(base, expr(^ref(field) >= ^from and ^ref(field) < ^to)) end
+ 
+-    if grouped && unit == :month && day == 1 do
++    if grouped && unit == :month && day do
+       {_, past_last, _} = List.last(buckets)
+       found = first |> within.(past_last) |> Grouped.rows!([month: {:month, field}], [measure: grouped], read_opts ++ [limit: :all])
+       found = Map.new(found, &{&1.month, &1.measure})

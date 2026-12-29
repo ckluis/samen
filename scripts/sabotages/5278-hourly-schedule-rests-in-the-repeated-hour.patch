@@ -1,0 +1,19 @@
+# SABOTAGE: A schedule for every hour leaves out the hour that comes twice
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/next_fire_test.exs
+# MUST_FAIL: every hour is every real hour, on both nights
+diff --git a/samen_core/lib/samen/automation/next_fire.ex b/samen_core/lib/samen/automation/next_fire.ex
+index 10bc6a254..6fdcfd18f 100644
+--- a/samen_core/lib/samen/automation/next_fire.ex
++++ b/samen_core/lib/samen/automation/next_fire.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Automation.NextFire do
+     with %NaiveDateTime{} = next <- after_wall(expression, wall) do
+       case on_the_clock(next, zone) do
+         {:ambiguous, first, second} -> if DateTime.compare(first, local) == :gt, do: first, else: second
+-        {:ok, at} -> repeated(expression, zone, local) || at
++        {:ok, at} -> at
+         # the clock goes on at the end of the gap, and a time there counts
+         {:gap, _before, first_after} -> every_hour(expression, zone, local, first_after |> DateTime.to_naive() |> NaiveDateTime.add(-1))
+       end

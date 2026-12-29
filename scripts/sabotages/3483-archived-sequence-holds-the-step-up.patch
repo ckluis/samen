@@ -1,0 +1,19 @@
+# SABOTAGE: a sequence that was archived holds the step up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a sequence with emails has no workflow; one that is archived, or has no emails, is none
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..d97334c8c 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -92,7 +92,7 @@ defmodule Samen.Schema.EarlierEngines do
+ 
+   defp sequences(repo, %{sequence: p}) do
+     repo
+-    |> ids("SELECT #{p}_id::text FROM #{p}_sequence WHERE #{p}_workflow_id IS NULL AND #{p}_status <> 'archived' AND jsonb_array_length(coalesce(#{p}_steps, '[]'::jsonb)) > 0 ORDER BY 1")
++    |> ids("SELECT #{p}_id::text FROM #{p}_sequence WHERE #{p}_workflow_id IS NULL AND jsonb_array_length(coalesce(#{p}_steps, '[]'::jsonb)) > 0 ORDER BY 1")
+     |> sentence("sequence(s) with emails have no workflow", "run `mix samen.sequences.convert --apply`; it names each one that stays and why, so change those, or archive them")
+   end
+ 

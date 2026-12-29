@@ -109,14 +109,15 @@ Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step c
 **A released step is never edited.** A change to the kernel schema is a new step, V02, whose delegate is a new migration. The
 snapshot of a released version is never rewritten (`SAMEN_UPDATE_GOLDEN=1` rewrites it only while the step is unreleased). The
 generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so a new
-step that every app needs forces the template to be revisited. V02 and V03 move suites (ADR-058 §7) and are needed only by an app that lists one. V09 makes the list of stopped addresses (ADR-014 §7) and adds the column for tokens written to the prompt cache to a table of model calls made without it (ADR-043 §3.2c); it is needed only by an app with a scope that writes to people or with the AI domain; the generated delegate names it, so a new app has the table before it adds one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
+step that every app needs forces the template to be revisited. V02 and V03 move suites (ADR-058 §7) and are needed only by an app that lists one. V09 makes the list of stopped addresses (ADR-014 §7) and adds the column for tokens written to the prompt cache to a table of model calls made without it (ADR-043 §3.2c); it is needed only by an app with a scope that writes to people or with the AI domain; the generated delegate names it, so a new app has the table before it adds one. V13 makes the table of fingerprints that a record is found by (ADR-046 §4.8); it is needed only by an app with a resource that has a `lookup`. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
 showed the shape demo and driftwood deployed for the query ledger (raw SQL, `timestamptz` columns with `now()` defaults, the
 index `aqb_query_ledger_cohort_idx`), which the framework definition follows.
 
 ## 5. Down policy
 
 Expand steps (`meta/0`: `phase: :expand`) must be reversible. A step that is not (`:contract`, `:data`, `reversible: false`) is
-never rolled back: `down` raises `Samen.Schema.Irreversible` naming the step, and point-in-time recovery is the control.
+never rolled back: `down` raises `Samen.Schema.Irreversible` naming the step, and point-in-time recovery is the control. V11 is such a step: it removes the columns
+of the earlier engines (ADR-061 D46). `mix samen.upgrade` writes the delegate over it with `use Samen.Migration, phase: :contract` and without a `down/0`.
 
 **Created versus adopted.** The version row records, per table group, whether the component CREATED it or ADOPTED it
 (`sch_groups`; one row per component, the record is a column of it, so it commits with the stamp). A rollback is the inverse of

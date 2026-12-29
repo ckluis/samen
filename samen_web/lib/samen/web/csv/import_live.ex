@@ -27,6 +27,7 @@ defmodule Samen.Web.Csv.ImportLive do
 
   alias Samen.Web.Csv
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.TenantActor
   require TenantActor
@@ -49,7 +50,7 @@ defmodule Samen.Web.Csv.ImportLive do
         import_error: nil,
         return_to: nil
       )
-      |> resolve_actor(org_id)
+      |> LoadOnce.mounted(session, org_id, &resolve_actor(&1, org_id))
       |> allow_upload(@upload_ref, accept: ~w(.csv text/csv), max_entries: 1, max_file_size: @max_csv_bytes)
 
     {:ok, socket}
@@ -68,7 +69,7 @@ defmodule Samen.Web.Csv.ImportLive do
        report: nil,
        import_error: nil
      )
-     |> resolve_actor(org_id)}
+     |> LoadOnce.params(org_id, &resolve_actor(&1, org_id))}
   end
 
   # ADR-045 §4.4 — WHO imports: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), never

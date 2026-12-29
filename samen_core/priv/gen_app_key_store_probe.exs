@@ -117,7 +117,6 @@ if part?.("ci") do
     end
 
     {out, code} = run.("bash", ["ci.sh"], cd: spec.app_dir, env: [{"MIX_ENV", "test"}, {"SAMEN_KMS_MASTER_KEYS", nil}])
-    _ = run.("dropdb", ["--if-exists", "#{spec.otp_app}_test"], [])
     expect.(code == 0 and out =~ "samen.verify.kms_store: OK" and out =~ "#{spec.otp_app} CI gate: ALL PASSED", "(ci) the #{name} app's ci.sh (exit #{code})", out)
     expect.(not (out =~ "the managed key store is not installed"), "(ci) the gate looked at an app without the store", out)
 

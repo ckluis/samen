@@ -24,6 +24,7 @@
 #      server:true on a scratch port) and assert over real HTTP:
 #        * /healthz              → 200 "ok"          (liveness)
 #        * /                     → 200                (the emitted landing page)
+#        * /home?org=…           → 200                (the framework's landing page of an organisation)
 #        * /plan?org=…           → 200                (`--billing stripe`: the plans, and "payments are not set up")
 #        * /billing?org=…        → 200                (the Billing suite, `--modules billing`)
 #        * /notifications?org=…  → 200                (the WS-A inbox)
@@ -307,6 +308,42 @@ try do
     end
   end
 
+  # ADR-064: a second language. The command writes the files for the app's texts and for the framework's; a translation in each is what
+  # a reader of that language gets, and a text without one is in English. The files are removed again.
+  {lang_out, lang_code} = System.cmd("mix", ["samen.text.language", "nl"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  own_po = Path.join(app_dir, "priv/gettext/nl/LC_MESSAGES/default.po")
+  samen_po = Path.join(app_dir, "priv/samen_gettext/nl/LC_MESSAGES/default.po")
+
+  unless lang_code == 0 and File.exists?(own_po) and File.exists?(samen_po) and lang_out =~ ~s(add "nl" to `offered:`) do
+    IO.puts(lang_out)
+    halt.(1, "FAIL (languages): `mix samen.text.language nl` did not write the files of the app and of the framework.")
+  end
+
+  for {po, msgid, msgstr} <- [{own_po, "Product", "Producten"}, {samen_po, "Language", "Taal"}] do
+    before = File.read!(po)
+    translated = String.replace(before, ~s(msgid "#{msgid}"\nmsgstr ""), ~s(msgid "#{msgid}"\nmsgstr "#{msgstr}"))
+    if translated == before, do: halt.(1, "FAIL (languages): #{po} has no empty entry #{inspect(msgid)}.")
+    File.write!(po, translated)
+  end
+
+  say = """
+  Application.put_env(:samen_core, Samen.Languages, Keyword.put(Application.fetch_env!(:samen_core, Samen.Languages), :offered, ["en", "nl"]))
+  texts = Samen.Languages.with_language("nl", fn ->
+    [Gettext.gettext(#{spec.module}.Gettext, "Product"), Gettext.gettext(Samen.Web.Gettext, "Language"), Gettext.gettext(#{spec.module}.Gettext, "Home")]
+  end)
+  IO.puts("IN DUTCH: " <> Enum.join(texts, ", "))
+  """
+
+  {say_out, _} = System.cmd("mix", ["run", "--no-start", "-e", say], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+
+  unless say_out =~ "IN DUTCH: Producten, Taal, Home" do
+    IO.puts(say_out)
+    halt.(1, "FAIL (languages): the translations are not what a reader of the language gets.")
+  end
+
+  for dir <- ["priv/gettext", "priv/samen_gettext"], do: File.rm_rf!(Path.join(app_dir, dir))
+  IO.puts("FLAGSHIP: a second language — its files are written, a translation of the app and one of the framework are used, the rest is English.")
+
   IO.puts("FLAGSHIP: full ci.sh green — verifier gate (19 steps incl. api_contract + ai_prompt_masking) + gen'd")
   IO.puts("          test suite (record_vault, API bounded/clamp/allowlist, seeds vault) + probe.")
 
@@ -493,6 +530,7 @@ try do
 
   check.("/healthz", "ok")
   check.("/", "#{module}")
+  check.("/home?org=#{org}", nil)
   check.("/billing?org=#{org}", nil)
 
   # B10/T26 — the billing SETTINGS page, EMITTED by gen.app with zero hand-edits (the
@@ -1523,56 +1561,16 @@ try do
   db = #{inspect(dev_db)}
   cfg = Keyword.put(#{module}.Repo.config(), :database, db)
 
-  case System.get_env("FLAGSHIP_DEV_DB_ACTION", "drop") do
-    "drop" ->
-      :ok = Samen.TestDb.drop!(cfg)
-      IO.puts("FLAGDEV-DB dropped: " <> db)
-
-    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
-    # (`<app>_test_scratch_flagdev_<digits>`, anchored); one another run is using is refused by `Samen.TestDb.drop!/1`
-    # without ending any session, and the line says it was left.
-    "sweep" ->
-      {:ok, _} = Application.ensure_all_started(:postgrex)
-
-      maintenance =
-        cfg
-        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
-        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
-
-      {:ok, conn} = Postgrex.start_link(maintenance)
-      pattern = "^#{otp_app}_test_scratch_flagdev_[0-9]+$"
-      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
-
-      for [name] <- rows do
-        try do
-          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
-          IO.puts("FLAGDEV-DB swept: " <> name)
-        rescue
-          e in RuntimeError -> IO.puts("FLAGDEV-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\\n") |> hd()) <> ")")
-        end
-      end
-  end
+  :ok = Samen.TestDb.drop!(cfg)
+  IO.puts("FLAGDEV-DB dropped: " <> db)
   """)
-
-  {sweep_out, sweep_code} =
-    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"],
-      cd: app_dir,
-      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_DEV_DB_ACTION", "sweep"}],
-      stderr_to_stdout: true
-    )
-
-  if sweep_code != 0 do
-    IO.puts(sweep_out)
-    halt.(1, "FAIL (mix setup): the sweep of this probe's own leftover development databases failed.")
-  end
-
-  sweep_out |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGDEV-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   :persistent_term.put({:flagship_probe, :drop_dev_db}, fn ->
     System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
   end)
 
   dev_env = [{"MIX_ENV", "dev"}]
+  :ok = Samen.TestDb.record!([hostname: "localhost", username: System.get_env("USER") || "postgres", password: "", database: dev_db])
   {setup_out, setup_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
 
   line_value = fn out, prefix ->
@@ -1920,29 +1918,6 @@ try do
     "drop" ->
       :ok = Samen.TestDb.drop!(cfg)
       IO.puts("FLAGPROD-DB dropped: " <> db)
-
-    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
-    # (`<app>_test_scratch_flagprod_<digits>`, the pattern below is anchored); one that another run is using is in
-    # use, `Samen.TestDb.drop!/1` refuses it without ending any session, and the line says it was left.
-    "sweep" ->
-      {:ok, _} = Application.ensure_all_started(:postgrex)
-      maintenance =
-        cfg
-        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
-        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
-
-      {:ok, conn} = Postgrex.start_link(maintenance)
-      pattern = "^#{otp_app}_test_scratch_flagprod_[0-9]+$"
-      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
-
-      for [name] <- rows do
-        try do
-          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
-          IO.puts("FLAGPROD-DB swept: " <> name)
-        rescue
-          e in RuntimeError -> IO.puts("FLAGPROD-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\n") |> hd()) <> ")")
-        end
-      end
   end
   """)
 
@@ -1962,15 +1937,6 @@ try do
   :persistent_term.put({:flagship_probe, :drop_prod_db}, fn ->
     if File.exists?(prod_db_path), do: prod_db_run.("drop"), else: :ok
   end)
-
-  {out_sw, code_sw} = prod_db_run.("sweep")
-
-  if code_sw != 0 do
-    IO.puts(out_sw)
-    halt.(1, "FAIL (prod): the sweep of this probe's own leftover production-phase databases failed.")
-  end
-
-  out_sw |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGPROD-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   {out_db, code_db} = prod_db_run.("create")
 

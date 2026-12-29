@@ -30,7 +30,7 @@ defmodule Samen.MultiNode.ObanMultiNodeTest do
     Harness.ensure_distribution!()
     Harness.create_and_migrate_db!()
     repo = Harness.start_primary_repo!()
-    on_exit(fn -> Process.exit(repo, :normal) end)
+    on_exit(fn -> Harness.stop_primary_repo_and_drop_db!(repo) end)
     :ok
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: euros and dollars are added up and shown as one of them
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: amounts of two currencies have no total
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index 8949043ee..77233af6f 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -208,7 +208,7 @@ defmodule Samen.Web.Reads.Grouped do
+   defp money?(resource, field), do: Ash.Resource.Info.attribute(resource, field).type in [Samen.Type.Money, AshMoney.Types.Money]
+ 
+   defp money!(_resource, _field, [nil, _, _]), do: nil
+-  defp money!(_resource, _field, [amount, currency, currency]), do: Money.new!(currency, Decimal.new(amount))
++  defp money!(_resource, _field, [amount, currency, _last]), do: Money.new!(currency, Decimal.new(amount))
+   defp money!(resource, field, [_amount, first, last]), do: raise(ArgumentError, "#{inspect(field)} of #{inspect(resource)} has amounts in #{first} and #{last}: they have no sum")
+ 
+   @doc false

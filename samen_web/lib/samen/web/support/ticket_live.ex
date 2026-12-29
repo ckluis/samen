@@ -83,6 +83,7 @@ defmodule Samen.Web.Support.TicketLive do
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
 
   alias Samen.Web.Reads.Guard
@@ -98,7 +99,7 @@ defmodule Samen.Web.Support.TicketLive do
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     ticket_id = Map.get(params, "id")
 
-    {:ok, load(assign(socket, org_id: org_id, ticket_id: ticket_id, active_tab: "conversation", return_to: nil), org_id, ticket_id)}
+    {:ok, socket |> assign(org_id: org_id, ticket_id: ticket_id, active_tab: "conversation", return_to: nil) |> LoadOnce.mounted(session, {org_id, ticket_id}, &load(&1, org_id, ticket_id))}
   end
 
   @impl true
@@ -107,7 +108,7 @@ defmodule Samen.Web.Support.TicketLive do
     ticket_id = Map.get(params, "id") || socket.assigns.ticket_id
     tab = Map.get(params, "tab") || "conversation"
 
-    {:noreply, load(assign(socket, org_id: org_id, ticket_id: ticket_id, active_tab: tab, return_to: return_path(uri)), org_id, ticket_id)}
+    {:noreply, socket |> assign(org_id: org_id, ticket_id: ticket_id, active_tab: tab, return_to: return_path(uri)) |> LoadOnce.params({org_id, ticket_id}, &load(&1, org_id, ticket_id))}
   end
 
   @impl true

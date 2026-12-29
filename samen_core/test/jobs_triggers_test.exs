@@ -10,12 +10,12 @@ defmodule Samen.Jobs.TriggersTest do
   alias Samen.Jobs.Triggers
   alias SamenCore.Support.{AutomationFixture, OutreachFixture}
 
+  # Outreach declares none: Automation sends its emails
   @domains [AutomationFixture, Samen.AI.Domain, OutreachFixture]
   @schedulers [
     AutomationFixture.Workflow.ScheduleScanScheduler,
     AutomationFixture.Reminder.ReminderDueScheduler,
     AutomationFixture.Escalation.EscalationDueScheduler,
-    OutreachFixture.Enrollment.SequenceStepDueScheduler,
     Run.AgentTurnDueScheduler,
     Run.AgentProposalExpiryScheduler
   ]

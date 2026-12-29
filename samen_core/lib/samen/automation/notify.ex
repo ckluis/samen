@@ -24,6 +24,8 @@ defmodule Samen.Automation.Notify do
 
   @behaviour Samen.Automation.Action
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Automation.Actions.Support
   alias Samen.Automation.Context
 
@@ -74,7 +76,7 @@ defmodule Samen.Automation.Notify do
         event_type: config["event_type"] || config[:event_type] || "workflow.fired",
         channel: Map.fetch!(@channels, config["channel"] || config[:channel] || "in_app"),
         # The object ref travels, subject data never does.
-        rendered_body: text(ctx),
+        rendered_body: fn -> text(ctx) end,
         subject_ref: ctx.subject_ref,
         metadata: if(ctx.run_id, do: %{"workflow_id" => ctx.workflow_id, "run_id" => ctx.run_id}, else: %{"workflow_id" => ctx.workflow_id})
       }
@@ -90,10 +92,10 @@ defmodule Samen.Automation.Notify do
   # The author's names for the workflow and the step. No id, and nothing of the record.
   defp text(%Context{workflow_name: name, step_title: title}) do
     case {named?(name), named?(title)} do
-      {true, true} -> ~s(The workflow "#{name}" reached the step "#{title}".)
-      {true, false} -> ~s(The workflow "#{name}" has a message for you.)
-      {false, true} -> ~s(A workflow reached the step "#{title}".)
-      {false, false} -> "A workflow has a message for you."
+      {true, true} -> gettext("The workflow \"%{workflow}\" reached the step \"%{step}\".", workflow: name, step: title)
+      {true, false} -> gettext("The workflow \"%{workflow}\" has a message for you.", workflow: name)
+      {false, true} -> gettext("A workflow reached the step \"%{step}\".", step: title)
+      {false, false} -> gettext("A workflow has a message for you.")
     end
   end
 

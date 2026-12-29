@@ -18,9 +18,9 @@ defmodule Samen.Automation.EngineCorpusTest do
       assert AutomationCorpus.observe(corpus_case, &AutomationCorpus.step_worker/3) == corpus_case.expect
     end
 
-    test "recorded, from a job the release before queued: #{name}" do
+    test "recorded, from a job an earlier release pinned: #{name}" do
       corpus_case = corpus_case(unquote(name))
-      assert AutomationCorpus.observe(corpus_case, &AutomationCorpus.queued_before/3) == corpus_case.expect
+      assert AutomationCorpus.observe(corpus_case, &AutomationCorpus.pinned_before/3) == corpus_case.expect
     end
   end
 

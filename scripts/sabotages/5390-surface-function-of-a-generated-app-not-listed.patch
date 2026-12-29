@@ -1,0 +1,18 @@
+# SABOTAGE: a function that every generated app calls when it starts is not on the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: every function that a generated app calls is in the list
+diff --git a/samen_core/lib/samen/delivery/prod_guard.ex b/samen_core/lib/samen/delivery/prod_guard.ex
+index 6e195864f..73cbb9755 100644
+--- a/samen_core/lib/samen/delivery/prod_guard.ex
++++ b/samen_core/lib/samen/delivery/prod_guard.ex
+@@ -25,7 +25,6 @@ defmodule Samen.Delivery.ProdGuard do
+   alias Samen.Delivery.Lifecycle.EmailWorker
+   alias Samen.Delivery.LocalSink
+ 
+-  @doc "Refuses a production build that would keep mail to itself (see the module documentation). An app calls it when it starts."
+   @spec assert_prod_ready!((-> atom())) :: :ok
+   def assert_prod_ready!(env_reader \\ &Mix.env/0) do
+     if Samen.Kms.prod?(env_reader) do

@@ -38,7 +38,7 @@ defmodule Samen.Gen.Workflows do
       AppSource.identity(app.app_dir, app.app_module) || refuse!("the app has no Identity: a workflow acts for a person, and people decide in it")
 
     abbrevs = renamed!(app, registry)
-    b = app |> bindings(abbrevs, identity, config) |> Map.merge(versions!(app))
+    b = app |> bindings(abbrevs, identity, config) |> Map.merge(version!(app))
     render = &App.render(&1, b)
 
     writes = [
@@ -108,14 +108,14 @@ defmodule Samen.Gen.Workflows do
     end
   end
 
-  # What the new migration goes up to, and the version the last one before it left.
-  defp versions!(app) do
+  # What the new migration goes up to.
+  defp version!(app) do
     sources = app |> path("priv/repo/migrations/*.exs") |> Path.wildcard() |> Enum.map(&File.read!/1)
 
-    case for(source <- sources, [_, n] <- Regex.scan(~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*(\d+)/, source), do: String.to_integer(n)) do
-      [] -> refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
-      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before))}
-    end
+    unless Enum.any?(sources, &(&1 =~ ~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*\d+/)),
+      do: refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
+
+    %{"up" => to_string(Samen.Schema.latest_version())}
   end
 
   defp parses!(rel, source) do
@@ -169,7 +169,7 @@ defmodule Samen.Gen.Workflows do
   end
 
   # Whose rights a workflow acts with, and who may decide in it: an app made by an earlier release may not say it yet.
-  defp membership?(config), do: config =~ ~r/^[^#\n]*(?:Samen\.Identity\.ActiveMember,\s*membership:|\bapprover_membership:)/m
+  defp membership?(config), do: config =~ ~r/^[^#\n]*Samen\.Identity\.ActiveMember,\s*membership:/m
 
   defp owner(role), do: @suite |> Samen.Suite.Names.resource_module(role) |> inspect()
   defp path(app, rel), do: Path.join(app.app_dir, rel)
@@ -188,10 +188,10 @@ defmodule Samen.Gen.Workflows do
     """
     defmodule <%= module %>.Repo.Migrations.AddAutomation do
       @moduledoc "The tables of the workflows (`Samen.Scopes.Automation`), at version <%= up %> of the framework's schema."
-      use Ecto.Migration
+      # That version has no way back but a restore, so there is no `down/0`.
+      use Samen.Migration, phase: :contract
 
       def up, do: Samen.Schema.up(__MODULE__, version: <%= up %>, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
-      def down, do: Samen.Schema.down(__MODULE__, version: <%= down %>, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
     end
     """
   end

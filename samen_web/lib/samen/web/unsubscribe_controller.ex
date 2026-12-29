@@ -7,6 +7,9 @@ defmodule Samen.Web.UnsubscribeController do
 
   alias Samen.Web.Marketing.UnsubscribePage
 
+  # the route has no pipeline
+  plug(Samen.Web.Language)
+
   def show(conn, %{"token" => token}), do: UnsubscribePage.show(conn, token, conn.private.samen_unsubscribe)
   def confirm(conn, %{"token" => token}), do: UnsubscribePage.confirm(conn, token, conn.private.samen_unsubscribe)
 end

@@ -1,18 +1,17 @@
-# SABOTAGE: no time is written while an email is on its way (`Samen.Sequences.handle_due/3`), so an enrollment whose job is lost never
-# comes up again.
+# SABOTAGE: a move that could not be written after the answer of the provider is not tried again, and the run stays where it is
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: the enrollment is NEVER unselectable (next_send_at stays non-nil) and self-heals with NO duplicate StepSend row
-diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index 0e702257..1a56a766 100644
---- a/samen_core/lib/samen/sequences.ex
-+++ b/samen_core/lib/samen/sequences.ex
-@@ -199,7 +199,7 @@ defmodule Samen.Sequences do
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: after the answer was stored leaves the move to the next attempt, and sends nothing again
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..53b29981b 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -233,7 +233,7 @@ defmodule Samen.Automation.EmailWorker do
+     case Engine.emailed(run, outcome) do
+       {:ok, _moved} -> :ok
+       {:error, gone} when gone in [:stale_step, :finished] -> :ok
+-      {:error, _reported} -> {:snooze, @again_seconds}
++      {:error, _reported} -> :ok
+     end
+   end
  
-   # The wait is written before the job, so an enrollment whose job is lost is due again.
-   defp enqueue(enrollment, {:ok, row}) do
--    transition(enrollment, %{next_send_at: in_future(@in_flight_watchdog_seconds, :seconds)})
-+    transition(enrollment, %{next_send_at: nil})
- 
-     case Samen.Sequences.SendWorker.enqueue(row, enrollment.org_id) do
-       {:ok, _job} -> :ok

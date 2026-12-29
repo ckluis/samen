@@ -1,0 +1,19 @@
+# SABOTAGE: The default of an organization goes before what a person chose
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a person's own language comes first, then the organization's, then the app's; one no longer offered is as none
+diff --git a/samen_core/lib/samen/identity/reader.ex b/samen_core/lib/samen/identity/reader.ex
+index 82cc4a014..af52e6875 100644
+--- a/samen_core/lib/samen/identity/reader.ex
++++ b/samen_core/lib/samen/identity/reader.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Identity.Reader do
+   def of_person(%{user: user} = mods, person, org_id \\ nil) do
+     resolve(org_id, fn ->
+       users = users(user, person, org_id)
+-      users ++ orgs(mods, Enum.map(users, & &1.org_id))
++      orgs(mods, Enum.map(users, & &1.org_id)) ++ users
+     end)
+   end
+ 

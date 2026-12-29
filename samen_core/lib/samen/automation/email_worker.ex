@@ -12,8 +12,7 @@ defmodule Samen.Automation.EmailWorker do
   #   1. The run is still at the step, its workflow runs and its owner is an active member. A stopped workflow holds the run; the email goes
   #      when it is started again.
   #   2. The row is taken. In that transaction, with the run held, everything is read that decides whether the email may go: the run and its
-  #      workflow again, whether the contact is still enrolled in the sequence the workflow was made of, whether they replied, and whether they
-  #      may be mailed.
+  #      workflow again, whether the contact replied, and whether they may be mailed.
   #   3. The provider is called, and its answer is stored on the row.
   #   4. The run moves on by what the row says.
   #
@@ -22,13 +21,11 @@ defmodule Samen.Automation.EmailWorker do
   # | `:delivered`: the provider accepted it | `sent` |
   # | `:suppressed`: the contact may not be mailed or has no address | `refused` |
   # | `:failed`: the provider gave an error, or a worker died after it took the row | `unknown`; the email is not sent again by itself |
-  # | `:skipped`: the contact replied, or is enrolled in the sequence | `replied`, or `refused` |
+  # | `:skipped`: the contact replied | `replied` |
   #
   # A worker that dies between two of these leaves a row whose state says what is known, and the job goes on from there. An email that cannot be
   # sent as it should be (no provider, no page to unsubscribe) is `:blocked` with the reason, and tried again every few minutes. A job that is
   # lost is written again when the run is looked at (`next_look/0`).
-  #
-  # The queue is one the release before does not have (`Samen.Automation.Steps.queue/1`), so that release never takes one of these jobs.
   use Oban.Worker,
     queue: :automation_emails,
     max_attempts: 20,
@@ -42,7 +39,7 @@ defmodule Samen.Automation.EmailWorker do
   alias Samen.Delivery.Claim
   alias Samen.Marketing.Campaigns
   alias Samen.Observability.Failure
-  alias Samen.Sequences.{Contact, Mount, SendWorker}
+  alias Samen.Sequences.{Contact, Mount, Sending}
 
   @again_seconds 300
   @look_seconds 900
@@ -93,8 +90,8 @@ defmodule Samen.Automation.EmailWorker do
   defp go(ref) do
     with %{} = row <- row(ref), {:ok, run} <- RunRecord.fetch(row.run_id, ref.org_id) do
       cond do
-        # Parked for an earlier release (`Samen.Automation.Convert`), or held: the run is looked at when it goes on, and gets a job then.
-        run && (run.parked_state || run.held_at) -> :ok
+        # Held: the run is looked at when it goes on, and gets a job then.
+        run && run.held_at -> :ok
         run == nil or run.state != :waiting or run.step_seq != row.visit -> left_behind(ref, row)
         true -> attempt(ref, row, run)
       end
@@ -139,7 +136,7 @@ defmodule Samen.Automation.EmailWorker do
   end
 
   defp prepared(ref, run) do
-    with :ok <- Engine.may_send(run), {:ok, content} <- SendWorker.ready(ref.mount, ref.org_id) do
+    with :ok <- Engine.may_send(run), {:ok, content} <- Sending.ready(ref.mount, ref.org_id) do
       waiting(ref, status: :queued, reason: nil)
       send_it(ref, run, content)
     else
@@ -150,7 +147,7 @@ defmodule Samen.Automation.EmailWorker do
 
   defp send_it(ref, run, content) do
     case Claim.take(ref, ref.id, &decide(ref, &1, run), fn -> open(ref, run) end) do
-      {:ok, {:send, {contact, email}}} -> hand_over(ref, run, contact, Map.merge(content, SendWorker.text(email)))
+      {:ok, {:send, {contact, email}}} -> hand_over(ref, run, contact, Map.merge(content, Sending.text(email)))
       {:ok, {:refused, _reason}} -> follow(ref, run)
       # Another job has it now. It moves the run.
       {:ok, :gone} -> {:snooze, @again_seconds}
@@ -172,13 +169,11 @@ defmodule Samen.Automation.EmailWorker do
 
   defp decide(ref, row, run) do
     with :ok <- Engine.may_send(run),
-         {:ok, false} <- Emails.enrolled?(ref.mount, ref.org_id, run.workflow_id, row.person_id, run.inserted_at),
          {:replied, {:ok, false}} <- {:replied, Emails.replied?(run)},
-         :ok <- SendWorker.provider_works(ref),
+         :ok <- Sending.provider_works(ref),
          {:ok, contact} <- Contact.mailable(ref.mount, ref.org_id, row.person_id) do
       {:send, {contact, email(run)}}
     else
-      {:ok, true} -> {:stop, :enrolled}
       {:replied, {:ok, true}} -> {:stop, :replied}
       {:replied, {:error, reason}} -> {:stop, reason}
       {:error, reason} -> {:stop, reason}
@@ -189,7 +184,7 @@ defmodule Samen.Automation.EmailWorker do
   defp email(run) do
     %{"steps" => steps} = Definition.with_steps(run.definition)
     %{"config" => config} = Enum.find(steps, &(&1["key"] == run.current_step))
-    %{"subject" => config["subject"], "body" => config["text"]}
+    config
   end
 
   # Nothing was taken.
@@ -197,23 +192,22 @@ defmodule Samen.Automation.EmailWorker do
     case reason do
       :held -> Engine.hold_email(run)
       :replied -> with(:ok <- moved(run, "replied"), do: skip(ref))
-      :enrolled -> with(:ok <- moved(run, "refused"), do: skip(ref))
       # The next attempt sees where the run is.
       :moved_on -> {:snooze, 1}
-      :provider_failing -> {:snooze, SendWorker.pause_seconds()}
+      :provider_failing -> {:snooze, Sending.pause_seconds()}
       _unreadable -> {:snooze, @again_seconds}
     end
   end
 
   defp hand_over(ref, run, contact, content) do
-    answer = SendWorker.answer(ref, contact, content)
+    answer = Sending.answer(ref, contact, content)
 
     {:ok, result} =
       ref.repo.transaction(fn ->
         case ref.repo.one(from(s in ref.rows, where: s.id == ^ref.id, lock: "FOR UPDATE")) do
-          %{status: :handed_to_provider} -> SendWorker.written(ref, answer)
+          %{status: :handed_to_provider} -> Sending.written(ref, answer)
           # The answer came after the email had ended as interrupted. That it was accepted is still worth knowing.
-          %{} -> if match?({:ok, _receipt}, answer), do: SendWorker.written(ref, answer), else: :late
+          %{} -> if match?({:ok, _receipt}, answer), do: Sending.written(ref, answer), else: :late
         end
       end)
 

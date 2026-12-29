@@ -46,6 +46,16 @@ defmodule Samen.Lint.TextTest do
              ]
     end
 
+    test "the words of a notice, also in the function that words them" do
+      assert found(~S"""
+             defmodule A do
+               def a, do: Engine.notify(%{rendered_body: "Your trial ends soon."})
+               def b, do: Engine.notify(%{rendered_body: fn -> "Your trial has ended." end})
+               def c, do: Engine.notify(%{rendered_body: fn -> gettext("Your trial ends soon.") end})
+             end
+             """) == [{:mail, 2, "Your trial ends soon."}, {:mail, 3, "Your trial has ended."}]
+    end
+
     test "what a function or a variable says whose name is that of a text, a single word too" do
       assert found(~S"""
              defmodule A do

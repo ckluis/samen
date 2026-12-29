@@ -30,6 +30,8 @@ defmodule Samen.Automation.EscalationAdvance do
   # without it is refused, never advanced against a freshly reloaded value.
   use Ash.Resource.Change
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
   import Ash.Query
 
@@ -129,7 +131,7 @@ defmodule Samen.Automation.EscalationAdvance do
         recipient_id: recipient_id,
         event_type: "escalation_step",
         channel: channel,
-        rendered_body: "Escalation step #{step_idx} fired for #{escalation.subject_ref}.",
+        rendered_body: fn -> gettext("Escalation step %{step} fired for %{record}.", step: step_idx, record: escalation.subject_ref) end,
         subject_ref: escalation.subject_ref,
         metadata: %{"escalation_id" => to_string(escalation.id), "kind" => escalation.kind}
       },

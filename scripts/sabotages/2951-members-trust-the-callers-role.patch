@@ -1,14 +1,14 @@
-# SABOTAGE: A member change acts with the role of the caller's scope.
+# SABOTAGE: A member change acts with the role of the caller's scope, in `Members` and in the write below it.
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/members_core_test.exs
 # MUST_FAIL: the role in the caller's scope is not believed: the stored one decides
 diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
-index 44496e42..7955b37e 100644
+index f10e5d92b..d339ea32b 100644
 --- a/samen_core/lib/samen/identity/members.ex
 +++ b/samen_core/lib/samen/identity/members.ex
-@@ -177,7 +177,7 @@ defmodule Samen.Identity.Members do
+@@ -181,7 +181,7 @@ defmodule Samen.Identity.Members do
  
    defp actor_role(ctx) do
      case OrgActor.active_membership(ctx.mods.membership, ctx.actor.id, ctx.org_id) do
@@ -17,3 +17,16 @@ index 44496e42..7955b37e 100644
        :none -> {:error, :forbidden}
        {:error, _reason} -> {:error, :unavailable}
      end
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..0ba611018 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Identity.MembershipWrite do
+            {:ok, withdrawn} <- withdraw(changeset, seen),
+            rows = lock(changeset, seen),
+            [stored] <- Enum.filter(rows, &(&1.id == seen.id)),
+-           :ok <- judge(changeset, stored, rows) do
++           :ok <- if(judge(changeset, stored, rows), do: :ok) do
+         Ash.Changeset.after_action(changeset, fn changeset, record ->
+           with {:ok, keys} <- revoke_keys(changeset, stored), {:ok, _} <- audit(changeset, stored, withdrawn, keys), do: {:ok, record}
+         end)

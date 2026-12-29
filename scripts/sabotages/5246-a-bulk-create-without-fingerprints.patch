@@ -1,0 +1,26 @@
+# SABOTAGE: contacts made in bulk get no fingerprints
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: after a bulk create, and one without an address holds none
+diff --git a/samen_core/lib/samen/vault/change.ex b/samen_core/lib/samen/vault/change.ex
+index 6648b7c38..cfe248d31 100644
+--- a/samen_core/lib/samen/vault/change.ex
++++ b/samen_core/lib/samen/vault/change.ex
+@@ -49,13 +49,13 @@ defmodule Samen.Vault.Change do
+     cond do
+       fields == [] -> changeset
+       upsert?(changeset) -> refuse_upsert(changeset)
+-      true -> changeset |> Ash.Changeset.after_action(&written/2) |> Ash.Changeset.before_action(fn cs -> guarded_route(cs, fields) end)
++      true -> changeset |> Ash.Changeset.before_action(fn cs -> guarded_route(cs, fields) end)
+     end
+   end
+ 
+   # `route_fields/2` adds its own after_action. A bulk action decides whether the written records come back to such hooks before any
+   # before_action runs, so there has to be one from the start.
+-  defp written(_changeset, record), do: {:ok, record}
++  def written(_changeset, record), do: {:ok, record}
+ 
+   # Fail closed (WP28 review S1): the guard below can only undo a write inside a transaction, and with
+   # none open the vault rows (and the domain row) are already committed when it fires. So a write that

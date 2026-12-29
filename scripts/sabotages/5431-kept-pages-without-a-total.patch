@@ -1,0 +1,19 @@
+# SABOTAGE: The pages kept for their connections have a size limit together.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: are at most a megabyte for one page, texts outside of a process included, and at most so much for all
+diff --git a/samen_web/lib/samen/web/load_once/kept.ex b/samen_web/lib/samen/web/load_once/kept.ex
+index 53e938e58..002d48611 100644
+--- a/samen_web/lib/samen/web/load_once/kept.ex
++++ b/samen_web/lib/samen/web/load_once/kept.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Web.LoadOnce.Kept do
+     others = Map.delete(kept, key)
+     held = Enum.sum_by(others, fn {_key, {_timer, bytes, _reads}} -> bytes end)
+ 
+-    if map_size(others) < @most and held + bytes <= state.all_bytes do
++    if map_size(others) < @most and bytes <= state.all_bytes do
+       timer = make_ref()
+       Process.send_after(self(), {:forget, key, timer}, state.for_ms)
+       {:noreply, put_in(state.kept[key], {timer, bytes, reads})}

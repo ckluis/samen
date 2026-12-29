@@ -1,17 +1,9 @@
-# SABOTAGE: T75 fix round MED-1 — drops the `direction == :inbound` conjunct
-# from `Samen.Sequences.MailboxReplyCheck.replied_since?/3`'s filter. This
-# conjunct was UNPINNED before this fix round (dropping it flipped ZERO
-# tests). It is live ordnance: with the T74 I1 two-way Mailbox sync adopted,
-# the org's OWN sent mail lands as `:outbound` rows on the SAME `crm.person`
-# anchor a genuine reply would use. Without this conjunct, EVERY sequence
-# would self-pause after step 1 (the org's own outbound copy of that very
-# step reads back as if the contact replied) — silently, with the rest of
-# the suite green.
+# SABOTAGE: an email the organization sent itself to the contact counts as a reply of the contact, so a workflow stops after its first email
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: an OUTBOUND MailMessage on the SAME anchor does NOT pause the sequence (direction conjunct pinned)
+# MUST_FAIL: an OUTBOUND message on the SAME anchor does not count
 diff --git a/samen_core/lib/samen/sequences/mailbox_reply_check.ex b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
-index 9d5eeec8..56489f21 100644
+index 6e15351e1..9e0922494 100644
 --- a/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 +++ b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 @@ -61,7 +61,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do

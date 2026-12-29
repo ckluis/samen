@@ -68,7 +68,8 @@ defmodule Samen.Transformers.MaterializePii do
     # Ash/Spark version (T1.1 documented the same for the abbrev registry), whereas
     # a transformer returning {:error, DslError} DOES hard-fail the build. The
     # verifier remains as defense-in-depth + introspection.
-    with :ok <- verify_vaults_declared(dsl_state, pii_attrs) do
+    with :ok <- verify_vaults_declared(dsl_state, pii_attrs),
+         :ok <- verify_lookups(dsl_state, pii_attrs) do
       with {:ok, dsl_state} <-
              Enum.reduce(pii_attrs, {:ok, dsl_state}, fn
                pii_attr, {:ok, acc} -> {:ok, add_column(acc, pii_attr, abbrev)}
@@ -101,7 +102,35 @@ defmodule Samen.Transformers.MaterializePii do
       |> Transformer.add_entity([:changes], guard)
       |> Transformer.add_entity([:changes], change)
 
-    {:ok, dsl_state}
+    {:ok, forget_on_destroy(dsl_state)}
+  end
+
+  # A record found by a fingerprint takes it along when it is deleted for good (`Samen.Pii.Lookup`).
+  defp forget_on_destroy(dsl_state) do
+    if Samen.Pii.Info.lookups(dsl_state) == [] do
+      dsl_state
+    else
+      {:ok, forget} = Ash.Resource.Builder.build_change(Samen.Pii.Lookup.Forget, on: [:destroy])
+      Transformer.add_entity(dsl_state, [:changes], forget)
+    end
+  end
+
+  defp verify_lookups(dsl_state, pii_attrs) do
+    names = Enum.map(pii_attrs, & &1.name)
+
+    case Enum.find(Samen.Pii.Info.lookups(dsl_state), &(&1.name not in names)) do
+      nil ->
+        :ok
+
+      %{name: name} ->
+        {:error,
+         Spark.Error.DslError.exception(
+           module: Transformer.get_persisted(dsl_state, :module),
+           path: [:pii, :lookup, name],
+           # text: for the developer, at compile time
+           message: "lookup #{inspect(name)} names no pii_attribute of this resource. It has: #{inspect(names)}."
+         )}
+    end
   end
 
   defp verify_vaults_declared(dsl_state, pii_attrs) do

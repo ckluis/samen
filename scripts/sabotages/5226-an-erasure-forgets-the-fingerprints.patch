@@ -1,0 +1,21 @@
+# SABOTAGE: an erasure leaves the fingerprints of the person's addresses
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: an erasure empties the row, and the organization stays ready
+# MUST_FAIL: a lost key is not replaced while a fingerprint is stored, and an empty row is none
+diff --git a/samen_core/lib/samen/derived_linkable.ex b/samen_core/lib/samen/derived_linkable.ex
+index 0ba21e311..4c637b9d1 100644
+--- a/samen_core/lib/samen/derived_linkable.ex
++++ b/samen_core/lib/samen/derived_linkable.ex
+@@ -59,8 +59,7 @@ defmodule Samen.DerivedLinkable do
+   @spec framework_tables() :: [map()]
+   def framework_tables do
+     [
+-      %{table_name: "dlv_stopped_address", bidx_column: "dlv_fingerprint", subject_column: "dlv_person_id", label: "Delivery.StoppedAddress", erase: :rows},
+-      %{table_name: "pii_lookup", bidx_column: "fingerprints", subject_column: "subject_id", label: "Pii.Lookup", erase: :values}
++      %{table_name: "dlv_stopped_address", bidx_column: "dlv_fingerprint", subject_column: "dlv_person_id", label: "Delivery.StoppedAddress", erase: :rows}
+     ]
+   end
+ 

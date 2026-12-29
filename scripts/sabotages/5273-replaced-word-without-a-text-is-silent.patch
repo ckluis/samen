@@ -1,0 +1,19 @@
+# SABOTAGE: A word an app replaced goes unnamed when the text is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_files_test.exs
+# MUST_FAIL: in English nothing is missing, and a replaced word whose text is gone is named
+diff --git a/samen_core/lib/samen/languages/files.ex b/samen_core/lib/samen/languages/files.ex
+index 01462d423..985adb80d 100644
+--- a/samen_core/lib/samen/languages/files.ex
++++ b/samen_core/lib/samen/languages/files.ex
+@@ -138,7 +138,7 @@ defmodule Samen.Languages.Files do
+         total: MapSet.size(wanted),
+         # in the default language a text is as the code has it
+         missing: if(language == "en", do: [], else: for(message <- pot.messages, Message.key(message) not in done, do: IO.iodata_to_binary(message.msgid))),
+-        unknown: for(message <- written, Message.key(message) not in wanted, do: IO.iodata_to_binary(message.msgid))
++        unknown: for(message <- written, language != "en", Message.key(message) not in wanted, do: IO.iodata_to_binary(message.msgid))
+       }
+     end
+   end

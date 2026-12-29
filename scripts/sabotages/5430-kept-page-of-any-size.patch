@@ -1,0 +1,19 @@
+# SABOTAGE: A page of more than a megabyte is not kept for its connection.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: are at most a megabyte for one page, texts outside of a process included, and at most so much for all
+diff --git a/samen_web/lib/samen/web/load_once/kept.ex b/samen_web/lib/samen/web/load_once/kept.ex
+index 53e938e58..f3b293a3b 100644
+--- a/samen_web/lib/samen/web/load_once/kept.ex
++++ b/samen_web/lib/samen/web/load_once/kept.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Web.LoadOnce.Kept do
+ 
+   def put(key, reads, server) do
+     bytes = bytes(reads)
+-    if bytes <= @page_bytes, do: GenServer.cast(server, {:put, key, bytes, reads}), else: :ok
++    if bytes > 0, do: GenServer.cast(server, {:put, key, bytes, reads}), else: :ok
+   end
+ 
+   # What the answers take in the memory of a process, and the large texts in them, which stand outside of it.

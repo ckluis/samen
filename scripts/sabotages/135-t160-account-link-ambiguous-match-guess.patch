@@ -12,16 +12,18 @@
 # TEST_FILES: test/samen/web/crm_account_health_test.exs
 # MUST_FAIL: T160 FAIL-CLOSED AMBIGUOUS: TWO customers share the same domain -> honest no-match, never a guess
 diff --git a/samen_core/lib/samen/crm/account_link.ex b/samen_core/lib/samen/crm/account_link.ex
+index 4b94c43bd..233a5ea23 100644
 --- a/samen_core/lib/samen/crm/account_link.ex
 +++ b/samen_core/lib/samen/crm/account_link.ex
-@@ -164,8 +164,8 @@
-     # FAIL-CLOSED: exactly one confident candidate resolves; zero OR two-or-more
-     # (ambiguous — never guessed) both resolve to honest absence.
-     case matches do
--      [one] -> {:ok, one, :domain}
--      _ -> {:error, :not_linked}
-+      [one | _] -> {:ok, one, :domain}
-+      [] -> {:error, :not_linked}
-     end
-   rescue
-     _ -> {:error, :not_linked}
+@@ -152,10 +152,8 @@ defmodule Samen.CRM.AccountLink do
+       |> Ash.Query.limit(2)
+       |> Ash.read!(authorize?: false)
+       |> case do
+-        [one] -> {:ok, one, :domain}
++        [one | _] -> {:ok, one, :domain}
+         [] -> {:error, :not_linked}
+-        # never guessed
+-        _several -> {:error, :shared_domain}
+       end
+     else
+       {:error, :not_ready} -> {:error, :not_ready}

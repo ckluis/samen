@@ -40,6 +40,12 @@ defmodule Samen.Web.Ics do
   the SAME `{freq, interval, count, until}` shape to `FREQ=..;INTERVAL=..`
   etc. — no separate recurrence-format decision made here.
 
+  ## Times, and the time zone of a repeating event
+
+  A time is written in UTC (`...Z`), which every calendar shows in the zone of its reader. An event that repeats and has a zone other than UTC is
+  written on the clock of that zone (`DTSTART;TZID=Europe/Amsterdam:...`), so that a calendar repeats it at the same local hour, and the file holds
+  a `VTIMEZONE` with the changes of that clock from the first such event, but not from before 1970, until ten years from now.
+
   ## Format (hand-rolled RFC 5545, no new dependency — c8)
 
   `BEGIN:VCALENDAR` / `VERSION:2.0` / `PRODID` / one `BEGIN:VEVENT`...
@@ -51,6 +57,7 @@ defmodule Samen.Web.Ics do
   alias Samen.Web.ListState
   alias Samen.Web.Reads
   alias Samen.Scopes.Calendar.Recurrence
+  alias Samen.TimeZones
 
   @mask "••••"
   @prodid "-//Samen//Calendar 1.0//EN"
@@ -70,7 +77,7 @@ defmodule Samen.Web.Ics do
   def export(resource, scope, opts \\ []) do
     page_size = Keyword.get(opts, :page_size, Reads.default_page_size())
     base = Keyword.get(opts, :query, resource)
-    cols = [:id, :kind, :title, :description, :starts_at, :ends_at, :location, :recurrence, :attendees]
+    cols = [:id, :kind, :title, :description, :starts_at, :ends_at, :location, :recurrence, :timezone, :attendees]
 
     events = export_rows(base, resource, scope, cols, page_size, opts, nil, [])
 
@@ -79,6 +86,7 @@ defmodule Samen.Web.Ics do
         "VERSION:2.0\r\n" <>
         "PRODID:#{@prodid}\r\n" <>
         "CALSCALE:GREGORIAN\r\n" <>
+        vtimezones(events) <>
         Enum.map_join(events, "", &vevent/1) <>
         "END:VCALENDAR\r\n"
 
@@ -120,8 +128,8 @@ defmodule Samen.Web.Ics do
     "BEGIN:VEVENT\r\n" <>
       "UID:#{event.id}@samen\r\n" <>
       "DTSTAMP:#{basic_utc(DateTime.utc_now())}\r\n" <>
-      "DTSTART:#{basic_utc(event.starts_at)}\r\n" <>
-      maybe_line("DTEND", event.ends_at && basic_utc(event.ends_at)) <>
+      time_line("DTSTART", event.starts_at, zone(event)) <>
+      end_line(event, zone(event)) <>
       maybe_line("SUMMARY", present(event.title)) <>
       maybe_line("DESCRIPTION", present(event.description)) <>
       maybe_line("LOCATION", present(event.location)) <>
@@ -140,6 +148,69 @@ defmodule Samen.Web.Ics do
   defp basic_utc(%DateTime{} = dt) do
     dt |> DateTime.shift_zone!("Etc/UTC") |> Calendar.strftime("%Y%m%dT%H%M%SZ")
   end
+
+  # -- the time zone of a repeating event ------------------------------------------------------------------------
+
+  @utc "Etc/UTC"
+  @years 10
+  @described_from ~U[1970-01-01 00:00:00Z]
+
+  # The zone the times of an event are written in: its own when it repeats, else UTC.
+  defp zone(%{recurrence: recurrence, timezone: zone}) do
+    if match?({:ok, %{}}, Recurrence.cast_rule(recurrence)) and TimeZones.known?(zone), do: zone, else: @utc
+  end
+
+  defp time_line(_prop, nil, _zone), do: ""
+  defp time_line(prop, at, @utc), do: "#{prop}:#{basic_utc(at)}\r\n"
+  defp time_line(prop, at, zone), do: "#{prop};TZID=#{zone}:#{at |> TimeZones.shift(zone) |> basic_local()}\r\n"
+
+  # Of a time that exists twice a calendar takes the first. Where that is not when the event starts or ends, the file says how long it lasts.
+  defp end_line(%{starts_at: starts_at, ends_at: ends_at}, zone) do
+    if is_nil(ends_at) or (read_back?(starts_at, zone) and read_back?(ends_at, zone)),
+      do: time_line("DTEND", ends_at, zone),
+      else: "DURATION:PT#{max(DateTime.diff(ends_at, starts_at), 0)}S\r\n"
+  end
+
+  defp read_back?(_at, @utc), do: true
+  defp read_back?(at, zone), do: at |> TimeZones.shift(zone) |> DateTime.to_naive() |> TimeZones.to_utc(zone) |> DateTime.compare(at) == :eq
+
+  defp vtimezones(events) do
+    events
+    |> Enum.group_by(&zone/1, & &1.starts_at)
+    |> Map.delete(@utc)
+    |> Enum.sort()
+    |> Enum.map_join("", fn {zone, starts} -> vtimezone(zone, Enum.min(starts, DateTime)) end)
+  end
+
+  defp vtimezone(zone, from) do
+    now = DateTime.utc_now()
+    # an event in a mistyped year, such as 0026, does not make a long file
+    from = Enum.max([from, @described_from], DateTime)
+    until = DateTime.add(Enum.max([from, now], DateTime), @years * 366, :day)
+    "BEGIN:VTIMEZONE\r\nTZID:#{zone}\r\n" <> (zone |> TimeZones.periods(DateTime.add(from, -1, :day), until) |> Enum.map_join("", &observance/1)) <> "END:VTIMEZONE\r\n"
+  end
+
+  # It begins at a time on the clock of before.
+  defp observance(period) do
+    kind = if period.summer?, do: "DAYLIGHT", else: "STANDARD"
+
+    "BEGIN:#{kind}\r\n" <>
+      "DTSTART:#{period.at |> DateTime.add(period.before) |> basic_local()}\r\n" <>
+      "TZOFFSETFROM:#{offset(period.before)}\r\n" <>
+      "TZOFFSETTO:#{offset(period.offset)}\r\n" <>
+      "TZNAME:#{period.abbreviation}\r\n" <>
+      "END:#{kind}\r\n"
+  end
+
+  defp offset(seconds) do
+    minutes = div(abs(seconds), 60)
+    sign = if seconds < 0, do: "-", else: "+"
+    sign <> two(div(minutes, 60)) <> two(rem(minutes, 60))
+  end
+
+  defp two(number), do: number |> Integer.to_string() |> String.pad_leading(2, "0")
+
+  defp basic_local(at), do: Calendar.strftime(at, "%Y%m%dT%H%M%S")
 
   # RFC 5545 §3.3.11 text escaping: backslash, comma, semicolon, then newlines.
   defp escape(value) do

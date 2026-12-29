@@ -180,6 +180,7 @@ defmodule Samen.Schema.SuiteMergeTest do
     end
 
     Samen.AuditEvent.PartitionManager.ensure_contiguous_partitions(repo(), Date.utc_today(), 1)
+    Scratch.fingerprints!()
     # the resources are compiled on the test repo: here it is the scratch database
     dynamic = TestRepo.get_dynamic_repo()
     TestRepo.put_dynamic_repo(Process.whereis(Scratch.Repo))

@@ -5,9 +5,6 @@ defmodule Samen.Automation.StepWorker do
   The first job of a run holds the dispatch: the event, ids and the pinned definition. A later one also holds `run_id` and
   `seq`, the move that led to its step, and finds the definition on the run.
 
-  The queue is its own because, while an upgrade replaces the application, the release before this one may still be
-  running. It does not know the queue, so it never takes a job whose steps it would not understand.
-
   Jobs are unique by workflow and event, and a later job by its run and move as well (ADR-039 §4.6).
   """
   use Oban.Worker,

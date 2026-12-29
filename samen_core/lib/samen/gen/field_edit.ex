@@ -19,6 +19,7 @@ defmodule Samen.Gen.FieldEdit do
   @submit ~s(<.button variant="primary" type="submit">)
   @delete ~s(phx-click="delete" phx-value-id={r.id})
   @records "read_records(scope, show_archived)"
+  @choices "defp assign_choices(socket, scope) do"
 
   # --- the resource -------------------------------------------------------------------------------------------------
 
@@ -136,14 +137,49 @@ defmodule Samen.Gen.FieldEdit do
 
   @doc "The field in the form of a new entry, which is on the list."
   @spec new_form(String.t(), FieldSpec.t()) :: String.t()
-  def new_form(source, f), do: form_control(source, f, "nil")
+  def new_form(source, f) do
+    source
+    |> list_choices(f)
+    |> form_control(f)
+  end
+
+  @new_form "|> assign(new_form: create_form(scope))"
+  @opened "new_form: create_form(scope(socket.assigns.org_id, socket.assigns[:samen_principal_ref])))"
+
+  # On the list the form is open or not: what a reference offers is read when it opens, and again when the page loads with it open.
+  defp list_choices(source, %{type: "ref"} = f) do
+    line = choices_line(f, "")
+
+    if count(source, &(&1 == @choices)) == 1 do
+      before_end!(source, @choices, [line])
+    else
+      source
+      |> replace!(@new_form, @new_form <> " |> assign_choices(scope)")
+      |> replace!(@opened, @opened <> " |> assign_choices(scope(socket.assigns.org_id, socket.assigns[:samen_principal_ref]))")
+      |> before!(&(&1 == "defp create_form(scope) do"), "`defp create_form(scope) do`", [
+        "# What a field that points at another entry offers, read while the form for a new entry is open.",
+        "defp assign_choices(%{assigns: %{show_new: false}} = socket, _scope), do: socket",
+        "",
+        @choices,
+        "  socket",
+        "  " <> line,
+        "end",
+        ""
+      ])
+    end
+  end
+
+  defp list_choices(source, _f), do: source
+
+  defp choices_line(f, current),
+    do: "|> assign(#{FieldSpec.attribute(f)}_choices: Samen.Web.References.options(#{f.ref.module}, #{title(f)}, scope#{current}))"
 
   defp index_column(source, %{vault?: true}), do: source
   defp index_column(source, %{type: "text"}), do: source
 
   defp index_column(source, f) do
     source
-    |> before!(&String.contains?(&1, ~s(<span class="sr-only">Actions</span></th>)), "the Actions column of the list", ["<th>#{FieldSpec.label(f)}</th>"])
+    |> before!(&String.contains?(&1, ~s(<span class="sr-only">#{text(source, "Actions")}</span></th>)), "the Actions column of the list", ["<th>#{text(source, FieldSpec.label(f))}</th>"])
     |> before!(&(String.starts_with?(&1, "<td>") and String.contains?(&1, @delete)), "the cell with the delete button", ["<td>{#{shown(f, "r")}}</td>"])
     |> load_in_list(f)
   end
@@ -164,13 +200,14 @@ defmodule Samen.Gen.FieldEdit do
   @doc "The page of one entry: a row, and what the read must bring with it."
   @spec show(String.t(), FieldSpec.t()) :: String.t()
   def show(source, %FieldSpec{} = f) do
-    note = if f.vault?, do: ~s( <small style="font-weight:400">(🔒 PII — resolved per plane\)</small>), else: ""
+    # text: a page of the app gets the sentence, through its own Gettext
+    note = if f.vault?, do: ~s( <small style="font-weight:400">#{text(source, "(🔒 PII — resolved per plane)")}</small>), else: ""
 
     source
     |> select(f)
     |> before!(&(&1 == "</table>"), "the end of the details table", [
       ~s(  <tr style="border-bottom:1px solid var(--border\)">),
-      ~s(    <td style="padding:10px 0;color:var(--muted\);width:180px">#{FieldSpec.label(f)}#{note}</td>),
+      ~s(    <td style="padding:10px 0;color:var(--muted\);width:180px">#{text(source, FieldSpec.label(f))}#{note}</td>),
       ~s(    <td style="padding:10px 0" class="d-#{f.name}">{#{shown(f, "@record")}}</td>),
       "  </tr>"
     ])
@@ -181,8 +218,35 @@ defmodule Samen.Gen.FieldEdit do
   def form(source, %FieldSpec{} = f) do
     source
     |> then(&if f.vault?, do: select(&1, f), else: &1)
-    |> form_control(f, "@record && @record.#{FieldSpec.attribute(f)}")
+    |> choices(f)
+    |> form_control(f)
   end
+
+  @load "|> load_allowed(org_id, id, ref)"
+
+  # What a reference offers is read when the page loads: in the form itself it would be read again at every key typed.
+  defp choices(source, %{type: "ref"} = f) do
+    line = choices_line(f, ", record && record.#{FieldSpec.attribute(f)}")
+
+    if count(source, &(&1 == @choices)) == 1 do
+      before_end!(source, @choices, [line])
+    else
+      source
+      |> replace!(@load, @load <> " |> assign_choices(scope(org_id, ref))")
+      |> before!(&(&1 == "defp create_form(scope) do"), "`defp create_form(scope) do`", [
+        "# What a field that points at another entry offers, read when the page loads.",
+        @choices,
+        "  record = socket.assigns.record",
+        "",
+        "  socket",
+        "  " <> line,
+        "end",
+        ""
+      ])
+    end
+  end
+
+  defp choices(source, _f), do: source
 
   # A vault field is read only when it is selected; a reference only when it is loaded.
   defp select(source, %{vault?: true} = f), do: read_with(source, "ensure_selected", f)
@@ -200,7 +264,7 @@ defmodule Samen.Gen.FieldEdit do
   end
 
   # The control goes above the buttons: before the `<:actions>` line that the submit button follows.
-  defp form_control(source, f, current) do
+  defp form_control(source, f) do
     lines = String.split(source, "\n")
 
     at =
@@ -209,17 +273,17 @@ defmodule Samen.Gen.FieldEdit do
           do: i
 
     case at do
-      [i] -> insert(lines, i, [control(f, current)])
+      [i] -> insert(lines, i, [control(source, f)])
       _ -> refuse!("one form with a submit button in its `<:actions>`")
     end
   end
 
-  defp control(f, current) do
+  defp control(source, f) do
     note = if f.vault?, do: " (🔒 vault-routed)", else: ""
-    ~s(<.form_field field={f[:#{FieldSpec.attribute(f)}]} label="#{FieldSpec.label(f)}#{note}"#{input(f, current)} />)
+    ~s(<.form_field field={f[:#{FieldSpec.attribute(f)}]} label=#{attribute(source, FieldSpec.label(f) <> note)}#{input(source, f)} />)
   end
 
-  defp input(%{type: type} = f, current) do
+  defp input(source, %{type: type} = f) do
     case type do
       "string" -> ""
       "text" -> ~s( type="textarea" rows="4")
@@ -227,18 +291,18 @@ defmodule Samen.Gen.FieldEdit do
       "phone" -> ~s( type="tel")
       "integer" -> ~s( type="number")
       t when t in ~w(decimal percent score) -> ~s( type="number" step="any")
-      "duration" -> ~s| placeholder="Seconds, or PT1H30M"|
-      "money" -> ~s( placeholder="USD 12.34")
+      "duration" -> " placeholder=" <> attribute(source, "Seconds, or PT1H30M")
+      "money" -> " placeholder=" <> attribute(source, "USD 12.34")
       "datetime" -> ~s( type="datetime-local")
-      "boolean" -> choice(~s([{"Yes", "true"}, {"No", "false"}]))
-      "enum" -> choice(options(f.values))
-      "priority" -> choice(options(Enum.map(Samen.Type.Priority.values(), &to_string/1)))
-      "ref" -> choice("Samen.Web.References.options(#{f.ref.module}, #{title(f)}, scope(@org_id, @samen_principal_ref), #{current})")
+      "boolean" -> choice(source, "[{#{word(source, "Yes")}, \"true\"}, {#{word(source, "No")}, \"false\"}]")
+      "enum" -> choice(source, options(source, f.values))
+      "priority" -> choice(source, options(source, Enum.map(Samen.Type.Priority.values(), &to_string/1)))
+      "ref" -> choice(source, "@#{FieldSpec.attribute(f)}_choices")
     end
   end
 
-  defp choice(options), do: ~s( type="select" prompt="Choose" options={#{options}})
-  defp options(values), do: "[" <> Enum.map_join(values, ", ", &~s({"#{Samen.Catalog.Meaning.humanize(&1)}", "#{&1}"})) <> "]"
+  defp choice(source, options), do: ~s( type="select" prompt=#{attribute(source, "Choose")} options={#{options}})
+  defp options(source, values), do: "[" <> Enum.map_join(values, ", ", &~s({#{word(source, Samen.Catalog.Meaning.humanize(&1))}, "#{&1}"})) <> "]"
 
   defp title(f), do: if(f.ref.title, do: ":#{f.ref.title}", else: "nil")
 
@@ -246,6 +310,16 @@ defmodule Samen.Gen.FieldEdit do
   defp shown(%{type: "duration"} = f, record), do: "Samen.UI.Value.duration(#{record}.#{f.name})"
   defp shown(%{type: "ref"} = f, record), do: "Samen.UI.Value.title(#{record}.#{f.name}, #{title(f)})"
   defp shown(f, record), do: "Samen.UI.Value.show(#{record}.#{f.name})"
+
+  # --- texts --------------------------------------------------------------------------------------------------------
+
+  @doc "A text between tags, as the file writes its texts: through Gettext when it uses it. A file of an older scaffold does not."
+  @spec text(String.t(), String.t()) :: String.t()
+  def text(source, text), do: if(gettext?(source), do: "{#{word(source, text)}}", else: text)
+
+  defp attribute(source, text), do: if(gettext?(source), do: "{#{word(source, text)}}", else: literal(text))
+  defp word(source, text), do: if(gettext?(source), do: "gettext(#{literal(text)})", else: literal(text))
+  defp gettext?(source), do: source =~ ~r/^\s*use Gettext, backend: /m
 
   # --- lines --------------------------------------------------------------------------------------------------------
 

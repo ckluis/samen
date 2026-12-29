@@ -1,0 +1,19 @@
+# SABOTAGE: The operator plane takes the choice of a language
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: on the operator plane there is no form, and a post is refused
+diff --git a/samen_web/lib/samen/web/settings/language_controller.ex b/samen_web/lib/samen/web/settings/language_controller.ex
+index 89d5d3069..b94a1bd9b 100644
+--- a/samen_web/lib/samen/web/settings/language_controller.ex
++++ b/samen_web/lib/samen/web/settings/language_controller.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Web.Settings.LanguageController do
+   defp acting(%{assigns: %{samen_mount: %Mount{} = mount}} = conn, params, field, write) do
+     session = get_session(conn)
+ 
+-    if Samen.Web.Settings.Live.operator_plane?(mount) do
++    if is_nil(mount) do
+       conn |> put_status(403) |> text(LanguageForms.message(field, "operator_plane"))
+     else
+       case CurrentOrg.resolve(mount, params, session) do

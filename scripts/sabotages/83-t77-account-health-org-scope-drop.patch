@@ -22,15 +22,15 @@
 # MUST_FAIL: snapshot/2 WORST-OF-N (fix round 1, MED-2): an active sub + a sibling past_due sub reports the WORST status, never the best one
 # MUST_FAIL: ANTI-TAUTOLOGY: the degraded-read scenario is real — the SAME org with a REAL scope reports its REAL $199.00
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
-index e800161b..f43fcc98 100644
+index 017c40d40..4f8d3f74f 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
 @@ -563,7 +563,7 @@ defmodule Samen.Web.AccountHealth do
      # blank the panel.)
-     Ash.count!(Mount.resource(billing_mount, Customer), scope: scope)
+     Ash.exists?(Mount.resource(billing_mount, Customer), scope: scope)
  
--    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope)
-+    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, nil)
+-    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope, only: [:mrr_cents, :active_subs])
++    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, nil, only: [:mrr_cents, :active_subs])
      if Enum.any?(failed, &(&1 in [:mrr_cents, :active_subs])), do: raise("billing metrics unavailable")
  
-     now = DateTime.utc_now()
+     # one statement: every subscription of the book, counted by status

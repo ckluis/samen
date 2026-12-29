@@ -1,0 +1,19 @@
+# SABOTAGE: a domain is matched among the customers that were looked at, as if there were no others
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: a domain is matched only when every customer was looked at: until then the page says so, and an anchor still links
+diff --git a/samen_core/lib/samen/crm/account_link.ex b/samen_core/lib/samen/crm/account_link.ex
+index 4b94c43bd..44d410bbe 100644
+--- a/samen_core/lib/samen/crm/account_link.ex
++++ b/samen_core/lib/samen/crm/account_link.ex
+@@ -145,7 +145,7 @@ defmodule Samen.CRM.AccountLink do
+   # ---------------------------------------------------------------------------
+ 
+   defp domain_match(%{domain: domain}, %Config{} = config) when is_binary(domain) and domain != "" do
+-    with {:ok, [_ | _] = ids} <- Lookup.find(config.customer_resource, :billing_email, config.org_id, domain) do
++    with {:ok, [_ | _] = ids} <- Lookup.find_ready(config.customer_resource, :billing_email, config.org_id, domain) do
+       config.customer_resource
+       |> Ash.Query.new()
+       |> Ash.Query.filter(org_id == ^config.org_id and id in ^ids)

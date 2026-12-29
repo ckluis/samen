@@ -1,0 +1,19 @@
+# SABOTAGE: A tenant page of a signed-in person does not follow the person
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: is in it in the live render too, which is another process without the plug
+diff --git a/samen_web/lib/samen/web/tenant_authz.ex b/samen_web/lib/samen/web/tenant_authz.ex
+index 518c2f426..43a151262 100644
+--- a/samen_web/lib/samen/web/tenant_authz.ex
++++ b/samen_web/lib/samen/web/tenant_authz.ex
+@@ -116,8 +116,6 @@ defmodule Samen.Web.TenantAuthz do
+          # The principal REFERENCE (org-less) the shared role resolver (`Samen.Web.TenantActor`)
+          # turns into the per-org user + membership role for the org the surface acts in.
+          |> assign(:samen_principal_ref, Samen.Web.Settings.Reads.principal_ref(mount, params, session))
+-         # the page is in the language of the person who looks at it
+-         |> Language.put_tenant(mount, params, session)
+          # ADR-052 P2 — the replay recorder rides the TENANT legs only (never the operator leg
+          # above). A no-op unless the capture plane is running AND the org's flag is on.
+          |> Recorder.attach(mount)}

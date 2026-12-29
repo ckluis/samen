@@ -37,6 +37,8 @@ defmodule Samen.Scopes.Marketing.SendWorker do
     max_attempts: 20,
     unique: [period: 60]
 
+  use Gettext, backend: Samen.Gettext
+
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Delivery.{Chokepoint, Claim}
@@ -197,7 +199,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
         detail: "marketing.send.blocked reason=adapter_unconfigured"
       })
 
-      notify(ref, "marketing.send.blocked", "A marketing email is waiting: no mail provider is configured.")
+      notify(ref, "marketing.send.blocked", fn -> gettext("A marketing email is waiting: no mail provider is configured.") end)
     end
 
     {:error, :adapter_unconfigured}

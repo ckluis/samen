@@ -1,0 +1,19 @@
+# SABOTAGE: A default that could not be read is not said
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a default that cannot be read is said, and not offered as none
+diff --git a/samen_web/lib/samen/web/settings/language_forms.ex b/samen_web/lib/samen/web/settings/language_forms.ex
+index 285867c41..153ab6a52 100644
+--- a/samen_web/lib/samen/web/settings/language_forms.ex
++++ b/samen_web/lib/samen/web/settings/language_forms.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Web.Settings.LanguageForms do
+         options={@options}
+         chosen={elem(@org_defaults, 1)[@field]}
+       />
+-      <p :if={@org_defaults == {:error, :unavailable}} id={"settings-#{@id}-unavailable"} role="alert" style="margin:10px 0 0">{@failed}</p>
++      <p :if={@org_defaults == :never} id={"settings-#{@id}-unavailable"} role="alert" style="margin:10px 0 0">{@failed}</p>
+     </div>
+     """
+   end

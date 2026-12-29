@@ -22,10 +22,7 @@
   #    an avg over a numeric column is a %Decimal{}. The `|| 0` fallbacks and the
   #    Decimal/Money clauses that dialyzer calls unreachable are what make those real values
   #    render.
-  {"lib/samen/web/account_health.ex", :guard_fail},
   {"lib/samen/web/billing/reads.ex", :guard_fail},
-  {"lib/samen/web/crm/reads.ex", :guard_fail},
-  {"lib/samen/web/crm/reads.ex", :pattern_match},
   {"lib/samen/web/support/reads.ex", :pattern_match},
   {"lib/samen/web/support/reads.ex", :call},
 

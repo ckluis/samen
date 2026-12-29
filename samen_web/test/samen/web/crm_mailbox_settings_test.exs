@@ -216,6 +216,81 @@ defmodule Samen.Web.CRMMailboxSettingsTest do
   end
 
   # ==========================================================================
+  # What stands between an email and its contact
+  # ==========================================================================
+
+  defp contact!(org_id, name, address) do
+    Samen.Scopes.Crm.Person
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: name, full_name: %{first: name, last: "Desk"}, emails: [%{label: "work", address: address}]}, authorize?: false)
+    |> Ash.create!()
+  end
+
+  defp unseen!(person), do: Samen.WebTest.Repo.query!("DELETE FROM pii_lookup WHERE subject_id = $1", [Ecto.UUID.dump!(person.id)])
+  defp contact_page(org_id, person, mount_opts \\ [plane: :tenant]), do: render_live(Samen.Web.CRM.ContactLive, build_mount(:crm, mount_opts), [org_id, person.id], active_tab: "activity")
+
+  test "a connected mailbox says how many contacts cannot be found yet, on both planes, and nothing once they can", %{org_id: org_id} do
+    wire_provider!()
+    connect!(org_id)
+    refute render(org_id, plane: :tenant) =~ "mailbox-not-ready"
+
+    [ada, bea] = for name <- ~w(Ada Bea), do: contact!(org_id, name, "#{name}@desk.invalid")
+    unseen!(ada)
+    assert render(org_id, plane: :tenant) =~ "One contact cannot be found by email address yet. No email is read or sent until it can"
+    unseen!(bea)
+    assert render(org_id, plane: :operator, target_org_id: org_id) =~ "2 contacts cannot be found by email address yet"
+
+    # another organization is not waiting
+    other = Ash.UUID.generate()
+    connect!(other)
+    refute render(other, plane: :tenant) =~ "mailbox-not-ready"
+
+    Samen.Pii.Lookup.backfill()
+    refute render(org_id, plane: :tenant) =~ "mailbox-not-ready"
+  end
+
+  test "an address on two contacts is counted on the mailbox page, and each of the two names the other", %{org_id: org_id} do
+    wire_provider!()
+    connect!(org_id)
+    [ada, bea, eve] = for {name, address} <- [{"Ada", "Info@desk.invalid"}, {"Bea", "info@desk.invalid"}, {"Eve", "eve@desk.invalid"}], do: contact!(org_id, name, address)
+    contact!(Ash.UUID.generate(), "Foreign", "eve@desk.invalid")
+
+    html = render(org_id, plane: :tenant)
+    assert html =~ "One email address is on more than one contact"
+    refute html =~ "desk.invalid"
+
+    assert [_, line] = Regex.run(~r/id="same-address"(.*?)<\/p>/s, contact_page(org_id, ada))
+    assert line =~ bea.id and line =~ "Bea"
+    refute line =~ "Eve"
+    # CONTROL: the one whose address nobody else in the organization has
+    refute contact_page(org_id, eve) =~ "same-address"
+
+    # two masked addresses that are one are not named to an operator
+    operator = contact_page(org_id, ada, plane: :operator, target_org_id: org_id)
+    assert operator =~ "••••"
+    refute operator =~ "same-address"
+  end
+
+  test "a read of either that fails leaves the page standing and is reported", %{org_id: org_id} do
+    wire_provider!()
+    connection = connect!(org_id)
+    ada = contact!(org_id, "Ada", "info@desk.invalid")
+    contact!(org_id, "Bea", "info@desk.invalid")
+    inject_read_faults([:crm_mailbox_matching, :crm_contacts_with_same_address])
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        html = render(org_id, plane: :tenant)
+        assert html =~ connection.id
+        refute html =~ "mailbox-shared-addresses"
+        html = contact_page(org_id, ada)
+        assert html =~ "Ada"
+        refute html =~ "same-address"
+      end)
+
+    assert log =~ "crm_mailbox_matching" and log =~ "crm_contacts_with_same_address"
+  end
+
+  # ==========================================================================
   # The connect affordance answers HONESTLY (LOW-3)
   # ==========================================================================
 

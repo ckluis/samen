@@ -15,7 +15,7 @@ defmodule Samen.Backup.VerificationTest do
   use ExUnit.Case, async: false
 
   alias Samen.Backup.Verification
-  alias Samen.Backup.Restore.{NotConfigured, LocalPgDump}
+  alias Samen.Backup.Restore.{NotConfigured, LocalPgDump, RestoredDatabase}
 
   # A stub restore target driven by an in-memory manifest, so the gate/alert logic
   # is tested without touching Postgres. `restore/2` returns a handle whose query
@@ -226,6 +226,104 @@ defmodule Samen.Backup.VerificationTest do
                  config: %{dump_path: "/nonexistent/nope.dump", scratch_database: @scratch_db},
                  expected_manifest: exp
                )
+    end
+  end
+
+  describe "nothing to compare" do
+    test "a restore target without an expected manifest is refused before anything is restored" do
+      for opts <- [[], [expected_manifest: %{}]] do
+        config = %{restore_error: :was_asked_to_restore}
+        assert {:error, :no_expected_manifest} = Verification.verify([adapter: StubRestore, config: config] ++ opts)
+      end
+    end
+  end
+
+  describe "a database that is restored already" do
+    @primary_db "samen_core_backup_primary" <> System.get_env("SAMEN_TEST_DB_SUFFIX", "")
+    @branch_db "samen_core_backup_branch" <> System.get_env("SAMEN_TEST_DB_SUFFIX", "")
+
+    defmodule PrimaryRepo do
+      use Ecto.Repo, otp_app: :samen_core, adapter: Ecto.Adapters.Postgres
+    end
+
+    # answers `config/0` only: what the comparison with the primary reads
+    defmodule HostedRepo do
+      def config, do: [hostname: "ep-cool-1-pooler.eu.example.test", port: 5432, database: "app"]
+    end
+
+    setup do
+      user = System.get_env("USER") || "postgres"
+      host = SamenCore.TestRepo.config()[:hostname]
+      seed = "CREATE TABLE b_row (id int primary key, at timestamptz); INSERT INTO b_row VALUES (1, '2026-01-02 03:04:05+00'), (2, now()); CREATE TABLE a_busy (n int)"
+
+      for db <- [@primary_db, @branch_db] do
+        {_, 0} = System.cmd("dropdb", ["--if-exists", "-h", host, db], stderr_to_stdout: true)
+      end
+
+      {_, 0} = System.cmd("createdb", ["-h", host, @primary_db], stderr_to_stdout: true)
+      {_, 0} = System.cmd("psql", ["-h", host, "-d", @primary_db, "-v", "ON_ERROR_STOP=1", "-c", seed], stderr_to_stdout: true)
+      # the branch is a copy at this point; its server default is another time zone than the primary's
+      {_, 0} = System.cmd("createdb", ["-h", host, "-T", @primary_db, @branch_db], stderr_to_stdout: true)
+      {_, 0} = System.cmd("psql", ["-h", host, "-d", @primary_db, "-c", "ALTER DATABASE #{@primary_db} SET timezone TO 'Asia/Tokyo'"], stderr_to_stdout: true)
+
+      on_exit(fn ->
+        for db <- [@primary_db, @branch_db] do
+          {out, code} = System.cmd("dropdb", ["--if-exists", "--force", "-h", host, db], stderr_to_stdout: true)
+          if code != 0, do: raise("could not drop #{db} in on_exit: #{out}")
+        end
+      end)
+
+      start_supervised!({PrimaryRepo, hostname: host, username: user, database: @primary_db, pool_size: 1, log: false})
+      config = %{url: "ecto://#{user}@#{host}/#{@branch_db}", primary: PrimaryRepo}
+      Application.put_env(:samen_core, PrimaryRepo, hostname: host, database: @primary_db)
+      on_exit(fn -> Application.delete_env(:samen_core, PrimaryRepo) end)
+      %{config: config}
+    end
+
+    defp verify_branch(config, manifest), do: Verification.verify(adapter: RestoredDatabase, config: config, expected_manifest: manifest)
+
+    test "the manifest of the primary covers every table, and the branch matches it", %{config: config} do
+      manifest = Verification.capture(PrimaryRepo)
+      assert %{"a_busy" => %{count: 0}, "b_row" => %{count: 2}} = manifest
+      assert {:ok, %{tables: 2}} = verify_branch(config, manifest)
+      assert ["b_row"] == PrimaryRepo |> Verification.capture(except: ["a_busy"]) |> Map.keys()
+    end
+
+    test "a row that the branch does not have is a difference, and the check writes nothing there", %{config: config} do
+      PrimaryRepo.query!("INSERT INTO b_row VALUES (3, now())")
+      assert {:error, {:verification_failed, [{"b_row", %{expected: %{count: 3}, got: %{count: 2}}}]}} = verify_branch(config, Verification.capture(PrimaryRepo))
+
+      assert {:ok, %{query: query, cleanup: cleanup}} = RestoredDatabase.restore(config, %{})
+      assert {:error, %Postgrex.Error{postgres: %{code: :read_only_sql_transaction}}} = query.("INSERT INTO a_busy VALUES (1)", [])
+      cleanup.()
+    end
+
+    test "the primary itself is refused as its own restore", %{config: config} do
+      own = %{config | url: String.replace(config.url, @branch_db, @primary_db)}
+      assert {:error, {:restore_failed, :same_as_primary}} = verify_branch(own, Verification.capture(PrimaryRepo))
+
+      hosted = &RestoredDatabase.restore(%{url: "postgresql://u:secret@#{&1}/app", primary: HostedRepo}, %{})
+      assert {:error, :same_as_primary} = hosted.("EP-cool-1.eu.example.test")
+      assert {:error, :same_as_primary} = hosted.("ep-cool-1-pooler.eu.example.test:5432")
+    end
+
+    test "without a primary to compare with, a restored database is refused", %{config: config} do
+      repo = Application.get_env(:samen_core, :repo)
+      on_exit(fn -> if repo, do: Application.put_env(:samen_core, :repo, repo) end)
+      Application.delete_env(:samen_core, :repo)
+      assert {:error, :primary_unknown} = RestoredDatabase.restore(Map.delete(config, :primary), %{})
+    end
+
+    test "no address, a wrong one and one that nobody answers are errors without the password", %{config: config} do
+      refute RestoredDatabase.configured?(%{})
+      refute RestoredDatabase.configured?(%{url: ""})
+      assert {:error, :not_configured} = verify_branch(%{}, %{"b_row" => %{count: 0, checksum: ""}})
+
+      assert {:error, :invalid_url} = RestoredDatabase.restore(%{config | url: "postgresql://u:secret@host-without-database"}, %{})
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, {:unreachable, DBConnection.ConnectionError}} = RestoredDatabase.restore(%{config | url: "postgresql://u:secret@127.0.0.1:1/app"}, %{})
+      end)
     end
   end
 

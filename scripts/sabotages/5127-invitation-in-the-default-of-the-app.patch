@@ -1,0 +1,19 @@
+# SABOTAGE: An invitation does not follow the organization that sends it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a mail to a person is in the person's language, not in that of who caused it; an invitation is in the organization's
+diff --git a/samen_core/lib/samen/identity/mail_recipient.ex b/samen_core/lib/samen/identity/mail_recipient.ex
+index 4e299026b..e92347cb2 100644
+--- a/samen_core/lib/samen/identity/mail_recipient.ex
++++ b/samen_core/lib/samen/identity/mail_recipient.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Identity.MailRecipient do
+   @spec language(atom(), String.t() | nil, map() | nil) :: Samen.Languages.language()
+   def language(:invite, invitation_id, %{invitation: invitation, user: _} = mods) when is_binary(invitation_id) do
+     # one language offered: nothing to look up
+-    if Samen.Languages.choice?(), do: Language.of_organization(mods, invitation_org(invitation, invitation_id)), else: Samen.Languages.default()
++    if Samen.Languages.choice?(), do: Language.of_organization(mods, invitation_org(invitation, invitation_id) && nil), else: Samen.Languages.default()
+   end
+ 
+   def language(context, credential_id, %{user: _} = mods) when context != :invite and is_binary(credential_id),

@@ -199,6 +199,13 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, :decided} = Decide.decide(ctx.scope, run.id, 2, "done")
     end
 
+    test "for a visit the run has not come to yet is refused", ctx do
+      run = waiting!(ctx, yes_no())
+      assert {:error, :already_decided} = Decide.decide(ctx.scope, run.id, 2, "yes")
+      assert %{state: :waiting, current_step: "ask", step_seq: 1} = now(run)
+      refused_then_decided!(run, :ok, ctx)
+    end
+
     test "is a number and the key of a choice", ctx do
       run = waiting!(ctx, yes_no())
       for {seq, choice} <- [{"1", "yes"}, {1, :yes}, {nil, nil}], do: assert_raise(FunctionClauseError, fn -> Decide.decide(ctx.scope, run.id, seq, choice) end)

@@ -1,0 +1,18 @@
+# SABOTAGE: what a page read is kept although one of its reads failed
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: nothing of a load in which a read failed is handed on, and the connection reads again
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 81a1a548b..f344feab7 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -128,7 +128,6 @@ defmodule Samen.Web.LoadOnce do
+   @doc "A read of this load failed and something was shown in its place, or its answer may not outlast it: nothing of the load is kept, and the connection reads again."
+   @spec failed() :: :ok
+   def failed do
+-    if Process.get(__MODULE__), do: Process.put(__MODULE__, :failed)
+     :ok
+   end
+ 

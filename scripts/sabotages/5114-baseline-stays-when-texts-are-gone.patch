@@ -5,15 +5,15 @@
 # TEST_FILES: test/lint/text_test.exs
 # MUST_FAIL: a file with fewer fails until the count is lowered, and so does a listed file without texts
 diff --git a/samen_core/lib/samen/lint/text/baseline.ex b/samen_core/lib/samen/lint/text/baseline.ex
-index 42e0b53a6..5f8298bf3 100644
+index 04e98a33e..2a83affcf 100644
 --- a/samen_core/lib/samen/lint/text/baseline.ex
 +++ b/samen_core/lib/samen/lint/text/baseline.ex
-@@ -64,7 +64,7 @@ defmodule Samen.Lint.Text.Baseline do
+@@ -88,7 +88,7 @@ defmodule Samen.Lint.Text.Baseline do
  
          cond do
-           length(findings) > allowed -> [more(path, findings, allowed)]
--          length(findings) < allowed -> ["#{path}: #{length(findings)} text(s) outside Gettext, the baseline says #{allowed}. Lower it: mix samen.verify.text --write-baseline"]
-+          length(findings) < allowed - allowed -> ["#{path}: #{length(findings)} text(s) outside Gettext, the baseline says #{allowed}. Lower it: mix samen.verify.text --write-baseline"]
+           length(findings) > allowed -> [more(path, findings, allowed, words(check))]
+-          length(findings) < allowed -> ["#{path}: #{length(findings)} #{words(check).what}, the baseline says #{allowed}. Lower it: #{words(check).task} --write-baseline"]
++          length(findings) < allowed - allowed -> ["#{path}: #{length(findings)} #{words(check).what}, the baseline says #{allowed}. Lower it: #{words(check).task} --write-baseline"]
            true -> []
          end
        end)

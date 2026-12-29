@@ -5,10 +5,10 @@
 # TEST_FILES: test/schema/suites_v10_test.exs
 # MUST_FAIL: stay wide on the way back, and the steps before take them as they are when they run again
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index b2e6203fc..d65f684c4 100644
+index 92b412a..3a6ac8d 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
-@@ -135,7 +135,7 @@ defmodule Samen.Schema.Adopt do
+@@ -136,7 +136,7 @@ defmodule Samen.Schema.Adopt do
    defp declared?(_ctx, _difference), do: false
  
    # a later step, or the app itself, made the column `BIGINT` (`Samen.Schema.Widen`): it holds every value the shape allows
@@ -16,4 +16,4 @@ index b2e6203fc..d65f684c4 100644
 +  defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: actual}), do: Map.put(expected, "type", actual["type"]) == actual
    defp wider?(_difference), do: false
  
-   defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")
+   # `Samen.Schema.V10` adds the index, or somebody built it before the step ran: exactly that one, under its own name

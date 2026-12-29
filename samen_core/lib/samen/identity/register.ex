@@ -50,6 +50,8 @@ defmodule Samen.Identity.Register do
   load-bearing communication).
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Auth.BlindIndex
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
@@ -261,7 +263,7 @@ defmodule Samen.Identity.Register do
       org.id,
       user.id,
       "signup",
-      "Welcome to Samen. Check your inbox to verify your email address."
+      fn -> gettext("Welcome to Samen. Check your inbox to verify your email address.") end
     )
   end
 

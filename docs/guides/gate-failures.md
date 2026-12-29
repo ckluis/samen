@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->40<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->41<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -547,7 +547,9 @@ framework gate in `on_mount`, or when its `mount/3` takes the organisation from 
 through a pipeline with `plug Samen.Web.AuthGate`.
 **Fix:** mount it with a macro or put a gate in front of it. A gate of your own counts once you name it:
 `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`. A public route (a health check, a webhook that checks a signature)
-takes a written reason: `config :samen_core, :public_routes, %{"GET /healthz" => "why"}`. An app without a Phoenix router, headless
+takes a written reason: `config :samen_core, :public_routes, %{"GET /healthz" => "why"}`. In an app that offers two or more languages, `… does not set the language of
+who reads it` names a page that needs `plug(Samen.Web.Language)` in its pipeline, or, for a LiveView that is open to anybody,
+`on_mount: [{Samen.Web.Language, :page}], session: {Samen.Web.Language, :page_session, [%{}]}` in its `live_session`. An app without a Phoenix router, headless
 or with a plain Plug router, leaves this step out.
 
 ---
@@ -584,6 +586,23 @@ lib/my_app_web/orders_live.ex: 1 text(s) outside Gettext, 0 allowed. Write {gett
 
 **"… runs when the module compiles":** `gettext/1` stands in a module attribute or a default, where no language is known. Write `gettext_noop("Trial")` there and `Gettext.gettext(MyApp.Gettext, plan.label)` on the page.
 **"… Lower it":** the file has fewer texts than the baseline says. Run `mix samen.verify.text --write-baseline`. The same command gives an app that begins with the check its first baseline; it never raises the total.
+
+---
+
+## `mix samen.verify.dates`
+
+**Error** (`samen_core/lib/samen/lint/text/baseline.ex`):
+
+```text
+lib/my_app_web/orders_live.ex: 1 date(s) written by hand, 0 allowed. Write Samen.Format.date(…) or datetime(…), Samen.TimeZones.today() for the reader's day, or give the line a reason (# date: <why>):
+      lib/my_app_web/orders_live.ex:52 format "Calendar.strftime"
+```
+
+**Meaning:** a page or a mail writes a date or a time itself, so every reader gets it in one form and in UTC. `priv/dates_baseline.tsv` holds how many of those each file may still have, and a file that is not listed has none.
+**Fix:** `Samen.Format.datetime(order.paid_at)` for a moment, `Samen.Format.date(order.due_on)` for a day, `Samen.TimeZones.today()` for the reader's day (`docs/guides/languages.md`). What a program reads stays
+ISO 8601 in UTC, and says so on its line or the one above: `# date: the export is in UTC`, in a template `<%!-- date: the export is in UTC --%>`.
+
+**"… Lower it":** as for `mix samen.verify.text`: run `mix samen.verify.dates --write-baseline`.
 
 ---
 

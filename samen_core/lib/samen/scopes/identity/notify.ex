@@ -54,6 +54,7 @@ defmodule Samen.Scopes.Identity.Notify do
   alias Samen.Notifications.Engine
 
   @type user_mods :: module()
+  @type words :: String.t() | (-> String.t())
 
   @doc """
   Resolve `credential_id` to the `{org_id, user_id}` pair a notification
@@ -68,9 +69,11 @@ defmodule Samen.Scopes.Identity.Notify do
     user_mod
     |> Ash.Query.filter(credential_id == ^credential_id)
     |> Ash.Query.ensure_selected([:id, :org_id])
+    # a person has a row for each organization: the first one they had, always the same
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
     |> Ash.Query.limit(1)
-    # authz-scope: system notification recipient resolve keyed on the unique credential id
-    # (<=1 User row); org_id comes FROM the resolved row
+    # authz-scope: system notification recipient resolve keyed on the unique credential id;
+    # org_id comes FROM the resolved row
     |> Ash.read!(authorize?: false)
     |> case do
       [%{id: user_id, org_id: org_id}] -> {:ok, %{org_id: org_id, user_id: user_id}}
@@ -89,12 +92,13 @@ defmodule Samen.Scopes.Identity.Notify do
   inviter/admin notice). `event` is the bounded ADR-035 §5 A10 event kind
   WITHOUT the `auth.` prefix (e.g. `"totp_enrolled"`) — this function adds
   it, so every Notification row's `event_type` matches the taxonomy table
-  literally (`"auth.totp_enrolled"`).
+  literally (`"auth.totp_enrolled"`). `body` is a text, or a function that words it: it is
+  called in the language of the recipient (`Samen.Notifications.Engine.notify/2`).
   """
-  @spec security_notice(String.t(), String.t(), String.t(), String.t(), map(), keyword()) ::
+  @spec security_notice(String.t(), String.t(), String.t(), words(), map(), keyword()) ::
           {:ok, struct()} | {:ok, :suppressed} | {:error, term()}
   def security_notice(org_id, recipient_id, event, body, metadata \\ %{}, opts \\ [])
-      when is_binary(org_id) and is_binary(recipient_id) and is_binary(event) and is_binary(body) do
+      when is_binary(org_id) and is_binary(recipient_id) and is_binary(event) and (is_binary(body) or is_function(body, 0)) do
     Engine.emit(
       %{
         org_id: org_id,
@@ -115,7 +119,7 @@ defmodule Samen.Scopes.Identity.Notify do
   code consumed: the notified party IS the account the event happened to).
   A silent no-op when the credential resolves to no `User` row.
   """
-  @spec notify_credential(user_mods(), String.t(), String.t(), String.t(), map(), keyword()) ::
+  @spec notify_credential(user_mods(), String.t(), String.t(), words(), map(), keyword()) ::
           {:ok, struct()} | {:ok, :suppressed} | {:error, term()} | :ok
   def notify_credential(user_mod, credential_id, event, body, metadata \\ %{}, opts \\ []) do
     case resolve_recipient(user_mod, credential_id) do

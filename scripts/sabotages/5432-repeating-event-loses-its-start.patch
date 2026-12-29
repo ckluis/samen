@@ -1,0 +1,18 @@
+# SABOTAGE: The first occurrence of a repeating event is its start.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/calendar_scope_test.exs
+# MUST_FAIL: the first occurrence is the start of the event, also in the second of two equal hours
+diff --git a/samen_core/lib/samen/scopes/calendar/recurrence.ex b/samen_core/lib/samen/scopes/calendar/recurrence.ex
+index 80f92e568..65caa7256 100644
+--- a/samen_core/lib/samen/scopes/calendar/recurrence.ex
++++ b/samen_core/lib/samen/scopes/calendar/recurrence.ex
+@@ -173,7 +173,6 @@ defmodule Samen.Scopes.Calendar.Recurrence do
+     |> Stream.iterate(&(&1 + 1))
+     |> Stream.take(max)
+     |> Stream.map(fn
+-      0 -> starts_at
+       n -> step_date.(date0, n) |> NaiveDateTime.new!(time) |> TimeZones.to_utc(zone)
+     end)
+     |> Stream.take_while(fn dt -> not past_bound?(dt, window_to, until) end)

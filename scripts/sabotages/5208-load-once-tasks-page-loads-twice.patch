@@ -1,0 +1,19 @@
+# SABOTAGE: The tasks page loads in handle_params/3 what mount/3 just loaded
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: a page that loads in both callbacks uses it, or stands with its reason in the list of its documentation
+diff --git a/samen_web/lib/samen/web/work/tasks_live.ex b/samen_web/lib/samen/web/work/tasks_live.ex
+index 68cc6d0f0..137ec6df5 100644
+--- a/samen_web/lib/samen/web/work/tasks_live.ex
++++ b/samen_web/lib/samen/web/work/tasks_live.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Web.Work.TasksLive do
+   @impl true
+   def handle_params(params, uri, socket) do
+     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
+-    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri)) |> LoadOnce.params(org_id, &load(&1, org_id))}
++    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri)) |> load(org_id)}
+   end
+ 
+   @doc false

@@ -448,6 +448,7 @@ defmodule Samen.Gen.Post do
     ]
 
     for {kind, rel, template} <- live_files, do: write_file!(s, kind, rel, template, bindings)
+    write_gettext!(s, bindings)
 
     # With stated fields, the field test drives the screens.
     if s.fields == [],
@@ -455,6 +456,13 @@ defmodule Samen.Gen.Post do
 
     wire_live_routes!(s)
     :ok
+  end
+
+  # The screens say their texts through `<App>.Gettext`. A generated app has it; one that was made before gets it with its first screens.
+  defp write_gettext!(s, bindings) do
+    module = ~r/^defmodule #{Regex.escape(s.app_module)}\.Gettext do/m
+    there? = [s.app_dir, "lib/**/*.ex"] |> Path.join() |> Path.wildcard() |> Enum.any?(&(File.read!(&1) =~ module))
+    unless there?, do: write_app_file!(s, "lib/#{s.otp_app}/gettext.ex", App.render(Samen.Gen.Templates.gettext_ex(), bindings))
   end
 
   @doc """

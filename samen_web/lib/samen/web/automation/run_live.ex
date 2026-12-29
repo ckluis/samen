@@ -31,7 +31,7 @@ defmodule Samen.Web.Automation.RunLive do
   alias Samen.UI.Value
   alias Samen.Web.Automation.{RunReads, RunsLive, RunText}
   alias Samen.Web.CRM.SequencesLive
-  alias Samen.Web.{CurrentOrg, Mount, OperatorFields, TenantActor}
+  alias Samen.Web.{CurrentOrg, LoadOnce, Mount, OperatorFields, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
 
@@ -41,13 +41,14 @@ defmodule Samen.Web.Automation.RunLive do
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(socket, org_id, params["id"])}
+    {:ok, LoadOnce.mounted(socket, session, {org_id, params["id"]}, &load(&1, org_id, params["id"]))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, socket |> assign(return_to: return_path(uri), said: nil) |> load(org_id, params["id"] || socket.assigns.run_id)}
+    id = params["id"] || socket.assigns.run_id
+    {:noreply, socket |> assign(return_to: return_path(uri), said: nil) |> LoadOnce.params({org_id, id}, &load(&1, org_id, id))}
   end
 
   @doc false

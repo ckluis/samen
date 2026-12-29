@@ -84,12 +84,12 @@ defmodule Samen.Gen.FieldFiles do
     title = title(spec.fields)
 
     source
-    |> FieldEdit.replace_lines!(~s(<th style="width:40%">Name</th>), ~s(<th style="width:20%">Status</th>), ["<th>#{if title, do: FieldSpec.label(title), else: "Entry"}</th>"])
+    |> FieldEdit.replace_lines!(~s(<th style="width:40%">), ~s(<th style="width:20%">), ["<th>#{FieldEdit.text(source, if(title, do: FieldSpec.label(title), else: "Entry"))}</th>"])
     |> FieldEdit.replace!(~s(<th style="width:16%"><span class="sr-only">), ~s(<th><span class="sr-only">))
     |> FieldEdit.replace!("{r.name}</a>", "{Samen.UI.Value.title(r, #{title_source(title)})}</a>")
     |> FieldEdit.replace_lines!(~s(<td style="color:var(--muted\)">{r.label), "<td><.pill variant={status_variant(r.status)}>", [])
     |> FieldEdit.replace_lines!("<.form_field field={f[:name]}", "<.form_field field={f[:secret]}", [])
-    |> FieldEdit.replace_lines!("defp status_variant(:active)", "defp status_variant(_)", [])
+    |> FieldEdit.replace_lines!("defp status_label(:active)", "defp status_variant(_)", [])
     |> tidy_end()
     # The title field is the list's first column already.
     |> put(spec.fields, fn source, f -> if f == title, do: FieldEdit.new_form(source, f), else: FieldEdit.index(source, f) end)
@@ -98,14 +98,14 @@ defmodule Samen.Gen.FieldFiles do
   def fill(:show, source, spec) do
     source
     |> FieldEdit.replace!("The 🔒 vault field (`secret`) is rendered", "A 🔒 vault field is rendered")
-    |> FieldEdit.replace!("@record && @record.name || \"#{spec.resource}\"", "if(@record, do: Samen.UI.Value.title(@record, #{title_source(title(spec.fields))}), else: \"#{spec.resource}\")")
+    |> FieldEdit.replace!(~s{@record && @record.name || gettext("#{spec.resource}")}, ~s[if(@record, do: Samen.UI.Value.title(@record, #{title_source(title(spec.fields))}), else: gettext("#{spec.resource}"))])
     |> FieldEdit.replace_lines!("# Read ONE record on the tenant plane", "# template renders", [
       "# Read ONE record on the tenant plane. The read's `Samen.Api.PiiResolution` preparation resolves a 🔒 vault field per",
       "# plane, so the template renders the resolved value (never hand-masked, never a `vt_*` token)."
     ])
     |> FieldEdit.replace_lines!("|> Ash.Query.ensure_selected([:secret])", "|> Ash.Query.ensure_selected([:secret])", [])
     |> rows_out()
-    |> FieldEdit.replace_lines!("defp status_variant(:active)", "defp render_secret(v), do: inspect(v)", [])
+    |> FieldEdit.replace_lines!("defp status_label(:active)", "defp render_secret(v), do: inspect(v)", [])
     |> tidy_end()
     |> put(spec.fields, &FieldEdit.show/2)
   end

@@ -180,6 +180,7 @@ defmodule Samen.Suite.NamesTest do
       assert File.read!(Path.expand("../../priv/samen/reserved_abbrevs.json", __DIR__)) == Reserved.encode()
       # every suite the schema moves is in the file, and no two of them share an abbrev
       suites = for step <- Samen.Schema.steps(), function_exported?(step, :suites, 0), {_group, suite} <- step.suites(), do: suite
+      suites = Enum.uniq(suites)
       assert Samen.Scopes.Work in suites and Samen.Scopes.Identity in suites
       assert map_size(Reserved.load()) == suites |> Enum.map(&map_size(&1.default_abbrevs())) |> Enum.sum()
 

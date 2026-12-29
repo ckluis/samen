@@ -290,10 +290,9 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         existing non-digest preference row is indistinguishable from before).
 
           * `digest_cadence` — `off | daily | weekly` (default `daily`, c11)
-          * `digest_timezone` — an IANA tz database name (default `"Etc/UTC"`)
-            — "timezone-aware from existing user prefs" (c11): THIS preference
-            resource is samen's existing per-user prefs row; there is no
-            separate `Identity.User` timezone field to thread through.
+          * `digest_timezone` — an IANA tz database name (default `"Etc/UTC"`). Any
+            other name is the zone of the digest; with the default it is the
+            recipient's own (`Samen.Identity.TimeZone`).
           * `digest_last_sent_at` — nilable UTC timestamp; the due-check
             watermark `Samen.Notifications.Digest` reads/advances so a cadence
             fires at most once per period (never re-derived from send history).
@@ -389,7 +388,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           attribute(:digest_timezone, :string,
             public?: true,
             default: "Etc/UTC",
-            description: "IANA time zone name used for the digest's send hour, Etc/UTC by default. The digest converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC."
+            description: "Time zone of the digest alone, such as Europe/Amsterdam: its send hour and its days are counted in it. Etc/UTC, the default, means the time zone the person chose, then the default of the organization."
           )
 
           # C8/T30 — the due-check watermark (nilable; nil = never sent).

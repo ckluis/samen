@@ -1,19 +1,16 @@
 defmodule Samen.Automation.Emails do
   @moduledoc false
-  # What a workflow has to know about the contacts it writes to (ADR-061 §9): whether its record is a contact, whether the contact has replied,
-  # and whether they are still enrolled in the sequence the workflow was made of. `Samen.Automation.EmailWorker` sends the emails.
+  # What a workflow has to know about the contacts it writes to (ADR-061 §9): whether its record is a contact, and whether the contact has replied.
+  # `Samen.Automation.EmailWorker` sends the emails.
   #
   # A record is a contact when an Outreach mount of the app (`Samen.Scopes.Outreach`) names its resource with `contact:`.
 
-  import Ecto.Query, only: [from: 2]
   require Ash.Query
 
   alias Samen.Automation
   alias Samen.Automation.{EventWorker, Steps}
   alias Samen.Observability.Failure
   alias Samen.Sequences.{Mount, ReplyCheck}
-
-  @open [:active, :blocked, :paused]
 
   @doc "The Outreach mount whose contacts are the records under `resource_key`, or `nil`."
   @spec mount_of(term()) :: Mount.t() | nil
@@ -101,29 +98,5 @@ defmodule Samen.Automation.Emails do
     else
       _none -> false
     end
-  end
-
-  @doc """
-  Whether the contact is in the sequence that became this workflow: an enrollment that is open, or one that began after `since`. The release
-  before can make one, and its emails are the same emails.
-  """
-  @spec enrolled?(Mount.t(), String.t(), String.t(), String.t() | nil, DateTime.t() | nil) :: {:ok, boolean()} | {:error, :unavailable}
-  def enrolled?(mount, org_id, workflow_id, person_id, since \\ nil)
-  def enrolled?(_mount, _org_id, _workflow_id, nil, _since), do: {:ok, false}
-
-  def enrolled?(mount, org_id, workflow_id, person_id, since) do
-    enrollments =
-      from(e in mount.enrollment,
-        join: s in ^mount.sequence,
-        on: s.id == e.sequence_id and s.org_id == e.org_id,
-        where: e.org_id == ^org_id and e.person_id == ^person_id and s.workflow_id == ^workflow_id
-      )
-
-    enrollments = if since, do: from(e in enrollments, where: e.status in ^@open or e.inserted_at >= ^since), else: from(e in enrollments, where: e.status in ^@open)
-    {:ok, mount.repo.exists?(enrollments)}
-  rescue
-    e ->
-      Failure.report(:automation_enrolled, org_id, e)
-      {:error, :unavailable}
   end
 end

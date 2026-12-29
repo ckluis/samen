@@ -349,17 +349,20 @@ defmodule Samen.Web.Billing.Reads do
   `metrics/2` plus WHICH of its four numbers could not be read (WP6): `{stats, failed}` where
   `failed` is a subset of `[:active_subs, :mrr_cents, :outstanding_cents, :collected_cents]`. A
   failed number is `0` in `stats` (the legacy value) but is named in `failed`, so its tile shows
-  an error instead of a confident `$0.00`. Each number is its own guarded read.
+  an error instead of a confident `$0.00`. Each number is its own guarded read; `only: [key]` reads no other.
   """
-  def metrics_status(mount, scope) do
+  def metrics_status(mount, scope, opts \\ []) do
     parts = [
-      active_subs: Guard.run(:billing_metric_active_subs, scope, fn -> count_active_subscriptions(mount, scope) end),
-      mrr_cents: Guard.run(:billing_metric_mrr, scope, fn -> compute_mrr(mount, scope) end),
-      outstanding_cents: Guard.run(:billing_metric_outstanding, scope, fn -> outstanding_cents(mount, scope) end),
-      collected_cents: Guard.run(:billing_metric_collected, scope, fn -> collected_cents(mount, scope) end)
+      active_subs: {:billing_metric_active_subs, &count_active_subscriptions/2},
+      mrr_cents: {:billing_metric_mrr, &compute_mrr/2},
+      outstanding_cents: {:billing_metric_outstanding, &outstanding_cents/2},
+      collected_cents: {:billing_metric_collected, &collected_cents/2}
     ]
 
-    split_status(parts)
+    parts
+    |> Keyword.take(opts[:only] || Keyword.keys(parts))
+    |> Enum.map(fn {key, {read, fun}} -> {key, Guard.run(read, scope, fn -> fun.(mount, scope) end)} end)
+    |> split_status()
   end
 
   @doc """

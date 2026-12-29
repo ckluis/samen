@@ -35,12 +35,6 @@ samen_core/lib/samen/automation/advance.ex	record/4	1	automation	asks	Samen.Auto
 samen_core/lib/samen/automation/advance.ex	update_run/2	1	automation	asks	Samen.Automation.Engine
 samen_core/lib/samen/automation/breaker.ex	count_runs/2	1	automation	asks	Samen.Automation.Breaker
 samen_core/lib/samen/automation/breaker.ex	trip/3	2	automation	asks	Samen.Automation.Breaker
-samen_core/lib/samen/automation/convert.ex	batch/2	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/convert.ex	count/2	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/convert.ex	pause/2	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/convert.ex	store/1	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/convert.ex	write/3	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/convert.ex	write_run/3	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/dispatch_worker.ex	matching_workflows/3	2	automation	asks	Samen.Automation.DispatchWorker
 samen_core/lib/samen/automation/email_worker.ex	first/1	1	automation,outreach	asks	Samen.Automation.Engine
 samen_core/lib/samen/automation/emails.ex	last_reply/1	1	automation,outreach,mailbox	asks	Samen.Automation.Engine
@@ -160,10 +154,12 @@ samen_core/lib/samen/identity/account_create.ex	*	10	none
 samen_core/lib/samen/identity/confirm.ex	*	3	none
 samen_core/lib/samen/identity/invite.ex	*	20	none
 samen_core/lib/samen/identity/login_failure.ex	*	2	none
-samen_core/lib/samen/identity/mail_recipient.ex	*	3	none
+samen_core/lib/samen/identity/mail_recipient.ex	*	4	none
 samen_core/lib/samen/identity/members.ex	*	8	none
+samen_core/lib/samen/identity/membership_write.ex	*	6	none
 samen_core/lib/samen/identity/oidc_link.ex	*	11	none
 samen_core/lib/samen/identity/password_change.ex	*	1	none
+samen_core/lib/samen/identity/reader.ex	*	2	none
 samen_core/lib/samen/identity/register.ex	*	5	none
 samen_core/lib/samen/identity/reset.ex	*	3	none
 samen_core/lib/samen/identity/sign_in.ex	*	1	none
@@ -173,9 +169,11 @@ samen_core/lib/samen/jobs/overdue.ex	read/3	1	any	open	the operator's answer to 
 samen_core/lib/samen/jobs/overdue.ex	report/1	2	any	closed	Samen.Jobs.Triggers
 samen_core/lib/samen/jobs/overdue.ex	write/2	2	any	open	the operator's answer to rows that are held
 samen_core/lib/samen/lint/read_scope.ex	*	1	none
-samen_core/lib/samen/mailbox/match.ex	candidate_people/1	1	crm	open	the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
 samen_core/lib/samen/mailbox/match.ex	company_by_domain/2	1	crm	open	the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
 samen_core/lib/samen/mailbox/match.ex	company_by_id/2	1	crm	open	the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
+samen_core/lib/samen/mailbox/match.ex	person_for_address/2	1	crm	open	the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
+samen_core/lib/samen/mailbox/match_again.ex	pages/5	1	crm,mailbox	open	a person runs it on the server; the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
+samen_core/lib/samen/mailbox/match_again.ex	put/2	2	crm,mailbox	open	a person runs it on the server; the message keeps its person and company, which the timeline shows again when CRM is on; it shows nothing itself
 samen_core/lib/samen/mailbox/sync.ex	connect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	disconnect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	duplicate?/2	1	mailbox	asks	Samen.Mailbox.Sync
@@ -229,22 +227,14 @@ samen_core/lib/samen/scopes/support/csat_survey_dispatch.ex	org_id_of/1	1	suppor
 samen_core/lib/samen/scopes/support/sla_deadline.ex	level/2	1	support	closed	Samen.Scopes.Support.SlaDeadline
 samen_core/lib/samen/scopes/work/cascade_archive.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeArchive
 samen_core/lib/samen/scopes/work/cascade_restore.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeRestore
-samen_core/lib/samen/sequences.ex	create_step_send/2	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	fetch/3	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	fetch_by_id/2	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	requeue_step_send/1	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	step_sends/2	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	transition!/2	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences.ex	transition/2	1	outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences/contact.ex	read/3	1	crm,outreach	asks	Samen.Sequences.SendWorker
-samen_core/lib/samen/sequences/convert.ex	make/3	1	outreach,automation	open	a command of the operator at an upgrade
-samen_core/lib/samen/sequences/convert.ex	owner/1	1	outreach,automation	open	a command of the operator at an upgrade
+samen_core/lib/samen/sequences/contact.ex	read/3	1	crm,outreach	asks	Samen.Automation.Engine
 samen_core/lib/samen/sequences/door.ex	active/2	1	automation	asks	Samen.Sequences.Door
 samen_core/lib/samen/sequences/door.ex	enroll/3	1	outreach	closed	Samen.Sequences.Door
 samen_core/lib/samen/sequences/door.ex	hand_over/2	1	outreach	closed	Samen.Sequences.Door
 samen_core/lib/samen/sequences/door.ex	open_run?/2	1	automation	asks	Samen.Sequences.Door
 samen_core/lib/samen/sequences/mailbox_reply_check.ex	replied_since?/4	1	mailbox	open	a reply that was stored still stops the emails to its sender
 samen_core/lib/samen/sequences/receipt_lookup.ex	fetch_send/2	1	outreach	open	a bounce or a complaint is recorded, so nobody is mailed again
+samen_core/lib/samen/sequences/receipt_lookup.ex	recipient/2	1	outreach	open	a bounce or a complaint is recorded, so nobody is mailed again
 samen_core/lib/samen/support/chat/escalation.ex	find_existing/2	1	support,chat	asks	Samen.Support.Chat.Escalation
 samen_core/lib/samen/support/inbound/ingest.ex	conversation_ids/2	1	support	asks	Samen.Support.Inbound.Ingest
 samen_core/lib/samen/support/inbound/ingest.ex	create_conversation/2	1	support	asks	Samen.Support.Inbound.Ingest

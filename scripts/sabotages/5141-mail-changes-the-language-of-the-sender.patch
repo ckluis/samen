@@ -1,0 +1,19 @@
+# SABOTAGE: After a mail the process stays in the language of the mail
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a mail to a person is in the person's language, not in that of who caused it; an invitation is in the organization's
+diff --git a/samen_core/lib/samen/languages.ex b/samen_core/lib/samen/languages.ex
+index 317fb4d52..648c71060 100644
+--- a/samen_core/lib/samen/languages.ex
++++ b/samen_core/lib/samen/languages.ex
+@@ -93,7 +93,7 @@ defmodule Samen.Languages do
+ 
+   @doc "Run `fun` in `language` and go back to the language before. A language that is not offered is the default. For a text to somebody else, such as a mail."
+   @spec with_language(candidate(), (-> result)) :: result when result: term()
+-  def with_language(language, fun) when is_function(fun, 0), do: Gettext.with_locale(resolve([language]), fun)
++  def with_language(language, fun) when is_function(fun, 0), do: put(language) && fun.()
+ 
+   @doc "The language of the calling process."
+   @spec current() :: language()

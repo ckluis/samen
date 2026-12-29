@@ -1,0 +1,19 @@
+# SABOTAGE: the memberships are read from the agents' key when their own setting is absent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/identity_active_member_test.exs
+# MUST_FAIL: only its own setting is read: one under the agents' key names no memberships
+diff --git a/samen_core/lib/samen/identity/active_member.ex b/samen_core/lib/samen/identity/active_member.ex
+index 2adaed917..1f08c50e4 100644
+--- a/samen_core/lib/samen/identity/active_member.ex
++++ b/samen_core/lib/samen/identity/active_member.ex
+@@ -97,7 +97,7 @@ defmodule Samen.Identity.ActiveMember do
+   @doc "Where the app keeps its memberships: a resource, under its current name, or a function; `nil` when it has not said."
+   @spec seam() :: module() | {module(), atom()} | nil
+   def seam do
+-    case Application.get_env(:samen_core, __MODULE__, [])[:membership] do
++    case Application.get_env(:samen_core, __MODULE__, [])[:membership] || Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
+       {mod, fun} when is_atom(mod) and is_atom(fun) -> {mod, fun}
+       mod when is_atom(mod) and not is_nil(mod) -> Samen.Suite.Names.current(mod)
+       _ -> nil

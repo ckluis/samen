@@ -1,3 +1,4 @@
+# MUTATION_OWNS: samen_core/lib/samen/transformers/materialize_pii.ex
 defmodule Samen.PiiRedPathTest do
   @moduledoc """
   RED PATHS for the T1.3 PII DSL (HARD RULE 2 — every guarantee ships with a
@@ -83,6 +84,17 @@ defmodule Samen.PiiRedPathTest do
     assert msg =~ "pii_dob_typo"
     assert msg =~ ~r/not declared/i
     assert msg =~ ~r/closed-world/i
+  end
+
+  test "red path: a lookup of a field that is no pii_attribute fails compile, and one of a pii_attribute compiles" do
+    purge(SamenCore.PiiRedPath.BadVault)
+    lookup = &String.replace(@good_vault, "vault: :pii_dob\n", "vault: :pii_dob\n      lookup #{&1}, by: :address\n")
+    assert_raise Spark.Error.DslError, ~r/lookup :nickname names no pii_attribute/, fn -> Code.compile_string(lookup.(":nickname")) end
+
+    purge(SamenCore.PiiRedPath.BadVault)
+    assert SamenCore.PiiRedPath.BadVault in (lookup.(":dob") |> Code.compile_string() |> Enum.map(&elem(&1, 0)))
+    assert [%{name: :dob, by: :address}] = Info.lookups(SamenCore.PiiRedPath.BadVault)
+    purge(SamenCore.PiiRedPath.BadVault)
   end
 
   test "control: the SAME resource with the vault DECLARED compiles cleanly" do

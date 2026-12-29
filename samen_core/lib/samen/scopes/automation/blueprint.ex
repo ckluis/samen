@@ -111,6 +111,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:schedule_cron, :string, public?: true,
             description: "When a scheduled workflow starts, as a five-field cron expression; empty for the other triggers."
           )
+          attribute(:schedule_time_zone, :string, public?: true,
+            description: "The time zone the schedule is read in, such as Europe/Amsterdam; empty means UTC. A new schedule gets the zone of the organization, and a later change of that zone does not move it."
+          )
           attribute(:next_fire_at, :utc_datetime, public?: true,
             description: "When a scheduled workflow starts next; moved on after each start."
           )
@@ -121,19 +124,10 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:conditions, {:array, :map}, public?: true, default: [],
             description: "What must all be true of the record before the workflow acts: field names, comparisons and plain values, never protected data."
           )
-          attribute(:actions, {:array, :map}, public?: true, default: [],
-            description: "The actions in the older flat form, in order. A release that does not know steps reads these; saving steps writes both."
-          )
-
-          # What the workflow does (ADR-061). `actions` above mirrors it for the release before; `Steps.Save` writes both.
+          # What the workflow does (ADR-061).
           attribute(:steps, {:array, :map},
             public?: true,
-            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form."
-          )
-
-          attribute(:steps_from_digest, :string,
-            public?: true,
-            description: "The digest of the actions, conditions and resource that stood beside the steps when they were written."
+            description: "The steps of the workflow, each with its outcomes and where they lead."
           )
 
           # The execution principal (§4.5) — a bounded id, not a subject reference.
@@ -174,13 +168,16 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # ADR-061 §3: steps are a definition a run can follow to an end.
           validate({Samen.Automation.Steps.Validate, []}, on: [:create, :update])
 
+          # ADR-065: the zone of a schedule is one the database of the zones knows.
+          validate({Samen.Identity.KnownTimeZone, attribute: :schedule_time_zone}, on: [:create, :update])
+
           # ADR-039 §4.5: nobody saves a workflow that acts with more rights than they hold. The two actions a person
           # writes with; the scheduler's and the operator's own actions take no actor.
           validate({Samen.Automation.OwnerRule, []}, on: [:create, :update], where: [action_is([:create, :update])])
         end
 
         changes do
-          # ADR-061 §5: a save writes the steps and the list of actions that mirrors them.
+          # ADR-061 §5: a workflow of one step may be given as a list of actions.
           change(Samen.Automation.Steps.Save, on: [:create, :update], where: [action_is([:create, :update])])
           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
           # ADR-039 §4.1: a schedule that is saved gets its next time.
@@ -211,12 +208,14 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :resource_key,
               :event,
               :schedule_cron,
+              :schedule_time_zone,
               :next_fire_at,
               :conditions,
-              :actions,
               :steps,
               :owner_id
             ])
+
+            argument(:actions, {:array, :map}, description: "The actions of a workflow of one step, in place of `steps`. They are stored as that step.")
           end
 
           # Tenant-writable update — DELIBERATELY excludes disabled_by_operator_at /
@@ -237,12 +236,14 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :resource_key,
               :event,
               :schedule_cron,
+              :schedule_time_zone,
               :next_fire_at,
               :conditions,
-              :actions,
               :steps,
               :owner_id
             ])
+
+            argument(:actions, {:array, :map}, description: "The actions of a workflow of one step, in place of `steps`. They are stored as that step.")
 
             # The version an editor started from; a save on another one is refused (ADR-061 §6).
             argument(:based_on, :string)
@@ -876,7 +877,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # Ash ACTION that performs it (`AshStateMachine.Verifiers.
           # VerifyTransitionActions` requires a same-named create/update action
           # to exist) — it is not an independent transition label. `:finalize`'s
-          # target is data-dependent (succeeded/failed/skipped), so THREE
+          # target is data-dependent (failed/skipped), so TWO
           # entries share the SAME action name with different `to:` — the
           # runtime `AshStateMachine.transition_state/2` call inside
           # `Samen.Automation.RunFinalize` picks whichever entry's `from`/`to`
@@ -884,8 +885,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # `:advance_step` precedent, generalized from one entry with a `to:`
           # list to several entries with one target each).
           transitions do
-            transition(:start, from: :queued, to: :running)
-            transition(:finalize, from: :running, to: :succeeded)
             transition(:finalize, from: [:running, :waiting], to: :failed)
             # A run can be recorded skipped straight from :queued (killed/loop/
             # depth_exceeded/owner_unavailable/invalid_conditions/
@@ -1015,12 +1014,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
           )
 
           attribute(:open_key, :string, public?: true, description: "Set while the run is open and its workflow allows one open run for each record.")
-
-          attribute(:parked_state, :atom,
-            public?: true,
-            constraints: [one_of: Samen.Automation.Advance.states()],
-            description: "The state of the run before it was parked for an earlier release."
-          )
         end
 
         actions do
@@ -1055,15 +1048,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
             upsert_fields([])
           end
 
-          update :start do
-            accept([])
-            require_atomic?(false)
-            # One job starts a run: the claim applies only while the stored row is still `:queued` (ADR-039 §4.6).
-            change(Samen.Automation.RunStateGuard)
-            change(set_attribute(:started_at, &DateTime.utc_now/0))
-            change(transition_state(:running))
-          end
-
           # The step a run has moved to begins (`Samen.Automation.RunRecord.begin_step/2`): one job gives it its lease.
           update :begin_step do
             accept([:lease_until])
@@ -1072,8 +1056,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
             change({Samen.Automation.RunStateGuard, unbegun: true})
           end
 
-          # Terminal transition — target state is data-dependent (succeeded /
-          # failed / skipped), so this uses the RUNTIME
+          # Terminal transition — target state is data-dependent (failed / skipped), so this uses the RUNTIME
           # `AshStateMachine.transition_state/2` function via
           # `Samen.Automation.RunFinalize` (the EscalationAdvance precedent),
           # not the compile-time `transition_state/1` DSL builtin.
@@ -1083,7 +1066,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
             argument(:to, :atom,
               allow_nil?: false,
-              constraints: [one_of: [:succeeded, :failed, :skipped]]
+              constraints: [one_of: [:failed, :skipped]]
             )
 
             change(Samen.Automation.RunFinalize)
@@ -1165,19 +1148,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
             require_atomic?(false)
             change({Samen.Jobs.HeldChange, due: :wake_at})
             change(Samen.Automation.RunDrop)
-          end
-
-          # The way back to the release before, and forward again (`Samen.Automation.Convert.back/1`, ADR-061 §4).
-          update :park do
-            accept([])
-            require_atomic?(false)
-            change(Samen.Automation.RunPark)
-          end
-
-          update :unpark do
-            accept([])
-            require_atomic?(false)
-            change({Samen.Automation.RunPark, restore: true})
           end
         end
 

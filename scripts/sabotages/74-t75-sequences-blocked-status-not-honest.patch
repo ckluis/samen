@@ -1,17 +1,17 @@
-# SABOTAGE: an enrollment that cannot send stays `:active` (`Samen.Sequences.blocked/1`), and no page can tell it from a healthy one.
+# SABOTAGE: an email that cannot go now does not say why
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: an unconfigured adapter in a non-:test delivery env yields StepSend.status == :blocked, never :delivered
-diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index 0e702257..d78b329f 100644
---- a/samen_core/lib/samen/sequences.ex
-+++ b/samen_core/lib/samen/sequences.ex
-@@ -292,7 +292,7 @@ defmodule Samen.Sequences do
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: says why, and goes when it can
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..c0a6cf103 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -238,7 +238,7 @@ defmodule Samen.Automation.EmailWorker do
+   end
  
-   @doc "No email can be sent now, for a reason somebody has to remove. The enrollment says so and is tried again."
-   @spec blocked(struct()) :: struct()
--  def blocked(enrollment), do: if(open?(enrollment), do: transition!(enrollment, %{status: :blocked, next_send_at: in_future(@retry_backoff_seconds, :seconds)}), else: enrollment)
-+  def blocked(enrollment), do: if(open?(enrollment), do: transition!(enrollment, %{next_send_at: in_future(@retry_backoff_seconds, :seconds)}), else: enrollment)
+   defp blocked(ref, reason) do
+-    waiting(ref, status: :blocked, reason: reason)
++    waiting(ref, status: :blocked, reason: reason && nil)
+     {:snooze, @again_seconds}
+   end
  
-   @reasons [
-     :mail_not_configured,

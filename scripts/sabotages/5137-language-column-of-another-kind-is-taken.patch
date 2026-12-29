@@ -1,0 +1,19 @@
+# SABOTAGE: The step takes a column that holds no text
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v12_test.exs
+# MUST_FAIL: a column of another kind under the name is refused, and nothing changes
+diff --git a/samen_core/lib/samen/schema/v12.ex b/samen_core/lib/samen/schema/v12.ex
+index 1a694e056..d411c1c64 100644
+--- a/samen_core/lib/samen/schema/v12.ex
++++ b/samen_core/lib/samen/schema/v12.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Schema.V12 do
+ 
+     case Introspect.table(ctx.repo, table)["columns"][column] do
+       nil -> {:converge, %{name: "without_the_language", fingerprint: &is_list/1, converge: fn _ctx -> [add_sql(role)] end}, [difference.(:absent)], []}
+-      %{"type" => "text", "null" => true} -> {:adopt, []}
++      %{"null" => true} -> {:adopt, []}
+       other -> {:refuse, table, [difference.(other)]}
+     end
+   end

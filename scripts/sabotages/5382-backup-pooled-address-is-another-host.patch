@@ -1,0 +1,19 @@
+# SABOTAGE: the pooled address of the primary counts as another database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: the primary itself is refused as its own restore
+diff --git a/samen_core/lib/samen/backup/restore/restored_database.ex b/samen_core/lib/samen/backup/restore/restored_database.ex
+index 709ccde77..f4aa5063c 100644
+--- a/samen_core/lib/samen/backup/restore/restored_database.ex
++++ b/samen_core/lib/samen/backup/restore/restored_database.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Backup.Restore.RestoredDatabase do
+   end
+ 
+   defp place(opts) do
+-    host = (opts[:hostname] || "localhost") |> String.downcase() |> String.replace(~r/^([^.]+)-pooler\./, "\\1.")
++    host = (opts[:hostname] || "localhost") |> String.downcase() |> String.replace(~r/^([^.]+)-pooler\./, "\\0")
+     {host, opts[:port] || 5432, opts[:database]}
+   end
+ 

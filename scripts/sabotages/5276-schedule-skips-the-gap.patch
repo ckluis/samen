@@ -1,0 +1,19 @@
+# SABOTAGE: A schedule at a time that does not exist runs before the gap
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/next_fire_test.exs
+# MUST_FAIL: a time that does not exist runs once, right after the gap
+diff --git a/samen_core/lib/samen/automation/next_fire.ex b/samen_core/lib/samen/automation/next_fire.ex
+index 10bc6a254..ffacea7b3 100644
+--- a/samen_core/lib/samen/automation/next_fire.ex
++++ b/samen_core/lib/samen/automation/next_fire.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Automation.NextFire do
+         case on_the_clock(wall, zone) do
+           {:ok, at} -> at
+           {:ambiguous, first, _second} -> first
+-          {:gap, _before, first_after} -> first_after
++          {:gap, before, _first_after} -> DateTime.add(before, -3600, :second, TimeZones.database())
+         end
+ 
+       # a time whose first moment has passed, or that ran at the end of the gap already

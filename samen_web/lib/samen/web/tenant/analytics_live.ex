@@ -18,6 +18,7 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
 
   alias Samen.Aggregate.Suppressed
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.TenantActor
   alias Samen.Web.Tenant.AnalyticsReads
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -27,13 +28,13 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
   def mount(params, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session, account: false)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id), org_id)}
+    {:ok, socket |> assign(org_id: org_id) |> LoadOnce.mounted(session, org_id, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id), org_id)}
+    {:noreply, socket |> assign(org_id: org_id) |> LoadOnce.params(org_id, &load(&1, org_id))}
   end
 
   @doc false

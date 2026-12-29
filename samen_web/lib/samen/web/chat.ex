@@ -23,6 +23,8 @@ defmodule Samen.Web.Chat do
   the refs re-resolve through `Samen.Web.ObjectRef.resolve_string/3` for the receiving viewer.
   """
 
+  use Gettext, backend: Samen.Web.Gettext
+
   alias Samen.Web.Chat.{PubSub, Reads}
   alias Samen.Web.{Mount, ObjectRef, TenantActor}
 
@@ -364,7 +366,7 @@ defmodule Samen.Web.Chat do
                   event_type: "chat_mention",
                   channel: :in_app,
                   # Non-PII copy: handles only — NEVER the vaulted message body.
-                  rendered_body: "@#{sender_handle} mentioned you in a conversation.",
+                  rendered_body: fn -> gettext("%{person} mentioned you in a conversation.", person: "@" <> sender_handle) end,
                   metadata: %{
                     "thread_id" => to_string(message.thread_id),
                     "message_id" => to_string(message.id)

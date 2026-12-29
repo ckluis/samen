@@ -6,13 +6,12 @@ defmodule Samen.Suites.ScansWhileOffTest do
   use ExUnit.Case, async: false
 
   alias Samen.Jobs.Triggers
-  alias SamenCore.Support.{AutomationFixture, OutreachFixture, SuiteSwitch}
+  alias SamenCore.Support.{ApprovalsFixture, AutomationFixture, SuiteSwitch}
   alias SamenCore.Support.AutomationFixture.{Escalation, Reminder, Workflow}
   alias SamenCore.Support.NotificationFixture
-  alias SamenCore.Support.OutreachFixture.{Enrollment, Sequence}
   alias SamenCore.TestRepo
 
-  @domains [AutomationFixture, OutreachFixture]
+  @domains [AutomationFixture, ApprovalsFixture]
 
   setup do
     Samen.TestSandbox.shared!(TestRepo)
@@ -50,15 +49,6 @@ defmodule Samen.Suites.ScansWhileOffTest do
     create!(Escalation, :open, %{org_id: org, kind: "test", dedupe_key: "k", subject_ref: "samen:x:1", deadline_at: due(), chain: chain})
   end
 
-  defp row!(Enrollment, org) do
-    sequence = create!(Sequence, :create, %{org_id: org, name: "s", status: :active, steps: [%{"delay_minutes" => 0, "subject" => "a", "body" => "b"}]})
-
-    Enrollment
-    |> create!(:enroll, %{org_id: org, sequence_id: sequence.id, person_id: Ash.UUID.generate()})
-    |> Ash.Changeset.for_update(:system_advance, %{next_send_at: due()}, authorize?: false)
-    |> Ash.update!(authorize?: false)
-  end
-
   # the row as the database holds it
   defp stored(%resource{id: id}), do: TestRepo.get!(resource, id) |> Map.take(Enum.map(Ash.Resource.Info.attributes(resource), & &1.name))
   defp jobs(resource), do: Enum.filter(TestRepo.all(Oban.Job), &String.starts_with?(&1.worker, inspect(resource) <> "."))
@@ -70,7 +60,7 @@ defmodule Samen.Suites.ScansWhileOffTest do
   defp drain(resource), do: Oban.drain_queue(queue: AshOban.Info.oban_triggers(resource) |> hd() |> Map.fetch!(:queue))
 
   test "a job that waited ends with no error and its row as it was; the row is found when the suite is on, for each scan of a suite", %{org: org} do
-    for {resource, suite} <- [{Workflow, :automation}, {Reminder, :automation}, {Escalation, :automation}, {Enrollment, :outreach}] do
+    for {resource, suite} <- [{Workflow, :automation}, {Reminder, :automation}, {Escalation, :automation}] do
       row = row!(resource, org)
       scan(resource)
       assert [%{state: "available"}] = jobs(resource)
@@ -95,12 +85,26 @@ defmodule Samen.Suites.ScansWhileOffTest do
     end
   end
 
-  test "the crontab has no scan of a suite that is off; the others stay" do
+  test "only the scan finds nothing: a read of the framework's own finds the rows of a suite that is off", %{org: org} do
+    %{id: id} = row!(Reminder, org)
+    scanned = fn -> Reminder |> Ash.Query.set_context(%{private: %{ash_oban?: true}}) |> Ash.read!(authorize?: false) |> Enum.map(& &1.id) end
+    SuiteSwitch.off!([:automation])
+    assert [%{id: ^id}] = Ash.read!(Reminder, authorize?: false)
+    assert scanned.() == []
+    # CONTROL
+    SuiteSwitch.on!()
+    assert scanned.() == [id]
+  end
+
+  test "the crontab has no scan of a suite that is off; the others stay, and all of them do while another suite is off" do
     schedulers = fn -> for {Oban.Plugins.Cron, opts} <- Samen.Jobs.install_defaults(plugins: [Oban.Plugins.Cron])[:plugins], {_cron, worker} <- opts[:crontab], do: worker end
     assert Reminder.ReminderDueScheduler in schedulers.()
 
     SuiteSwitch.off!([:automation])
     refute Reminder.ReminderDueScheduler in schedulers.()
-    assert Enrollment.SequenceStepDueScheduler in schedulers.()
+    assert ApprovalsFixture.Approval.ExpireScanScheduler in schedulers.()
+
+    SuiteSwitch.off!([:outreach])
+    assert Reminder.ReminderDueScheduler in schedulers.()
   end
 end

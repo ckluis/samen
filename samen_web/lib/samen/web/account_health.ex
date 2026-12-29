@@ -79,7 +79,7 @@ defmodule Samen.Web.AccountHealth do
   For `snapshot_for_company/3` there is a THIRD honest-absence case, distinct from
   both of the above: the scope IS mounted and every read genuinely succeeds, but this
   specific `Company` has no confident link (`Samen.CRM.AccountLink.resolve/2` returns
-  `{:error, :not_linked}`) — `link_status: :unlinked`. This is not a read failure; it
+  an error, kept in `link_problem`) — `link_status: :unlinked`. This is not a read failure; it
   is an honest "nothing to show yet" for THIS company, rendered identically to the
   other two absence cases (never a fabricated number) but distinguishable via
   `link_status` for a caller that wants to offer "link this company" UI.
@@ -137,10 +137,9 @@ defmodule Samen.Web.AccountHealth do
   T77's delta round computed `subscription_status`/`past_due` from
   `Billing.Reads.subscriptions/2`/`invoices/2` — each capped at 200 rows — while the
   copy claimed book-WIDE completeness ("no past-due invoices anywhere in the book"),
-  provably false past the 200th row (delta finding D6). `worst_status_via_db/2` and
-  `past_due_aggregate/3` below replace that with `Ash.count!`/`Ash.exists?`-shaped
-  bounded existence/aggregate queries (mirroring `compute_mrr/2`'s own DB-aggregate
-  precedent in `Samen.Web.Billing.Reads`) — EXACT for any book size, not capped at 200.
+  provably false past the 200th row (delta finding D6). `count_by_status/2` and
+  `past_due_aggregate/3` below replace that with one grouped statement each
+  (`Samen.Web.Reads.Grouped`) — EXACT for any book size, not capped at 200.
   Per-account tiles never needed the bound in the first place (one customer's own
   subscriptions), but now use the SAME exact helpers for consistency.
 
@@ -170,9 +169,11 @@ defmodule Samen.Web.AccountHealth do
   require Ash.Query
   require Logger
 
+  alias Samen.Web.LoadOnce
   alias Samen.CRM.AccountLink
   alias Samen.Suite.Names
   alias Samen.Web.Mount
+  alias Samen.Web.Reads.Grouped
 
   defstruct score: nil, band: :unknown, factors: []
 
@@ -197,10 +198,9 @@ defmodule Samen.Web.AccountHealth do
   @factor_at_risk 0.35
 
   # T160 P4/P5 — the ordered severity tiers a subscription's status is checked against,
-  # worst-first (`worst_status_via_db/2` below). Encodes the SAME ranking T77's
-  # `@status_severity` map did (`:inactive` now included, P5), just via an ordered
-  # existence-check cascade instead of an in-memory `Enum.min_by` over a bounded read
-  # (T160 P4 — see the moduledoc). `:cancelled`/`:canceled` are the worst (§tier list
+  # worst-first (`worst_status/1` below). Encodes the SAME ranking T77's
+  # `@status_severity` map did (`:inactive` now included, P5), over the statuses the
+  # whole book has (T160 P4 — see the moduledoc). `:cancelled`/`:canceled` are the worst (§tier list
   # order); anything not named here (including `:active`/`:trialing`, always checked
   # last) is either "unrecognized" (an atom outside this whole list, checked after
   # every named tier) or the best case.
@@ -254,6 +254,8 @@ defmodule Samen.Web.AccountHealth do
     }
   rescue
     e ->
+      LoadOnce.failed()
+
       Logger.warning(
         "Samen.Web.AccountHealth.snapshot/2: unexpected crash assembling the portfolio snapshot (NOT necessarily \"scope not mounted\" — check this trace): " <>
           Exception.format(:error, e, __STACKTRACE__)
@@ -283,6 +285,8 @@ defmodule Samen.Web.AccountHealth do
 
   Returns the SAME shape as `snapshot/2` plus `link_status` (`:anchor | :domain |
   :unlinked`) and `billing_customer_id` (the resolved customer's id, or `nil`).
+  An unlinked company says why in `link_problem`: `:not_linked`, `:shared_domain` (more than one customer has its domain) or `:not_ready` (the
+  customers were not all looked at yet, `Samen.Pii.Lookup`); it is `nil` for a linked one.
   `support_available?` is ALWAYS `false` here (see the moduledoc — Support carries no
   per-account link in this substrate); `snapshot/2` remains the org-wide support source.
 
@@ -301,6 +305,7 @@ defmodule Samen.Web.AccountHealth do
 
         %{
           link_status: source,
+          link_problem: nil,
           billing_customer_id: customer.id,
           billing_available?: billing != nil,
           mrr_cents: billing && billing.mrr_cents,
@@ -314,11 +319,13 @@ defmodule Samen.Web.AccountHealth do
           health: score(%{billing: billing, support: nil})
         }
 
-      {:error, :not_linked} ->
-        unlinked_snapshot()
+      {:error, reason} ->
+        %{unlinked_snapshot() | link_problem: reason}
     end
   rescue
     e ->
+      LoadOnce.failed()
+
       Logger.warning(
         "Samen.Web.AccountHealth.snapshot_for_company/3: unexpected crash resolving/reading the per-company snapshot (NOT necessarily \"not linked\" — check this trace): " <>
           Exception.format(:error, e, __STACKTRACE__)
@@ -330,6 +337,7 @@ defmodule Samen.Web.AccountHealth do
   defp unlinked_snapshot do
     %{
       link_status: :unlinked,
+      link_problem: :not_linked,
       billing_customer_id: nil,
       billing_available?: false,
       mrr_cents: nil,
@@ -562,30 +570,31 @@ defmodule Samen.Web.AccountHealth do
     # whole snapshot the honest "billing unavailable" (the rescue below) — never a real-looking
     # `$0` / `0`. (The outstanding / collected figures are not used here, so their failure does not
     # blank the panel.)
-    Ash.count!(Mount.resource(billing_mount, Customer), scope: scope)
+    Ash.exists?(Mount.resource(billing_mount, Customer), scope: scope)
 
-    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope)
+    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope, only: [:mrr_cents, :active_subs])
     if Enum.any?(failed, &(&1 in [:mrr_cents, :active_subs])), do: raise("billing metrics unavailable")
 
-    now = DateTime.utc_now()
-    sub_query = Ash.Query.new(Mount.resource(billing_mount, Subscription))
-    invoice_query = Ash.Query.new(Mount.resource(billing_mount, Invoice))
+    # one statement: every subscription of the book, counted by status
+    by_status = count_by_status(Mount.resource(billing_mount, Subscription), scope)
 
     %{
       mrr_cents: metrics.mrr_cents,
       active_subs: metrics.active_subs,
       # TRUE worst-of-N across EVERY subscription this org holds (fix round 1, MED-2)
       # — the honest "worst status in book" DISPLAY text, cancelled included.
-      subscription_status: worst_status_via_db(sub_query, scope),
+      subscription_status: worst_status(by_status),
       # T160 P3 — the worst status among the LIVE (non-cancelled) subset, which is what
       # actually DRIVES the billing factor's value (see `billing_factor/1`'s doc).
-      scoring_status: live_worst_status_via_db(sub_query, scope),
+      scoring_status: by_status |> Map.drop(@severity_tiers[:cancelled]) |> worst_status(),
       # T160 P4 — a book-WIDE DB aggregate, not a 200-row-bounded read.
-      past_due: past_due_aggregate(invoice_query, scope, now),
-      share: share_counts(sub_query, scope)
+      past_due: past_due_aggregate(Mount.resource(billing_mount, Invoice), scope, DateTime.utc_now()),
+      share: share_counts(by_status)
     }
   rescue
     e ->
+      LoadOnce.failed()
+
       Logger.warning(
         "Samen.Web.AccountHealth.billing_snapshot/2: read failed, reporting honest absence, never a fabricated $0 (fix round 1 MED-3): " <>
           Exception.format(:error, e, __STACKTRACE__)
@@ -603,8 +612,8 @@ defmodule Samen.Web.AccountHealth do
   # NO explicit canary and no `metrics_status/2` here (unlike `billing_snapshot/2`, which reads the
   # book-wide figures through `Billing.Reads`, whose guarded helpers report a failure as a listed
   # figure rather than raising): every read below
-  # (`customer_mrr_cents/3`, `worst_status_via_db/2`, `past_due_aggregate/3`) is a
-  # DIRECT `Ash.count!`/`Ash.sum!`/`Ash.read_one!` call with NO internal swallowing —
+  # (`customer_mrr_cents/3`, `count_by_status/2`, `past_due_aggregate/3`) is a
+  # DIRECT `Grouped.rows!/4` call with NO internal swallowing —
   # this function's OWN `rescue` below is already the first thing that can catch a
   # genuine failure, so the whole read IS the canary. See sabotage 138, which proves
   # this stays true by mutating the rescue itself (the only place a fabricated number
@@ -620,16 +629,18 @@ defmodule Samen.Web.AccountHealth do
       |> Ash.Query.new()
       |> Ash.Query.filter(customer_id == ^customer_id)
 
-    now = DateTime.utc_now()
+    by_status = count_by_status(sub_query, scope)
 
     %{
       mrr_cents: customer_mrr_cents(billing_mount, scope, customer_id),
-      active_subs: Ash.count!(Ash.Query.filter(sub_query, status in [:active, :trialing]), scope: scope),
-      subscription_status: worst_status_via_db(sub_query, scope),
-      past_due: past_due_aggregate(invoice_query, scope, now)
+      active_subs: count_of(by_status, [:active, :trialing]),
+      subscription_status: worst_status(by_status),
+      past_due: past_due_aggregate(invoice_query, scope, DateTime.utc_now())
     }
   rescue
     e ->
+      LoadOnce.failed()
+
       Logger.warning(
         "Samen.Web.AccountHealth.customer_billing_snapshot/3: read failed, reporting honest absence, never a fabricated $0: " <>
           Exception.format(:error, e, __STACKTRACE__)
@@ -647,100 +658,48 @@ defmodule Samen.Web.AccountHealth do
     |> then(&Samen.Web.Billing.Reads.mrr_cents(billing_mount, scope, &1))
   end
 
-  # T160 P4 — book-wide DB aggregates for the overdue-invoice summary (count/sum are
-  # exact `Ash.count!`/`Ash.sum!` aggregates; the oldest-overdue date comes from a
-  # `sort + limit(1)` — an ORDER BY/LIMIT the database computes exactly, not a
-  # client-side max over a capped row set). Works identically for the portfolio-wide
-  # query base and a customer-filtered one.
+  # T160 P4 — the overdue-invoice summary over EVERY invoice of `query_base` (the whole book, or one customer's), in one
+  # statement: how many, how much, and the date of the oldest. Exact for any book size, never a fold over a capped row set.
   defp past_due_aggregate(query_base, scope, now) do
-    overdue = Ash.Query.filter(query_base, status in [:open, :draft] and due_date < ^now)
+    [%{count: count, cents: cents, oldest: oldest}] =
+      query_base
+      |> Ash.Query.filter(status in [:open, :draft] and due_date < ^now)
+      |> Grouped.rows!([], [count: :count, cents: {:sum, :amount_due_cents}, oldest: {:min, :due_date}], scope: scope)
 
-    count = Ash.count!(overdue, scope: scope)
-    amount = Ash.sum!(overdue, :amount_due_cents, scope: scope) || 0
-
-    max_days =
-      overdue
-      |> Ash.Query.sort(due_date: :asc)
-      |> Ash.Query.ensure_selected([:due_date])
-      |> Ash.Query.limit(1)
-      |> Ash.read_one!(scope: scope)
-      |> case do
-        nil -> 0
-        %{due_date: due} -> div(max(DateTime.diff(now, due), 0), 86_400)
-      end
-
-    %{count: count, amount_cents: amount, max_days_overdue: max_days}
+    max_days = if oldest, do: div(max(DateTime.diff(now, oldest), 0), 86_400), else: 0
+    %{count: count, amount_cents: cents, max_days_overdue: max_days}
   end
 
-  # T160 P4/P5 — the TRUE worst status across EVERY row `query_base` selects, via the
-  # `@severity_tiers` cascade (worst-first) then an "anything else is unrecognized"
-  # check, then the best case (`:active`/`:trialing`) last. `nil` only when the query
-  # matches NO rows at all. Each step is a bounded (`limit(1)`) existence-style read —
-  # exact for any book size, never a capped-row-set approximation.
-  defp worst_status_via_db(query_base, scope) do
-    worst_status_via_db(query_base, scope, @severity_tiers)
-  end
-
-  # T160 P3 — the worst status among the LIVE (non-cancelled) subset only: the query is
-  # pre-filtered to exclude `:cancelled`/`:canceled` entirely, and the cancelled tier is
-  # dropped from the cascade (redundant with the filter, kept out for clarity). `nil`
-  # when there are NO live rows (none at all, or every row is cancelled).
-  defp live_worst_status_via_db(query_base, scope) do
-    live_tiers = Keyword.delete(@severity_tiers, :cancelled)
-    live_query = Ash.Query.filter(query_base, status not in [:cancelled, :canceled])
-    worst_status_via_db(live_query, scope, live_tiers)
-  end
-
-  defp worst_status_via_db(query_base, scope, tiers) do
-    known = tiers |> Keyword.values() |> List.flatten()
-
-    Enum.find_value(tiers, fn {_name, statuses} -> first_status_in(query_base, statuses, scope) end) ||
-      first_status_not_in(query_base, known ++ [:active, :trialing], scope) ||
-      first_status_in(query_base, [:active, :trialing], scope)
-  end
-
-  defp first_status_in(query_base, statuses, scope) do
+  # status → how many of EVERY subscription `query_base` selects, in one statement. The statuses are a declared list, so
+  # the groups are few whatever the size of the book.
+  defp count_by_status(query_base, scope) do
     query_base
-    |> Ash.Query.filter(status in ^statuses)
-    |> Ash.Query.ensure_selected([:status])
-    |> Ash.Query.limit(1)
-    |> Ash.read_one!(scope: scope)
-    |> case do
-      nil -> nil
-      row -> row.status
-    end
+    |> Grouped.rows!([:status], [count: :count], scope: scope, limit: :all)
+    |> Map.new(&{&1.status, &1.count})
   end
 
-  defp first_status_not_in(query_base, statuses, scope) do
-    query_base
-    |> Ash.Query.filter(status not in ^statuses)
-    |> Ash.Query.ensure_selected([:status])
-    |> Ash.Query.limit(1)
-    |> Ash.read_one!(scope: scope)
-    |> case do
-      nil -> nil
-      row -> row.status
-    end
+  # T160 P4/P5 — the TRUE worst status of a book: the `@severity_tiers` worst-first, then a status outside every tier
+  # ("unrecognized"), then the best case (`:active`/`:trialing`). `nil` only for a book without subscriptions.
+  defp worst_status(by_status) do
+    present = by_status |> Map.keys() |> Enum.reject(&is_nil/1) |> Enum.sort()
+    tiers = @severity_tiers |> Keyword.values() |> List.flatten()
+
+    Enum.find(tiers, &(&1 in present)) || Enum.find(present, &(&1 not in [:active, :trialing])) || List.first(present)
   end
 
-  # T160 P3/P4 — DB-aggregate counts by status bucket (exact `Ash.count!`, unbounded).
-  # `:cancelled` is surfaced (never hidden) so the composite's copy can disclose churn
-  # even though it no longer drives the value down alone (see `billing_factor/1`).
-  defp share_counts(query_base, scope) do
+  # T160 P3/P4 — how many subscriptions of the book are in each bucket. `:cancelled` is surfaced (never hidden) so the
+  # composite's copy can disclose churn even though it no longer drives the value down alone (see `billing_factor/1`).
+  defp share_counts(by_status) do
     %{
-      active: count_matching(query_base, [:active, :trialing], scope),
-      cancelled: count_matching(query_base, [:cancelled, :canceled], scope),
-      dunning: count_matching(query_base, [:past_due, :unpaid], scope),
-      inactive: count_matching(query_base, [:inactive], scope),
-      total: Ash.count!(query_base, scope: scope)
+      active: count_of(by_status, [:active, :trialing]),
+      cancelled: count_of(by_status, [:cancelled, :canceled]),
+      dunning: count_of(by_status, [:past_due, :unpaid]),
+      inactive: count_of(by_status, [:inactive]),
+      total: by_status |> Map.values() |> Enum.sum()
     }
   end
 
-  defp count_matching(query_base, statuses, scope) do
-    query_base
-    |> Ash.Query.filter(status in ^statuses)
-    |> Ash.count!(scope: scope)
-  end
+  defp count_of(by_status, statuses), do: by_status |> Map.take(statuses) |> Map.values() |> Enum.sum()
 
   defp support_snapshot(nil, _scope), do: nil
 
@@ -748,9 +707,9 @@ defmodule Samen.Web.AccountHealth do
     # Fix round 1, MED-3 — the SAME discipline as `billing_snapshot/2` (see its comment): an
     # uncaught canary read, then `Support.Reads.metrics_status/2`, whose failed figures are named
     # so a failed one makes the snapshot honest absence instead of a fabricated "0 open tickets".
-    Ash.count!(Mount.resource(support_mount, Ticket), scope: scope)
+    Ash.exists?(Mount.resource(support_mount, Ticket), scope: scope)
 
-    {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope)
+    {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope, only: [:open_tickets, :breaching_sla, :solved_this_week])
 
     if Enum.any?(failed, &(&1 in [:open_tickets, :breaching_sla, :solved_this_week])),
       do: raise("support metrics unavailable")
@@ -762,6 +721,8 @@ defmodule Samen.Web.AccountHealth do
     }
   rescue
     e ->
+      LoadOnce.failed()
+
       Logger.warning(
         "Samen.Web.AccountHealth.support_snapshot/2: read failed, reporting honest absence, never a fabricated 0 (fix round 1 MED-3): " <>
           Exception.format(:error, e, __STACKTRACE__)

@@ -1,0 +1,19 @@
+# SABOTAGE: a page that was open when an admin closed the sequence still enrolls
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: the form offers active sequences with a workflow only, and a page still open is answered with the sentence of the refusal
+diff --git a/samen_core/lib/samen/sequences/door.ex b/samen_core/lib/samen/sequences/door.ex
+index 84bc67faa..7ccf40c4a 100644
+--- a/samen_core/lib/samen/sequences/door.ex
++++ b/samen_core/lib/samen/sequences/door.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Sequences.Door do
+ 
+   defp enroll(sequence, person_id, actor) do
+     # as it is stored now: a page that is still open may hold the row from before an admin closed the door
+-    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: false, authorize?: false)
++    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: true, authorize?: false)
+ 
+     with :ok <- if(sequence.workflow_id, do: :ok, else: {:error, :no_workflow}),
+          :ok <- if(sequence.status == :active, do: :ok, else: {:error, :closed}),

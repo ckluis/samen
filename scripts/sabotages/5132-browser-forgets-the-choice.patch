@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-in page does not follow what was chosen in this browser
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a person chooses on the profile: the next page is in it, and so is the sign-in page after signing out
+diff --git a/samen_web/lib/samen/web/settings/language_controller.ex b/samen_web/lib/samen/web/settings/language_controller.ex
+index 89d5d3069..0d9bbcaaa 100644
+--- a/samen_web/lib/samen/web/settings/language_controller.ex
++++ b/samen_web/lib/samen/web/settings/language_controller.ex
+@@ -17,7 +17,7 @@ defmodule Samen.Web.Settings.LanguageController do
+ 
+   def person(conn, params) do
+     acting(conn, params, :language, fn mount, scope, user_id, language ->
+-      with {:ok, user} <- Profile.update(mount, scope, user_id, %{language: language}), do: {:ok, Language.remember(conn, user.language)}
++      with {:ok, user} <- Profile.update(mount, scope, user_id, %{language: language}), do: {:ok, Language.remember(conn, user.language && nil)}
+     end)
+   end
+ 

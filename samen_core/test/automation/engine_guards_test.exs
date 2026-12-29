@@ -441,7 +441,7 @@ defmodule Samen.Automation.EngineGuardsTest do
   def failing_seam(_user, _org), do: raise("membership store down")
 
   defp perform_run(org, wf, target, attempt) do
-    Samen.Automation.RunWorker.perform(%Oban.Job{
+    Samen.Automation.StepWorker.perform(%Oban.Job{
       args: %{
         "workflow_id" => wf.id,
         "org_id" => org,

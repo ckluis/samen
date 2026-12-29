@@ -1,19 +1,19 @@
-# SABOTAGE: the scan writes a new email where nobody knows whether the first arrived
+# SABOTAGE: a run whose worker died while its email was at the provider asks nobody and waits for good
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_claim_test.exs
-# MUST_FAIL: pauses the enrollment, and neither the scan nor a resume sends it again
-diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index 8b954092..d3a52834 100644
---- a/samen_core/lib/samen/sequences.ex
-+++ b/samen_core/lib/samen/sequences.ex
-@@ -218,7 +218,7 @@ defmodule Samen.Sequences do
-         is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
-         find(rows, [:delivered]) -> advance(enrollment, sequence)
-         row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
--        undecided?(rows) -> ask(enrollment)
-+        rows == [:never] -> ask(enrollment)
-         archived?(sequence) -> archive_pause(enrollment)
-         row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
-         true -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is one whose worker died after it took the row
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..a4c6af7bc 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Automation.EmailWorker do
+   defp attempt(ref, row, run) do
+     case row.status do
+       waits when waits in [:queued, :blocked] -> prepared(ref, run)
+-      :handed_to_provider -> with(:over <- since(ref, row), do: follow(ref, run))
++      :handed_to_provider -> with(:over <- since(ref, row), do: prepared(ref, run))
+       _answered -> follow(ref, run)
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: the connection to the restored database may write
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: a row that the branch does not have is a difference, and the check writes nothing there
+diff --git a/samen_core/lib/samen/backup/restore/restored_database.ex b/samen_core/lib/samen/backup/restore/restored_database.ex
+index 709ccde77..cdf8e26c5 100644
+--- a/samen_core/lib/samen/backup/restore/restored_database.ex
++++ b/samen_core/lib/samen/backup/restore/restored_database.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Backup.Restore.RestoredDatabase do
+     opts =
+       target
+       |> Keyword.take([:hostname, :port, :username, :password, :database])
+-      |> Keyword.merge(ssl: config[:ssl] || false, parameters: [timezone: "UTC", default_transaction_read_only: "on"], pool_size: 1)
++      |> Keyword.merge(ssl: config[:ssl] || false, parameters: [timezone: "UTC", default_transaction_read_only: "off"], pool_size: 1)
+ 
+     {:ok, pid} = Postgrex.start_link(opts)
+     query = fn sql, params -> Postgrex.query(pid, sql, params, timeout: timeout) end

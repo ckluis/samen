@@ -1,13 +1,12 @@
 defmodule Samen.Sequences.Contact do
   @moduledoc false
-  # The person a sequence writes to: whether they may be mailed now, at which address, and what their link to unsubscribe does.
+  # The person an email goes to: whether they may be mailed now, at which address, and what their link to unsubscribe does.
   #
   # A contact is a row of the resource the host names with `contact:`, its CRM `Person`. It has no consent ledger of its own: it may be
   # mailed until it is on the delivery layer's suppression list (`Samen.Delivery.Suppression`), where an unsubscribe, a bounce, a complaint and
   # an operator put it, or the host's own check says no (`Samen.Delivery.Chokepoint`). The list is read here whatever that check is, so an
   # unsubscribe counts in every app. The same address on another record is refused by `Samen.Delivery.StoppedAddress`.
 
-  import Ecto.Query, only: [from: 2]
   require Ash.Query
 
   alias Samen.Api.PiiResolution
@@ -16,8 +15,6 @@ defmodule Samen.Sequences.Contact do
   alias Samen.Marketing.{Email, Unsubscribe}
   alias Samen.Observability.Failure
   alias Samen.Sequences.Mount
-
-  @open [:active, :blocked, :paused]
 
   @doc "May this contact be mailed now? The row, `{:refuse, reason}`, or `{:error, :unavailable}` when a list cannot be read."
   @spec mailable(Mount.t(), String.t(), String.t()) :: {:ok, Ash.Resource.Record.t()} | {:refuse, atom()} | {:error, :unavailable}
@@ -58,7 +55,8 @@ defmodule Samen.Sequences.Contact do
 
   @doc """
   Record that a contact wants no more of these emails (`Samen.Marketing.Unsubscribe`, with the claims of the link): an entry on the
-  suppression list, their addresses are stopped (`Samen.Delivery.StoppedAddress`), and their open enrollments end, in one transaction. Doing it again changes nothing.
+  suppression list, and their addresses are stopped (`Samen.Delivery.StoppedAddress`), in one transaction. A run that comes to its next email
+  reads the lists and ends. Doing it again changes nothing.
   """
   @spec unsubscribe(Mount.t(), Unsubscribe.claims()) :: :ok | {:error, :unavailable}
   def unsubscribe(mount, %{org_id: org_id, person_id: person_id} = claims) do
@@ -66,10 +64,6 @@ defmodule Samen.Sequences.Contact do
 
     {:ok, :ok} =
       mount.repo.transaction(fn ->
-        # Locked in one order, and before the list is written: an email that is about to be taken waits, and then reads the entry.
-        enrollments =
-          mount.repo.all(from(e in mount.enrollment, where: e.org_id == ^org_id and e.person_id == ^person_id and e.status in ^@open, order_by: e.id, lock: "FOR UPDATE"))
-
         result = StoppedAddress.stop(mount.repo, org_id, person_id, addresses, mount)
 
         unless Suppression.suppressed?(mount.repo, org_id, person_id) do
@@ -84,7 +78,7 @@ defmodule Samen.Sequences.Contact do
             })
         end
 
-        Enum.each(enrollments, &Samen.Sequences.transition!(&1, %{status: :stopped, paused_reason: :suppressed, next_send_at: nil}))
+        :ok
       end)
 
     :ok

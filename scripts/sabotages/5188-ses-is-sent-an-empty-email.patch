@@ -1,0 +1,20 @@
+# SABOTAGE: an email without a text is sent to SES
+#
+# Flips the named test(s).
+# APP: samen_ses
+# TEST_FILES: test/transport_test.exs
+# MUST_FAIL: a send without a subject or a text body is {:error, :no_content}: no recipient is resolved and no request is built
+# MUST_FAIL: HTML does not stand in for a text that is missing
+diff --git a/samen_ses/lib/samen_ses/provider.ex b/samen_ses/lib/samen_ses/provider.ex
+index ddfd7fd55..60452f4c1 100644
+--- a/samen_ses/lib/samen_ses/provider.ex
++++ b/samen_ses/lib/samen_ses/provider.ex
+@@ -138,7 +138,7 @@ defmodule SamenSes.Provider do
+       not is_function(Map.get(config, :resolve_recipient), 1) ->
+         {:error, :not_implemented}
+ 
+-      not (present?(config, :subject) and present?(config, :text_body)) ->
++      not present?(config, :subject) ->
+         {:error, :no_content}
+ 
+       true ->

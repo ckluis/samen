@@ -6,12 +6,12 @@
 # TEST_FILES: test/samen/web/mailbox_sync_test.exs
 # MUST_FAIL: RED: send/3 whose timeline record fails after the provider sent says the mail WAS sent
 diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
-index 36fba00d..ded8aa7c 100644
+index 9c1041fce..067fe8e51 100644
 --- a/samen_core/lib/samen/mailbox/sync.ex
 +++ b/samen_core/lib/samen/mailbox/sync.ex
-@@ -192,7 +192,7 @@ defmodule Samen.Mailbox.Sync do
+@@ -208,7 +208,7 @@ defmodule Samen.Mailbox.Sync do
        case record(message, connection, config) do
-         {:ok, record} -> {:ok, record}
+         {:ok, record, _match} -> {:ok, record}
          :duplicate -> {:error, :duplicate_message}
 -        {:error, reason} -> {:error, {:sent_but_unrecorded, reason}}
 +        {:error, reason} -> {:error, reason}

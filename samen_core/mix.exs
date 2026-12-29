@@ -132,6 +132,9 @@ defmodule SamenCore.MixProject do
       # The texts of pages and mail (`Samen.Text`, `Samen.Languages`). Every host already locks Gettext through ex_money (Localize); from
       # here on it is a requirement of its own. samen_web declares the same range.
       {:gettext, "~> 1.1"},
+      # The rules of the time zones (`Samen.TimeZones`), compiled into the app: no process and no network. The package's updater is off unless
+      # an app starts it.
+      {:tz, "~> 0.28"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:

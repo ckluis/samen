@@ -1,0 +1,19 @@
+# SABOTAGE: The first screens of an app bring a second backend into it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/gen_app_texts_test.exs
+# MUST_FAIL: an app without a backend gets one with its first screens; one that has it, wherever it stands, keeps it
+diff --git a/samen_core/lib/samen/gen/post.ex b/samen_core/lib/samen/gen/post.ex
+index a9670eaab..200878c81 100644
+--- a/samen_core/lib/samen/gen/post.ex
++++ b/samen_core/lib/samen/gen/post.ex
+@@ -462,7 +462,7 @@ defmodule Samen.Gen.Post do
+   defp write_gettext!(s, bindings) do
+     module = ~r/^defmodule #{Regex.escape(s.app_module)}\.Gettext do/m
+     there? = [s.app_dir, "lib/**/*.ex"] |> Path.join() |> Path.wildcard() |> Enum.any?(&(File.read!(&1) =~ module))
+-    unless there?, do: write_app_file!(s, "lib/#{s.otp_app}/gettext.ex", App.render(Samen.Gen.Templates.gettext_ex(), bindings))
++    unless there? == nil, do: write_app_file!(s, "lib/#{s.otp_app}/gettext.ex", App.render(Samen.Gen.Templates.gettext_ex(), bindings))
+   end
+ 
+   @doc """

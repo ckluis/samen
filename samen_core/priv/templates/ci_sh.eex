@@ -155,7 +155,7 @@ echo "    PASSED"
 #     work it did not do. An exception is a comment above the clause: `# adapter-ok: <why>`.
 echo "--- step 13e/18: mix samen.verify.adapters (no adapter that only says ok)"
 mix samen.verify.adapters
-echo "    PASSED"<%= routes_step %>
+echo "    PASSED"<%= routes_step %><%= text_step %>
 
 # 13g. A page, a job or a tool about a suite of the framework asks whether the suite is in use (`config :samen_core, Samen.Suites`).
 echo "--- step 13g/18: mix samen.verify.suite_gates (what is about a suite follows its switch)"

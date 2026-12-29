@@ -5,15 +5,15 @@
 # TEST_FILES: test/schema/support_move_test.exs
 # MUST_FAIL: RED: a table of survey links with the plain index beside the unique one; CONTROL: without the plain one it moves
 diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
-index 9075b66fe..8245f7c2d 100644
+index 1b4edbdf2..e0b37d54f 100644
 --- a/samen_core/lib/samen/schema/suite_move.ex
 +++ b/samen_core/lib/samen/schema/suite_move.ex
-@@ -170,7 +170,7 @@ defmodule Samen.Schema.SuiteMove do
- 
+@@ -186,7 +186,7 @@ defmodule Samen.Schema.SuiteMove do
    defp with_names(ctx, group, prefixes, step) do
-     shape = step.shape(group) |> render(prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
--    %{ctx | snapshot: shape, extras: Application.get_env(:samen_core, :schema_extras, %{})}
-+    %{ctx | snapshot: shape, extras: for(index <- step.indexes(group), index.other_name, i = render_index(index, prefixes), into: Application.get_env(:samen_core, :schema_extras, %{}), do: {i.table, [i.other_name]})}
+     shape = step.shape(group) |> render(prefixes) |> without_removed(ctx, render_pairs(step, group, prefixes)) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
+     later = @later |> Map.get(group, %{}) |> render(prefixes)
+-    %{ctx | snapshot: shape, extras: Map.merge(later, Application.get_env(:samen_core, :schema_extras, %{}), fn _table, a, b -> a ++ b end)}
++    %{ctx | snapshot: shape, extras: for(index <- step.indexes(group), index.other_name, i = render_index(index, prefixes), into: Map.merge(later, Application.get_env(:samen_core, :schema_extras, %{}), fn _table, a, b -> a ++ b end), do: {i.table, [i.other_name]})}
    end
  
-   # the shape as this database names it: an index the table has under its other name, and not under its own, is expected there
+   defp render_pairs(step, group, prefixes) do

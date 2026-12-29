@@ -1,0 +1,19 @@
+# SABOTAGE: an app with sequences and without workflows is not told to take the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: keeps its tables as they are, and needs the version
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index b6be52fb2..6451b7229 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Schema.V11 do
+   end
+ 
+   @impl true
+-  def needed?, do: @suites |> SuiteMove.listed() |> Enum.any?()
++  def needed?, do: @suites |> Keyword.take([:automation]) |> SuiteMove.listed() |> Enum.any?()
+ 
+   @impl true
+   def pending_groups(repo, component) do

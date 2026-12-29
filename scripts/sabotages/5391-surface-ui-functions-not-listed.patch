@@ -1,0 +1,19 @@
+# SABOTAGE: the functions of Samen.UI are not on the list
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/public_surface_test.exs
+# MUST_FAIL: every function of the pages that a generated app calls is in the list
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index eaad78b42..411780c9e 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -212,7 +212,7 @@ defmodule Samen.Surface do
+   end
+ 
+   # `use Samen.UI` calls these: the documentation is at the function they lead to
+-  defp member(module, {{:function, _, _} = key, line, signature, :none, %{delegate_to: {target, name, arity}} = meta}) do
++  defp member(module, {{:function, _, _} = key, line, signature, :none, %{delegated_to: {target, name, arity}} = meta}) do
+     with true <- Code.ensure_loaded?(target),
+          {:docs_v1, _, _, _, _, _, docs} <- Code.fetch_docs(target),
+          {_, _, _, %{} = doc, _} <- List.keyfind(docs, {:function, name, arity}, 0) do

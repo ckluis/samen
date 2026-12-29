@@ -23,13 +23,18 @@ defmodule Samen.Web.Settings.ProfileLive do
   """
   use Phoenix.LiveView
 
+  alias Samen.Web.Settings.LanguageForms
+
   import Samen.UI
+  import LanguageForms, only: [language_forms: 1]
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Masked
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
+  alias Samen.Web.Outcome
   alias Samen.Web.Settings.Profile
   alias Samen.Web.Settings.Reads
   alias Samen.Web.TenantActor
@@ -44,7 +49,7 @@ defmodule Samen.Web.Settings.ProfileLive do
     org_id = CurrentOrg.resolve(mount, params, session)
     user_id = Reads.current_user_id(mount, params, session)
 
-    {:ok, load(assign(socket, return_to: nil, flash_ok: nil), org_id, user_id)}
+    {:ok, socket |> assign(return_to: nil, flash_ok: nil, notices: %{}) |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @impl true
@@ -54,8 +59,8 @@ defmodule Samen.Web.Settings.ProfileLive do
 
     {:noreply,
      socket
-     |> assign(return_to: return_path(uri))
-     |> load(org_id, user_id)}
+     |> assign(return_to: return_path(uri), notices: Map.new([:language, :time_zone], &{&1, Outcome.code(socket, &1, org_id, params)}))
+     |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @doc false
@@ -65,6 +70,7 @@ defmodule Samen.Web.Settings.ProfileLive do
       org_id: org_id,
       user_id: user_id,
       user: nil,
+      org_defaults: nil,
       form: blank_form(),
       load_error: nil,
       acting_role: nil,
@@ -92,7 +98,7 @@ defmodule Samen.Web.Settings.ProfileLive do
 
             # A FAILED read is the error state (retry), never "No user in context".
             case Reads.get_user_result(mount, scope, user_id) do
-              {:ok, user} -> assign(socket, user: user, form: profile_form(user))
+              {:ok, user} -> assign(socket, user: user, form: profile_form(user), org_defaults: LanguageForms.of_organization(mount, scope, org_id))
               {:error, :not_found} -> socket
               {:error, :unavailable} -> assign(socket, load_error: Samen.Web.Reads.Guard.message())
             end
@@ -222,6 +228,8 @@ defmodule Samen.Web.Settings.ProfileLive do
                   </:actions>
                 </.simple_form>
               </div>
+
+              <.language_forms mount={@samen_mount} org_id={@org_id} user={@user} scope={@acting_scope} org_defaults={@org_defaults} notices={assigns[:notices] || %{}} />
             </div>
         <% end %>
       </.app_shell>

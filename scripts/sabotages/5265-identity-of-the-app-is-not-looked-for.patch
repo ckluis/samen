@@ -1,0 +1,19 @@
+# SABOTAGE: An app with an Identity of its own gets the default language for every mail
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: the app's Identity is found beside its memberships, or is the framework's; without one the default counts, and nothing is reported
+diff --git a/samen_core/lib/samen/identity/reader.ex b/samen_core/lib/samen/identity/reader.ex
+index 82cc4a014..77235b155 100644
+--- a/samen_core/lib/samen/identity/reader.ex
++++ b/samen_core/lib/samen/identity/reader.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Identity.Reader do
+ 
+   defp mods do
+     case ActiveMember.seam() do
+-      membership when is_atom(membership) and not is_nil(membership) -> %{user: beside(membership, "User"), org: beside(membership, "Org")}
++      membership when is_nil(membership) and is_atom(membership) -> %{user: beside(membership, "User"), org: beside(membership, "Org")}
+       _a_function_or_none -> if Names.runs?(@identity), do: %{user: Names.resource(@identity, User), org: Names.resource(@identity, Org)}
+     end
+   end

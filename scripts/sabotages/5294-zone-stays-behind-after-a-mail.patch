@@ -1,0 +1,19 @@
+# SABOTAGE: After a text for somebody else the process keeps their zone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/time_zones_test.exs
+# MUST_FAIL: with_zone goes back to the zone before, also after an error
+diff --git a/samen_core/lib/samen/time_zones.ex b/samen_core/lib/samen/time_zones.ex
+index ad4abc7d1..0e2a4950d 100644
+--- a/samen_core/lib/samen/time_zones.ex
++++ b/samen_core/lib/samen/time_zones.ex
+@@ -88,7 +88,7 @@ defmodule Samen.TimeZones do
+     try do
+       fun.()
+     after
+-      if before, do: Process.put(@key, before), else: Process.delete(@key)
++      if before, do: Process.put(@key, zone), else: Process.delete(@key)
+     end
+   end
+ 

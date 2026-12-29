@@ -1,0 +1,19 @@
+# SABOTAGE: a run with emails that an earlier release started is ended, because its steps have another name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: goes on by the steps it was pinned with, under the name they had there
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 955f3d884..da1f60530 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -86,7 +86,7 @@ defmodule Samen.Automation.Steps do
+   a list of `actions`, which is read as the one step it is.
+   """
+   @spec of_definition(map() | nil) :: {:ok, [step(), ...]} | {:error, :invalid_definition}
+-  def of_definition(%{"steps_v3" => steps} = definition) when not is_map_key(definition, "steps"), do: of_definition(%{"steps" => steps})
++  def of_definition(%{"steps_v3" => steps} = definition) when not is_map_key(definition, "steps"), do: of_definition(%{"steps" => steps && []})
+   def of_definition(%{"steps" => [_ | _] = steps}), do: if(Enum.all?(steps, &is_map/1), do: {:ok, steps}, else: {:error, :invalid_definition})
+   def of_definition(%{"steps" => steps}) when not is_nil(steps), do: {:error, :invalid_definition}
+ 

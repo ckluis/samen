@@ -30,6 +30,7 @@ defmodule Samen.Web.Search.SearchLive do
 
   alias Samen.Search
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
   alias Samen.Web.TenantActor
@@ -43,11 +44,12 @@ defmodule Samen.Web.Search.SearchLive do
     socket = assign_mount(socket, session)
     mount = socket.assigns[:samen_mount]
     org_id = CurrentOrg.resolve(mount, params, session)
+    q = params["q"] || ""
 
     socket =
       socket
       |> assign(:return_to, nil)
-      |> load(org_id, params["q"] || "")
+      |> LoadOnce.mounted(session, {org_id, q}, &load(&1, org_id, q))
 
     {:ok, socket}
   end
@@ -60,7 +62,8 @@ defmodule Samen.Web.Search.SearchLive do
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
     socket = assign(socket, :return_to, CurrentOrg.return_path(uri))
-    {:noreply, load(socket, org_id, params["q"] || socket.assigns[:q] || "")}
+    q = params["q"] || socket.assigns[:q] || ""
+    {:noreply, LoadOnce.params(socket, {org_id, q}, &load(&1, org_id, q))}
   end
 
   @doc """

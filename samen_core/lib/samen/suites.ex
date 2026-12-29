@@ -271,10 +271,7 @@ defmodule Samen.Suites do
   @doc false
   # The operator organisation of this app. The repo of the suites belongs to the app, and so does the setting.
   def operator_org_id(repo) do
-    with otp_app when is_atom(otp_app) and otp_app != nil <- repo.config()[:otp_app],
-         id when is_binary(id) <- Application.get_env(otp_app, :operator_org_id),
-         do: id,
-         else: (_ -> nil)
+    with id when not is_binary(id) <- Application.get_env(repo.config()[:otp_app], :operator_org_id), do: nil
   end
 
   defp list(ids), do: Enum.map_join(ids, ", ", &inspect/1)

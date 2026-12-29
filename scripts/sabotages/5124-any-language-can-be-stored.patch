@@ -1,0 +1,19 @@
+# SABOTAGE: A language the app does not offer can be chosen
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a language the app does not offer is refused, for a person and for the organization
+diff --git a/samen_core/lib/samen/identity/offered_language.ex b/samen_core/lib/samen/identity/offered_language.ex
+index 1a5d9a961..b90bfc8b6 100644
+--- a/samen_core/lib/samen/identity/offered_language.ex
++++ b/samen_core/lib/samen/identity/offered_language.ex
+@@ -9,7 +9,7 @@ defmodule Samen.Identity.OfferedLanguage do
+   def validate(changeset, _opts, _context) do
+     language = Ash.Changeset.get_attribute(changeset, :language)
+ 
+-    if not Ash.Changeset.changing_attribute?(changeset, :language) or is_nil(language) or Samen.Languages.offered?(language),
++    if not Ash.Changeset.changing_attribute?(changeset, :language) or is_nil(language) or is_binary(language),
+       do: :ok,
+       else: {:error, field: :language, message: gettext("is not a language this app offers")}
+   end

@@ -11,6 +11,8 @@ defmodule Samen.Web.FleetStatusController do
 
   alias Samen.Web.Fleet.PublicStatus
 
+  plug(Samen.Web.Language)
+
   def index(conn, _params), do: PublicStatus.index(conn, status_opts(conn))
 
   defp status_opts(conn), do: conn.private[:samen_fleet_status] || []

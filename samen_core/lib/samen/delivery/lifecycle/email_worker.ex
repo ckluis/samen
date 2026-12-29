@@ -83,6 +83,8 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
     max_attempts: 20,
     unique: [period: 60]
 
+  use Gettext, backend: Samen.Gettext
+
   require Logger
 
   alias Samen.Delivery.{Chokepoint, Message, Rendering, Throttle}
@@ -125,7 +127,7 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
           case Chokepoint.send(message,
                  fallback_adapter: resolve_adapter(),
                  fallback_config: adapter_config(),
-                 content: content(event),
+                 content: content(event, message),
                  env: env()
                ) do
             {:ok, receipt} ->
@@ -211,7 +213,7 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
         recipient_id: message.org_id,
         event_type: "lifecycle.email.suppressed",
         channel: :in_app,
-        rendered_body: "A lifecycle email was refused: recipient is suppressed.",
+        rendered_body: fn -> gettext("A lifecycle email was refused: recipient is suppressed.") end,
         metadata: %{"send_id" => to_string(message.send_id), "lifecycle_event" => event}
       })
     end
@@ -234,7 +236,7 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
         recipient_id: message.org_id,
         event_type: "lifecycle.email.blocked",
         channel: :in_app,
-        rendered_body: "A lifecycle email was blocked: no delivery adapter is configured.",
+        rendered_body: fn -> gettext("A lifecycle email was blocked: no delivery adapter is configured.") end,
         metadata: %{"send_id" => to_string(message.send_id), "lifecycle_event" => event}
       })
     end
@@ -284,9 +286,9 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
   end
 
   # The C3 render seam (T151): each of the six bounded events gets its OWN distinct
-  # subject/body, rendered through `Samen.Delivery.Rendering.lifecycle_content/1` and
+  # subject/body, rendered through `Samen.Delivery.Rendering.lifecycle_content/2` and
   # handed to `Chokepoint.send/2` as the `:content` of the send — the SAME way
-  # `Samen.Delivery.AuthMailer` hands over `Rendering.auth_content/3` for auth-token
+  # `Samen.Delivery.AuthMailer` hands over `Rendering.auth_content/4` for auth-token
   # mail (the token-only sibling of this worker), and the SAME way
   # `Samen.Notifications.Digest` hands over its rendered digest content.
   #
@@ -298,8 +300,11 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
   # record to load here and no vault field to resolve; the wire-level INV-1 masking gate
   # (the `Samen.Delivery.ProviderConformanceCase` deliver-leak gate every adapter passes)
   # is untouched and still guards egress.
-  defp content(event) do
-    {subject, text_body, html_body} = Rendering.lifecycle_content(event)
+  #
+  # It is in the language of who receives it: a person of the organization, else the organization's default.
+  defp content(event, message) do
+    language = Samen.Identity.Language.of_recipient(message.org_id, message.to_subscriber_id)
+    {subject, text_body, html_body} = Rendering.lifecycle_content(event, language)
     %{subject: subject, text_body: text_body, html_body: html_body}
   end
 end

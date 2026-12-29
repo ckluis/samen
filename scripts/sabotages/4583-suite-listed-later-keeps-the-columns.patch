@@ -1,0 +1,19 @@
+# SABOTAGE: an app that adds Automation later is told that its tables are as they should be, with the columns still there
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: a suite listed later is done by another delegate of the same version
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index b6be52fb2..8e6c47a40 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Schema.V11 do
+   @impl true
+   def pending_groups(repo, component) do
+     ctx = %{repo: repo, component: component}
+-    for {group, suite} <- there(ctx), plan(ctx, group) != {:contract, []}, do: {group, touched(group, suite)}
++    for {group, suite} <- there(ctx), plan(ctx, group) == :never, do: {group, touched(group, suite)}
+   end
+ 
+   @impl true

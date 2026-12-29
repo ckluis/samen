@@ -64,6 +64,65 @@ defmodule Samen.Web.RouteGovernanceTest do
     end
   end
 
+  defmodule HandWritten do
+    use Phoenix.Controller, formats: [:html]
+    def show(conn, _params), do: conn
+  end
+
+  defmodule Host do
+    use Phoenix.Router, helpers: false
+    import Phoenix.LiveView.Router
+    import Samen.Web.Router
+
+    pipeline :browser do
+      plug(:accepts, ["html"])
+      plug(:fetch_session)
+      plug(Samen.Web.Language)
+    end
+
+    pipeline :english do
+      plug(:accepts, ["html"])
+    end
+
+    pipeline :program do
+      plug(:accepts, ["json"])
+    end
+
+    scope "/" do
+      pipe_through(:browser)
+      samen_auth_routes(namespace: Samen.WebTest.Operator, repo: Samen.WebTest.Repo)
+      get("/page", HandWritten, :show)
+
+      live_session :open, on_mount: [{Samen.Web.Language, :page}] do
+        live("/open", BarePage)
+      end
+
+      live("/forgotten", BarePage)
+    end
+
+    scope "/english" do
+      pipe_through(:english)
+      get("/page", HandWritten, :show)
+      post("/page", HandWritten, :show)
+      live("/gated", HookedPage)
+    end
+
+    scope "/program" do
+      pipe_through(:program)
+      get("/data", HandWritten, :show)
+    end
+
+    get("/bytes", HandWritten, :show)
+  end
+
+  test "a page that does not set the language of who reads it is named; what a program asks, and what is posted, are not" do
+    assert [live, plain] = RouteGovernance.without_language([Host])
+    assert live =~ "GET /forgotten (Samen.Web.RouteGovernanceTest.BarePage"
+    assert live =~ "on_mount: [{Samen.Web.Language, :page}]"
+    assert plain =~ "GET /english/page (Samen.Web.RouteGovernanceTest.HandWritten :show"
+    assert plain =~ "plug(Samen.Web.Language)"
+  end
+
   # `CompaniesLive` passes outside its macro: its own `mount/3` resolves the organisation, and answers none without a mount.
   test "a page without a gate is open, a framework page that asks for nobody outside its macro too; every gated one passes" do
     assert %{checked: checked, violations: [bare, framework]} = RouteGovernance.report([Router])

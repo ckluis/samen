@@ -18,7 +18,7 @@ defmodule Samen.Automation.OwnerRule do
   alias Samen.Identity.ActiveMember
   alias Samen.Scope.Role
 
-  @what_it_does [:actions, :steps, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
+  @what_it_does [:steps, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :schedule_time_zone, :next_fire_at]
 
   @impl true
   def validate(changeset, _opts, %{actor: %{} = actor}) do

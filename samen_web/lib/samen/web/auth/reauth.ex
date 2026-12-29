@@ -10,6 +10,8 @@ defmodule Samen.Web.Auth.Reauth do
   checked.
   """
 
+  use Gettext, backend: Samen.Web.Gettext
+
   alias Samen.Identity.Reauth, as: Core
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
@@ -112,7 +114,7 @@ defmodule Samen.Web.Auth.Reauth do
         Mount.resource(mount, User),
         credential_id,
         "recovery_code_used",
-        "A recovery code was used to confirm a change to how you sign in. If this wasn't you, secure your account immediately."
+        fn -> gettext("A recovery code was used to confirm a change to how you sign in. If this wasn't you, secure your account immediately.") end
       )
     end
 

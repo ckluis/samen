@@ -9,15 +9,15 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: that gives the steps and the actions is refused; either alone is saved
 diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
-index 3d06a507..ab789f15 100644
+index a763adc09..414e99d9c 100644
 --- a/samen_core/lib/samen/automation/steps/save.ex
 +++ b/samen_core/lib/samen/automation/steps/save.ex
-@@ -32,7 +32,7 @@ defmodule Samen.Automation.Steps.Save do
-       Steps.Validate.shape(steps) != :ok ->
-         changeset
+@@ -21,7 +21,7 @@ defmodule Samen.Automation.Steps.Save do
+     steps? = Ash.Changeset.changing_attribute?(changeset, :steps) and is_list(Ash.Changeset.get_attribute(changeset, :steps))
  
--      is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->
-+      is_nil(steps) ->
-         Ash.Changeset.add_error(changeset, field: :actions, message: "a save gives the steps or the actions, not both")
- 
-       true ->
+     cond do
+-      steps? and actions != nil -> Ash.Changeset.add_error(changeset, field: :actions, message: @both)
++      steps? and actions == :never -> Ash.Changeset.add_error(changeset, field: :actions, message: @both)
+       steps? -> changeset
+       actions != nil or changeset.action_type == :create -> from_actions(changeset, actions || [])
+       true -> changeset

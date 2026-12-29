@@ -19,7 +19,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do
 
   The read carries an explicit `org_id == ^org_id` filter (never relies on
   `Ash.Query`'s default policy-driven scoping, mirroring
-  `Samen.Mailbox.Match.candidate_people/1`'s "org-id pinned from trusted config,
+  `Samen.Mailbox.Match`'s "org-id pinned from trusted config,
   never from the message" posture) — a reply recorded for a DIFFERENT org's
   identically-shaped `person_id` (UUIDs are global, not per-org) can never leak
   across the boundary.

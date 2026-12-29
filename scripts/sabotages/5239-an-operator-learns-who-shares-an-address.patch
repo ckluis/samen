@@ -1,0 +1,27 @@
+# SABOTAGE: an operator is told which contacts have the same masked address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_mailbox_settings_test.exs
+# MUST_FAIL: an address on two contacts is counted on the mailbox page, and each of the two names the other
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index 6fbe67202..a073ed10c 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -1397,7 +1397,7 @@ defmodule Samen.Web.CRM.Reads do
+   tenant's, which may not know that two masked addresses are one, and when the app has no mailbox.
+   """
+   @spec contacts_with_same_address_result(Mount.t(), Samen.Scope.t() | nil, String.t()) :: {:ok, [struct()]} | {:error, :unavailable | :forbidden}
+-  def contacts_with_same_address_result(%Mount{plane: %{kind: :tenant}} = mount, scope, contact_id) do
++  def contacts_with_same_address_result(%Mount{} = mount, scope, contact_id) do
+     Guard.run(:crm_contacts_with_same_address, scope, fn ->
+       person = Mount.resource(mount, Person)
+ 
+@@ -1410,7 +1410,6 @@ defmodule Samen.Web.CRM.Reads do
+     end)
+   end
+ 
+-  def contacts_with_same_address_result(_mount, _scope, _contact_id), do: {:ok, []}
+ 
+   # Resolve the CRM subject anchor (precedence opportunity ▸ person ▸ company, ADR-041
+   # §5.1) THROUGH the org-scoped ObjectRef resolve so a cross-org id is inert

@@ -403,6 +403,18 @@ person. Proofs: `samen_core/test/erasure/requests_test.exs`, `samen_core/test/ds
 
 ---
 
+### 4.8 · A vaulted value that a record is found by
+
+`lookup :emails, by: :address` in a resource's `pii` section keeps, beside the vault, a keyed fingerprint of each address in `pii_lookup` (`Samen.Pii.Lookup`): one row for each record and field, with
+the record's organization. Its key is derived from the one the sign-in index uses, for this purpose only, and the organization is part of what is hashed, so a value has another fingerprint in another
+organization and in every other index. `Samen.Vault.Change` writes it in the transaction of the record, whichever action writes the field; when it cannot, the record is not written.
+
+- **Erasure** sets the fingerprints of the subject's rows to NULL. The row stays and says that the record was looked at. The table is one of `Samen.DerivedLinkable.framework_tables/0`, so the verifier of
+  §6 and the refusal to replace a lost key know it.
+- **A record without a row** was written before the app kept fingerprints. `find_ready/4` answers `{:error, :not_ready}` while the organization has one, so "nobody has this address" is never said of a
+  record nobody looked at. `backfill/0` looks at them.
+- **More than one** record with the value is an answer with all of them; the caller does not choose.
+
 ## 5 · The BATON batch sequence
 
 Ordered fix→verify batches, house "one deliverable per agent, adversarial gate per phase" shape. Each

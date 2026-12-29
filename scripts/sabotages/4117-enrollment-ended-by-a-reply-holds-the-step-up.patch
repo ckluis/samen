@@ -1,0 +1,19 @@
+# SABOTAGE: an enrollment that a reply has ended holds the step up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while an enrollment is open, in whichever state it is
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..276c91e98 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -86,7 +86,7 @@ defmodule Samen.Schema.EarlierEngines do
+   # One that is paused because the contact replied has ended: a reply ends the run of a workflow too.
+   defp enrollments(repo, %{enrollment: p}) do
+     repo
+-    |> ids("SELECT #{p}_id::text FROM #{p}_enrollment WHERE #{p}_status IN ('active', 'blocked') OR (#{p}_status = 'paused' AND #{p}_paused_reason IS DISTINCT FROM 'replied') ORDER BY 1")
++    |> ids("SELECT #{p}_id::text FROM #{p}_enrollment WHERE #{p}_status IN ('active', 'blocked') OR (#{p}_status = 'paused') ORDER BY 1")
+     |> sentence("enrollment(s) are open (active, blocked or paused), and their sequence has not sent the rest of its emails", "let them finish, or stop them with the `:stop` action of the enrollment")
+   end
+ 

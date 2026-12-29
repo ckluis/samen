@@ -15,8 +15,9 @@ best-effort, not contractual.
 
 ## Supported versions
 
-Samen is pre-1.0 and evolving. Only the latest tagged release and `main` receive security
-fixes; there are no backports.
+Only the newest minor release and `main` receive security fixes; there are no backports. An
+earlier release gets them by an upgrade, which within 1.x keeps what
+[compatibility.md](docs/compatibility.md) names.
 
 ## Scope
 
@@ -30,8 +31,8 @@ welcome, since those are the load-bearing claims:
 - the hash-chained, append-only audit log.
 
 Please note what is **by design, not a vulnerability**: several adapters ship as documented
-**fail-honest skeletons** (SMTP delivery, S3 storage), and the others (Postmark, SES and Resend
-mail, Stripe billing, AWS KMS) do nothing until a host configures them. An unconfigured
+**fail-honest skeletons** (SMTP delivery, S3 file storage, the S3 anchor of the audit log), and the others (Postmark, SES and Resend
+mail, Stripe billing, AWS KMS, Anthropic) do nothing until a host configures them. An unconfigured
 adapter deliberately does no real work — it returns `{:error, :not_configured}` or a clearly
 labeled no-op rather than a false success. Samen ships a
 self-serve identity spine (registration, email verification, password sign-in, password reset,

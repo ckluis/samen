@@ -1,0 +1,19 @@
+# SABOTAGE: a contact in the archive counts as one that shares an address
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: a contact in the archive keeps its row and is not counted as sharing; one deleted for good takes it along
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..0219b3e57 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -267,7 +267,7 @@ defmodule Samen.Pii.Lookup do
+     by!(resource, field)
+     name = Atom.to_string(field)
+     query = from(l in __MODULE__, join: r in ^resource, on: r.id == l.subject_id, where: l.org_id == ^org_id and r.org_id == ^org_id and l.field == ^name)
+-    if Samen.Info.archivable?(resource), do: from([_l, r] in query, where: is_nil(r.archived_at)), else: query
++    query
+   end
+ 
+   defp fingerprints(_by, _org_id, []), do: {:ok, []}

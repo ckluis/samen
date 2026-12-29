@@ -1,0 +1,19 @@
+# SABOTAGE: A text whose English changed goes on with its old translation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_files_test.exs
+# MUST_FAIL: a text whose English changed is in English again, and its earlier translation stands above it
+diff --git a/samen_core/lib/samen/languages/files.ex b/samen_core/lib/samen/languages/files.ex
+index 01462d423..fa8bd7571 100644
+--- a/samen_core/lib/samen/languages/files.ex
++++ b/samen_core/lib/samen/languages/files.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Languages.Files do
+     end
+   end
+ 
+-  defp set_aside(%Messages{} = file), do: %{file | messages: Enum.map(file.messages, &if(Message.has_flag?(&1, "fuzzy"), do: aside(&1), else: &1))}
++  defp set_aside(%Messages{} = file), do: %{file | messages: Enum.map(file.messages, &if(Message.has_flag?(&1, "never"), do: aside(&1), else: &1))}
+ 
+   defp aside(message) do
+     earlier = for text <- texts(message), text != "", do: " " <> @earlier <> inspect(text, printable_limit: :infinity)

@@ -1,0 +1,19 @@
+# SABOTAGE: the second look counts an email as nobody's while a contact cannot be found yet
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: waits for the contacts of the organization to be looked at
+diff --git a/samen_core/lib/samen/mailbox/match_again.ex b/samen_core/lib/samen/mailbox/match_again.ex
+index 274defdcc..08491abab 100644
+--- a/samen_core/lib/samen/mailbox/match_again.ex
++++ b/samen_core/lib/samen/mailbox/match_again.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Mailbox.MatchAgain do
+   defp later(query, id), do: Ash.Query.filter(query, id > ^id)
+ 
+   defp look_at(config, rows, counts) do
+-    if Match.ready?(config) do
++    if Match.ready?(config) or true do
+       rows
+       |> PiiResolution.resolve(config.message_resource, %{plane: :tenant}, repo: config.repo)
+       |> Enum.reduce(counts, fn row, acc -> count(acc, put(row, config)) end)

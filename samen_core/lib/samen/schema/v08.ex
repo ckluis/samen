@@ -430,6 +430,10 @@ defmodule Samen.Schema.V08 do
   @impl true
   def plan(ctx, group), do: SuiteMove.plan(ctx, {group, Keyword.fetch!(@suites, group)}, __MODULE__)
 
+  @impl true
+  def removed_later(:automation), do: Samen.Schema.EarlierEngines.columns(%{workflow: "{workflow}", run: "{run}"})
+  def removed_later(_group), do: []
+
   @doc "What goes with the tables of a group when a way back drops them, by role."
   @spec drop_sql(atom()) :: [String.t()]
   def drop_sql(:automation), do: ["DROP FUNCTION {transition}_transition_refuse_update()"]

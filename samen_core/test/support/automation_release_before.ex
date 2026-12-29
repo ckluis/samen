@@ -1,13 +1,10 @@
 defmodule SamenCore.Support.AutomationReleaseBefore do
   @moduledoc """
-  What the release before the step engine does with a stored workflow, kept as it was. During an upgrade both releases run
-  for some seconds, and after a way back only this one does, so whatever is stored now must be read by it as the same
-  actions, or refused by it.
+  The definition a job of an earlier release holds: a workflow as a list of actions, before it had steps. Such a definition stays readable,
+  because the history of a run is never rewritten.
 
   Frozen on purpose: it calls nothing of the library, and it does not change when the library does.
   """
-
-  @kinds ~w(add_tag assign_owner enqueue_reminder escalate mutate_record notify send_email webhook)
 
   @doc "`Definition.put_pin/2` of that release: what its dispatch puts into the job of a run."
   def put_pin(args, workflow) do
@@ -18,19 +15,6 @@ defmodule SamenCore.Support.AutomationReleaseBefore do
     }
 
     Map.merge(args, %{"definition" => definition, "definition_digest" => digest(definition)})
-  end
-
-  @doc """
-  What a run of it does with a stored workflow: `{:runs, actions, conditions}`, or `{:fails, :unknown_action_kind}` when it
-  reaches an action it does not know. `known` are the kinds the host added.
-  """
-  def reads(workflow, known \\ []) do
-    %{"definition" => %{"actions" => actions, "conditions" => conditions}} = put_pin(%{}, workflow)
-    actions = for %{"kind" => kind} = action <- actions, kind not in [nil, ""], do: action
-
-    if Enum.all?(actions, &(&1["kind"] in (@kinds ++ known))),
-      do: {:runs, actions, conditions},
-      else: {:fails, :unknown_action_kind}
   end
 
   defp digest(definition), do: :crypto.hash(:sha256, canonical(definition)) |> Base.encode16(case: :lower)

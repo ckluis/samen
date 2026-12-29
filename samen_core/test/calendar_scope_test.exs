@@ -223,6 +223,33 @@ defmodule Samen.CalendarScopeTest do
       assert dates == [~D[2026-01-31], ~D[2026-02-28], ~D[2026-03-31], ~D[2026-04-30]]
     end
 
+    test "an event with a time zone stays at the same time on the clock there; one without stays in UTC" do
+      # 9:00 in New York, before and after the clock goes forward on 8 March
+      s = ~U[2026-03-06 14:00:00.000000Z]
+      to = DateTime.add(s, 3, :day)
+      hours = fn opts -> for at <- Recurrence.expand(s, %{freq: :daily}, s, to, opts), do: at.hour end
+      assert hours.(time_zone: "America/New_York") == [14, 14, 13, 13]
+      for opts <- [[], [time_zone: nil], [time_zone: "Etc/UTC"], [time_zone: "Mars/Base"]], do: assert(hours.(opts) == [14, 14, 14, 14])
+
+      # the day is that of the zone: the 31st there is still the 30th in UTC
+      last = ~U[2026-01-30 16:00:00.000000Z]
+      days = for at <- Recurrence.expand(last, %{freq: :monthly, count: 3}, last, DateTime.add(last, 90, :day), time_zone: "Asia/Tokyo"), do: at
+      assert days == [last, ~U[2026-02-27 16:00:00.000000Z], ~U[2026-03-30 16:00:00.000000Z]]
+    end
+
+    test "the first occurrence is the start of the event, also in the second of two equal hours" do
+      # 2:30 in Amsterdam for the second time that night
+      start = ~U[2026-10-25 01:30:00.000000Z]
+      starts = fn opts -> Recurrence.expand(start, %{freq: :daily, count: 3}, start, DateTime.add(start, 5, :day), opts) end
+      expected = [start, ~U[2026-10-26 01:30:00.000000Z], ~U[2026-10-27 01:30:00.000000Z]]
+      assert starts.(time_zone: "Europe/Amsterdam") == expected
+      # CONTROL: on a clock that does not change
+      assert starts.([]) == expected
+      # and the first of the two hours is the first
+      first = ~U[2026-10-25 00:30:00.000000Z]
+      assert [^first, ~U[2026-10-26 01:30:00.000000Z]] = Recurrence.expand(first, %{freq: :daily, count: 2}, first, DateTime.add(first, 5, :day), time_zone: "Europe/Amsterdam")
+    end
+
     test "a :count-bounded rule stops at exactly count occurrences regardless of window" do
       s = ~U[2026-01-01 09:00:00.000000Z]
       {:ok, rule} = Recurrence.cast_rule(%{freq: :daily, count: 3})

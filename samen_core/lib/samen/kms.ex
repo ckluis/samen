@@ -477,7 +477,10 @@ defmodule Samen.Kms do
     """
   end
 
-  @doc false
+  @doc """
+  Whether this build is a production one. A release has no Mix to ask and counts as production. An adapter asks it before it takes a setting that
+  is only for development, such as an address without TLS. `env_reader` stands in for `Mix.env/0` in a test.
+  """
   @spec prod?((-> atom())) :: boolean()
   def prod?(env_reader \\ &Mix.env/0), do: resolved_env(env_reader) == :prod
 

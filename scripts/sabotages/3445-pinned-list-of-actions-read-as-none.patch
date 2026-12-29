@@ -1,0 +1,19 @@
+# SABOTAGE: a run that an earlier release pinned to a list of actions is followed as one without actions
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: a run pinned to a list of actions is followed as that one step, with every action in its order
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 955f3d884..8e96267c6 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Automation.Steps do
+   def of_definition(%{"steps" => steps}) when not is_nil(steps), do: {:error, :invalid_definition}
+ 
+   def of_definition(%{"actions" => actions}) when is_list(actions) do
+-    if Enum.all?(actions, &is_map/1), do: {:ok, [only_step(actions)]}, else: {:error, :invalid_definition}
++    if Enum.all?(actions, &is_map/1), do: {:ok, [only_step(Enum.take(actions, 0))]}, else: {:error, :invalid_definition}
+   end
+ 
+   def of_definition(_definition), do: {:error, :invalid_definition}

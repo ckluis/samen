@@ -84,7 +84,7 @@ defmodule Samen.Web.Reads.Guard do
   @spec run(atom(), term(), (-> t)) :: result(t) when t: term()
   def run(name, scope, fun) when is_atom(name) and is_function(fun, 0) do
     maybe_inject(name)
-    {:ok, fun.()}
+    {:ok, Samen.Web.LoadOnce.read(name, scope, fun)}
   rescue
     e -> failed(name, scope, e)
   catch
@@ -279,7 +279,10 @@ defmodule Samen.Web.Reads.Guard do
   else. Returns `:ok`. `reason` is the exception (or `:exit` / `:throw`).
   """
   @spec report(atom(), term(), term()) :: :ok
-  def report(name, scope, reason) when is_atom(name), do: log_failure(:read, name, scope, reason)
+  def report(name, scope, reason) when is_atom(name) do
+    Samen.Web.LoadOnce.failed()
+    log_failure(:read, name, scope, reason)
+  end
 
   # One implementation for the kernel and the web layer: `Samen.Observability.Failure` (samen_core). The web layer keeps
   # its log tag and its `[:samen, :web, kind, :error]` telemetry event so dashboards and log greps are unchanged.

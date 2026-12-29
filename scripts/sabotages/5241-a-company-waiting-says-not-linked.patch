@@ -1,0 +1,21 @@
+# SABOTAGE: a company whose customers cannot be found yet is said to have none
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: a domain is matched only when every customer was looked at: until then the page says so, and an anchor still links
+diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
+index 16178aa7e..1f082e728 100644
+--- a/samen_web/lib/samen/web/account_health.ex
++++ b/samen_web/lib/samen/web/account_health.ex
+@@ -316,8 +316,8 @@ defmodule Samen.Web.AccountHealth do
+           health: score(%{billing: billing, support: nil})
+         }
+ 
+-      {:error, reason} ->
+-        %{unlinked_snapshot() | link_problem: reason}
++      {:error, _reason} ->
++        unlinked_snapshot()
+     end
+   rescue
+     e ->

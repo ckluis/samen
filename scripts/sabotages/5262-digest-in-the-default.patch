@@ -1,0 +1,19 @@
+# SABOTAGE: The digest does not follow the person
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: the digest is in the language of the person, with one update and with more
+diff --git a/samen_core/lib/samen/notifications/digest.ex b/samen_core/lib/samen/notifications/digest.ex
+index b70ab932f..f3020d7aa 100644
+--- a/samen_core/lib/samen/notifications/digest.ex
++++ b/samen_core/lib/samen/notifications/digest.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Notifications.Digest do
+     cadence = pref_field(pref, :digest_cadence, :daily)
+     last_sent_at = pref_field(pref, :digest_last_sent_at, nil)
+     # how the recipient reads costs a query, and a digest that is off needs none
+-    reader = if cadence not in [nil, "off", :off], do: Reader.of_recipient(org_id, recipient_id)
++    reader = if cadence not in [nil, "off", :off], do: Reader.of_recipient(org_id)
+ 
+     cond do
+       is_nil(reader) or not due?(cadence, timezone(pref, reader), last_sent_at, now) ->

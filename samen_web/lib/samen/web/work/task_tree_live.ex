@@ -38,6 +38,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Tree
   alias Samen.Web.Work.Reads
   alias Samen.Web.TenantActor
@@ -49,14 +50,14 @@ defmodule Samen.Web.Work.TaskTreeLive do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     focus = parse_focus(Map.get(params, "focus"))
-    {:ok, load(assign(socket, org_id: org_id, focus: focus), org_id)}
+    {:ok, socket |> assign(org_id: org_id, focus: focus) |> LoadOnce.mounted(session, {org_id, focus}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     focus = parse_focus(Map.get(params, "focus"))
-    {:noreply, load(assign(socket, org_id: org_id, focus: focus, return_to: return_path(uri)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, focus: focus, return_to: return_path(uri)) |> LoadOnce.params({org_id, focus}, &load(&1, org_id))}
   end
 
   @doc false

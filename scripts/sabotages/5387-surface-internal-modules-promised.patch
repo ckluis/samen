@@ -1,0 +1,19 @@
+# SABOTAGE: the machinery behind the tasks is on the list of what 1.x promises
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a documented module that is internal is not in the list, and the page names each one
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 4a7086e59..775b20864 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -212,7 +212,7 @@ defmodule Samen.Surface do
+   @spec entries(atom(), Path.t()) :: MapSet.t(entry())
+   def entries(app, root) do
+     modules = modules(app, root)
+-    promised = Enum.reject(modules, &internal?/1)
++    promised = modules
+     kept = for module <- modules, internal?(module), entry <- documented(module), entry in @kept_functions, do: entry
+     switches = switches(root)
+ 

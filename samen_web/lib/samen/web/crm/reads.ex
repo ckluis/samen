@@ -32,7 +32,7 @@ defmodule Samen.Web.CRM.Reads do
   alias Samen.Web.ObjectRef
   alias Samen.Web.OperatorFields
   alias Samen.Web.Reads
-  alias Samen.Web.Reads.Guard
+  alias Samen.Web.Reads.{Grouped, Guard}
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
   # CRM surfaces carries an explicit limit. Detail sub-lists (a company's contacts, a
@@ -841,8 +841,8 @@ defmodule Samen.Web.CRM.Reads do
       contacts: count_result(:crm_metric_contacts, fn -> Mount.resource(mount, Person) end, scope),
       open_opps: count_result(:crm_metric_open_opps, open_opps, scope),
       # ADR-036 §4.5(3): value_cents was dropped by the H1 Money migration;
-      # :value sums as a Money composite via ash_money's Postgres sum aggregate.
-      pipeline_value: sum_result(:crm_metric_pipeline_value, open_opps, :value, scope)
+      # :value sums as a Money in the database (`Grouped`).
+      pipeline_value: money_result(:crm_metric_pipeline_value, open_opps, :value, scope)
     ]
 
     {Map.new(parts, fn {key, result} -> {key, Guard.value(result, 0)} end),
@@ -861,7 +861,7 @@ defmodule Samen.Web.CRM.Reads do
   """
   def pipeline_value_cents_result(mount, scope) do
     Guard.run(:crm_pipeline_value_cents, scope, fn ->
-      case Ash.sum!(Mount.resource(mount, Opportunity), :value, scope: scope) do
+      case money!(Mount.resource(mount, Opportunity), :value, scope) do
         %Money{} = money -> Samen.Type.Money.cents(money)
         _ -> 0
       end
@@ -1375,6 +1375,43 @@ defmodule Samen.Web.CRM.Reads do
     end)
   end
 
+  @doc """
+  What the mailbox sync can say of this organization's contacts: `{:ok, %{missing: n, shared: n}}`. `missing` contacts were not looked at yet, and until
+  they are no email is read or sent (`Samen.Mailbox.Sync`); `shared` addresses are on more than one contact, and an email from one is put on
+  none of them. Counts only.
+  """
+  @spec mailbox_matching_result(Mount.t(), Samen.Scope.t() | nil) :: {:ok, %{missing: non_neg_integer(), shared: non_neg_integer()}} | {:error, :unavailable | :forbidden}
+  def mailbox_matching_result(mount, scope) do
+    Guard.run(:crm_mailbox_matching, scope, fn ->
+      {person, org_id} = {Mount.resource(mount, Person), scope.actor.org_id}
+
+      case Samen.Pii.Lookup.missing(person, :emails, org_id) do
+        0 -> %{missing: 0, shared: Samen.Pii.Lookup.shared(person, :emails, org_id)}
+        missing -> %{missing: missing, shared: 0}
+      end
+    end)
+  end
+
+  @doc """
+  The other contacts of the organization that have an address this contact has, at most five, by name. `[]` on every plane but the
+  tenant's, which may not know that two masked addresses are one, and when the app has no mailbox.
+  """
+  @spec contacts_with_same_address_result(Mount.t(), Samen.Scope.t() | nil, String.t()) :: {:ok, [struct()]} | {:error, :unavailable | :forbidden}
+  def contacts_with_same_address_result(%Mount{plane: %{kind: :tenant}} = mount, scope, contact_id) do
+    Guard.run(:crm_contacts_with_same_address, scope, fn ->
+      person = Mount.resource(mount, Person)
+
+      with true <- mailbox_message_resource(mount) != nil,
+           [_ | _] = ids <- Samen.Pii.Lookup.sharing(person, :emails, scope.actor.org_id, contact_id, 5) do
+        person |> Ash.Query.select([:id, :display_name]) |> Ash.Query.filter(id in ^ids) |> Ash.Query.sort(:display_name) |> Ash.Query.limit(5) |> Ash.read!(scope: scope)
+      else
+        _no_mailbox_or_nobody -> []
+      end
+    end)
+  end
+
+  def contacts_with_same_address_result(_mount, _scope, _contact_id), do: {:ok, []}
+
   # Resolve the CRM subject anchor (precedence opportunity ▸ person ▸ company, ADR-041
   # §5.1) THROUGH the org-scoped ObjectRef resolve so a cross-org id is inert
   # (`{:error, :not_found}`), never anchored. No subject id → an anchorless task.
@@ -1450,6 +1487,12 @@ defmodule Samen.Web.CRM.Reads do
   defp count_result(key, resource_fun, scope),
     do: Guard.run(key, scope, fn -> Ash.count!(resource_fun.(), scope: scope) end)
 
-  defp sum_result(key, query_fun, field, scope),
-    do: Guard.run(key, scope, fn -> Ash.sum!(query_fun.(), field, scope: scope) || 0 end)
+  defp money_result(key, query_fun, field, scope),
+    do: Guard.run(key, scope, fn -> money!(query_fun.(), field, scope) || 0 end)
+
+  # the sum as a `%Money{}`, `nil` when there is nothing to add; amounts in two currencies raise
+  defp money!(query, field, scope) do
+    [%{sum: sum}] = Grouped.rows!(query, [], [sum: {:money, field}], scope: scope)
+    sum
+  end
 end

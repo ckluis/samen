@@ -689,13 +689,8 @@ defmodule Samen.Web.Reads do
     other_label = Keyword.get(opts, :other_label, "Other")
     read_opts = [scope: scope]
 
-    # Grand total is a SINGLE SQL aggregate over the whole org-scoped set (no rows).
-    total = numeric_value(measure_over!(base, measure, read_opts))
-
-    {specs, has_tail} =
-      aggregate_specs(base, group_field, Keyword.get(opts, :groups), max_points, read_opts)
-
-    raws = per_group!(base, group_field, Enum.map(specs, &elem(&1, 0)), measure, read_opts)
+    # The grand total is a SQL aggregate over the whole org-scoped set (no rows), in the statement of the slices when that can be.
+    {total, specs, has_tail, raws} = slices!(base, group_field, Keyword.get(opts, :groups), measure, max_points, read_opts)
 
     shown =
       Enum.map(specs, fn {key, label} ->
@@ -762,17 +757,8 @@ defmodule Samen.Web.Reads do
 
     buckets = series_buckets!(range_start, range_end, unit)
 
-    points =
-      Enum.map(buckets, fn {b_start, b_next, label} ->
-        filtered =
-          Ash.Query.do_filter(
-            base,
-            expr(^ref(date_field) >= ^b_start and ^ref(date_field) < ^b_next)
-          )
-
-        raw = measure_over!(filtered, measure, read_opts)
-        %Series.Point{key: b_start, label: label, value: numeric_value(raw), raw: raw}
-      end)
+    raws = per_bucket!(base, date_field, unit, buckets, measure, read_opts)
+    points = Enum.map(buckets, fn {b_start, _next, label} -> %Series.Point{key: b_start, label: label, value: numeric_value(raws[b_start]), raw: raws[b_start]} end)
 
     total = numeric_value(measure_over!(base, measure, read_opts))
 
@@ -784,6 +770,22 @@ defmodule Samen.Web.Reads do
       capped: false,
       max_points: length(points)
     }
+  end
+
+  # first day of a bucket → its measure. Whole months are one grouped statement (`Samen.Web.Reads.Grouped`) for the measures that has;
+  # any other bucket is a statement of its own.
+  defp per_bucket!(base, field, unit, [{%Date{day: day} = first, _, _} | _] = buckets, measure, read_opts) do
+    grouped = grouped_measure(base.resource, measure)
+    within = fn from, to -> Ash.Query.do_filter(base, expr(^ref(field) >= ^from and ^ref(field) < ^to)) end
+
+    if grouped && unit == :month && day == 1 do
+      {_, past_last, _} = List.last(buckets)
+      found = first |> within.(past_last) |> Grouped.rows!([month: {:month, field}], [measure: grouped], read_opts ++ [limit: :all])
+      found = Map.new(found, &{&1.month, &1.measure})
+      Map.new(buckets, fn {from, _to, _label} -> {from, Map.get(found, from, 0)} end)
+    else
+      Map.new(buckets, fn {from, to, _label} -> {from, from |> within.(to) |> measure_over!(measure, read_opts)} end)
+    end
   end
 
   # A SUM/AVG grand total is meaningful; an AVG has no grand sum → nil total.
@@ -836,6 +838,31 @@ defmodule Samen.Web.Reads do
       :count -> Ash.count!(q, read_opts)
       {:sum, field} -> Ash.sum!(q, field, read_opts)
       {:avg, field} -> Ash.avg!(q, field, read_opts)
+    end
+  end
+
+  # The grand total, the ordered `{key, label}` slices, whether there are more than `max_points`, and key → the measure. One statement for
+  # a count and for a sum in whole numbers or money; else the total, the keys and each slice are statements of their own.
+  defp slices!(base, field, groups, measure, max_points, read_opts) do
+    grouped = grouped_measure(base.resource, measure)
+
+    cond do
+      is_nil(grouped) ->
+        {specs, has_tail} = aggregate_specs(base, field, groups, max_points, read_opts)
+        raws = per_group!(base, field, Enum.map(specs, &elem(&1, 0)), measure, read_opts)
+        {numeric_value(measure_over!(base, measure, read_opts)), specs, has_tail, raws}
+
+      is_list(groups) ->
+        specs = group_specs(nil, nil, groups, nil, nil)
+        cast = Map.new(specs, fn {key, _label} -> {key, cast_key!(base.resource, field, key)} end)
+        {total, found} = Grouped.shares!(base, field, grouped, read_opts ++ [only: Enum.uniq(Map.values(cast))])
+        found = Map.new(found, &{&1.group, &1.measure})
+        {numeric_value(total), specs, false, Map.new(cast, fn {key, value} -> {key, Map.get(found, value, 0)} end)}
+
+      true ->
+        {total, found} = Grouped.shares!(base, field, grouped, read_opts ++ [limit: max_points + 1])
+        shown = Enum.take(found, max_points)
+        {numeric_value(total), Enum.map(shown, &{&1.group, group_label(&1.group)}), length(found) > max_points, Map.new(shown, &{&1.group, &1.measure})}
     end
   end
 

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# scripts/gen_probe_bin/mix — the `mix` a generator probe finds first on PATH (scripts/gen_probe_guard.sh puts it there).
+#
+# It is the real mix, except that `mix deps.get` is asked again after a pause when Hex could not be reached: a generated app has
+# no mix.lock, so each probe resolves against the registry, and one lost answer is no failure of the product. Up to four tries,
+# with 5, 15 and 30 seconds between them. What Hex answered is judged once, never asked again:
+#   * a resolution that fails, whatever else the output says;
+#   * a package or a version the registry says it does not have (404), or may not be read (401, 403).
+# Known to be the network, by Hex's own words: a registry record or a tarball that could not be fetched ("Failed to fetch record
+# for …" without "This could be because the package does not exist", "Package fetch failed …"). Every other failure is passed on.
+#
+# GEN_PROBE_REAL_MIX   the real mix (set by run_gen_probe)
+# GEN_PROBE_GET_PAUSES the seconds between the tries (scripts/ci_test.sh GENGET sets it to zeros)
+set -uo pipefail
+real="${GEN_PROBE_REAL_MIX:?scripts/gen_probe_bin/mix: GEN_PROBE_REAL_MIX is not set}"
+[[ "${1:-}" == deps.get ]] || exec "$real" "$@"
+
+# network_failure <output file>: 0 when the failure is one of reaching Hex, and nothing in it is an answer of Hex
+network_failure() {
+  grep -qE 'version solving failed|dependency resolution failed' "$1" && return 1
+  grep -qE 'This could be because the package does not exist|Request failed \((401|403|404)\)' "$1" && return 1
+  grep -qE '^Failed to fetch record for |Package fetch failed' "$1"
+}
+
+out="$(mktemp "${TMPDIR:-/tmp}/samen_ci_deps_get.XXXXXX")" || exec "$real" "$@"
+trap 'rm -f "$out"' EXIT
+try=1
+for pause in ${GEN_PROBE_GET_PAUSES:-5 15 30} last; do
+  "$real" "$@" 2>&1 | tee "$out"
+  rc=${PIPESTATUS[0]}
+  if [[ $rc -eq 0 || "$pause" == last ]] || ! network_failure "$out"; then exit "$rc"; fi
+  echo "==> mix deps.get: Hex could not be reached (try $try); again in ${pause} s"
+  sleep "$pause"; try=$((try + 1))
+done

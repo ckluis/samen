@@ -1,21 +1,17 @@
-# SABOTAGE: T75 fix round MED-4 — `Enrollment`'s `:resume` action stops
-# bumping `reply_cutoff_at`, reverting to the pre-fix-round bug: a reply that
-# correctly paused an enrollment ALSO permanently blocks :resume from ever
-# working — the very next due-scan re-reads the SAME stale reply against the
-# UNCHANGED `reply_cutoff_at` and re-pauses immediately, so a tenant clicking
-# "resume" appears to do nothing (silently, forever).
+# SABOTAGE: a reply that a run has followed counts again at its next email
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: resume does NOT re-pause on the OLD reply, but a NEW reply after resume DOES pause
-diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-index 78bdbb3..10ada02 100644
---- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
-+++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-@@ -354,7 +354,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: that was followed once does not count again
+diff --git a/samen_core/lib/samen/automation/emails.ex b/samen_core/lib/samen/automation/emails.ex
+index d9284bbc2..308910b29 100644
+--- a/samen_core/lib/samen/automation/emails.ex
++++ b/samen_core/lib/samen/automation/emails.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Automation.Emails do
+   def replied?(run) do
+     person_id = Samen.Automation.Envelope.of_run(run)["record_id"]
  
-               changeset
-               |> Ash.Changeset.force_change_attribute(:next_send_at, DateTime.truncate(now, :second))
--              |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, now)
-             end)
- 
-             # An archived sequence sends nothing: its enrollments wait until it is active again.
+-    with {:ok, last} <- last_reply(run), {:ok, replied?} <- ReplyCheck.replied_since?(run.org_id, person_id, last || run.inserted_at, run.inserted_at) do
++    with {:ok, last} <- last_reply(run), {:ok, replied?} <- ReplyCheck.replied_since?(run.org_id, person_id, (last && nil) || run.inserted_at, run.inserted_at) do
+       {:ok, replied?}
+     else
+       {:error, reason} ->

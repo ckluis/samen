@@ -153,7 +153,12 @@ defmodule Samen.Web.TenantActorOpenPageTest do
   defp projects(org_id), do: read_all(Samen.Scopes.Work.Project, org_id, [:name])
   defp companies(org_id), do: read_all(Samen.Scopes.Crm.Company, org_id, [:name])
   defp people(org_id), do: read_all(Samen.Scopes.Crm.Person, org_id, [:display_name])
-  defp enrollments(org_id), do: read_all(Samen.Scopes.Outreach.Enrollment, org_id, [:status])
+
+  # who is enrolled: the runs of the workflow
+  defp enrollments(org_id) do
+    Samen.WebTest.AutomationRuns.drain()
+    read_all(Samen.WebTest.Automation.Run, org_id, [:state])
+  end
 
   defp names(rows, field), do: Enum.map(rows, &Map.fetch!(&1, field))
   defp archived_names(resource, org_id, field), do: archived_rows(resource, org_id, [field]) |> names(field)
@@ -173,13 +178,8 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     contact = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Archived Person"})
     archive!(contact, org)
 
-    sequence =
-      create!(Samen.Scopes.Outreach.Sequence, %{
-        org_id: org,
-        name: "Drip",
-        status: :active,
-        steps: [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}]
-      })
+    Samen.WebTest.EmailRuns.wire!()
+    sequence = Samen.WebTest.EmailRuns.opened!(org, %{name: "Drip"})
 
     lead = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Enrollable"})
 
@@ -341,8 +341,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     create!(Samen.Scopes.Outreach.Sequence, %{
       org_id: org,
       name: "Zephyr Sequence Name",
-      status: :active,
-      steps: [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}]
+      status: :active
     })
 
     [

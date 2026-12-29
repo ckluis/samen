@@ -15,9 +15,8 @@ defmodule Samen.Backup.Restore.LocalPgDump do
     * `:conn` — Postgrex start opts for the SERVER (username/hostname/password/port).
     * `:scratch_database` — name of the scratch DB to (re)create and restore into.
 
-  The real cloud restore target (a Neon PITR branch or an S3-hosted artifact —
-  L1/L3) is credential-gated and stays behind `Samen.Backup.Restore.NotConfigured`;
-  this adapter proves the verification LOGIC end-to-end on a local server.
+  For a database that a provider restored, such as a branch at a point in time, there is
+  `Samen.Backup.Restore.RestoredDatabase`.
   """
   @behaviour Samen.Backup.Restore
 
@@ -124,7 +123,8 @@ defmodule Samen.Backup.Restore.LocalPgDump do
       username: conn[:username],
       password: conn[:password] || "",
       port: conn[:port] || 5432,
-      database: db
+      database: db,
+      parameters: [timezone: "UTC"]
     )
   end
 

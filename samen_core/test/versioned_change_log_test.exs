@@ -26,9 +26,8 @@ defmodule Samen.VersionedChangeLogTest do
       never a second `aud_event` for the version-row write itself (the
       `Samen.Audit.ImpersonationWrite` version-resource guard).
 
-  The sabotage (`scripts/sabotages/35-e7-versioned-inv1-tiers-drop.patch`) neutralizes
-  the vault type's dump face so a diff would carry plaintext — the INV-1 RED tests then
-  fail — AND drops the version-resource guard so the tiers-disjoint RED sees two rows.
+  The sabotage (`scripts/sabotages/5341-e7-versioned-tiers-disjoint-guard-drop.patch`) drops
+  the version-resource guard, so the tiers-disjoint RED sees two rows.
   """
   import Samen.VaultTokenAssert
   use ExUnit.Case, async: false

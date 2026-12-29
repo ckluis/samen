@@ -44,6 +44,7 @@ defmodule Samen.Web.CRM.CalendarLive do
   alias Samen.Web.CRM.Reads
   alias Samen.Web.Reads.Guard
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -53,14 +54,14 @@ defmodule Samen.Web.CRM.CalendarLive do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     month = Calendar.parse_month(Map.get(params, "month"), Date.utc_today())
-    {:ok, load(assign(socket, org_id: org_id, month: month), org_id)}
+    {:ok, socket |> assign(org_id: org_id, month: month) |> LoadOnce.mounted(session, {org_id, month}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     month = Calendar.parse_month(Map.get(params, "month"), socket.assigns[:month] || Date.utc_today())
-    {:noreply, load(assign(socket, org_id: org_id, month: month, return_to: return_path(uri)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, month: month, return_to: return_path(uri)) |> LoadOnce.params({org_id, month}, &load(&1, org_id))}
   end
 
   @doc false

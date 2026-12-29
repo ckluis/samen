@@ -1,0 +1,19 @@
+# SABOTAGE: the step a list of actions is has the actions in another order
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: yields the same actions in the same order
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 955f3d884..4a12d7af0 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Automation.Steps do
+   @spec from_actions(term()) :: {:ok, step()} | {:error, :invalid_actions}
+   def from_actions(actions) do
+     actions = Samen.Automation.Definition.normalize(actions)
+-    if is_list(actions) and Enum.all?(actions, &is_map/1), do: {:ok, only_step(actions)}, else: {:error, :invalid_actions}
++    if is_list(actions) and Enum.all?(actions, &is_map/1), do: {:ok, only_step(Enum.reverse(actions))}, else: {:error, :invalid_actions}
+   end
+ 
+   @doc "Whether the engine knows how to run these steps."

@@ -35,9 +35,8 @@ defmodule Samen.Delivery.ThrottleSnoozeTest do
   `Samen.Scopes.Marketing.SendWorker` works on the row of its email; its throttle is proven in
   `test/marketing/send_worker_test.exs`.
 
-  `Samen.Sequences.SendWorker` is deliberately NOT here: it returns `:ok` to Oban on
-  EVERY determined outcome by design (its enrollment-level watchdog is the one retry
-  authority for a sequence step), so no Oban retry storm exists on that path to fix.
+  `Samen.Automation.EmailWorker` works on the row of its email as well; its throttle is proven in
+  `test/automation/emails_test.exs`.
 
   Positive controls per worker: a 500 still comes back as an `{:error, _}` Oban retries
   exactly as today, and a 2xx still returns `:ok`.

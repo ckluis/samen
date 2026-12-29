@@ -125,7 +125,7 @@ defmodule Samen.Schema.Adopt do
   defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
 
   defp found_differences(ctx, tables, expected, actual) do
-    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1) or later_index?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
   end
 
   # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and
@@ -138,6 +138,10 @@ defmodule Samen.Schema.Adopt do
   # a later step, or the app itself, made the column `BIGINT` (`Samen.Schema.Widen`): it holds every value the shape allows
   defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: %{"type" => "bigint"} = actual}), do: Map.put(expected, "type", "bigint") == actual
   defp wider?(_difference), do: false
+
+  # `Samen.Schema.V10` adds the index, or somebody built it before the step ran: exactly that one, under its own name
+  defp later_index?(%{kind: :index, table: table, name: name, expected: :absent, actual: definition}), do: Samen.Schema.V10.adds?(table, name, definition)
+  defp later_index?(_difference), do: false
 
   defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")
   defp harmless?(%{kind: :column, actual: column}), do: column["null"] or column["default"] != nil

@@ -2,8 +2,8 @@
 # (context shifted: T160 restructured the lines immediately following each canary —
 # `billing_snapshot/2` now derives share/scoring-status via DB aggregates instead of
 # bounded `subs`/`invoices` reads; the canary lines/positions themselves are unchanged).
-# Removes the uncaught CANARY read (`Ash.count!(Mount.resource(billing_mount, Customer),
-# scope: scope)` / `Ash.count!(Mount.resource(support_mount, Ticket), scope: scope)`) from
+# Removes the uncaught CANARY read (`Ash.exists?(Mount.resource(billing_mount, Customer),
+# scope: scope)` / `Ash.exists?(Mount.resource(support_mount, Ticket), scope: scope)`) from
 # the top of `Samen.Web.AccountHealth.billing_snapshot/2` AND `support_snapshot/2`.
 # Without it, a GENUINELY FAILED read (e.g. the malformed-scope `Ash.Error.Forbidden` the
 # named test forces, standing in for any real read failure — a DB blip, a policy crash,
@@ -21,28 +21,28 @@
 # TEST_FILES: test/samen/web/crm_account_health_test.exs
 # MUST_FAIL: snapshot/2 DEGRADED READ (fix round 1, MED-3): a genuinely FAILED read surfaces honest absence, never a fabricated $0/0
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
-index e800161b..cd294f54 100644
+index 017c40d40..ea9d837f0 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
 @@ -561,10 +561,7 @@ defmodule Samen.Web.AccountHealth do
      # whole snapshot the honest "billing unavailable" (the rescue below) — never a real-looking
      # `$0` / `0`. (The outstanding / collected figures are not used here, so their failure does not
      # blank the panel.)
--    Ash.count!(Mount.resource(billing_mount, Customer), scope: scope)
+-    Ash.exists?(Mount.resource(billing_mount, Customer), scope: scope)
 -
--    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope)
+-    {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope, only: [:mrr_cents, :active_subs])
 -    if Enum.any?(failed, &(&1 in [:mrr_cents, :active_subs])), do: raise("billing metrics unavailable")
 +    metrics = Samen.Web.Billing.Reads.metrics(billing_mount, scope)
  
-     now = DateTime.utc_now()
-     sub_query = Ash.Query.new(Mount.resource(billing_mount, Subscription))
-@@ -768,12 +765,7 @@ defmodule Samen.Web.AccountHealth do
+     # one statement: every subscription of the book, counted by status
+     by_status = count_by_status(Mount.resource(billing_mount, Subscription), scope)
+@@ -694,12 +691,7 @@ defmodule Samen.Web.AccountHealth do
      # Fix round 1, MED-3 — the SAME discipline as `billing_snapshot/2` (see its comment): an
      # uncaught canary read, then `Support.Reads.metrics_status/2`, whose failed figures are named
      # so a failed one makes the snapshot honest absence instead of a fabricated "0 open tickets".
--    Ash.count!(Mount.resource(support_mount, Ticket), scope: scope)
+-    Ash.exists?(Mount.resource(support_mount, Ticket), scope: scope)
 -
--    {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope)
+-    {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope, only: [:open_tickets, :breaching_sla, :solved_this_week])
 -
 -    if Enum.any?(failed, &(&1 in [:open_tickets, :breaching_sla, :solved_this_week])),
 -      do: raise("support metrics unavailable")

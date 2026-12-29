@@ -62,7 +62,7 @@ defmodule Mix.Tasks.Samen.Smoke.Postmark do
 
   defp send_smoke do
     {subject, text_body, html_body} =
-      Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token",
+      Samen.Delivery.Rendering.auth_content(:email_verify, "smoke-placeholder-token", "en",
         code: "000000",
         base_url: "https://app.example.com"
       )

@@ -50,6 +50,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Reads
@@ -70,7 +71,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     {:ok,
      socket
      |> assign(return_to: nil, decision_notice: nil, party: Reads.party(mount, params, session))
-     |> load(org_id, user_id)}
+     |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @impl true
@@ -82,7 +83,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
      socket
      |> assign(return_to: return_path(uri))
      |> status_notice(Samen.Web.Outcome.code(socket, :reveal_approvals, org_id, params))
-     |> load(org_id, user_id)}
+     |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   # The outcome of a plain POST rides back as a fixed code; the page words it, and a code nobody has just signed says nothing.

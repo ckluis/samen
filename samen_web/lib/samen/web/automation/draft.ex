@@ -20,8 +20,8 @@ defmodule Samen.Web.Automation.Draft do
   alias Samen.Automation.{Definition, Steps}
   alias Samen.Web.Automation.ActionForm
 
-  @trigger ["name", "trigger_kind", "resource_key", "event", "schedule_cron"]
-  @attributes %{"name" => :name, "trigger_kind" => :trigger_kind, "resource_key" => :resource_key, "event" => :event, "schedule_cron" => :schedule_cron, "conditions" => :conditions, "steps" => :steps}
+  @trigger ["name", "trigger_kind", "resource_key", "event", "schedule_cron", "schedule_time_zone"]
+  @attributes %{"name" => :name, "trigger_kind" => :trigger_kind, "resource_key" => :resource_key, "event" => :event, "schedule_cron" => :schedule_cron, "schedule_time_zone" => :schedule_time_zone, "conditions" => :conditions, "steps" => :steps}
   @step ["key", "ref", "kind", "title", "mode", "amount", "unit", "attribute", "event", "who", "subject", "text"]
   @condition ["ref", "attribute", "op", "values"]
   @choice ["key", "label", "to", "second_person"]
@@ -31,7 +31,7 @@ defmodule Samen.Web.Automation.Draft do
 
   @type t :: %{String.t() => term()}
   @type opened :: %{
-          state: :new | :ok | :two_versions | :invalid_actions,
+          state: :new | :stored,
           version: String.t() | nil,
           fields: %{String.t() => term()},
           steps: [map()]
@@ -46,27 +46,23 @@ defmodule Samen.Web.Automation.Draft do
   @doc "The draft of a workflow, or of a new one for `nil`, and what was opened."
   @spec open(map() | nil) :: {t(), opened()}
   def open(nil) do
-    draft = %{"name" => "", "trigger_kind" => "resource_event", "resource_key" => "", "event" => "", "schedule_cron" => "", "conditions" => [], "steps" => [blank_step("s1", "end")]}
+    draft = %{"name" => "", "trigger_kind" => "resource_event", "resource_key" => "", "event" => "", "schedule_cron" => "", "schedule_time_zone" => "", "conditions" => [], "steps" => [blank_step("s1", "end")]}
     {draft, %{state: :new, version: nil, fields: %{}, steps: []}}
   end
 
   def open(workflow) do
-    {state, steps} =
-      case Steps.of_workflow(workflow) do
-        # An escalation is shown as the wait and the notice a save makes of it.
-        {:ok, steps} -> with({:error, _it_stays} <- Steps.Unfold.steps(steps), do: {:ok, steps})
-        # The steps are what the list of actions stood for before another release changed it.
-        {:error, :two_versions} -> {:two_versions, workflow.steps}
-        {:error, reason} -> {reason, []}
-      end
-
-    fields = Map.put(Map.new(@trigger, &{&1, stored(workflow, &1)}), "conditions", List.wrap(Definition.flat(workflow)["conditions"]))
-    opened = %{state: state, version: Definition.version(workflow), fields: fields, steps: steps}
+    stored = List.wrap(workflow.steps)
+    # An escalation is shown as the wait and the notice a save makes of it.
+    steps = with({:error, _it_stays} <- Steps.Unfold.steps(stored), do: stored, else: ({:ok, steps} -> steps))
+    fields = Map.put(Map.new(@trigger, &{&1, stored(workflow, &1)}), "conditions", List.wrap(Definition.normalize(workflow.conditions)))
+    opened = %{state: :stored, version: Definition.version(workflow), fields: fields, steps: steps}
     {draft_of(opened), opened}
   end
 
   defp stored(workflow, "trigger_kind"), do: to_string(workflow.trigger_kind)
   defp stored(workflow, "event"), do: workflow.event && to_string(workflow.event)
+  # a schedule without a zone is read in UTC, and the form says so
+  defp stored(%{trigger_kind: :schedule, schedule_time_zone: nil}, "schedule_time_zone"), do: "Etc/UTC"
   defp stored(workflow, name), do: Map.get(workflow, @attributes[name])
 
   defp draft_of(%{fields: fields, steps: steps}) do
@@ -380,8 +376,7 @@ defmodule Samen.Web.Automation.Draft do
   # ── what a save writes ──────────────────────────────────────────────────────────────────────────────────────────
 
   @doc """
-  The attributes a save has to write: for a workflow that was opened, only those that are not what was opened. The steps of a
-  workflow that has two versions of them are always written, so that one is left.
+  The attributes a save has to write: for a workflow that was opened, only those that are not what was opened.
   """
   @spec attrs(t(), opened()) :: map()
   def attrs(draft, %{state: :new} = opened) do
@@ -390,8 +385,7 @@ defmodule Samen.Web.Automation.Draft do
 
   def attrs(draft, opened) do
     {now, before} = {built(draft, opened), built(draft_of(opened), opened)}
-    changed = for {name, value} <- now, value != before[name], into: %{}, do: {@attributes[name], value}
-    if opened.state == :two_versions and not is_map_key(changed, :steps), do: Map.put(changed, :actions, Steps.mirror(now["steps"])), else: changed
+    for {name, value} <- now, value != before[name], into: %{}, do: {@attributes[name], value}
   end
 
   @doc "The fields, the conditions and the steps of the draft in the form a workflow stores them."

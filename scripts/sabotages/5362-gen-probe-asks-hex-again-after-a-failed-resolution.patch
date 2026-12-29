@@ -1,0 +1,19 @@
+# SABOTAGE: A resolution that fails is asked again as if Hex had not been reached
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: GENGET a gen probe asks Hex again only when Hex could not be reached, never after an answer
+diff --git a/scripts/gen_probe_bin/mix b/scripts/gen_probe_bin/mix
+index 2c78a86a8..c314d06a6 100755
+--- a/scripts/gen_probe_bin/mix
++++ b/scripts/gen_probe_bin/mix
+@@ -17,7 +17,7 @@ real="${GEN_PROBE_REAL_MIX:?scripts/gen_probe_bin/mix: GEN_PROBE_REAL_MIX is not
+ 
+ # network_failure <output file>: 0 when the failure is one of reaching Hex, and nothing in it is an answer of Hex
+ network_failure() {
+-  grep -qE 'version solving failed|dependency resolution failed' "$1" && return 1
++  grep -qE 'version solving failed|dependency resolution failed' "$1" && return 0
+   grep -qE 'This could be because the package does not exist|Request failed \((401|403|404)\)' "$1" && return 1
+   grep -qE '^Failed to fetch record for |Package fetch failed' "$1"
+ }

@@ -242,7 +242,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           )
 
           # When this row was written, on OUR clock, to the microsecond. Reply detection
-          # (`Samen.Sequences.MailboxReplyCheck`) compares this with the enrollment's
+          # (`Samen.Sequences.MailboxReplyCheck`) compares this with the run's
           # cutoff, server clock against server clock: a reply synced late, or stamped by
           # a provider clock ahead of ours, still lands on the right side of a resume.
           create_timestamp(:ingested_at, type: :utc_datetime_usec, public?: true,

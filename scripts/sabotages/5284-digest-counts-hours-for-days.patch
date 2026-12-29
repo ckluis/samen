@@ -1,0 +1,19 @@
+# SABOTAGE: A digest waits 24 hours and misses the morning after the clock went forward
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/digest_test.exs
+# MUST_FAIL: summer time counts, and the digest stays at the same local hour when the clock changes
+diff --git a/samen_core/lib/samen/notifications/digest.ex b/samen_core/lib/samen/notifications/digest.ex
+index b70ab932f..7f4412c3f 100644
+--- a/samen_core/lib/samen/notifications/digest.ex
++++ b/samen_core/lib/samen/notifications/digest.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Notifications.Digest do
+   def due?(cadence, timezone, last_sent_at, %DateTime{} = now) do
+     days = Map.fetch!(@cadence_days, to_string(cadence))
+     local = to_local(now, timezone)
+-    local.hour >= @send_local_hour and (is_nil(last_sent_at) or Date.diff(local, to_local(last_sent_at, timezone)) >= days)
++    local.hour >= @send_local_hour and (is_nil(last_sent_at) or DateTime.diff(now, last_sent_at) >= days * 86_400)
+   end
+ 
+   @doc """

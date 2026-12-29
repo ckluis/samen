@@ -45,6 +45,8 @@ defmodule Samen.Delivery.Rendering do
   A host/adapter supplies its real templates via the `:template` opt.
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Api.PiiResolution
   alias Samen.Delivery.{Message, RenderedEmail}
   alias Samen.Masked
@@ -60,7 +62,8 @@ defmodule Samen.Delivery.Rendering do
   `recipient` is the loaded recipient record (the vault subject); `resource` is its
   Ash resource module. `opts` thread through to the resolver (`:repo` required for
   a real decrypt; `:vault`/`:grant` injectable for tests) plus the render knobs
-  (`:address_field`, `:name_field`, `:template`).
+  (`:address_field`, `:name_field`, `:template`, and `:language` and `:time_zone`, those of the recipient,
+  `Samen.Identity.Reader.of_recipient/2`: the template runs in them, and without them in the app's defaults).
   """
   @spec render_for_send(Message.t(), struct(), module(), keyword()) :: RenderedEmail.t()
   def render_for_send(%Message{} = message, recipient, resource, opts \\ []) do
@@ -90,6 +93,7 @@ defmodule Samen.Delivery.Rendering do
     address_field = Keyword.get(opts, :address_field, @default_address_field)
     name_field = Keyword.get(opts, :name_field, @default_name_field)
     template_fun = Keyword.get(opts, :template, &default_template/1)
+    language = Keyword.get(opts, :language)
 
     [resolved] = PiiResolution.resolve([recipient], resource, actor, resolve_opts(opts))
 
@@ -97,7 +101,9 @@ defmodule Samen.Delivery.Rendering do
     name = Map.get(resolved, name_field)
 
     {subject, text_body, html_body} =
-      template_fun.(%{to: to, name: name, template_ref: message.template_id})
+      Samen.Languages.with_language(language, fn ->
+        Samen.TimeZones.with_zone(opts[:time_zone], fn -> template_fun.(%{to: to, name: name, template_ref: message.template_id}) end)
+      end)
 
     %RenderedEmail{
       send_id: message.send_id,
@@ -120,19 +126,12 @@ defmodule Samen.Delivery.Rendering do
   """
   @spec default_template(map()) :: {String.t(), String.t(), String.t()}
   def default_template(%{to: to, name: name}) do
-    subject = "Your account update"
+    # a masked value fills in as `••••`, here as in any other text
+    hello = dgettext("mail", "Hello %{name},", name: name)
+    sent_to = dgettext("mail", "This message was sent to %{address}.", address: to)
+    why = dgettext("mail", "You are receiving it because of activity on your account.")
 
-    text_body =
-      "Hello #{name},\n\n" <>
-        "This message was sent to #{to}.\n" <>
-        "You are receiving it because of activity on your account.\n"
-
-    html_body =
-      "<p>Hello #{html_safe(name)},</p>" <>
-        "<p>This message was sent to #{html_safe(to)}.</p>" <>
-        "<p>You are receiving it because of activity on your account.</p>"
-
-    {subject, text_body, html_body}
+    {dgettext("mail", "Your account update"), "#{hello}\n\n#{sent_to}\n#{why}\n", "<p>#{html_safe(hello)}</p><p>#{html_safe(sent_to)}</p><p>#{html_safe(why)}</p>"}
   end
 
   @doc """
@@ -195,17 +194,20 @@ defmodule Samen.Delivery.Rendering do
   `:base_url` (opt, or `config :samen_core, Samen.Delivery.AuthMailer, base_url:`)
   prefixes the link; absent, the link is a site-relative path (`/verify/<token>`).
 
+  `language` is the language of the person who receives the mail (`Samen.Identity.Language`): it is required, so that no mail is worded in
+  the language of whoever happened to cause it.
+
   Returns `{subject, text_body, html_body}` — the SAME shape every
   `Samen.Delivery.Rendering` template function returns, so it threads through the
   send path identically.
   """
-  @spec auth_content(atom(), String.t(), keyword()) :: {String.t(), String.t(), String.t()}
-  def auth_content(context, raw_token, opts \\ [])
-      when is_map_key(@auth_link_segments, context) and is_binary(raw_token) do
-    base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
-    link = "#{base_url}/#{Map.fetch!(@auth_link_segments, context)}/#{raw_token}"
+  @spec auth_content(atom(), String.t(), Samen.Languages.language(), keyword()) :: {String.t(), String.t(), String.t()}
+  def auth_content(context, raw_token, language, opts \\ [])
+      when is_map_key(@auth_link_segments, context) and is_binary(raw_token) and is_binary(language),
+      do: Samen.Languages.with_language(language, fn -> auth_mail(context, auth_link(context, raw_token, opts), auth_code(opts)) end)
+
+  defp auth_mail(context, link, code) do
     {subject, intro, cta} = auth_copy(context)
-    code = auth_code(opts)
 
     text_body =
       code_text(code, intro) <>
@@ -213,20 +215,20 @@ defmodule Samen.Delivery.Rendering do
         ":\n" <>
         link <>
         "\n\n" <>
-        "If you did not request this, you can safely ignore this email.\n"
+        dgettext("mail", "If you did not request this, you can safely ignore this email.") <>
+        "\n"
 
     html_body =
       code_html(code, intro) <>
-        "<p><a href=\"#{html_safe(link)}\">#{cta}</a></p>" <>
-        "<p>If the button above does not work, copy and paste this link into your " <>
-        "browser:<br>#{html_safe(link)}</p>" <>
-        "<p>If you did not request this, you can safely ignore this email.</p>"
+        "<p><a href=\"#{html_safe(link)}\">#{html_safe(cta)}</a></p>" <>
+        "<p>#{html_safe(dgettext("mail", "If the button above does not work, copy and paste this link into your browser:"))}<br>#{html_safe(link)}</p>" <>
+        "<p>#{html_safe(dgettext("mail", "If you did not request this, you can safely ignore this email."))}</p>"
 
     {subject, text_body, html_body}
   end
 
   @doc """
-  The actionable link `auth_content/3` puts in the email for `context` and `raw_token` (`/verify/:token`,
+  The actionable link `auth_content/4` puts in the email for `context` and `raw_token` (`/verify/:token`,
   `/reset/:token`, `/invite/:token`), prefixed by `:base_url` like the content's own link.
   """
   @spec auth_link(atom(), String.t(), keyword()) :: String.t()
@@ -238,33 +240,38 @@ defmodule Samen.Delivery.Rendering do
 
   @doc """
   The notice sent to an address that tries to sign up when an account already exists for it: `{subject, text_body,
-  html_body}`, with a sign-in link and a password-reset link and no token. `:base_url` prefixes the links; `:sign_in_path`
+  html_body}`, in the receiver's `language`, with a sign-in link and a password-reset link and no token. `:base_url` prefixes the links; `:sign_in_path`
   and `:reset_path` default to `/login` and `/reset`.
   """
-  @spec account_exists_content(keyword()) :: {String.t(), String.t(), String.t()}
-  def account_exists_content(opts \\ []) do
-    {sign_in, reset} = account_exists_links(opts)
+  @spec account_exists_content(Samen.Languages.language(), keyword()) :: {String.t(), String.t(), String.t()}
+  def account_exists_content(language, opts \\ []) when is_binary(language),
+    do: Samen.Languages.with_language(language, fn -> account_exists_mail(account_exists_links(opts)) end)
+
+  defp account_exists_mail({sign_in, reset}) do
+    intro = dgettext("mail", "Someone tried to create an account with this email address, and an account already exists for it.")
+    ignore = dgettext("mail", "If this was not you, you can safely ignore this email.")
 
     text_body =
-      "Someone tried to create an account with this email address, and an account already exists for it.\n\n" <>
-        "Sign in:\n" <>
-        sign_in <>
-        "\n\n" <>
-        "Forgot your password? Reset it:\n" <>
-        reset <>
-        "\n\n" <>
-        "If this was not you, you can safely ignore this email.\n"
+      Enum.join(
+        [
+          intro,
+          dgettext("mail", "Sign in:") <> "\n" <> sign_in,
+          dgettext("mail", "Forgot your password? Reset it:") <> "\n" <> reset,
+          ignore <> "\n"
+        ],
+        "\n\n"
+      )
 
     html_body =
-      "<p>Someone tried to create an account with this email address, and an account already exists for it.</p>" <>
-        "<p><a href=\"#{html_safe(sign_in)}\">Sign in</a></p>" <>
-        "<p>Forgot your password? <a href=\"#{html_safe(reset)}\">Reset it</a>.</p>" <>
-        "<p>If this was not you, you can safely ignore this email.</p>"
+      "<p>#{html_safe(intro)}</p>" <>
+        "<p><a href=\"#{html_safe(sign_in)}\">#{html_safe(dgettext("mail", "Sign in"))}</a></p>" <>
+        "<p>#{html_safe(dgettext("mail", "Forgot your password?"))} <a href=\"#{html_safe(reset)}\">#{html_safe(dgettext("mail", "Reset it"))}</a>.</p>" <>
+        "<p>#{html_safe(ignore)}</p>"
 
-    {"You already have an account", text_body, html_body}
+    {dgettext("mail", "You already have an account"), text_body, html_body}
   end
 
-  @doc "The sign-in link of `account_exists_content/1` (the notice's action link) and its reset link."
+  @doc "The sign-in link of `account_exists_content/2` (the notice's action link) and its reset link."
   @spec account_exists_links(keyword()) :: {String.t(), String.t()}
   def account_exists_links(opts \\ []) do
     base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
@@ -284,49 +291,60 @@ defmodule Samen.Delivery.Rendering do
 
   defp code_text(nil, intro), do: intro <> "\n\n"
 
-  defp code_text(code, intro),
-    do:
-      "Your confirmation code is #{code}\n\nThe code is valid for #{code_minutes()} minutes.\n\n" <>
-        intro <> "\n\nYou can also confirm with the link below, on any device.\n\n"
+  defp code_text(code, intro) do
+    Enum.join(
+      [
+        dgettext("mail", "Your confirmation code is %{code}", code: code),
+        code_validity(),
+        intro,
+        dgettext("mail", "You can also confirm with the link below, on any device."),
+        ""
+      ],
+      "\n\n"
+    )
+  end
 
-  defp code_html(nil, intro), do: "<p>#{intro}</p>"
+  defp code_html(nil, intro), do: "<p>#{html_safe(intro)}</p>"
 
-  defp code_html(code, intro),
-    do:
-      "<p>Your confirmation code is <strong>#{code}</strong></p>" <>
-        "<p>The code is valid for #{code_minutes()} minutes.</p><p>#{intro} You can also confirm with the link below, on any device.</p>"
+  # The code is digits (`auth_code/1`), so it can be put in bold in the escaped sentence.
+  defp code_html(code, intro) do
+    sentence = html_safe(dgettext("mail", "Your confirmation code is %{code}", code: code))
 
-  defp code_minutes, do: div(Samen.Identity.Confirm.code_ttl_seconds(), 60)
+    "<p>#{String.replace(sentence, code, "<strong>#{code}</strong>")}</p>" <>
+      "<p>#{html_safe(code_validity())}</p><p>#{html_safe(intro)} #{html_safe(dgettext("mail", "You can also confirm with the link below, on any device."))}</p>"
+  end
+
+  defp code_validity do
+    minutes = div(Samen.Identity.Confirm.code_ttl_seconds(), 60)
+    dngettext("mail", "The code is valid for %{count} minute.", "The code is valid for %{count} minutes.", minutes)
+  end
 
   defp auth_copy(:email_verify),
     do:
-      {"Verify your email address",
-       "Confirm your email address to finish setting up your account.", "Verify email address"}
+      {dgettext("mail", "Verify your email address"), dgettext("mail", "Confirm your email address to finish setting up your account."),
+       dgettext("mail", "Verify email address")}
 
   defp auth_copy(:password_reset),
-    do:
-      {"Reset your password", "We received a request to reset your password.",
-       "Reset your password"}
+    do: {dgettext("mail", "Reset your password"), dgettext("mail", "We received a request to reset your password."), dgettext("mail", "Reset your password")}
 
   defp auth_copy(:invite),
     do:
-      {"You've been invited to join a team",
-       "You've been invited to join a team. Accept the invitation to get started.",
-       "Accept invitation"}
+      {dgettext("mail", "You've been invited to join a team"),
+       dgettext("mail", "You've been invited to join a team. Accept the invitation to get started."), dgettext("mail", "Accept invitation")}
 
   # The bounded lifecycle-event enum this module can render CONTENT for — the SAME
   # set `Samen.Delivery.Lifecycle.EmailWorker.events/0` dispatches. Kept here so the
   # per-EVENT copy lives with the other framework email templates (T151).
   @lifecycle_events ~w(welcome onboarding trial_ending payment_failed payment_recovered subscription_cancelled)
 
-  @doc "The bounded set of lifecycle events `lifecycle_content/1` renders copy for."
+  @doc "The bounded set of lifecycle events `lifecycle_content/2` renders copy for."
   @spec lifecycle_events() :: [String.t()]
   def lifecycle_events, do: @lifecycle_events
 
   @doc """
   Build the recipient-facing CONTENT (subject + text body + html body) for a
   transactional **lifecycle** email — one of the six bounded events (T151). This is
-  the lifecycle sibling of `auth_content/3`: `Samen.Delivery.Lifecycle.EmailWorker`
+  the lifecycle sibling of `auth_content/4`: `Samen.Delivery.Lifecycle.EmailWorker`
   merges it onto the send config so each of the six events reaches the ESP with its
   OWN distinct, appropriate subject+body — NOT the single static `adapter_config()`
   map that made every event (and, before a host set `:subject`, the literal
@@ -339,58 +357,60 @@ defmodule Samen.Delivery.Rendering do
   token-only lifecycle/auth workers use this static-content seam rather than the
   recipient-loading `render_for_send/4` path `Samen.Notifications.Digest` uses.
 
+  `language` is the language of who receives it, required as in `auth_content/4`.
+
   Returns `{subject, text_body, html_body}` — the SAME shape every
   `Samen.Delivery.Rendering` template function returns, so it threads through the
   send path identically.
   """
-  @spec lifecycle_content(String.t() | atom()) :: {String.t(), String.t(), String.t()}
-  def lifecycle_content(event) when is_atom(event) and not is_nil(event),
-    do: lifecycle_content(Atom.to_string(event))
+  @spec lifecycle_content(String.t() | atom(), Samen.Languages.language()) :: {String.t(), String.t(), String.t()}
+  def lifecycle_content(event, language) when is_atom(event) and not is_nil(event),
+    do: lifecycle_content(Atom.to_string(event), language)
 
-  def lifecycle_content(event) when is_binary(event) and event in @lifecycle_events do
+  def lifecycle_content(event, language) when is_binary(event) and event in @lifecycle_events and is_binary(language),
+    do: Samen.Languages.with_language(language, fn -> lifecycle_mail(event) end)
+
+  defp lifecycle_mail(event) do
     {subject, intro, detail} = lifecycle_copy(event)
 
     text_body = intro <> "\n\n" <> detail <> "\n"
 
-    # `intro`/`detail` are static framework copy (compile-time constants, no PII), so
-    # — exactly like `auth_content/3` — they interpolate raw; only recipient/tenant-
-    # derived values would need `html_safe/1`, and none appear in this static copy.
-    html_body = "<p>#{intro}</p><p>#{detail}</p>"
+    html_body = "<p>#{html_safe(intro)}</p><p>#{html_safe(detail)}</p>"
 
     {subject, text_body, html_body}
   end
 
   defp lifecycle_copy("welcome"),
     do:
-      {"Welcome to your new account", "Welcome — your account is ready to use.",
-       "You can sign in any time to get started. We're glad to have you on board."}
+      {dgettext("mail", "Welcome to your new account"), dgettext("mail", "Welcome — your account is ready to use."),
+       dgettext("mail", "You can sign in any time to get started. We're glad to have you on board.")}
 
   defp lifecycle_copy("onboarding"),
     do:
-      {"Finish setting up your account", "Let's finish getting your account set up.",
-       "A few quick steps will help you get the most out of your account."}
+      {dgettext("mail", "Finish setting up your account"), dgettext("mail", "Let's finish getting your account set up."),
+       dgettext("mail", "A few quick steps will help you get the most out of your account.")}
 
   defp lifecycle_copy("trial_ending"),
     do:
-      {"Your trial is ending soon", "Your free trial is ending soon.",
-       "Add a payment method to keep your account active without interruption."}
+      {dgettext("mail", "Your trial is ending soon"), dgettext("mail", "Your free trial is ending soon."),
+       dgettext("mail", "Add a payment method to keep your account active without interruption.")}
 
   defp lifecycle_copy("payment_failed"),
     do:
-      {"Action needed: we couldn't process your payment",
-       "We were unable to process your most recent payment.",
-       "Please update your payment details to avoid any interruption to your account."}
+      {dgettext("mail", "Action needed: we couldn't process your payment"),
+       dgettext("mail", "We were unable to process your most recent payment."),
+       dgettext("mail", "Please update your payment details to avoid any interruption to your account.")}
 
   defp lifecycle_copy("payment_recovered"),
     do:
-      {"Your payment went through",
-       "Good news — your most recent payment was processed successfully.",
-       "Your account is fully active and no further action is needed."}
+      {dgettext("mail", "Your payment went through"),
+       dgettext("mail", "Good news — your most recent payment was processed successfully."),
+       dgettext("mail", "Your account is fully active and no further action is needed.")}
 
   defp lifecycle_copy("subscription_cancelled"),
     do:
-      {"Your subscription has been cancelled", "Your subscription has been cancelled.",
-       "You'll keep access until the end of your current billing period. We're sorry to see you go."}
+      {dgettext("mail", "Your subscription has been cancelled"), dgettext("mail", "Your subscription has been cancelled."),
+       dgettext("mail", "You'll keep access until the end of your current billing period. We're sorry to see you go.")}
 
   # I6 (spec §I6, T79) — the CSAT survey link's route segment: `GET
   # /support/csat/:token` (`samen_module_routes :csat, Host.Support, repo:
@@ -399,33 +419,38 @@ defmodule Samen.Delivery.Rendering do
 
   @doc """
   Build the recipient-facing CONTENT (subject + text body + html body) for a
-  CSAT survey email (I6, T79) — the sibling of `auth_content/3` for the
+  CSAT survey email (I6, T79) — the sibling of `auth_content/4` for the
   Support scope's single-use, tokenized survey-response link. The raw token
-  rides IN the URL path exactly like `auth_content/3`'s `/verify/:token` (a
+  rides IN the URL path exactly like `auth_content/4`'s `/verify/:token` (a
   bearer token that IS the URL's subject, never a credential/password) — the
   SAME sanctioned exception to "never put secrets in a URL" ADR-035 §4.2
   already established.
 
   Content carries NO recipient PII (generic framework copy, like
-  `lifecycle_content/1`) — there is no vault field to resolve here (unlike
+  `lifecycle_content/2`) — there is no vault field to resolve here (unlike
   `render_for_send/4`'s recipient-loading path); the Support scope has no
   modeled customer-contact resource to reveal from at all (a documented,
   honest substrate boundary — see `Samen.Scopes.Support.CsatSurvey`
   moduledoc). `:base_url` (opt, or `config :samen_core,
   Samen.Delivery.AuthMailer, base_url:`) prefixes the link; absent, the link
-  is a site-relative path (`/support/csat/<token>`).
+  is a site-relative path (`/support/csat/<token>`). `language` is that of the organization
+  the survey comes from: the customer who receives it has no account.
 
   Returns `{subject, text_body, html_body}` — the SAME shape every
   `Samen.Delivery.Rendering` template function returns.
   """
-  @spec csat_survey_content(String.t(), keyword()) :: {String.t(), String.t(), String.t()}
-  def csat_survey_content(raw_token, opts \\ []) when is_binary(raw_token) do
+  @spec csat_survey_content(String.t(), Samen.Languages.language(), keyword()) :: {String.t(), String.t(), String.t()}
+  def csat_survey_content(raw_token, language, opts \\ []) when is_binary(raw_token) and is_binary(language),
+    do: Samen.Languages.with_language(language, fn -> csat_survey_mail(raw_token, opts) end)
+
+  defp csat_survey_mail(raw_token, opts) do
     base_url = opts |> Keyword.get(:base_url) |> normalize_base_url()
     link = "#{base_url}/#{@csat_survey_segment}/#{raw_token}"
 
-    subject = "How did we do?"
-    intro = "Your support ticket was recently resolved. We'd love to hear how it went."
-    cta = "Rate your experience"
+    subject = dgettext("mail", "How did we do?")
+    intro = dgettext("mail", "Your support ticket was recently resolved. We'd love to hear how it went.")
+    cta = dgettext("mail", "Rate your experience")
+    once = dgettext("mail", "This link is single-use and expires in 30 days.")
 
     text_body =
       intro <>
@@ -434,14 +459,14 @@ defmodule Samen.Delivery.Rendering do
         ":\n" <>
         link <>
         "\n\n" <>
-        "This link is single-use and expires in 30 days.\n"
+        once <>
+        "\n"
 
     html_body =
-      "<p>#{intro}</p>" <>
-        "<p><a href=\"#{html_safe(link)}\">#{cta}</a></p>" <>
-        "<p>If the button above does not work, copy and paste this link into your " <>
-        "browser:<br>#{html_safe(link)}</p>" <>
-        "<p>This link is single-use and expires in 30 days.</p>"
+      "<p>#{html_safe(intro)}</p>" <>
+        "<p><a href=\"#{html_safe(link)}\">#{html_safe(cta)}</a></p>" <>
+        "<p>#{html_safe(dgettext("mail", "If the button above does not work, copy and paste this link into your browser:"))}<br>#{html_safe(link)}</p>" <>
+        "<p>#{html_safe(once)}</p>"
 
     {subject, text_body, html_body}
   end

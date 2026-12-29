@@ -384,14 +384,14 @@ bug) without re-deriving the sabotage by hand on every gate.
 `scripts/sabotages/16-f1-csv-formula-injection.patch` (a worked example — the CSV
 formula-injection neutralization sabotage).
 
-A sabotage patch lives at `scripts/sabotages/NN-<slug>.patch`, numbered sequentially. Find the
-next free number, make the breaking change directly in the tree, and capture it as a patch —
+A sabotage patch lives at `scripts/sabotages/NN-<slug>.patch`, numbered sequentially; no two
+patches share a number. Find the next free number, make the breaking change directly in the tree, and capture it as a patch —
 these are manual authoring steps (crafting the adversarial change is a judgment call, not a
 scripted CI step), run locally as you write a new sabotage:
 
 ```bash operator-todo
-ls scripts/sabotages/ | sort | tail -1
-git diff samen_web/lib/samen/web/csv.ex > scripts/sabotages/25-my-new-sabotage.patch
+ls scripts/sabotages/ | sort -n | tail -1   # the highest number: take the next one
+git diff samen_web/lib/samen/web/csv.ex > scripts/sabotages/NN-my-new-sabotage.patch
 ```
 
 The patch is a normal `git diff` with three required `# KEY: value` header lines BEFORE the
@@ -425,7 +425,7 @@ patch IS the change now; the tree should go back to green). Prove it flips befor
 it — `scripts/sabotage.sh` does all five steps for every committed patch: SHA-256 the touched
 files, apply, run `TEST_FILES` and assert the `MUST_FAIL` names are among the failures, revert,
 and re-SHA to confirm a byte-exact restore. Run it locally against your new patch, then run the
-whole committed suite (<!--count:sabotages-->3,900+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
+whole committed suite (<!--count:sabotages-->4,100+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
 break the tree and re-run DB-backed suites), so they're run explicitly, not by the default
 `bash ci.sh`:
 

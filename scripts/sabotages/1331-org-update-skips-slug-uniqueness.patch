@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/identity_authz_test.exs
 # MUST_FAIL: an org admin cannot take another org's slug or id
 diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
-index 12d042ec..27f74739 100644
+index 8324ef009..d829e5f6a 100644
 --- a/samen_core/lib/samen/scopes/identity/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
-@@ -173,7 +173,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
+@@ -237,7 +237,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
            update :update do
              primary?(true)
-             accept([:name, :slug, :max_concurrent_sessions])
+             accept([:name, :slug, :max_concurrent_sessions, :language, :time_zone])
 -            change(Samen.Identity.SlugFree)
+             validate(Samen.Identity.OfferedLanguage)
+             validate({Samen.Identity.KnownTimeZone, attribute: :time_zone})
              # the admin+ SimpleCheck cannot be folded into an atomic UPDATE ... WHERE
-             require_atomic?(false)
-           end

@@ -1,0 +1,19 @@
+# SABOTAGE: a contact who unsubscribes is not put on the suppression list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: who unsubscribes is put on the list, once, and nobody else is
+diff --git a/samen_core/lib/samen/sequences/contact.ex b/samen_core/lib/samen/sequences/contact.ex
+index 7a609c0fe..215cc01c4 100644
+--- a/samen_core/lib/samen/sequences/contact.ex
++++ b/samen_core/lib/samen/sequences/contact.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Sequences.Contact do
+       mount.repo.transaction(fn ->
+         result = StoppedAddress.stop(mount.repo, org_id, person_id, addresses, mount)
+ 
+-        unless Suppression.suppressed?(mount.repo, org_id, person_id) do
++        if Suppression.suppressed?(mount.repo, org_id, person_id) do
+           {:ok, %Suppression{}} = Suppression.suppress(mount.repo, %{org_id: org_id, subscriber_id: person_id, reason: "manual"})
+ 
+           {:ok, _event} =

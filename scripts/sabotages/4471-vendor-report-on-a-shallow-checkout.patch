@@ -5,11 +5,11 @@
 # TEST_FILES: test/meta/release_scripts_test.exs
 # MUST_FAIL: VENDOR --base states the commit; a wrong path, a wrong commit and a checkout without its history are no answer
 diff --git a/scripts/vendor_report.py b/scripts/vendor_report.py
-index 1d0107efe..cf58cf55f 100644
+index ca51994..63c4106 100644
 --- a/scripts/vendor_report.py
 +++ b/scripts/vendor_report.py
-@@ -129,7 +129,7 @@ def ignored(paths):
- def report(copy_dir, base):
+@@ -154,7 +154,7 @@ def commit_of(rev):
+ def report(copy_dir, base, to=None):
      if not os.path.isfile(os.path.join(copy_dir, "samen_core", "mix.exs")):
          raise Refused("%s holds no samen_core/mix.exs: name the directory that holds samen_core" % copy_dir)
 -    if git("rev-parse", "--is-shallow-repository").strip() == "true":

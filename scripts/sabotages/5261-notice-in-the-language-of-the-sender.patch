@@ -1,0 +1,19 @@
+# SABOTAGE: A notice is worded in the language of who caused it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: a notice is worded in the language of who receives it; a text that is no function is stored as it is
+diff --git a/samen_core/lib/samen/notifications/engine.ex b/samen_core/lib/samen/notifications/engine.ex
+index c73f20bfa..3b25c5385 100644
+--- a/samen_core/lib/samen/notifications/engine.ex
++++ b/samen_core/lib/samen/notifications/engine.ex
+@@ -274,7 +274,7 @@ defmodule Samen.Notifications.Engine do
+   end
+ 
+   defp worded(words, org_id, recipient_id) when is_function(words, 0),
+-    do: Reader.as(Reader.of_recipient(org_id, recipient_id), words)
++    do: Reader.as(%{Reader.of_recipient(org_id, recipient_id) | language: Samen.Languages.current()}, words)
+ 
+   defp worded(text, _org_id, _recipient_id), do: text
+ 

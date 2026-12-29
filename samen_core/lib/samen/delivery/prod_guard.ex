@@ -25,6 +25,7 @@ defmodule Samen.Delivery.ProdGuard do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.LocalSink
 
+  @doc "Refuses a production build that would keep mail to itself (see the module documentation). An app calls it when it starts."
   @spec assert_prod_ready!((-> atom())) :: :ok
   def assert_prod_ready!(env_reader \\ &Mix.env/0) do
     if Samen.Kms.prod?(env_reader) do

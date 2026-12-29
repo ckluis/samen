@@ -154,7 +154,9 @@ defmodule Samen.Schema.SuitesV03Test do
 
       for module <- Ash.Domain.Info.resources(Identity) do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
-        assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
+        # steps 12 and 14 add the language and the time zone of a person and of an organisation
+        fields = for %{column_name: column} <- Samen.Catalog.fields(module), column not in ["ido_language", "usr_language", "ido_time_zone", "usr_time_zone"], do: column
+        assert table["columns"] |> Map.keys() |> Enum.sort() == Enum.sort(fields)
         
         if Samen.Indexing.classify(module) == :org_scoped do
           assert {:ok, spec} = Samen.Indexing.spec(module)

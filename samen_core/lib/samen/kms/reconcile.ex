@@ -559,20 +559,23 @@ defmodule Samen.Kms.Reconcile do
 
   # ---- the commands: what the generated mix tasks call ------------------------------------------------------------
 
-  # Standard output and error as the commands' `io` map.
-  @doc false
+  @doc "Standard output and error, as the `io` of `command/4`."
   @spec stdio() :: io()
   def stdio, do: %{out: &IO.puts/1, err: &IO.puts(:stderr, &1)}
 
   @type io :: %{required(:out) => (String.t() -> any()), required(:err) => (String.t() -> any()), optional(atom()) => any()}
 
-  # The body of `mix <app>.kms.report`, `kms.accept_lost_keys` and `kms.reshred`: `task` is `:report`, `:accept_lost_keys`
-  # or `:reshred`, `argv` the command's arguments (`--count N --set DIGEST`), `io` the `:out` / `:err` line writers.
-  # `opts[:app]` names the app in the commands the report prints; `opts[:form]` (`:mix`, the default, or `:release`) and
-  # `opts[:release]` (the release module's name) choose the form of those commands. The repo is the one `Samen.Vault` reads (`:vault_repo`).
-  # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
-  # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
-  @doc false
+  @doc """
+  What the key-store commands of an app do: `mix <app>.kms.report`, `kms.accept_lost_keys`, `kms.reshred` and the others, and the
+  functions of its release module. `task` names the command, `argv` is its arguments (`--count N --set DIGEST`), `io` the `:out`
+  and `:err` line writers (`stdio/0`).
+
+  `opts[:app]` names the app in the commands the report prints; `opts[:form]` (`:mix`, the default, or `:release`) and
+  `opts[:release]` (the release module's name) choose the form of those commands. The repo is the one `Samen.Vault` reads (`:vault_repo`).
+
+  Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
+  computed one (the refusal prints the computed number, digest, ids and the exact command to run).
+  """
   @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list | :rotation | :import | :export, [String.t()], io(), keyword()) :: 0 | 1
   def command(task, argv, io, opts \\ [])
 

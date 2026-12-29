@@ -1,19 +1,19 @@
-# SABOTAGE: a stored value that is no list of actions becomes a workflow that does nothing and succeeds
+# SABOTAGE: a value that is no list of actions is stored as a workflow that does nothing and succeeds
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/automation/steps_test.exs
-# MUST_FAIL: is refused, never converted to no actions
+# MUST_FAIL: is none for a value that is no list of actions, and one without actions for an empty list
 diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
-index a51514a..bb90048 100644
+index 955f3d884..d8d10e244 100644
 --- a/samen_core/lib/samen/automation/steps.ex
 +++ b/samen_core/lib/samen/automation/steps.ex
-@@ -56,7 +56,7 @@ defmodule Samen.Automation.Steps do
- 
-     if is_list(actions) and Enum.all?(actions, &is_map/1),
-       do: {:ok, %{steps: [only_step(actions)], unknown: unknown(actions)}},
--      else: {:error, :invalid_actions}
-+      else: {:ok, %{steps: [only_step([])], unknown: []}}
+@@ -52,7 +52,7 @@ defmodule Samen.Automation.Steps do
+   @spec from_actions(term()) :: {:ok, step()} | {:error, :invalid_actions}
+   def from_actions(actions) do
+     actions = Samen.Automation.Definition.normalize(actions)
+-    if is_list(actions) and Enum.all?(actions, &is_map/1), do: {:ok, only_step(actions)}, else: {:error, :invalid_actions}
++    if is_list(actions) and Enum.all?(actions, &is_map/1), do: {:ok, only_step(actions)}, else: {:ok, only_step([])}
    end
  
-   @mirror_of_steps %{"kind" => "steps"}
+   @doc "Whether the engine knows how to run these steps."

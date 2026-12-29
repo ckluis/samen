@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow that 0.9.0 converted counts as changed since, so the step never goes through
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: a workflow counts as converted by the digest 0.9.0 wrote
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..d1218727d 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Schema.EarlierEngines do
+     if length(rows) < @batch, do: found, else: not_converted(repo, p, rows |> List.last() |> hd(), found)
+   end
+ 
+-  defp flat_digest([actions, conditions, resource_key]), do: Definition.digest(%{"actions" => actions || [], "conditions" => conditions || [], "resource_key" => resource_key})
++  defp flat_digest([actions, conditions, resource_key]), do: Definition.digest(%{"actions" => actions || [], "conditions" => conditions || [], "resource_key" => nil})
+ 
+   defp parked(repo, %{run: p} = prefixes) do
+     if {table(prefixes, :run), "#{p}_parked_state"} in present(repo, prefixes) do

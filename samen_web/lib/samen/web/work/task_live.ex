@@ -18,7 +18,7 @@ defmodule Samen.Web.Work.TaskLive do
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1, work_path: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
-  alias Samen.Web.{CurrentOrg, Mount, OperatorFields}
+  alias Samen.Web.{CurrentOrg, LoadOnce, Mount, OperatorFields}
   alias Samen.Web.Work.Reads
   alias Samen.Web.TenantActor
   require TenantActor
@@ -30,14 +30,14 @@ defmodule Samen.Web.Work.TaskLive do
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     task_id = Map.get(params, "id")
 
-    {:ok, load(assign(socket, org_id: org_id, task_id: task_id, return_to: nil), org_id, task_id)}
+    {:ok, socket |> assign(org_id: org_id, task_id: task_id, return_to: nil) |> LoadOnce.mounted(session, {org_id, task_id}, &load(&1, org_id, task_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     task_id = Map.get(params, "id") || socket.assigns.task_id
-    {:noreply, load(assign(socket, org_id: org_id, task_id: task_id, return_to: return_path(uri)), org_id, task_id)}
+    {:noreply, socket |> assign(org_id: org_id, task_id: task_id, return_to: return_path(uri)) |> LoadOnce.params({org_id, task_id}, &load(&1, org_id, task_id))}
   end
 
   @doc false

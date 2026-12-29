@@ -1,0 +1,19 @@
+# SABOTAGE: the refusal of the step does not say where to read what to do
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a run is parked for an earlier release
+diff --git a/samen_core/lib/samen/schema/errors.ex b/samen_core/lib/samen/schema/errors.ex
+index 101c8cddd..901958f5c 100644
+--- a/samen_core/lib/samen/schema/errors.ex
++++ b/samen_core/lib/samen/schema/errors.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Schema.OpenWork do
+       work: work,
+       message:
+         "Samen.Schema: this database holds work that only release 0.9.0 can finish (nothing was changed or stamped). Start 0.9.0 again, do the " <>
+-          "following there, then run the migration again (docs/upgrade/from-v0.9.0.md step D59):\n" <> Enum.map_join(work, "\n", &("  - " <> &1))
++          "following there, then run the migration again (docs/upgrade):\n" <> Enum.map_join(work, "\n", &("  - " <> &1))
+     }
+   end
+ end

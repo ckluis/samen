@@ -34,9 +34,10 @@ defmodule Samen.Identity.ActiveMemberTest do
     assert {:error, :not_authorized} = ActiveMember.resolve("bob", @org)
   end
 
-  test "the earlier spelling is read when its own setting is absent, and never over it" do
+  test "only its own setting is read: one under the agents' key names no memberships" do
     Application.put_env(:samen_core, Samen.AI.Agent, approver_membership: {__MODULE__, :viewer})
-    assert {:ok, %{actor: %{role: :viewer}}} = ActiveMember.resolve("ada", @org)
+    assert ActiveMember.seam() == nil
+    assert {:error, :approver_unresolvable} = ActiveMember.resolve("ada", @org)
 
     Application.put_env(:samen_core, ActiveMember, membership: {__MODULE__, :admin})
     assert {:ok, %{actor: %{role: :admin}}} = ActiveMember.resolve("ada", @org)

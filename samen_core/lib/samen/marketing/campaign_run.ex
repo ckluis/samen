@@ -14,6 +14,8 @@ defmodule Samen.Marketing.CampaignRun do
   # A provider's error ends the row as failed for the same reason: a time-out may have been an accepted email. Two answers say that
   # nothing left, and put the row back: the provider asks to wait, or no provider is configured.
 
+  use Gettext, backend: Samen.Gettext
+
   import Ecto.Query, only: [from: 2]
   require Ash.Query
 
@@ -296,7 +298,7 @@ defmodule Samen.Marketing.CampaignRun do
         recipient_id: ref.org_id,
         event_type: "marketing.campaign.failed",
         channel: :in_app,
-        rendered_body: "The sending of a campaign stopped. The campaign's page says why.",
+        rendered_body: fn -> gettext("The sending of a campaign stopped. The campaign's page says why.") end,
         metadata: %{"campaign_id" => ref.campaign_id, "reason" => to_string(reason)}
       })
     end

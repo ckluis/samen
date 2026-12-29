@@ -1,0 +1,19 @@
+# SABOTAGE: In an app with one language a page is in the app's zone
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/time_zone_test.exs
+# MUST_FAIL: is in the zone of the person who looks at it, in the live render too, and in the organization's for who chose none
+diff --git a/samen_web/lib/samen/web/language.ex b/samen_web/lib/samen/web/language.ex
+index 6c9b3ba2e..a03b747e9 100644
+--- a/samen_web/lib/samen/web/language.ex
++++ b/samen_web/lib/samen/web/language.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Web.Language do
+       TimeZones.put(time_zone)
+       Languages.put(language)
+     else
+-      TimeZones.put(fn -> reader.().time_zone end)
++      TimeZones.put(nil)
+       Languages.put(nil)
+     end
+   end

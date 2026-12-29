@@ -1,0 +1,19 @@
+# SABOTAGE: a restored database is checked although nobody said which one is the primary
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: without a primary to compare with, a restored database is refused
+diff --git a/samen_core/lib/samen/backup/restore/restored_database.ex b/samen_core/lib/samen/backup/restore/restored_database.ex
+index 709ccde77..8927efc53 100644
+--- a/samen_core/lib/samen/backup/restore/restored_database.ex
++++ b/samen_core/lib/samen/backup/restore/restored_database.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Backup.Restore.RestoredDatabase do
+     [ArgumentError, Ecto.InvalidURLError, URI.Error] -> {:error, :invalid_url}
+   end
+ 
+-  defp not_the_primary(_target, nil), do: {:error, :primary_unknown}
++  defp not_the_primary(_target, nil), do: :ok
+ 
+   defp not_the_primary(target, primary) do
+     if place(target) == place(primary.config()), do: {:error, :same_as_primary}, else: :ok

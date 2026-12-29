@@ -38,17 +38,39 @@ defmodule Samen.Web.GroupedReadsCostTest do
     assert Enum.map(states.groups, &{&1.key, &1.count, length(&1.rows)}) == [{"won", 1, 1}, {:open, 1, 1}, {"lost", 0, 0}]
   end
 
-  test "a chart reads its total and its slices in two statements, in the values of a sum of each", %{org: org, scope: scope} do
+  test "a chart reads its total and its slices in one statement, in the values of a sum of each", %{org: org, scope: scope} do
     for {status, cents} <- [open: 100_00, open: 50_50, won: 900_00], do: deal(org, %{status: status, value: usd(cents)})
-    groups = [:open, :won, :lost]
-    chart = fn measure -> Crowd.statements(fn -> Reads.aggregate_by!(Opportunity, :status, scope: scope, groups: groups, measure: measure) end) end
+    chart = fn measure, opts -> Crowd.statements(fn -> Reads.aggregate_by!(Opportunity, :status, [scope: scope, measure: measure] ++ opts) end) end
 
-    assert {counts, [_, _]} = chart.(:count)
+    assert {counts, [_]} = chart.(:count, groups: [:open, :won, :lost])
     assert Enum.map(counts.points, &{&1.key, &1.value}) == [open: 2, won: 1, lost: 0]
 
-    assert {sums, [_, _]} = chart.({:sum, :value})
+    assert {sums, [_]} = chart.({:sum, :value}, groups: [:open, :won, :lost])
     assert Enum.map(sums.points, & &1.value) == [150_50, 900_00, 0] and sums.total == 1_050_50
     assert Money.equal?(hd(sums.points).raw, usd(150_50))
+
+    # the total is of all rows, also of those no slice shows
+    assert {%{total: 3, points: [%{key: :won, value: 1}]}, [_]} = chart.(:count, groups: [:won])
+    assert {%{total: 3, points: []}, [_]} = chart.(:count, groups: [])
+
+    # slices nobody named, and the rest as one
+    assert {%{total: 3, points: [%{key: :open, value: 2}, %{label: "Other", value: 1}]}, [_]} = chart.(:count, max_points: 1)
+  end
+
+  test "a chart over months reads them in one statement and the total in another", %{org: org, scope: scope} do
+    for {day, cents} <- [{~D[2026-01-31], 10_00}, {~D[2026-02-01], 20_00}, {~D[2026-02-28], 5_00}, {~D[2026-04-01], 7_00}, {nil, 1_00}],
+        do: deal(org, %{close_date: day, value: usd(cents)})
+
+    line = fn opts -> Crowd.statements(fn -> Reads.time_series!(Opportunity, :close_date, [scope: scope, range_end: ~D[2026-04-01]] ++ opts) end) end
+
+    assert {counts, [_, _]} = line.(range_start: ~D[2026-01-01])
+    assert Enum.map(counts.points, & &1.value) == [1, 2, 0] and counts.total == 5
+    assert {sums, [_, _]} = line.(range_start: ~D[2026-01-01], measure: {:sum, :value})
+    assert Enum.map(sums.points, & &1.value) == [10_00, 25_00, 0] and sums.total == 43_00
+
+    # a month that starts on another day is not a month of the calendar
+    assert {%{points: points}, _} = line.(range_start: ~D[2026-01-15])
+    assert Enum.map(points, & &1.value) == [2, 1, 0]
   end
 
   test "the list of campaigns counts the sends of all it shows in one statement" do

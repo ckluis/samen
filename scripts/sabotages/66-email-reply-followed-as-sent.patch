@@ -1,0 +1,17 @@
+# SABOTAGE: a reply found before an email goes leads the run on as if the email had been sent, and the contact gets the next one
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is found before an email goes
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..4daa081af 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -191,7 +191,7 @@ defmodule Samen.Automation.EmailWorker do
+   defp stopped(ref, run, reason) do
+     case reason do
+       :held -> Engine.hold_email(run)
+-      :replied -> with(:ok <- moved(run, "replied"), do: skip(ref))
++      :replied -> with(:ok <- moved(run, "sent"), do: skip(ref))
+       # The next attempt sees where the run is.
+       :moved_on -> {:snooze, 1}
+       :provider_failing -> {:snooze, Sending.pause_seconds()}

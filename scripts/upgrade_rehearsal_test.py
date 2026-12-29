@@ -19,6 +19,7 @@ import books  # noqa: E402
 import first  # noqa: E402
 import flow  # noqa: E402
 import lib  # noqa: E402
+import newest  # noqa: E402
 
 
 def refuses(fn, needle=""):
@@ -40,6 +41,10 @@ def steps():
     more = guide.replace("\n### D40. ", "\n### D39. A step nobody rehearsed\n\n### D40. ", 1)
     assert lib.uncovered(more, done, first.NOT_HERE) == (["D39"], []), "a new step was not noticed"
     assert lib.uncovered(guide, done + ["D999"], first.NOT_HERE) == ([], ["D999"]), "a step that left the guide was not noticed"
+    guide = lib.the_guide("0.9.0")
+    assert lib.uncovered(guide, flow.FROM_NINE, flow.NOT_HERE) == ([], []), "the guide from 0.9.0 has a step that the rehearsal neither does nor names"
+    assert lib.uncovered(guide + "\n### D60. A new step\n", flow.FROM_NINE, flow.NOT_HERE) == (["D60"], []), "a new step was not noticed"
+    assert all(callable(getattr(newest, s, None)) for s in newest.STEPS), "a step without its function"
 
 
 def order():

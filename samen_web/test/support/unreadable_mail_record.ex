@@ -1,7 +1,7 @@
 defmodule Samen.WebTest.UnreadableMailRecord do
   @moduledoc """
   Test fixture: a CRM-shaped record (`org_id`, `emails`, `company_id`, `domain`) whose table does not exist, so every
-  read is a REAL database error (`undefined_table`). Used as a mailbox `person_resource` / `company_resource` to prove
+  read is a REAL database error (`undefined_table`). Used as a mailbox `company_resource` to prove
   that a failed CRM match read is never "no match".
   """
   use Ash.Resource, domain: Samen.WebTest.UnreadableMailRecord.Domain, data_layer: AshPostgres.DataLayer

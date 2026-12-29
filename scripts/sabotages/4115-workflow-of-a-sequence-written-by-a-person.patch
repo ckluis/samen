@@ -1,0 +1,19 @@
+# SABOTAGE: a person who may write a sequence makes it the door to any workflow
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_door_test.exs
+# MUST_FAIL: nobody writes the workflow of a sequence, and one that names none enrolls nobody
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5366e4a19..298302e4c 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+           )
+ 
+           # Written by `:hand_over` only.
+-          attribute(:workflow_id, :uuid, public?: true, writable?: false,
++          attribute(:workflow_id, :uuid, public?: true,
+             description: "Id of the workflow that sends the emails: enrolling a contact starts a run of it. Empty when there is none, and then no contact can be enrolled."
+           )
+         end

@@ -74,6 +74,17 @@ defmodule Samen.MultiNode.Harness do
     pid
   end
 
+  @doc "At the end of the module: the repo goes (it may be ending already, with the process that started it), then the database."
+  def stop_primary_repo_and_drop_db!(repo) do
+    try do
+      Supervisor.stop(repo)
+    catch
+      :exit, _ -> :ok
+    end
+
+    Samen.TestDb.drop!(repo_config())
+  end
+
   @doc "Truncate the execution ledger between proof phases."
   def reset_ledger! do
     Samen.MultiNode.Repo.query!("TRUNCATE mn_exec RESTART IDENTITY")

@@ -1,0 +1,19 @@
+# SABOTAGE: the manifest leaves a table out
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: the manifest of the primary covers every table, and the branch matches it
+diff --git a/samen_core/lib/samen/backup/verification.ex b/samen_core/lib/samen/backup/verification.ex
+index 6852967ac..592292692 100644
+--- a/samen_core/lib/samen/backup/verification.ex
++++ b/samen_core/lib/samen/backup/verification.ex
+@@ -97,7 +97,7 @@ defmodule Samen.Backup.Verification do
+           repo.query!("SET LOCAL TIME ZONE 'UTC'")
+ 
+           %{rows: rows} =
+-            repo.query!("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY 1")
++            repo.query!("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND pg_relation_size(c.oid) > 0 ORDER BY 1")
+ 
+           manifest(%{query: query}, List.flatten(rows) -- Keyword.get(opts, :except, []))
+         end,

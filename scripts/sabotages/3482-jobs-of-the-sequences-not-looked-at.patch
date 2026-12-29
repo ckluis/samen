@@ -1,0 +1,19 @@
+# SABOTAGE: the step goes ahead although an email of a sequence is still queued
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a job of the earlier engine is not finished
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..f0bfa34e2 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Schema.EarlierEngines do
+   """
+   @spec work(module(), :automation | :outreach, prefixes()) :: [String.t()]
+   def work(repo, :automation, prefixes), do: workflows(repo, prefixes) ++ parked(repo, prefixes) ++ jobs(repo, "Samen.Automation.RunWorker")
+-  def work(repo, :outreach, prefixes), do: enrollments(repo, prefixes) ++ sequences(repo, prefixes) ++ jobs(repo, "Samen.Sequences.SendWorker")
++  def work(repo, :outreach, prefixes), do: enrollments(repo, prefixes) ++ sequences(repo, prefixes) ++ jobs(repo, "Samen.Sequences.Never")
+ 
+   # A workflow is converted when it has steps, and its list of actions is the one they were written beside.
+   defp workflows(repo, prefixes) do

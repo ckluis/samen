@@ -29,6 +29,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
 
   alias Samen.Marketing.Campaigns
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
@@ -48,18 +49,14 @@ defmodule Samen.Web.Marketing.CampaignLive do
     campaign_id = Map.get(params, "id")
 
     {:ok,
-     load(
-       assign(socket, org_id: org_id, campaign_id: campaign_id, notice: nil, return_to: nil),
-       org_id,
-       campaign_id
-     )}
+     socket |> assign(org_id: org_id, campaign_id: campaign_id, notice: nil, return_to: nil) |> LoadOnce.mounted(session, {org_id, campaign_id}, &load(&1, org_id, campaign_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     campaign_id = Map.get(params, "id") || socket.assigns.campaign_id
-    {:noreply, load(assign(socket, org_id: org_id, campaign_id: campaign_id, return_to: return_path(uri)), org_id, campaign_id)}
+    {:noreply, socket |> assign(org_id: org_id, campaign_id: campaign_id, return_to: return_path(uri)) |> LoadOnce.params({org_id, campaign_id}, &load(&1, org_id, campaign_id))}
   end
 
   @impl true

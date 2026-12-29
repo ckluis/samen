@@ -80,19 +80,20 @@ defmodule Samen.Web.AI.AgentLive do
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
   alias Samen.Web.AI.AgentReads
-  alias Samen.Web.{Mount, TenantActor}
+  alias Samen.Web.{LoadOnce, Mount, TenantActor}
 
   @impl true
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     mount = socket.assigns[:samen_mount]
     org_id = Samen.Web.CurrentOrg.resolve(mount, params, session)
-    {:ok, load(socket, org_id, run_id: params["id"])}
+    {:ok, LoadOnce.mounted(socket, session, {org_id, params["id"]}, &load(&1, org_id, run_id: params["id"]))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {:noreply, load(socket, socket.assigns[:org_id], run_id: params["id"])}
+    org_id = socket.assigns[:org_id]
+    {:noreply, LoadOnce.params(socket, {org_id, params["id"]}, &load(&1, org_id, run_id: params["id"]))}
   end
 
   @doc "The framework page-load seam (also the test entry point — no socket required)."

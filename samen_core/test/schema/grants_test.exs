@@ -81,6 +81,11 @@ defmodule Samen.Schema.GrantsTest do
     assert Enum.join(notes, "\n") =~ "owner #{Scratch.role()}"
   end
 
+  test "what creates a missing table takes no argument: anything else is refused before the tables are looked at", %{roles: %{"app" => app}} do
+    grant_app_role(app)
+    assert_raise FunctionClauseError, fn -> apply(Adopt, :ensure, [ctx(app), ["aud_chain"], fn _ctx -> :ok end]) end
+  end
+
   test "the whole delegate adopts under a separate app role and stamps", %{roles: %{"app" => app}} do
     grant_app_role(app)
     Application.put_env(:samen_core, :aud_event_app_role, app)

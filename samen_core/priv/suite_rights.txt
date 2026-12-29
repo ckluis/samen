@@ -127,9 +127,7 @@
 
 == Enrollment
   viewer: read
-  member: enroll go_on pause resume send_again stop
   admin: destroy
-  nobody: advance_due drop_held due_scan release_held system_advance
 
 == Entitlement
   viewer: read
@@ -336,7 +334,7 @@
 
 == Run
   viewer: read
-  nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
+  nobody: advance begin_step drop_held due_scan event_seen finalize hold postpone record release release_held wake
 
 == Samen.AI.Agent.FoldSource
   member: read
@@ -402,7 +400,7 @@
 
 == Samen.Scopes.Automation.Run
   viewer: read
-  nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
+  nobody: advance begin_step drop_held due_scan event_seen finalize hold postpone record release release_held wake
 
 == Samen.Scopes.Automation.Transition
   viewer: read
@@ -691,9 +689,7 @@
 
 == Samen.Scopes.Outreach.Enrollment
   viewer: read
-  member: enroll go_on pause resume send_again stop
   admin: destroy
-  nobody: advance_due drop_held due_scan release_held system_advance
 
 == Samen.Scopes.Outreach.Sequence
   viewer: read
@@ -704,7 +700,7 @@
 == Samen.Scopes.Outreach.StepSend
   viewer: read
   admin: destroy
-  nobody: queue queue_of_run requeue
+  nobody: queue_of_run
 
 == Samen.Scopes.Primitives.FeatureFlag
   viewer: archived read
@@ -873,7 +869,7 @@
 == StepSend
   viewer: read
   admin: destroy
-  nobody: queue queue_of_run requeue
+  nobody: queue_of_run
 
 == Subscriber
   viewer: archived read

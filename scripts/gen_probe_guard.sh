@@ -10,7 +10,10 @@
 #   * a Hex home and a temporary directory of its own;
 #   * the probe's scratch directory is removed after an interrupt too. A signal that ends the BEAM runs no Elixir cleanup, and
 #     SIGINT cannot be trapped inside it (`System.trap_signal/3` has no :sigint clause), so the trap here covers
-#     SIGINT/SIGTERM/ERR/EXIT and acts once. Only THIS probe's `_gen_*_scratch` is swept: another probe may be running.
+#     SIGINT/SIGTERM/ERR/EXIT and acts once. Only THIS probe's `_gen_*_scratch` is swept: another probe may be running;
+#   * the databases the probe made are dropped, on the same exits. `Samen.TestDb.record!/1` writes each name into the file named by
+#     SAMEN_TEST_DB_RECORD before the database is made, with the oid of a database that has the name already. Only those names are
+#     dropped, only when they are names of this probe, and never a database that still has the oid it had before the run.
 #
 # Sourced by root ci.sh AND by scripts/interrupt_probe_test.sh (the T107 interrupt-proof
 # harness) — both exercise this exact same code, not a reimplementation, so a proof
@@ -27,6 +30,8 @@ GEN_PROBE_RESTORED=1 # 1 = nothing pending (guards double-fire + spurious no-op 
 GEN_PROBE_SCRATCH="" # this probe's scratch-dir stem (_gen_<x>_scratch)
 GEN_PROBE_HEX_HOME="" # this probe's private HEX_HOME ("" = none made)
 GEN_PROBE_TMP="" # this probe's private temporary directory ("" = none made)
+GEN_PROBE_DB_PATTERN="" # the names this probe gives its databases ("" = it makes none)
+GEN_PROBE_DB_RECORD="" # the file the databases of this run are written into ("" = none kept)
 
 # gen_probe_scratch_stem <probe-relative-path> — the `_gen_<x>_scratch` stem the probe mktemp's under REPO_ROOT.
 gen_probe_scratch_stem() {
@@ -39,6 +44,87 @@ gen_probe_scratch_stem() {
     # gen_agent_probe: scratch lives under samen_core/lib + test and cleans itself; gen_app_tag_probe: in the private TMPDIR
     *) echo "" ;;
   esac
+}
+
+# gen_probe_database_pattern <probe-relative-path> — an anchored pattern of the names the probe's apps give their databases ("" =
+# none): the test database of `Gen<x>…`, the scratch database of `mix samen.verify.migrations`, and the two of the flagship probe.
+gen_probe_database_pattern() {
+  local app
+  case "$1" in
+    *gen_app_flagship_probe*) app=genflag ;;
+    *gen_post_probe*) app=genpost ;;
+    *gen_app_deploy_probe*) app=gendeploy ;;
+    *gen_app_key_store_probe*) app=genkeys ;;
+    *gen_resource_type_menu_probe*) app=gentype ;;
+    *gen_app_gate_probe*) app=genprobe ;;
+    *) return 0 ;;
+  esac
+  echo "^${app}[a-z0-9_]*_test(_downcheck_[0-9a-f]{8}|_scratch_flag(dev|prod)_[0-9]+)?\$"
+}
+
+# gen_probe_sql <statement> — on the server the generated apps use (their config names localhost)
+gen_probe_sql() {
+  psql -X -w -h "${PGHOST:-localhost}" -d postgres -v ON_ERROR_STOP=1 -qAt -c "$1" 2>&1 </dev/null
+}
+
+# gen_probe_drop_databases — drop what this run recorded. A failure is a warning: it changes no result.
+#
+# The record is closed first, so a process of the probe that outlives it makes no database any more (`record!/1` raises). One that
+# was past that point can still finish, so the names are looked at again, one and two seconds after the last drop. (The exit code
+# does not tell: a VM that got SIGINT ends with 0.)
+# A database in use is tried again for at most 12 seconds: `scripts/ci` gives a stopped step 20.
+gen_probe_drop_databases() {
+  local record="$GEN_PROBE_DB_RECORD" pattern="$GEN_PROBE_DB_PATTERN"
+  GEN_PROBE_DB_RECORD=""
+  if [[ -z "$record" || -z "$pattern" ]]; then return 0; fi
+  if ! mv "$record" "$record.closed"; then
+    echo "==> warn: the record of the probe's databases is gone; none was dropped" >&2
+    return 0
+  fi
+  local names name before now said left clean=0 deadline=$((SECONDS + 12))
+  while :; do
+    # the first line of a name says what was there before the run
+    names="$(cat "$record.closed" "$record" 2>/dev/null | awk -F'\t' '!seen[$1]++')"
+    if [[ -z "$names" ]]; then return 0; fi
+    left=""
+    while IFS=$'\t' read -r name before; do
+      if [[ ! "$name" =~ $pattern || ! "$before" =~ ^(-|[0-9]+)$ ]]; then
+        if [[ "$clean" == 0 ]]; then echo "==> warn: \"$name\" is no database name of this probe; not dropped" >&2; fi
+        continue
+      fi
+      if [[ "${GEN_PROBE_KEEP_DATABASES:-0}" == 1 ]]; then echo "==> kept database $name (GEN_PROBE_KEEP_DATABASES=1)"; continue; fi
+      if ! now="$(gen_probe_sql "SELECT oid FROM pg_database WHERE datname = '$name'")"; then
+        left="$left$name: $now"$'\n'
+        continue
+      fi
+      # gone already, or the very database that was there before the run
+      if [[ -z "$now" || "$now" == "$before" ]]; then continue; fi
+      if said="$(gen_probe_sql "DROP DATABASE IF EXISTS \"$name\"")"; then
+        echo "==> dropped database $name"
+      else
+        left="$left$name: $said"$'\n'
+      fi
+    done <<<"$names"
+    if [[ "${GEN_PROBE_KEEP_DATABASES:-0}" == 1 ]]; then return 0; fi
+    if [[ -z "$left" ]]; then clean=$((clean + 1)); fi
+    if [[ "$clean" -ge 3 ]]; then return 0; fi
+    if [[ "$SECONDS" -ge "$deadline" ]]; then break; fi
+    sleep 1
+  done
+  if [[ -n "$left" ]]; then echo "==> warn: databases of this probe were not dropped:"$'\n'"$left" >&2; fi
+}
+
+# gen_probe_sweep_scratch — remove this probe's scratch directory (and no other probe's); 1 = it is still there.
+# A signal ends the probe's own VM, not the `mix` it was waiting for: that one may write into the app while and after it is
+# removed, so it is looked at again half a second later, for at most 8 seconds.
+gen_probe_sweep_scratch() {
+  if [[ -z "$GEN_PROBE_SCRATCH" ]]; then return 0; fi
+  local deadline=$((SECONDS + 8))
+  while [[ "$SECONDS" -lt "$deadline" ]]; do
+    if rm -rf "$REPO_ROOT/$GEN_PROBE_SCRATCH" "$REPO_ROOT/$GEN_PROBE_SCRATCH".* 2>/dev/null; then sleep 0.5; else sleep 1; fi
+    if ! compgen -G "$REPO_ROOT/$GEN_PROBE_SCRATCH*" >/dev/null; then return 0; fi
+  done
+  return 1
 }
 
 # gen_probe_make_hex_home — a PRIVATE HEX_HOME for this probe (stdout: its path).
@@ -76,9 +162,11 @@ gen_probe_restore() {
   fi
   rm -f "$GEN_PROBE_SNAP"
 
-  if [[ -n "$GEN_PROBE_SCRATCH" ]]; then
-    rm -rf "$REPO_ROOT/$GEN_PROBE_SCRATCH" "$REPO_ROOT/$GEN_PROBE_SCRATCH".*
-  fi
+  # The databases first: `scripts/ci` gives a stopped step 20 seconds, and a large app takes a while to remove. Before the private
+  # directory, which holds the record. In a condition, so that no failure in it ends the trap.
+  if ! gen_probe_drop_databases; then echo "==> warn: the databases of this probe were not looked at" >&2; fi
+
+  if ! gen_probe_sweep_scratch; then echo "==> warn: could not remove $REPO_ROOT/$GEN_PROBE_SCRATCH.* (left behind)" >&2; fi
 
   # The private Hex home goes LAST: the registry verify/repair above is the HANDS-OFF invariant and must run whatever this
   # cleanup does. Under the driver's `set -e` a failing `rm -rf` (a read-only directory copied from the shared Hex home)
@@ -108,6 +196,7 @@ gen_probe_restore() {
 # Snapshots the registry, installs the interrupt trap, runs `mix run <probe>` from
 # samen_core, verifies and cleans up on every path, then reports PASSED/FAILED like the
 # other ci.sh steps.
+GEN_PROBE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gen_probe_bin"
 run_gen_probe() {
   local probe_rel="$1"
   local label="$2"
@@ -134,6 +223,15 @@ run_gen_probe() {
   # left there. The probe gets its own, removed with it. The path is resolved: the key directory rules refuse a symlink.
   GEN_PROBE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/samen_ci_probe_tmp.XXXXXX")" && GEN_PROBE_TMP="$(cd "$GEN_PROBE_TMP" && pwd -P)" ||
     { echo "==> $label: cannot make a private temporary directory" >&2; return 1; }
+  # `Samen.TestDb` of every process the probe starts writes the databases it makes into this file
+  GEN_PROBE_DB_RECORD=""
+  GEN_PROBE_DB_PATTERN="$(gen_probe_database_pattern "$probe_rel")"
+  local -x SAMEN_TEST_DB_RECORD=""
+  if [[ -n "$GEN_PROBE_DB_PATTERN" ]]; then
+    GEN_PROBE_DB_RECORD="$GEN_PROBE_TMP/databases"
+    : >"$GEN_PROBE_DB_RECORD"
+    SAMEN_TEST_DB_RECORD="$GEN_PROBE_DB_RECORD"
+  fi
   GEN_PROBE_RESTORED=0
 
   # GEN_PROBE_GUARD_DISABLE_TRAP=1 skips installing the interrupt trap while keeping
@@ -156,6 +254,10 @@ run_gen_probe() {
     return 1
   fi
 
+  # the probe's `mix deps.get` is asked again when Hex could not be reached, and only then (scripts/gen_probe_bin/mix)
+  local -x GEN_PROBE_REAL_MIX
+  GEN_PROBE_REAL_MIX="$(command -v mix)"
+  local -x PATH="$GEN_PROBE_BIN:$PATH"
   local -x TMPDIR="$GEN_PROBE_TMP"
 
   echo ""

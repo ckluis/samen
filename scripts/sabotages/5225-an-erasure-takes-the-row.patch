@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure deletes the row, so the organization waits for an erased contact
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: an erasure empties the row, and the organization stays ready
+diff --git a/samen_core/lib/samen/derived_linkable.ex b/samen_core/lib/samen/derived_linkable.ex
+index 0ba21e311..e9570d00e 100644
+--- a/samen_core/lib/samen/derived_linkable.ex
++++ b/samen_core/lib/samen/derived_linkable.ex
+@@ -60,7 +60,7 @@ defmodule Samen.DerivedLinkable do
+   def framework_tables do
+     [
+       %{table_name: "dlv_stopped_address", bidx_column: "dlv_fingerprint", subject_column: "dlv_person_id", label: "Delivery.StoppedAddress", erase: :rows},
+-      %{table_name: "pii_lookup", bidx_column: "fingerprints", subject_column: "subject_id", label: "Pii.Lookup", erase: :values}
++      %{table_name: "pii_lookup", bidx_column: "fingerprints", subject_column: "subject_id", label: "Pii.Lookup", erase: :rows}
+     ]
+   end
+ 

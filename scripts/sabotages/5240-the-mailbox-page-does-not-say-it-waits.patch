@@ -1,0 +1,19 @@
+# SABOTAGE: the mailbox page does not say that no email is read yet
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_mailbox_settings_test.exs
+# MUST_FAIL: a connected mailbox says how many contacts cannot be found yet, on both planes, and nothing once they can
+diff --git a/samen_web/lib/samen/web/crm/mailbox_live.ex b/samen_web/lib/samen/web/crm/mailbox_live.ex
+index 9e3f18026..f47b148aa 100644
+--- a/samen_web/lib/samen/web/crm/mailbox_live.ex
++++ b/samen_web/lib/samen/web/crm/mailbox_live.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Web.CRM.MailboxLive do
+                   </div>
+                 </div>
+               <% true -> %>
+-                <p :if={@matching && @matching.missing > 0} id="mailbox-not-ready" role="status" class="lane" style="margin:0 0 8px">
++                <p :if={@matching && @matching.missing > 1_000_000} id="mailbox-not-ready" role="status" class="lane" style="margin:0 0 8px">
+                   {ngettext(
+                     "One contact cannot be found by email address yet. No email is read or sent until it can; none is lost.",
+                     "%{count} contacts cannot be found by email address yet. No email is read or sent until they can; none is lost.",

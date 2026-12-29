@@ -5,6 +5,8 @@ How upgrading works today, stated plainly.
 - Samen is not published on Hex. An app depends on `samen_core` and `samen_web` by path (`{:samen_core, path: "../samen_core"}`) or, from
   `v0.9.0` on, by its git tag (step D86 of the guide). Upgrading means moving that dependency to a
   newer tree of this repository and then bringing your app up to what that tree expects.
+- An app whose repository holds a copy of Samen that it changed merges the release into the copy, or moves its own code out of it and takes the release as it is. Step A3
+  of the first guide has [both ways](from-v0.1.0.md#an-app-that-holds-a-changed-copy-of-samen), and `scripts/vendor_report` says what is yours.
 - All packages of a release have one version number. The database schema has a version of its own; the notes of a release in
   `CHANGELOG.md` name it, and the versions of Ash, AshPostgres, Spark, Ecto and Oban the release is tested with.
 - `mix samen.upgrade` says what an upgrade takes for your app, and writes two things when you add `--apply`: the tag in `mix.exs`, and the
@@ -15,7 +17,8 @@ How upgrading works today, stated plainly.
 - The path is a guide per starting version plus a prompt you can give to an AI coding agent. The guide lists every step in
   order, with how to find the affected code and what you see if you skip it. The prompt tells the agent how to work through
   the guide and when to stop and ask you.
-- The releases are `v0.1.0` and `v0.9.0`. A guide has the name of the release you start from and goes to the newest one.
+- The releases are `v0.1.0`, `v0.9.0` and 1.0.0. A guide names the release it starts from and the one it ends at. 1.0.0 comes after 0.9.0 has run on
+  your deployment: its migration refuses a database that holds work only 0.9.0 can finish.
 
 What a release may change, from 1.0 on, is in [compatibility.md](../compatibility.md).
 
@@ -34,7 +37,7 @@ An app built on `v0.1.0` does not have the command. Run it in `samen_core` of a 
 `mix samen.upgrade --from v0.1.0 --app <path to the app>`. It reads files only.
 
 An app older than 0.9.0 takes 0.9.0 first, is deployed on it, and then takes 1.0.0: 0.9.0 has the commands that convert what the database
-holds, and 1.0.0 has not.
+holds, and 1.0.0 has not. Step A1 of [from-v0.9.0.md](from-v0.9.0.md) says what has to be finished before.
 
 The command finds the steps by the `applies:` line of each step in the guide. It looks for what a step is about, not for whether you did
 the step, so a step stays on the list after it is done. It finds a missing migration by the version; whether a database has all it needs is what
@@ -44,7 +47,8 @@ the step, so a step stays on the list after it is done. It finds a missing migra
 
 | Starting version | Guide | Prompt for your AI agent |
 |---|---|---|
-| `v0.1.0` | [from-v0.1.0.md](from-v0.1.0.md) | [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md) |
+| `v0.1.0` | [from-v0.1.0.md](from-v0.1.0.md), to 0.9.0 | [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md) |
+| `v0.9.0` | [from-v0.9.0.md](from-v0.9.0.md), to 1.0.0 | [prompts/from-v0.9.0.md](prompts/from-v0.9.0.md) |
 
 ## How to use them
 
@@ -53,9 +57,10 @@ the step, so a step stays on the list after it is done. It finds a missing migra
 3. Do the production data checks (group F) yourself or with the agent before you migrate real data. The guide lists, in its section
    "Steps a person does on the running deployment", the steps done on the running deployment (the key directory, the production
    environment, the production database); the prompt tells the agent to hand those back to you, in the order they happen relative to the deploy.
-4. Finish with the verification in group G. Then rehearse the day of the upgrade on a copy (step D36 of the guide), and do it.
+4. Finish with the verification in group G. Then rehearse the day of the upgrade on a copy (step D36 of the first guide), and do it.
 
-`scripts/upgrade_rehearsal.sh` follows the guide on two old apps of its own, with data in every table, and goes the way back too. It runs every night.
+`scripts/upgrade_rehearsal.sh` follows the first guide on two old apps of its own, with data in every table, and goes the way back too; the second app then goes on
+from 0.9.0 to 1.0.0 by the second guide. It runs every night.
 
 Every guide ends with a section that says what was run to test it and what could not be exercised. Read it: a step marked as
 coming from the CHANGELOG alone has not been run end to end.

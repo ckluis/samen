@@ -140,6 +140,7 @@ defmodule Samen.Schema.SalesSuitesMoveTest do
     end
 
     Scratch.migrate(repo(), [{@v1, One}])
+    Scratch.fingerprints!()
 
     before = TestRepo.get_dynamic_repo()
     TestRepo.put_dynamic_repo(Process.whereis(Scratch.Repo))
@@ -325,15 +326,12 @@ defmodule Samen.Schema.SalesSuitesMoveTest do
       assert [["unsubscribed", true]] = q("SELECT fmp_reason, fmp_active FROM fmp_suppression")
     end
 
-    test "the jobs of a sequence keep the names of the app's own mount: the scan, the worker and the argument" do
-      triggers = AshOban.Info.oban_triggers(Outreach.Enrollment)
-      assert [%{scheduler_module_name: Samen.WebTest.Outreach.Enrollment.SequenceStepDueScheduler, worker_module_name: Samen.WebTest.Outreach.Enrollment.SequenceStepDueWorker}] = triggers
-      # CONTROL: in a new app they carry the suite's name
-      assert [%{worker_module_name: Samen.Scopes.Outreach.Enrollment.SequenceStepDueWorker}] = AshOban.Info.oban_triggers(Samen.Scopes.Outreach.Enrollment)
-
+    test "the job of an email finds the suite under the name of the app's own mount, and goes on writing that name" do
       assert {:ok, mount} = Samen.Sequences.Mount.fetch("Elixir.Samen.WebTest.Outreach")
       assert %{domain: Outreach, step_send: Outreach.StepSend, contact: Crm.Person} = mount
       assert Samen.Sequences.Mount.name(mount) == "Elixir.Samen.WebTest.Outreach"
+      # CONTROL: a name that is no such scope finds nothing
+      assert Samen.Sequences.Mount.fetch("Elixir.Samen.WebTest.Mailbox") == {:error, :unknown_mount}
     end
   end
 

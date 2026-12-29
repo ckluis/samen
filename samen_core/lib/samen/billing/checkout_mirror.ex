@@ -2,36 +2,16 @@ defmodule Samen.Billing.CheckoutMirror do
   @moduledoc """
   The **checkout-activation mirror port** the `Samen.Billing.Checkout` reconciler (B2;
   T20) writes through (ADR-038 §3.1 `create_checkout_session` + §3.4 convergence model,
-  the `:checkout_completed`/`:checkout_expired` branch T21's `Samen.Billing.Mirror`
-  moduledoc named as "owners consume the same dispatch seam").
+  the `:checkout_completed`/`:checkout_expired` branch).
 
-  ## Why a SEPARATE port from `Samen.Billing.Mirror` (the seam vs T21, spelled out)
+  ## Why a separate port from `Samen.Billing.Mirror`
 
-  T21's `Samen.Billing.Mirror` converges an EXISTING subscription (lifecycle sync:
-  update/upgrade/cancel via re-fetch) and ships only the in-memory `FakeMirror` — the
-  production Ash-backed impl is deferred to T106 because the watermark/last-event-id
-  bookkeeping it needs has no storage yet.
+  `Samen.Billing.Mirror` converges a subscription that exists: update, upgrade and cancel. This port makes a new one, with its
+  entitlements, from a completed checkout.
 
-  T20 (checkout) has a DIFFERENT job: activate a BRAND NEW Subscription + its
-  Entitlement rows from a completed checkout, writing onto the EXISTING billing
-  Plan/Price/Subscription/Entitlement Ash resources — fields that already exist on the
-  blueprint (the provider-ref attribute, `status`, `current_period_*`, `Entitlement`).
-  No new columns are needed, so unlike T21's mirror, T20 ships the REAL Ash-backed
-  impl (`Samen.Billing.AshCheckoutMirror`) now, not deferred.
-
-  **The row-ownership seam (read this before touching either mirror):** a
-  `:checkout_completed` event is the ONLY thing that ever CREATES a Subscription row
-  (via this port). Every subsequent subscription webhook (`:subscription_updated`,
-  `:subscription_deleted`, …) converges that SAME row through T21's `Mirror` port. The
-  two ports never race for the same write: `CheckoutMirror.activate/2` is idempotent by
-  `provider_subscription_id` (a duplicate `:checkout_completed` delivery, or an
-  after-the-fact `:subscription_updated` for a subscription this port already created,
-  both see "already exists" from their own port's perspective) — `T106` unifies the two
-  ports' storage (e.g. one shared watermark) once the production `Mirror` lands, but
-  today they are two independent read/write surfaces over the same `bsb_subscription`
-  table, and that is safe ONLY because `CheckoutMirror` only ever INSERTs (never
-  updates an existing row) and `Mirror`'s production impl (T106, not yet shipped) would
-  only ever UPDATE.
+  A `:checkout_completed` event is the only thing that creates a subscription row, through this port. Every later event of the
+  subscription changes that row through `Samen.Billing.Mirror`. `activate/2` never changes a row that exists, so the two do not
+  write over each other. `Samen.Billing.PlatformMirror` implements both, for what organisations pay the app's own company.
 
   ## The contract
 

@@ -1,0 +1,19 @@
+# SABOTAGE: a contact is written although its fingerprints could not be made
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: a contact is not written while its fingerprints cannot be made
+diff --git a/samen_core/lib/samen/vault/change.ex b/samen_core/lib/samen/vault/change.ex
+index 715a4916e..f6d04cf1b 100644
+--- a/samen_core/lib/samen/vault/change.ex
++++ b/samen_core/lib/samen/vault/change.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Vault.Change do
+       case Samen.Pii.Lookup.prepare(changeset.resource, changeset.action_type, subject_id, org_of(changeset), again |> Map.merge(cleared) |> Map.merge(set)) do
+         {:ok, written} -> guard_written_row(changeset, fields, subject_id, bound?, written)
+         # text: an outage of the key store, as the messages below
+-        {:error, reason} -> Ash.Changeset.add_error(changeset, field: :vault, message: "the fingerprints a record is found by could not be made: #{inspect(reason)}")
++        {:error, _reason} -> guard_written_row(changeset, fields, subject_id, bound?, {nil, []})
+       end
+     end
+   end

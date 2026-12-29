@@ -1,0 +1,19 @@
+# SABOTAGE: an email of an address two contacts have is not put on their company either
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: an address two contacts share still names the company by its domain
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 9c1041fce..0d26a8132 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -324,7 +324,7 @@ defmodule Samen.Mailbox.Sync do
+   @doc false
+   @spec anchor(struct() | :ambiguous | nil, struct() | nil) :: {String.t() | nil, String.t() | nil}
+   def anchor(person, nil) when person in [nil, :ambiguous], do: {nil, nil}
+-  def anchor(person, company) when person in [nil, :ambiguous], do: {"crm.company", company.id}
++  def anchor(person, company) when person in [nil, :ambiguous], do: if(person == nil, do: {"crm.company", company.id}, else: {nil, nil})
+   def anchor(person, _company), do: {"crm.person", person.id}
+ 
+   defp fetch(connection, config) do

@@ -70,6 +70,26 @@ defmodule Samen.Web.IdentityErasureTest do
     assert Enum.any?(report.tiers["blind_index"], &(&1["resource"] =~ "Credential" and &1["rows_tombstoned"] == 1))
   end
 
+  test "RED: the fingerprints of the erased person's address in the framework's own tables go too; another person's stay" do
+    {result, _email} = register!()
+    [person, other] = [result.credential.id, Ecto.UUID.generate()]
+
+    for id <- [person, other] do
+      key = Ecto.UUID.dump!(id)
+      Repo.query!("INSERT INTO dlv_stopped_address (dlv_org_id, dlv_person_id, dlv_fingerprint) VALUES (gen_random_uuid(), $1, 'made-up')", [key])
+      Repo.query!("INSERT INTO pii_lookup (subject_id, field, org_id, fingerprints) VALUES ($1, 'emails', gen_random_uuid(), '{made-up}')", [key])
+    end
+
+    assert {:ok, %{report: report}} = Samen.Erasure.shred(person, repo: Repo)
+
+    erased = Map.new(report.tiers["blind_index"], &{&1["resource"], &1["rows_tombstoned"]})
+    assert %{"Delivery.StoppedAddress" => 1, "Pii.Lookup" => 1} = erased
+    assert Repo.query!("SELECT dlv_person_id::text FROM dlv_stopped_address WHERE dlv_fingerprint = 'made-up'").rows == [[other]]
+    # the row that says the record was looked at stays, without its fingerprint
+    looked_at = Repo.query!("SELECT subject_id::text, fingerprints FROM pii_lookup WHERE subject_id::text = ANY($1)", [[person, other]]).rows
+    assert Enum.sort(looked_at) == Enum.sort([[person, nil], [other, ["made-up"]]])
+  end
+
   test "RED: the login-failure counters keyed on the erased email's bidx and on the credential are deleted" do
     {result, email} = register!()
     {:ok, bidx} = BlindIndex.compute(email)

@@ -51,10 +51,8 @@ defmodule Samen.Billing.DunningMirror do
       precedent, mirrors `FakeMirror`/`FakeInvoiceMirror`/`FakeCheckoutMirror`).
       Proves `Samen.Billing.Dunning`'s routing/idempotency/retry-advance
       hermetically.
-    * The REAL, Ash-backed impl is a documented GAP (same shape as the
-      pre-existing `Samen.Billing.Mirror` GAP T21-G1): no host currently wires
-      `:billing_dunning_mirror`, so dunning is honestly a safe `:ok` no-op
-      everywhere until a host adds one (see `Samen.Billing.WebhookDispatch`).
+    * samen ships none that stores the cases of an app: it has no table for them. An app that wants them writes its own; without
+      `:billing_dunning_mirror` a failed payment is kept as no case (see `Samen.Billing.WebhookDispatch`).
   """
 
   @type ref :: term()

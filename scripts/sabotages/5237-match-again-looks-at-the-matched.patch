@@ -1,0 +1,27 @@
+# SABOTAGE: the second look at the stored emails takes those that are on a record too
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: puts a stored email on the contact that has its address now, page by page, and touches no other
+diff --git a/samen_core/lib/samen/mailbox/match_again.ex b/samen_core/lib/samen/mailbox/match_again.ex
+index 274defdcc..3bb5e1eaf 100644
+--- a/samen_core/lib/samen/mailbox/match_again.ex
++++ b/samen_core/lib/samen/mailbox/match_again.ex
+@@ -40,7 +40,6 @@ defmodule Samen.Mailbox.MatchAgain do
+   defp pages(config, message, page, after_id, counts) do
+     rows =
+       message
+-      |> Ash.Query.filter(is_nil(subject_id))
+       |> later(after_id)
+       |> Ash.Query.select([:id, :org_id, :counterparty_address])
+       |> Ash.Query.sort(id: :asc)
+@@ -81,7 +80,7 @@ defmodule Samen.Mailbox.MatchAgain do
+         row
+         |> Ash.Changeset.for_update(:update, %{subject_key: key, subject_id: id, company_id: company && company.id}, authorize?: false)
+         # the page was read a while ago: only while the email is still on no record
+-        |> Ash.Changeset.filter(expr(is_nil(subject_id)))
++        |> Ash.Changeset.filter(expr(not is_nil(id)))
+         |> Ash.update(authorize?: false)
+         |> case do
+           {:ok, _row} -> :put_on_a_record

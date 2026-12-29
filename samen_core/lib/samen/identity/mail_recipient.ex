@@ -34,6 +34,7 @@ defmodule Samen.Identity.MailRecipient do
   alias Samen.Api.PiiResolution
   alias Samen.Auth.BlindIndex
   alias Samen.Delivery.Message
+  alias Samen.Identity.Language
   alias Samen.Observability.Failure
 
   @credential_contexts ~w(email_verify password_reset account_exists)
@@ -54,6 +55,34 @@ defmodule Samen.Identity.MailRecipient do
   end
 
   def resolve(_message, _mods), do: {:error, :recipient_unresolved}
+
+  @doc """
+  The language of an auth mail: that of the person the credential belongs to (`Samen.Identity.Language.of_person/3`), and for an invitation, whose
+  receiver may be nobody the app knows, the default of the organization that invites. The app's default when `mods` does not say where to look.
+  """
+  @spec language(atom(), String.t() | nil, map() | nil) :: Samen.Languages.language()
+  def language(:invite, invitation_id, %{invitation: invitation, user: _} = mods) when is_binary(invitation_id) do
+    # one language offered: nothing to look up
+    if Samen.Languages.choice?(), do: Language.of_organization(mods, invitation_org(invitation, invitation_id)), else: Samen.Languages.default()
+  end
+
+  def language(context, credential_id, %{user: _} = mods) when context != :invite and is_binary(credential_id),
+    do: Language.of_person(mods, {:credential, credential_id})
+
+  def language(_context, _subject_id, _mods), do: Samen.Languages.default()
+
+  defp invitation_org(invitation, invitation_id) do
+    invitation
+    |> Ash.Query.filter(id == ^invitation_id)
+    |> Ash.Query.select([:id, :org_id])
+    # authz-scope: system read of the organization of one invitation, keyed on its id, for the language of its mail
+    |> Ash.read_one!(authorize?: false)
+    |> then(&(&1 && &1.org_id))
+  rescue
+    e ->
+      Failure.report(:mail_recipient_language, nil, e)
+      nil
+  end
 
   defp guarded(fun) do
     case fun.() do

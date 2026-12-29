@@ -185,6 +185,25 @@ defmodule Samen.UpgradeTest do
       assert {:no, "config/config.exs:2"} = steps(dir)["D85"]
     end
 
+    test "sign-in: the step is for an app without it, and stays while the person has not given the accounts", %{tmp_dir: dir} do
+      assert {:yes, _} = steps(dir)["B27"]
+      put(dir, "lib/shop_web/router.ex", "defmodule ShopWeb.Router do\n  samen_auth_routes(namespace: Shop.Operator)\nend\n")
+      assert {:no, "lib/shop_web/router.ex:2"} = steps(dir)["B27"]
+      # what the step adds beside the routes: the person's part is still to do
+      put(dir, "lib/shop/release.ex", "defmodule Shop.Release do\n  def account_connect(argv), do: argv\nend\n")
+      assert {:yes, _} = steps(dir)["B27"]
+    end
+
+    test "MCP: the step is for an app that serves it, in each form, and not for every app with an API", %{tmp_dir: dir} do
+      put(dir, "lib/shop_web/api/router.ex", "defmodule ShopWeb.Api.Router do\n  use AshJsonApi.Router, domains: []\nend\n")
+      assert {:no, _} = steps(dir)["D24"]
+
+      for mount <- ["forward(\"/mcp\", Samen.Web.AI.McpPlug)", "samen_mcp_route(router: R)", "forward(\"/mcp\", to: Samen.AI.Mcp.Endpoint)"] do
+        put(dir, "lib/shop_web/router.ex", "defmodule ShopWeb.Router do\n  #{mount}\nend\n")
+        assert {:yes, "lib/shop_web/router.ex:2"} = steps(dir)["D24"]
+      end
+    end
+
     test "the steps of a person are apart, with their sentence, and a step that is the app's choice says so", %{tmp_dir: dir} do
       text = run(dir, ["--from", "v0.1.0"])
       [app, rest] = String.split(text, "A person, on the running deployment")
@@ -215,6 +234,9 @@ defmodule Samen.UpgradeTest do
       assert {one.who, one.person} == {:person, "Look."}
       assert one.applies == [:choice, {:some, "a and b", ["lib", "config"]}, {:none, "c", ["mix.exs"]}]
       assert {two.who, two.person, three.who, three.person} == {:both, "Both.", :app, nil}
+
+      assert %Guide{steps: [either | _]} = Guide.parse!(guide.("`a` in lib and no `b or c` in lib or `d` in config"), "g")
+      assert either.applies == [{:some, "a", ["lib"]}, {:any, [{:none, "b or c", ["lib"]}, {:some, "d", ["config"]}]}]
 
       assert_raise ArgumentError, ~r/g A1: `applies:` cannot be read at "sometimes"/, fn -> Guide.parse!(guide.("sometimes"), "g") end
       assert_raise ArgumentError, ~r/g A3 does not say for which app/, fn -> Guide.parse!(String.replace_suffix(guide.("every"), "<!-- applies: every -->\n", ""), "g") end
@@ -266,6 +288,26 @@ defmodule Samen.UpgradeTest do
 
       commit(dir)
       assert run(dir, ["--from", "v0.1.0", "--apply"]) =~ "the framework's tables have all theirs"
+    end
+
+    test "a migration over a step without a way back has none, and says so", %{tmp_dir: dir} do
+      before = Application.fetch_env!(:samen_core, :host_domains)
+      on_exit(fn -> Application.put_env(:samen_core, :host_domains, before) end)
+      Application.put_env(:samen_core, :host_domains, [Samen.Scopes.Automation])
+      last = Enum.find_index(Samen.Schema.steps(), &(&1 == Samen.Schema.V11)) + 1
+
+      # with that step in it, whatever else it does
+      for have <- [last - 1, 6] do
+        put(dir, "priv/repo/migrations/20300101000000_kernel.exs", schema(have))
+        assert [%{have: ^have, text: text}] = Upgrade.missing(dir)
+        assert text =~ "use Samen.Migration, phase: :contract"
+        assert text =~ "It has no way back but a restore."
+        assert text =~ "def up, do: Samen.Schema.up(__MODULE__, version: #{needed()}, otp_app: :shop, repo: Shop.Repo)"
+        refute text =~ "def down"
+        assert [{module, _}] = Code.compile_string(text)
+        :code.purge(module)
+        :code.delete(module)
+      end
     end
 
     test "the key store's own tables count for an app that uses it", %{tmp_dir: dir} do

@@ -11,50 +11,26 @@ defmodule Samen.HostDomains do
   build) and the domain-inclusion check is skipped. samen_core's own build still runs that check against its own
   `:ash_domains`. A host's OWN `config :my_app, ash_domains: [...]` is unchanged (Ash's convention for the host).
 
-  ## Upgrade
-
-  Rename `config :samen_core, :ash_domains, [...]` to `config :samen_core, :host_domains, [...]`. For one release
-  the old key is still read when `:host_domains` is not configured, with a deprecation warning, so an
-  un-renamed host does not silently see an EMPTY registry (several verifiers fail on zero resources; that stays).
+  An app that has its list under `:samen_core, :ash_domains` only is refused with the name of the right key: an empty registry would hide every
+  resource from the verifiers.
   """
-
-  require Logger
 
   @doc "The registered host domains (de-duplicated, in order). `[]` only when nothing is configured at all."
   @spec registry() :: [module()]
   def registry do
     case Application.fetch_env(:samen_core, :host_domains) do
       {:ok, domains} when is_list(domains) -> Enum.uniq(domains)
-      _ -> legacy()
+      _ -> unset!()
     end
   end
 
-  # The pre-rename key, read only when the new one is absent, and loudly (once per VM).
-  defp legacy do
-    case Application.get_env(:samen_core, :ash_domains, []) do
-      [] ->
-        []
-
-      domains when is_list(domains) ->
-        warn_once()
-        Enum.uniq(domains)
-
-      _ ->
-        []
+  defp unset! do
+    if Application.get_env(:samen_core, :ash_domains, []) == [] do
+      []
+    else
+      raise ArgumentError,
+            "`config :samen_core, :host_domains` is not set, and `config :samen_core, :ash_domains` is. That key is Ash's own and nothing of " <>
+              "Samen reads it: rename it to `:host_domains` in config/config.exs"
     end
-  end
-
-  defp warn_once do
-    unless :persistent_term.get({__MODULE__, :warned}, false) do
-      :persistent_term.put({__MODULE__, :warned}, true)
-
-      Logger.warning(
-        "[Samen.HostDomains] `config :samen_core, :ash_domains` is deprecated: rename it to " <>
-          "`config :samen_core, :host_domains` (the old key is Ash's own and makes host builds print " <>
-          "\"is not a Spark DSL module\" warnings). It is read as a fallback for this release only."
-      )
-    end
-
-    :ok
   end
 end

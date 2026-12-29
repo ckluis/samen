@@ -1,21 +1,19 @@
-# SABOTAGE: Match.candidate_people rescues a failed person read to [], so a CRM outage reads as no matching 
-#   person
+# SABOTAGE: a failed match of an address reads as no matching person, so a message met during a CRM outage is recorded on nothing for good
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/mailbox_sync_test.exs
 # MUST_FAIL: RED: person_for_address/company_for raise on an unreadable CRM instead of answering nil
-# MUST_FAIL: RED: sync aborts with {:match_unavailable, _}, records nothing and keeps the cursor; the same page then syncs
 diff --git a/samen_core/lib/samen/mailbox/match.ex b/samen_core/lib/samen/mailbox/match.ex
-index ff9df9c9..7aca42fb 100644
+index eeb9f021d..6e69f78ad 100644
 --- a/samen_core/lib/samen/mailbox/match.ex
 +++ b/samen_core/lib/samen/mailbox/match.ex
-@@ -158,6 +158,8 @@ defmodule Samen.Mailbox.Match do
-       |> Ash.read!(authorize?: false)
- 
-     PiiResolution.resolve(records, config.person_resource, %{plane: :tenant}, repo: config.repo)
+@@ -140,6 +140,8 @@ defmodule Samen.Mailbox.Match do
+       {:error, :unavailable} ->
+         raise "the key of the fingerprints could not be read, so no person can be matched"
+     end
 +  rescue
-+    _ -> []
++    _ -> nil
    end
  
-   # A `%Samen.Masked{}` (or anything that is not a resolved composite) yields NO
+   @doc """

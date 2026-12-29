@@ -81,6 +81,16 @@ defmodule Samen.Pii.RevealAction do
   @type t :: %__MODULE__{name: atom(), __spark_metadata__: term()}
 end
 
+defmodule Samen.Pii.LookupField do
+  @moduledoc false
+  # A `lookup :field, by: :address` declaration inside a `pii do … end` block: records of this resource are found by the value of the field
+  # without decrypting any (`Samen.Pii.Lookup`). The field must be a `pii_attribute` of the resource, and the resource must have an
+  # organization; anything else is a compile error (`Samen.Transformers.MaterializePii`).
+  defstruct [:name, :by, __spark_metadata__: nil]
+
+  @type t :: %__MODULE__{name: atom(), by: :address | :domain, __spark_metadata__: term()}
+end
+
 defmodule Samen.Pii do
   @moduledoc """
   Spark DSL extension carrying the `pii do … end` section — the real vault-routing
@@ -99,7 +109,7 @@ defmodule Samen.Pii do
 
   ## What this extension provides
 
-    * The `pii` section with `vault` and `pii_attribute` entities.
+    * The `pii` section with `vault`, `pii_attribute`, `reveal` and `lookup` entities.
     * `Samen.Pii.Verifiers.VaultDeclared` — a compile-time Spark verifier that
       FAILS compile if a `pii_attribute` routes to a vault that was never declared
       (the T1.3 red path: "declaring a vault on a non-existent vault table fails
@@ -172,10 +182,26 @@ defmodule Samen.Pii do
     ]
   }
 
+  @lookup %Spark.Dsl.Entity{
+    name: :lookup,
+    describe:
+      "Finds records by the value of a vault-routed field that holds email addresses, without decrypting any: keyed fingerprints are kept next to the vault (Samen.Pii.Lookup).",
+    target: Samen.Pii.LookupField,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true, doc: "A pii_attribute of this resource that holds one or more email addresses."],
+      by: [
+        type: {:one_of, [:address, :domain]},
+        required: true,
+        doc: "What a record is found by: a whole address, or the domain of its addresses."
+      ]
+    ]
+  }
+
   @pii %Spark.Dsl.Section{
     name: :pii,
     describe: "PII routing declarations. Each field routes to a declared vault.",
-    entities: [@vault, @pii_attribute, @reveal]
+    entities: [@vault, @pii_attribute, @reveal, @lookup]
   }
 
   use Spark.Dsl.Extension,

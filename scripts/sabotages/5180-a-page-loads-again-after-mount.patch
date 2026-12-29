@@ -1,0 +1,19 @@
+# SABOTAGE: the load after mount is not skipped, so one request of a page reads everything twice
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: the dashboard and a company read each thing once for one request
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 50c742b13..8b5c8f77c 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Web.LoadOnce do
+   def params(socket, asked, load) do
+     loaded = socket.private[:samen_loaded]
+     socket = put_private(socket, :samen_loaded, nil)
+-    if loaded == {:asked, asked}, do: socket, else: load.(socket)
++    if loaded == asked, do: socket, else: load.(socket)
+   end
+ 
+   @doc """

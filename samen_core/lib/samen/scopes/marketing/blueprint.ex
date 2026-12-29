@@ -357,7 +357,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         OF TRUTH for consent is the append-only `ConsentEvent` ledger: on every
         create/update, `Samen.Marketing.ConsentChange` appends a `:granted` / `:withdrawn`
         row (best-effort, never aborts the write). Derive the current state via
-        `Samen.Marketing.Consent.state/3` — latest-event-wins, and it survives a subject
+        `Samen.Marketing.Consent.state_result/3` — latest-event-wins, and it survives a subject
         crypto-shred (the immutable ledger row outlives the vaulted email).
 
         ## E6 soft-delete adoption (ADR-040 §5.9, T37d)
@@ -1157,7 +1157,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         ## Consent state is DERIVED from this ledger
 
-        `Samen.Marketing.Consent.state/3` folds the subscriber's rows latest-event-wins
+        `Samen.Marketing.Consent.state_result/3` folds the subscriber's rows latest-event-wins
         into `:granted | :withdrawn | :none`. This ledger is the SOURCE OF TRUTH for
         consent; the mutable `consent_at` column on `Subscriber` is retained only as a
         convenience cache (it can drift; the ledger cannot — it is append-only).

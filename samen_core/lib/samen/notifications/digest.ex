@@ -14,21 +14,14 @@ defmodule Samen.Notifications.Digest do
   than a new one). No row for a recipient means the c11 DEFAULT applies:
   `digest_cadence: :daily`, `digest_timezone: "Etc/UTC"`.
 
+  The time zone is the recipient's own (`Samen.Identity.TimeZone`): what they chose, else the default of the organization, else the app's. A
+  `digest_timezone` other than `"Etc/UTC"` comes before it.
+
   `due?/4` is PURE and time-travel testable — `run/2`'s `now` is an explicit
   argument (never `DateTime.utc_now/0` internally), so tests advance the clock
-  instead of sleeping. `digest_last_sent_at` is the watermark: a period has
-  elapsed (`>= 1 day` / `>= 7 days` since the last send, or never sent) AND the
-  recipient's LOCAL wall-clock hour has reached the send hour (default 08:00).
-
-  ## Timezone conversion — a deliberate, dependency-free simplification
-
-  `samen_core` carries no tzdata dependency (INV-4 vendor-free; no new dep for
-  this task). `to_local/2` shifts UTC by a FIXED offset for a small curated set
-  of common IANA zone names (`@offsets`) — DST is NOT modeled (a zone's
-  offset does not change across the year). An unrecognized zone name falls
-  back to UTC (0), never crashes. This is a named GAP (see T30 work/summary.md)
-  for a future tzdata-backed replacement; the cadence/batching/masking
-  mechanics this module owns are independent of that swap.
+  instead of sleeping. `digest_last_sent_at` is the watermark: a digest is due when the last one was sent on an earlier day (`:daily`), or seven
+  days ago (`:weekly`), or never, AND the recipient's LOCAL wall-clock hour has reached the send hour (08:00). Days are counted in the
+  recipient's zone, so the digest stays at the same local hour when the clock changes.
 
   ## Batching -> ONE send (never per-notification)
 
@@ -68,42 +61,22 @@ defmodule Samen.Notifications.Digest do
       fallback).
   """
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
 
   alias Samen.Delivery.{Chokepoint, Message, Rendering}
   alias Samen.Delivery.RenderedEmail
+  alias Samen.Identity.Reader
+  alias Samen.TimeZones
 
   @send_local_hour 8
 
-  # A small curated set of common IANA zone names -> FIXED UTC offset minutes
-  # (no DST modeling — see moduledoc "Timezone conversion"). Not exhaustive by
-  # design; unknown names fall back to UTC.
-  @offsets %{
-    "Etc/UTC" => 0,
-    "UTC" => 0,
-    "America/New_York" => -300,
-    "America/Chicago" => -360,
-    "America/Denver" => -420,
-    "America/Los_Angeles" => -480,
-    "Europe/London" => 0,
-    "Europe/Paris" => 60,
-    "Europe/Berlin" => 60,
-    "Asia/Kolkata" => 330,
-    "Asia/Tokyo" => 540,
-    "Australia/Sydney" => 600
-  }
+  @cadence_days %{"daily" => 1, "weekly" => 7}
 
-  @cadence_period_seconds %{"daily" => 86_400, "weekly" => 7 * 86_400}
-
-  @doc "UTC-offset minutes for `timezone`; an unrecognized zone falls back to UTC (0)."
-  @spec offset_minutes(String.t() | nil) :: integer()
-  def offset_minutes(timezone), do: Map.get(@offsets, timezone, 0)
-
-  @doc "Shift a UTC `DateTime` to `timezone`'s local wall-clock time (fixed-offset)."
+  @doc "The moment on the clock of `timezone`; one that is no zone, or `nil`, is the app's default (`Samen.TimeZones`)."
   @spec to_local(DateTime.t(), String.t() | nil) :: DateTime.t()
-  def to_local(%DateTime{} = utc_dt, timezone) do
-    DateTime.add(utc_dt, offset_minutes(timezone) * 60, :second)
-  end
+  def to_local(%DateTime{} = at, timezone), do: TimeZones.shift(at, TimeZones.resolve([timezone]))
 
   @doc """
   PURE due-check (no I/O, no sleep — time-travel testable). `cadence` is
@@ -114,10 +87,9 @@ defmodule Samen.Notifications.Digest do
   def due?(cadence, _timezone, _last_sent_at, _now) when cadence in [nil, "off", :off], do: false
 
   def due?(cadence, timezone, last_sent_at, %DateTime{} = now) do
-    period = Map.fetch!(@cadence_period_seconds, to_string(cadence))
-    elapsed_ok? = is_nil(last_sent_at) or DateTime.diff(now, last_sent_at, :second) >= period
-    local_hour_ok? = to_local(now, timezone).hour >= @send_local_hour
-    elapsed_ok? and local_hour_ok?
+    days = Map.fetch!(@cadence_days, to_string(cadence))
+    local = to_local(now, timezone)
+    local.hour >= @send_local_hour and (is_nil(last_sent_at) or Date.diff(local, to_local(last_sent_at, timezone)) >= days)
   end
 
   @doc """
@@ -142,11 +114,12 @@ defmodule Samen.Notifications.Digest do
   defp process_recipient(org_id, recipient_id, notification_mod, preference_mod, repo, recipient_loader, now, opts) do
     pref = digest_preference(preference_mod, org_id, recipient_id)
     cadence = pref_field(pref, :digest_cadence, :daily)
-    timezone = pref_field(pref, :digest_timezone, "Etc/UTC")
     last_sent_at = pref_field(pref, :digest_last_sent_at, nil)
+    # how the recipient reads costs a query, and a digest that is off needs none
+    reader = if cadence not in [nil, "off", :off], do: Reader.of_recipient(org_id, recipient_id)
 
     cond do
-      not due?(cadence, timezone, last_sent_at, now) ->
+      is_nil(reader) or not due?(cadence, timezone(pref, reader), last_sent_at, now) ->
         {:skipped, org_id, recipient_id, :not_due}
 
       true ->
@@ -155,7 +128,7 @@ defmodule Samen.Notifications.Digest do
         if unread == [] do
           {:skipped, org_id, recipient_id, :no_unread}
         else
-          case send_digest(org_id, recipient_id, unread, recipient_loader, opts) do
+          case send_digest(org_id, recipient_id, reader, unread, recipient_loader, opts) do
             :ok ->
               advance_watermark(preference_mod, repo, org_id, recipient_id, pref, now)
               {:sent, org_id, recipient_id, length(unread)}
@@ -167,8 +140,11 @@ defmodule Samen.Notifications.Digest do
     end
   end
 
+  # `Etc/UTC` is what the column holds for everybody who never chose.
+  defp timezone(%{digest_timezone: chosen}, reader) when chosen not in [nil, "Etc/UTC"], do: if(TimeZones.known?(chosen), do: chosen, else: reader.time_zone)
+  defp timezone(_pref, reader), do: reader.time_zone
+
   defp pref_field(nil, :digest_cadence, default), do: default
-  defp pref_field(nil, :digest_timezone, default), do: default
   defp pref_field(nil, :digest_last_sent_at, default), do: default
   defp pref_field(pref, field, _default), do: Map.get(pref, field)
 
@@ -222,7 +198,7 @@ defmodule Samen.Notifications.Digest do
     |> Ash.update!(authorize?: false)
   end
 
-  defp send_digest(org_id, recipient_id, unread, recipient_loader, opts) do
+  defp send_digest(org_id, recipient_id, reader, unread, recipient_loader, opts) do
     case recipient_loader.(org_id, recipient_id) do
       {:ok, %{struct: recipient, resource: resource}} ->
         message = %Message{send_id: Ash.UUID.generate(), org_id: org_id, to_subscriber_id: recipient_id}
@@ -238,7 +214,11 @@ defmodule Samen.Notifications.Digest do
             message,
             recipient,
             resource,
-            Keyword.put(render_opts, :template, &digest_template(unread, &1))
+            Keyword.merge(render_opts,
+              template: &digest_template(unread, &1),
+              language: reader.language,
+              time_zone: reader.time_zone
+            )
           )
 
         # Fail-closed INV-1 gate: raises on a %Masked{} value or a vt_ token —
@@ -272,11 +252,13 @@ defmodule Samen.Notifications.Digest do
   defp digest_template(unread, %{to: to, name: name}) do
     counts = Enum.frequencies_by(unread, & &1.event_type)
     count = length(unread)
-    plural = if count == 1, do: "", else: "s"
+    hello = dgettext("mail", "Hello %{name},", name: name)
+    sent_to = dgettext("mail", "This message was sent to %{address}.", address: to)
+    unread = dngettext("mail", "You have %{count} unread notification:", "You have %{count} unread notifications:", count)
 
     lines_text = counts |> Enum.map(fn {type, n} -> "  - #{type}: #{n}" end) |> Enum.join("\n")
 
-    # HTML body: every recipient/tenant-derived value (name, to) AND the
+    # HTML body: every sentence, with the recipient/tenant-derived values (name, to) in it, AND the
     # event_type strings are escaped through the sanctioned `Phoenix.HTML.Safe`
     # seam (`Rendering.html_safe/1`) — the SAME protocol `%Samen.Masked{}`
     # implements, so plaintext is entity-encoded (F3 XSS fix, T111) and a masked
@@ -285,17 +267,9 @@ defmodule Samen.Notifications.Digest do
       counts
       |> Enum.map_join("", fn {type, n} -> "<li>#{Rendering.html_safe(type)}: #{n}</li>" end)
 
-    subject = "Your digest: #{count} update#{plural}"
-
-    text_body =
-      "Hello #{name},\n\n" <>
-        "This message was sent to #{to}.\n" <>
-        "You have #{count} unread notification#{plural}:\n#{lines_text}\n"
-
-    html_body =
-      "<p>Hello #{Rendering.html_safe(name)},</p>" <>
-        "<p>This message was sent to #{Rendering.html_safe(to)}.</p>" <>
-        "<p>You have #{count} unread notification#{plural}:</p><ul>#{lines_html}</ul>"
+    subject = dngettext("mail", "Your digest: %{count} update", "Your digest: %{count} updates", count)
+    text_body = "#{hello}\n\n#{sent_to}\n#{unread}\n#{lines_text}\n"
+    html_body = "<p>#{Rendering.html_safe(hello)}</p><p>#{Rendering.html_safe(sent_to)}</p><p>#{Rendering.html_safe(unread)}</p><ul>#{lines_html}</ul>"
 
     {subject, text_body, html_body}
   end

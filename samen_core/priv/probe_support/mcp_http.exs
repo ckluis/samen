@@ -1,7 +1,6 @@
 defmodule Samen.Probe.McpHttp do
   @moduledoc """
-  The MCP checks of the generated-app probes, over real HTTP. The boot scripts of `gen_app_web_probe.exs` and
-  `gen_app_flagship_probe.exs` load this file and call `run!/3` against the running generated app:
+  The MCP checks of a generated app, over real HTTP. The boot script of `gen_app_flagship_probe.exs` loads this file and calls `run!/3` against the running generated app:
 
     1. `POST /mcp` without a key answers 401 and names no tool;
     2. `initialize` with a tenant key answers protocol version 2025-03-26;

@@ -1,0 +1,19 @@
+# SABOTAGE: a generic change of a membership does not wait for a change of the acting person
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: a generic change waits for a demotion that is under way, and is refused after it
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index f15199dd3..23632b1ec 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Identity.MembershipWrite do
+       |> Ash.read!(authorize?: false)
+       |> Enum.map(& &1.id)
+ 
+-    rows(changeset, ids, "FOR NO KEY UPDATE")
++    rows(changeset, ids, nil)
+   end
+ 
+   defp rows(changeset, ids, lock) do

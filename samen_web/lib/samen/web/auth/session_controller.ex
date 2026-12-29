@@ -100,6 +100,8 @@ defmodule Samen.Web.Auth.SessionController do
   """
   use Phoenix.Controller, formats: [:html]
 
+  use Gettext, backend: Samen.Web.Gettext
+
   import Plug.Conn
 
   require Ash.Query
@@ -358,7 +360,7 @@ defmodule Samen.Web.Auth.SessionController do
           Mount.resource(mount, User),
           credential_id,
           "recovery_code_used",
-          "A recovery code was used to sign in to your account. If this wasn't you, secure your account immediately."
+          fn -> gettext("A recovery code was used to sign in to your account. If this wasn't you, secure your account immediately.") end
         )
       end
 
@@ -480,7 +482,7 @@ defmodule Samen.Web.Auth.SessionController do
               Mount.resource(mount, User),
               credential_id,
               "session_revoked",
-              "A session was signed out on your account. If this wasn't you, secure your account immediately."
+              fn -> gettext("A session was signed out on your account. If this wasn't you, secure your account immediately.") end
             )
 
           # Not yours / unknown, or yours but the revoke did not take: either way
@@ -527,7 +529,7 @@ defmodule Samen.Web.Auth.SessionController do
           Mount.resource(mount, User),
           credential_id,
           "sessions_revoked_all",
-          "All other sessions were signed out on your account. If this wasn't you, secure your account immediately."
+          fn -> gettext("All other sessions were signed out on your account. If this wasn't you, secure your account immediately.") end
         )
 
         redirect(conn, to: safe_return(params["return_to"], mount))

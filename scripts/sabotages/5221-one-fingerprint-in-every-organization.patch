@@ -1,0 +1,28 @@
+# SABOTAGE: an address has the same fingerprint in every organization
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: what is stored is no address, and no hash another purpose or another organization has
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..08e6a03c8 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -272,14 +272,14 @@ defmodule Samen.Pii.Lookup do
+ 
+   defp fingerprints(_by, _org_id, []), do: {:ok, []}
+ 
+-  defp fingerprints(by, org_id, values) do
++  defp fingerprints(by, _org_id, values) do
+     case BlindIndex.derived_key(@label) do
+       {:ok, key} ->
+-        scope = [Ecto.UUID.dump!(org_id), Atom.to_string(by), 0]
++        scope = [Atom.to_string(by), 0]
+         {:ok, values |> Enum.map(&Base.encode16(:crypto.mac(:hmac, :sha256, key, [scope, &1]))) |> Enum.uniq()}
+ 
+       {:error, reason} ->
+-        Failure.report(:pii_lookup_key, org_id, reason)
++        Failure.report(:pii_lookup_key, nil, reason)
+         {:error, :unavailable}
+     end
+   end

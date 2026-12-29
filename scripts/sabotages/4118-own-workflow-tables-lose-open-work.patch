@@ -1,0 +1,19 @@
+# SABOTAGE: an app with workflow tables of its own loses the columns although work is open
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: finish_steps/2 removes the columns, and refuses while there is work
+diff --git a/samen_core/lib/samen/automation/migration.ex b/samen_core/lib/samen/automation/migration.ex
+index 09a53bd34..d5f448e3e 100644
+--- a/samen_core/lib/samen/automation/migration.ex
++++ b/samen_core/lib/samen/automation/migration.ex
+@@ -188,7 +188,7 @@ defmodule Samen.Automation.Migration do
+ 
+     case EarlierEngines.work(repo, :automation, prefixes) do
+       [] -> for(sql <- EarlierEngines.drop_sql(prefixes), do: execute(sql))
+-      open -> raise OpenWork, work: open
++      open -> if(open == [], do: raise(OpenWork, work: open))
+     end
+ 
+     :ok

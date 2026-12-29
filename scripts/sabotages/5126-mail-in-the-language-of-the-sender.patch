@@ -1,0 +1,19 @@
+# SABOTAGE: A mail is in the language of who caused it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a mail to a person is in the person's language, not in that of who caused it; an invitation is in the organization's
+diff --git a/samen_core/lib/samen/delivery/auth_mailer.ex b/samen_core/lib/samen/delivery/auth_mailer.ex
+index d82b5102b..b3dde8532 100644
+--- a/samen_core/lib/samen/delivery/auth_mailer.ex
++++ b/samen_core/lib/samen/delivery/auth_mailer.ex
+@@ -257,7 +257,7 @@ defmodule Samen.Delivery.AuthMailer do
+     case Keyword.get(opts, :raw_token) do
+       token when is_binary(token) ->
+         link_opts = [base_url: base_url(opts)]
+-        {subject, text_body, html_body} = Rendering.auth_content(context, token, language(context, opts), [code: Keyword.get(opts, :code)] ++ link_opts)
++        {subject, text_body, html_body} = Rendering.auth_content(context, token, Samen.Languages.current(), [code: Keyword.get(opts, :code)] ++ link_opts)
+ 
+         %{
+           subject: subject,

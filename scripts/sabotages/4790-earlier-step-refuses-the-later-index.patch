@@ -1,0 +1,19 @@
+# SABOTAGE: a step refuses a table that has an index of a later step already
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: the steps before take a table that has the indexes already, and refuse another index under the name of one
+diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
+index 92b412a01..82bdce006 100644
+--- a/samen_core/lib/samen/schema/adopt.ex
++++ b/samen_core/lib/samen/schema/adopt.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Schema.Adopt do
+   defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
+ 
+   defp found_differences(ctx, tables, expected, actual) do
+-    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1) or later_index?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
++    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+   end
+ 
+   # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and

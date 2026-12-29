@@ -1,38 +1,29 @@
-# SABOTAGE: M2 (phase6-edges F2) — `Samen.Mailbox.Match` reverts to GUESSING the first
-# match on ambiguity: `person_for_address/2` goes back to `Enum.find` (arbitrary-first
-# person) and `company_by_domain/2` back to `limit(1) |> List.first()` (arbitrary-first
-# company). On 2+ candidates a vaulted mail body is silently anchored to a plausibly-wrong
-# contact/company timeline instead of the honest, fail-closed no-match — inconsistent with
-# the T160 AccountLink discipline (exactly-1 matches; 0 OR 2+ ⇒ honest absence). The named
-# ambiguity tests (which expect nil on 2+) flip; the exactly-1 positive controls still pass.
-# Reverts byte-exact.
+# SABOTAGE: M2 (phase6-edges F2) — `Samen.Mailbox.Match` GUESSES the first match on ambiguity: `person_for_address/2` answers the
+# first of the contacts that have the address, and `company_by_domain/2` the first company of the domain. A vaulted mail body
+# is then put on a plausibly wrong contact or company timeline. The named ambiguity tests flip; the exactly-one positive
+# controls still pass. Reverts byte-exact.
 # APP: samen_web
 # TEST_FILES: test/samen/web/mailbox_sync_test.exs
 # MUST_FAIL: M2 PERSON ambiguity: TWO org people sharing a counterparty address
 # MUST_FAIL: M2 COMPANY-DOMAIN ambiguity: TWO org companies sharing a domain
 diff --git a/samen_core/lib/samen/mailbox/match.ex b/samen_core/lib/samen/mailbox/match.ex
-index ff9df9c..425b3cf 100644
+index eeb9f021d..8d2e63039 100644
 --- a/samen_core/lib/samen/mailbox/match.ex
 +++ b/samen_core/lib/samen/mailbox/match.ex
-@@ -121,11 +121,7 @@ defmodule Samen.Mailbox.Match do
-         # record. A guess is not an honest match.
-         config
-         |> candidate_people()
--        |> Enum.filter(fn person -> norm in resolved_addresses(person) end)
--        |> case do
+@@ -132,9 +132,7 @@ defmodule Samen.Mailbox.Match do
+         |> Ash.read!(authorize?: false)
+         |> case do
+           [] -> nil
 -          [one] -> one
--          _ -> nil
--        end
-+        |> Enum.find(fn person -> norm in resolved_addresses(person) end)
-     end
-   end
+-          # an address two contacts share is nobody's: a mail body is never put on a record by a guess
+-          _several -> :ambiguous
++          [one | _] -> one
+         end
  
-@@ -209,12 +205,9 @@ defmodule Samen.Mailbox.Match do
-         config.company_resource
-         |> Ash.Query.new()
+       {:error, :unavailable} ->
+@@ -188,10 +186,7 @@ defmodule Samen.Mailbox.Match do
          |> Ash.Query.filter(org_id == ^config.org_id and domain == ^dom)
--        |> Ash.Query.limit(2)
-+        |> Ash.Query.limit(1)
+         |> Ash.Query.limit(2)
          |> Ash.read!(authorize?: false)
 -        |> case do
 -          [one] -> one

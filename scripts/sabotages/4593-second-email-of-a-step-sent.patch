@@ -1,19 +1,19 @@
-# SABOTAGE: A second email for a step that already has one is sent.
+# SABOTAGE: an email that is still being sent is given up on the limit itself, not after it
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_claim_test.exs
-# MUST_FAIL: a second email for a step that has one, as an earlier release could leave it, is skipped
-diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 562f23158..2c4d05ca4 100644
---- a/samen_core/lib/samen/sequences/send_worker.ex
-+++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -162,7 +162,7 @@ defmodule Samen.Sequences.SendWorker do
-   # An earlier release could leave a second row for a step. One of them is enough.
-   defp the_only_one(ref, row) do
-     others = from(s in ref.rows, where: s.enrollment_id == ^ref.enrollment_id and s.step_index == ^row.step_index and s.id != ^row.id and s.status in ^[:handed_to_provider, :delivered])
--    if ref.repo.exists?(others), do: {:stop, :not_open}, else: :ok
-+    if ref.repo.exists?(others), do: :ok, else: :ok
-   end
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: the ten minutes and the quarter of an hour are over a second after the limit, not on it
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..ad4dcd365 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Automation.EmailWorker do
+     after_seconds = Campaigns.interrupted_after()
  
-   defp step(ref, enrollment) do
+     case DateTime.diff(DateTime.utc_now(), row.taken_at) do
+-      since when since > after_seconds ->
++      since when since >= after_seconds ->
+         Claim.interrupted(%{ref | rows: from(s in ref.rows, where: s.id == ^ref.id)}, DateTime.add(DateTime.utc_now(), -after_seconds))
+         :over
+ 

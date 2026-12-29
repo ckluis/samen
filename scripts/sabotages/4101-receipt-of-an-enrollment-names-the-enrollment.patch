@@ -1,0 +1,19 @@
+# SABOTAGE: a bounce of an email of an enrollment puts the id of the enrollment on the list, not the contact
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: of an email of an enrollment puts the enrollment's contact on the list; one that nothing here sent puts nobody
+diff --git a/samen_core/lib/samen/sequences/receipt_lookup.ex b/samen_core/lib/samen/sequences/receipt_lookup.ex
+index fe69dbc1f..1ed6ae164 100644
+--- a/samen_core/lib/samen/sequences/receipt_lookup.ex
++++ b/samen_core/lib/samen/sequences/receipt_lookup.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Sequences.ReceiptLookup do
+     |> Ash.read_one(authorize?: false)
+     |> case do
+       {:ok, nil} -> {:error, :not_found}
+-      {:ok, enrollment} -> {:ok, enrollment.person_id}
++      {:ok, enrollment} -> {:ok, enrollment.id}
+       {:error, reason} -> {:error, reason}
+     end
+   end

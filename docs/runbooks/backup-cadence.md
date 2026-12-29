@@ -12,12 +12,13 @@
 
 ## The mechanism (built, locally provable)
 
-`Samen.Backup.Verification.verify/1` runs four honest outcomes and NEVER a fake
+`Samen.Backup.Verification.verify/1` has these outcomes and NEVER a fake
 green:
 
 | Situation | Result |
 |---|---|
 | no restore target wired | `{:error, :not_configured}` (fail-honest — **never** `{:ok}`) |
+| no table to compare (no expected manifest) | `{:error, :no_expected_manifest}` |
 | artifact corrupt / truncated / missing (`pg_restore` fails) | `{:error, {:restore_failed, _}}` |
 | restore comes back but **does not match** the primary manifest | `{:error, {:verification_failed, diffs}}` |
 | full matching restore round-trip | `{:ok, report}` |
@@ -30,6 +31,9 @@ The success path emits `[:samen, :backup, :verification, :ok]`.
 The "manifest" is a per-table `{row_count, content_checksum}` captured from the
 **primary** at backup time; the verifier recomputes it against the **restored**
 scratch DB and compares. A partial/corrupt/silently-wrong restore cannot match.
+`Samen.Backup.Verification.capture/2` makes it, for every table, in one snapshot:
+
+    manifest = Samen.Backup.Verification.capture(MyApp.Repo, except: ["oban_jobs", "oban_peers"])
 
 ### Restore-target adapters (fail-honest seam)
 
@@ -40,11 +44,12 @@ scratch DB and compares. A partial/corrupt/silently-wrong restore cannot match.
   `pg_restore` of a real `pg_dump` artifact into a real scratch DB. This is what
   the L6 test proves end-to-end (clean dump ⇒ `:ok`; corrupt dump ⇒ fail; missing
   dump ⇒ fail).
-- **OPERATOR TODO (credential-gated, L1/L3):** wire a real cloud restore target —
-  a Neon PITR branch or an S3-hosted `pg_dump` artifact — behind this same
-  behaviour. That step needs cloud credentials and is deliberately **not** built
-  here (it lives in the credential-gated half with T88/T91). Until then the
-  scheduled job is fail-honest by default.
+- `Samen.Backup.Restore.RestoredDatabase` — for a database that is restored
+  already, such as a Neon branch at a point in time. It takes the address, reads
+  only, and refuses the primary itself. Making the branch stays with you:
+  [real-accounts.md](real-accounts.md) section 1. It was proven against a local
+  copy, not against Neon.
+- A dump in S3 is fetched first, and then checked with `LocalPgDump`.
 
 ## Cadence (operator TODO checklist)
 
@@ -79,11 +84,10 @@ It seeds a throwaway source DB, `pg_dump`s it, and runs
 for THREE cases — clean (must pass), corrupted (must fail), missing (must fail) —
 printing each outcome. This is the local stand-in for the real quarterly drill.
 
-**Real quarterly drill (OPERATOR TODO):** once a cloud restore target is wired,
-run the same `verify/1` against a **production-sized** artifact restored into an
-isolated scratch instance, on the cadence in [`pitr-gameday.md`](./pitr-gameday.md)
+**Real quarterly drill (OPERATOR TODO):** run the same `verify/1` against a
+**production-sized** branch, as in [real-accounts.md](real-accounts.md) section 1, on the cadence in [`pitr-gameday.md`](./pitr-gameday.md)
 §A–§E, and file the pass/fail + wall-clock into that runbook's evidence section.
-Until the real target exists, the numbers here are a **local basis only**.
+Until that was done, the numbers here are a **local basis only**.
 
 ## Why this is not theater
 

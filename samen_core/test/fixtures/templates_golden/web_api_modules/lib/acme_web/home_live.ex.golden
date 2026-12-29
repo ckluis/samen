@@ -12,6 +12,7 @@ defmodule AcmeWeb.HomeLive do
   (`Samen.UI.account_footer/1`), resolved through the same seams as every framework page (`:authn`, `:identity_namespace`).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Acme.Gettext
   import Samen.UI
 
   @impl Phoenix.LiveView
@@ -37,14 +38,14 @@ defmodule AcmeWeb.HomeLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title="Acme" subtitle="Samen vertical">
+        <.sidebar title="Acme" subtitle={gettext("Samen vertical")}>
           <.module_nav mount={@samen_mount} org_id={@org_q} active={nil}>
             <:extra>
-              <.nav_group label="Product">
-                <.nav_item label="Files" href={"/files?org=#{@org_q}"} />
-                <.nav_item label="CSV import" href={"/csv/import/record?org=#{@org_q}"} />
-                <.nav_item label="Search" href={"/search?org=#{@org_q}"} />
-                <.nav_item label="Settings" href={"/settings?org=#{@org_q}"} />
+              <.nav_group label={gettext("Product")}>
+                <.nav_item label={gettext("Files")} href={"/files?org=#{@org_q}"} />
+                <.nav_item label={gettext("CSV import")} href={"/csv/import/record?org=#{@org_q}"} />
+                <.nav_item label={gettext("Search")} href={"/search?org=#{@org_q}"} />
+                <.nav_item label={gettext("Settings")} href={"/settings?org=#{@org_q}"} />
               </.nav_group>
             </:extra>
           </.module_nav>
@@ -54,13 +55,10 @@ defmodule AcmeWeb.HomeLive do
           </:footer>
         </.sidebar>
       </:sidebar>
-      <.topbar title="Acme" crumbs={["Home", "Menu"]} />
+      <.topbar title="Acme" crumbs={[gettext("Home"), gettext("Menu")]} />
       <div class="card" style="padding:18px 20px">
         <p style="margin:0">
-          A Samen vertical scaffolded by <code>mix samen.gen.app --modules</code>. The
-          framework end-user surfaces in the sidebar <strong>Product</strong> group are
-          mounted from <code>samen_web</code> at ≈0 authored LOC and inherit the shared
-          Samen shell + masking by construction.
+          {gettext("The pages under Product in the sidebar come from the framework, with its look and its masking. They are mounted in the router of this app.")}
         </p>
       </div>
     </.app_shell>

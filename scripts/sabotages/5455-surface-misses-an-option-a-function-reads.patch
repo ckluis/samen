@@ -1,0 +1,19 @@
+# SABOTAGE: an option of a route macro that a function of the router reads is not on the list
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/public_surface_test.exs
+# MUST_FAIL: the options of the route macros are in the list, read by the macro or by a function it gives them to, and no page is
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 4a7086e59..6edd7528f 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -326,7 +326,7 @@ defmodule Samen.Surface do
+     read = fn name -> for {_, ^name, body} <- definitions, key <- collect(body, &option_keys/1), uniq: true, do: key end
+ 
+     for {:defmacro, name, body} <- definitions, String.starts_with?(to_string(name), "samen_"),
+-        key <- read.(name) ++ Enum.flat_map(collect(body, &given_opts/1), read), uniq: true,
++        key <- read.(name), uniq: true,
+         do: "option #{name} #{key}:"
+   end
+ 

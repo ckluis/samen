@@ -35,7 +35,7 @@ defmodule Samen.Web.Reads.Grouped do
   @max_groups 500
 
   @type key :: atom() | {atom(), atom() | {:month, atom()} | {:text_in, atom(), String.t()}}
-  @type measure :: :count | {:sum | :money | :min | :max, atom()}
+  @type measure :: :count | {:sum | :money | :min | :max, atom()} | {:since, atom(), DateTime.t() | Date.t()}
 
   @doc "The most groups one `rows!/4` returns."
   def max_groups, do: @max_groups
@@ -46,7 +46,7 @@ defmodule Samen.Web.Reads.Grouped do
   key}}`: the text a map field has under `key`.
 
   A sum of nothing is `0`; a sum of money is in minor units (cents), whatever the currency. `{:money, field}` is the sum as a `%Money{}`, or `nil`, and
-  fails when a group has more than one currency. `:sort` is a list of `{key or measure name, :asc |
+  raises when a group has more than one currency; it has no order. `{:since, field, at}` counts the rows whose `field` is `at` or later. `:sort` is a list of `{key or measure name, :asc |
   :desc}`; an empty value sorts last. Options: `:scope` (required), `:sort`, `:limit`.
   """
   @spec rows!(Ash.Query.t() | module(), [key()], [{atom(), measure()}], keyword()) :: [map()]
@@ -55,11 +55,12 @@ defmodule Samen.Web.Reads.Grouped do
     resource = query.resource
     keys = Enum.map(keys, &if(is_atom(&1), do: {&1, &1}, else: &1))
     Enum.each(keys, &refuse_key!(resource, source(&1)))
-    fields = for {_name, {_op, field}} <- measures, do: field
+    fields = for {_name, measure} <- measures, is_tuple(measure), do: elem(measure, 1)
     Enum.each(fields, &refuse_measure!(resource, &1))
 
     {repo, rows} = authorized(query, Enum.map(keys, &source/1) ++ fields, opts)
-    money = for {name, {:sum, field}} <- measures, money?(resource, field), do: name
+    cents = for {name, {:sum, field}} <- measures, money?(resource, field), do: {name, &cents/1}
+    money = for {name, {:money, field}} <- measures, do: {name, &money!(resource, field, &1)}
 
     select =
       Map.new(
@@ -73,8 +74,55 @@ defmodule Samen.Web.Reads.Grouped do
     |> sort(Keyword.get(opts, :sort, []))
     |> bound(Keyword.get(opts, :limit))
     |> repo.all()
-    |> Enum.map(fn row -> Enum.reduce(money, row, &Map.update!(&2, &1, fn sum -> cents(sum) end)) end)
+    |> Enum.map(fn row -> Enum.reduce(cents ++ money, row, fn {name, value}, row -> Map.update!(row, name, value) end) end)
   end
+
+  @doc """
+  One measure per value of `field`, and the measure over ALL rows of the query, in one statement: `{total, [%{group: value, measure: value}]}`.
+
+  `only: values` answers for the groups of these values and no other (a value without rows has no group); without it the first `:limit`
+  groups come, in the order of the field, an empty value last. The total takes in the groups that are left out too. A `:sum` is of a
+  field with whole numbers; money is `:money`.
+  """
+  @spec shares!(Ash.Query.t() | module(), atom(), :count | {:sum | :money, atom()}, keyword()) :: {term(), [%{group: term(), measure: term()}]}
+  def shares!(query, field, measure, opts) when is_atom(field) do
+    %{resource: resource} = query = Ash.Query.new(query)
+    refuse_key!(resource, field)
+    measured = if is_tuple(measure), do: [elem(measure, 1)], else: []
+    Enum.each(measured, &refuse_measure!(resource, &1))
+    {repo, rows} = authorized(query, [field | measured], opts)
+    only = opts[:only]
+    select = %{group: key(:group, field), measure: measure(resource, :measure, measure), total: total(resource, measure)}
+
+    found =
+      from(r in subquery(rows))
+      |> group([{:group, field}])
+      |> select(^select)
+      |> asked_first(field, only)
+      |> sort(group: :asc)
+      |> limit(^if(only, do: max(length(only), 1), else: min(opts[:limit] || @max_groups, @max_groups)))
+      |> repo.all()
+
+    value = if match?({:money, _}, measure), do: &money!(resource, field, &1), else: & &1
+    total = with [%{total: total} | _] <- found, do: value.(total), else: (_ -> 0)
+    {total, for(%{group: group} = row <- found, is_nil(only) or group in only, do: %{group: group, measure: value.(row.measure)})}
+  end
+
+  defp asked_first(query, _field, nil), do: query
+
+  defp asked_first(query, field, only) do
+    named = Enum.reject(only, &is_nil/1)
+    asked = if nil in only, do: dynamic([r], is_nil(field(r, ^field)) or field(r, ^field) in ^named), else: dynamic([r], not is_nil(field(r, ^field)) and field(r, ^field) in ^named)
+    order_by(query, ^[desc: asked])
+  end
+
+  # the measure over every group, also those a limit leaves out: a window is computed after the groups and before the limit
+  defp total(_resource, :count), do: dynamic([r], type(over(sum(count())), :integer))
+  defp total(_resource, {:money, field}) do
+    dynamic([r], type(fragment("ARRAY[(sum(sum((?).amount)) OVER ())::text, min(min((?).currency_code)) OVER (), max(max((?).currency_code)) OVER ()]", field(r, ^field), field(r, ^field), field(r, ^field)), {:array, :string}))
+  end
+
+  defp total(_resource, {:sum, field}), do: dynamic([r], type(coalesce(over(sum(sum(field(r, ^field)))), 0), :integer))
 
   @doc """
   How many different values `field` has over all `queries` together (`[{query, field}]`, one repo). An empty value counts as one.
@@ -143,7 +191,12 @@ defmodule Samen.Web.Reads.Grouped do
   defp measure(_resource, name, {:min, field}), do: dynamic([r], selected_as(min(field(r, ^field)), ^name))
   defp measure(_resource, name, {:max, field}), do: dynamic([r], selected_as(max(field(r, ^field)), ^name))
 
-  defp measure(_resource, name, {:money, field}), do: dynamic([r], selected_as(sum(field(r, ^field)), ^name))
+  defp measure(_resource, name, {:since, field, at}), do: dynamic([r], selected_as(filter(count(), field(r, ^field) >= ^at), ^name))
+
+  # The amount and the first and last currency, as text (`money!/3`). Postgres adds the amounts much faster than whole money values.
+  defp measure(_resource, name, {:money, field}) do
+    dynamic([r], selected_as(type(fragment("ARRAY[sum((?).amount)::text, min((?).currency_code), max((?).currency_code)]", field(r, ^field), field(r, ^field), field(r, ^field)), {:array, :string}), ^name))
+  end
 
   defp measure(resource, name, {:sum, field}) do
     if money?(resource, field),
@@ -151,12 +204,12 @@ defmodule Samen.Web.Reads.Grouped do
       else: dynamic([r], selected_as(type(coalesce(sum(field(r, ^field)), 0), :integer), ^name))
   end
 
-  defp money?(resource, field) do
-    case Ash.Resource.Info.attribute(resource, field) do
-      %{type: type} -> type in [Samen.Type.Money, AshMoney.Types.Money]
-      nil -> false
-    end
-  end
+  # `field` is an attribute: `authorized/3` has selected it
+  defp money?(resource, field), do: Ash.Resource.Info.attribute(resource, field).type in [Samen.Type.Money, AshMoney.Types.Money]
+
+  defp money!(_resource, _field, [nil, _, _]), do: nil
+  defp money!(_resource, _field, [amount, currency, currency]), do: Money.new!(currency, Decimal.new(amount))
+  defp money!(resource, field, [_amount, first, last]), do: raise(ArgumentError, "#{inspect(field)} of #{inspect(resource)} has amounts in #{first} and #{last}: they have no sum")
 
   @doc false
   # a sum of money amounts in minor units

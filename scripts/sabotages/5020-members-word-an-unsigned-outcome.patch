@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/outcome_test.exs
 # MUST_FAIL: each page that words an outcome does it for a signed code only
 diff --git a/samen_web/lib/samen/web/settings/members_live.ex b/samen_web/lib/samen/web/settings/members_live.ex
-index 52422f92b..8a0af9df1 100644
+index 5197a921e..2541422fd 100644
 --- a/samen_web/lib/samen/web/settings/members_live.ex
 +++ b/samen_web/lib/samen/web/settings/members_live.ex
-@@ -44,7 +44,7 @@ defmodule Samen.Web.Settings.MembersLive do
+@@ -47,7 +47,7 @@ defmodule Samen.Web.Settings.MembersLive do
  
      {:noreply,
       socket
 -     |> assign(notice: Members.message(Samen.Web.Outcome.code(socket, :members, org_id, params)), cursor: params["after"], confirm_id: params["confirm"])
 +     |> assign(notice: Members.message(params["status"]), cursor: params["after"], confirm_id: params["confirm"])
-      |> load(org_id, Reads.reresolve_user(socket, params, org_id))}
+      |> LoadOnce.params({org_id, user_id, params["after"], params["confirm"]}, &load(&1, org_id, user_id))}
    end
  

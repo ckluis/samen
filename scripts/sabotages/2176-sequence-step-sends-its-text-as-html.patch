@@ -1,19 +1,19 @@
-# SABOTAGE: a sequence step's plain-text body is handed to the provider as its HTML body unescaped
+# SABOTAGE: the text of an email is handed to the provider as its HTML body unescaped
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: the text body is the step's text as written; the HTML body is that text escaped
-diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 7be2b8b9..b46b7bec 100644
---- a/samen_core/lib/samen/sequences/send_worker.ex
-+++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -297,7 +297,7 @@ defmodule Samen.Sequences.SendWorker do
-   @spec text(map()) :: %{subject: String.t(), text_body: String.t(), html_body: String.t()}
-   def text(step) do
-     body = Map.get(step, "body", "")
--    %{subject: Map.get(step, "subject", ""), text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
-+    %{subject: Map.get(step, "subject", ""), text_body: body, html_body: body}
-   end
+diff --git a/samen_core/lib/samen/sequences/sending.ex b/samen_core/lib/samen/sequences/sending.ex
+index f5b586284..710df4d42 100644
+--- a/samen_core/lib/samen/sequences/sending.ex
++++ b/samen_core/lib/samen/sequences/sending.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Sequences.Sending do
  
-   defp provider_opts do
+   @doc "The content of an email from the `subject` and the `text` a person of the tenant wrote: the HTML part is that text, escaped."
+   @spec text(map()) :: %{subject: String.t(), text_body: String.t(), html_body: String.t()}
+-  def text(%{"subject" => subject, "text" => text}), do: %{subject: subject, text_body: text, html_body: Samen.Delivery.Rendering.html_from_text(text)}
++  def text(%{"subject" => subject, "text" => text}), do: %{subject: subject, text_body: text, html_body: text}
+ 
+   defp env, do: Application.get_env(:samen_core, :delivery_env, @compiled_env)
+ end

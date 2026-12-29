@@ -181,7 +181,7 @@ defmodule Samen.Web.Fleet.PublicStatus do
   defp document(title, body) do
     """
     <!doctype html>
-    <html lang="en">
+    <html lang="#{Samen.Web.Language.tag()}">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">

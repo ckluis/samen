@@ -6,13 +6,10 @@ defmodule Samen.HostDomainsTest do
   """
   use ExUnit.Case, async: false
 
-  import ExUnit.CaptureLog
-
   @root Path.expand("../..", __DIR__)
 
   setup do
     prev = for k <- [:host_domains, :ash_domains], do: {k, Application.fetch_env(:samen_core, k)}
-    :persistent_term.erase({Samen.HostDomains, :warned})
 
     on_exit(fn ->
       for {k, v} <- prev do
@@ -21,8 +18,6 @@ defmodule Samen.HostDomainsTest do
           :error -> Application.delete_env(:samen_core, k)
         end
       end
-
-      :persistent_term.erase({Samen.HostDomains, :warned})
     end)
 
     :ok
@@ -32,28 +27,19 @@ defmodule Samen.HostDomainsTest do
     Application.put_env(:samen_core, :host_domains, [A.Dom, B.Dom, A.Dom])
     Application.put_env(:samen_core, :ash_domains, [Other.Dom])
 
-    log = capture_log(fn -> assert Samen.HostDomains.registry() == [A.Dom, B.Dom] end)
-    refute log =~ "deprecated"
+    assert Samen.HostDomains.registry() == [A.Dom, B.Dom]
   end
 
-  test "an explicitly empty :host_domains is an empty registry (the old key is not consulted)" do
+  test "an explicitly empty :host_domains is an empty registry (Ash's key is not consulted)" do
     Application.put_env(:samen_core, :host_domains, [])
     Application.put_env(:samen_core, :ash_domains, [Old.Dom])
     assert Samen.HostDomains.registry() == []
   end
 
-  test "an un-renamed host (only :ash_domains) is still read, with ONE deprecation warning, never silently empty" do
+  test "a host that sets only Ash's :ash_domains is refused with the key to use, never silently empty" do
     Application.delete_env(:samen_core, :host_domains)
     Application.put_env(:samen_core, :ash_domains, [Old.Dom])
-
-    log =
-      capture_log(fn ->
-        assert Samen.HostDomains.registry() == [Old.Dom]
-        assert Samen.HostDomains.registry() == [Old.Dom]
-      end)
-
-    assert log =~ "`config :samen_core, :ash_domains` is deprecated"
-    assert length(String.split(log, "is deprecated")) == 2, "the warning is printed once"
+    assert_raise ArgumentError, ~r/rename it to `:host_domains`/, fn -> Samen.HostDomains.registry() end
   end
 
   test "neither key set is an empty registry, so the verifiers that fail on zero resources still fail" do
@@ -62,7 +48,7 @@ defmodule Samen.HostDomainsTest do
     assert Samen.HostDomains.registry() == []
   end
 
-  test "no samen_core lib file reads :samen_core's :ash_domains except Samen.HostDomains (the legacy fallback)" do
+  test "no samen_core lib file reads :samen_core's :ash_domains except Samen.HostDomains, which refuses it" do
     offenders =
       for f <- Samen.SourceScan.files(Path.join(@root, "samen_core/lib"), ~w(.ex)),
           rel = Path.relative_to(f, @root),

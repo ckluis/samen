@@ -34,6 +34,8 @@ defmodule Samen.Identity.Reset do
   when absent — no caller that omits it changes behavior.
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Auth.BlindIndex
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
@@ -239,7 +241,7 @@ defmodule Samen.Identity.Reset do
       user_mod,
       credential_id,
       "password_reset",
-      "Your password was changed and every other session was signed out. If this wasn't you, contact support immediately."
+      fn -> gettext("Your password was changed and every other session was signed out. If this wasn't you, contact support immediately.") end
     )
   end
 

@@ -98,6 +98,11 @@ defmodule Samen.Schema.V10 do
   @spec shape(atom()) :: %{String.t() => %{String.t() => String.t()}}
   def shape(group), do: Map.fetch!(Samen.Schema.Snapshot.load!(10), Atom.to_string(group))
 
+  @doc "Whether `definition` is that of an index this step adds, under this app's names: a step before it takes a table that has it already."
+  @spec adds?(String.t(), String.t(), String.t()) :: boolean()
+  def adds?(table, name, definition),
+    do: Enum.any?(@suites, fn {group, suite} -> (group |> shape() |> SuiteMove.render(Names.prefixes(suite)))[table][name] == definition end)
+
   # the tables belong to the steps that made them
   @impl true
   def tables, do: []

@@ -1,0 +1,19 @@
+# SABOTAGE: The members page takes another page of members for the one it loaded
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: another question in the address of the first `handle_params/3` is loaded
+diff --git a/samen_web/lib/samen/web/settings/members_live.ex b/samen_web/lib/samen/web/settings/members_live.ex
+index 5197a921e..80aee0b6f 100644
+--- a/samen_web/lib/samen/web/settings/members_live.ex
++++ b/samen_web/lib/samen/web/settings/members_live.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Web.Settings.MembersLive do
+     {:noreply,
+      socket
+      |> assign(notice: Members.message(Samen.Web.Outcome.code(socket, :members, org_id, params)), cursor: params["after"], confirm_id: params["confirm"])
+-     |> LoadOnce.params({org_id, user_id, params["after"], params["confirm"]}, &load(&1, org_id, user_id))}
++     |> LoadOnce.params({org_id, user_id, nil, nil}, &load(&1, org_id, user_id))}
+   end
+ 
+   @doc false

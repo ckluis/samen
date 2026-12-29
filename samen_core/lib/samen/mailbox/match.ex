@@ -6,23 +6,16 @@ defmodule Samen.Mailbox.Match do
 
   ## Matching a VAULTED address
 
-  A CRM `Person`'s `emails` is vault-routed (`:pii_email`) — there is no plaintext
-  email column anywhere to `WHERE` against (INV-1), so matching cannot be a SQL
-  predicate. It runs through the SAME governed read seam every other surface uses:
+  A CRM `Person`'s `emails` is vault-routed (`:pii_email`): there is no plaintext email column anywhere to
+  `WHERE` against (INV-1). The person is found by the keyed fingerprint of the address (`Samen.Pii.Lookup`; the
+  person resource says `lookup :emails, by: :address`), over every person of the organization and without
+  decrypting one. Addresses are compared normalized (trim + NFC + downcase, as
+  `Samen.Auth.BlindIndex.normalize/1`), so `" A@Ex.TEST "` matches `a@ex.test`.
 
-    1. read the org's candidate people (org-pinned, BOUNDED by
-       `config.max_match_candidates` — never an unbounded table scan);
-    2. resolve them through `Samen.Api.PiiResolution.resolve/4` on the **tenant
-       plane** (the org reads its OWN contacts' PII in clear — the tenant-as-owner
-       rule; no reveal grant is minted and the vault is never touched directly);
-    3. compare NORMALIZED addresses (trim + NFC + downcase, the same normalization
-       `Samen.Auth.BlindIndex.normalize/1` uses so `" A@Ex.TEST "` matches
-       `a@ex.test`).
+  The answer is known only when every person of the organization was looked at. After an upgrade that takes until
+  `Samen.Pii.Lookup.backfill/0` ran; until then `ready?/1` is false, and `Samen.Mailbox.Sync` reads and sends nothing.
 
-  This module NEVER calls `Samen.Vault.reveal/3` and never unwraps a `%Masked{}`.
-  If resolution comes back masked (an actor/plane that may not read the PII), the
-  address simply does not match — the honest, fail-closed answer. A message with no
-  match is still recorded, anchored to nothing; it is never attached to an
+  A message with no match is still recorded, anchored to nothing; it is never attached to an
   arbitrary record.
 
   ## Fail-closed on AMBIGUITY (the T160 discipline)
@@ -44,8 +37,8 @@ defmodule Samen.Mailbox.Match do
 
   require Ash.Query
 
-  alias Samen.Api.PiiResolution
   alias Samen.Mailbox.Config
+  alias Samen.Pii.Lookup
 
   @doc """
   Normalize an address for comparison: trim + NFC + downcase (identical to
@@ -109,34 +102,43 @@ defmodule Samen.Mailbox.Match do
     end
   end
 
-  @doc """
-  Find the org's CRM `Person` whose vaulted `emails` contains `address`. Returns
-  the resolved record or `nil`. `nil` person resource ⇒ matching disabled ⇒ `nil`.
+  @doc "Can every address of the organization be matched now? One statement; ask it once for a batch. True when matching is off."
+  @spec ready?(Config.t()) :: boolean()
+  def ready?(%Config{person_resource: nil}), do: true
+  def ready?(%Config{person_resource: person, org_id: org_id}), do: Lookup.ready?(person, :emails, org_id)
 
-  `nil` always means "no unique match". A candidate read that FAILS raises (it is never `nil`): a message
+  @doc """
+  Find the org's CRM `Person` whose vaulted `emails` contains `address`: the person, `:ambiguous` when two or more have it, or `nil`.
+  `nil` person resource ⇒ matching disabled ⇒ `nil`. A person in the archive is not a match.
+
+  It answers from the persons that were looked at: ask `ready?/1` first. A read that FAILS raises (it is never `nil`): a message
   threaded onto nothing because the CRM could not be read is recorded unanchored for good.
   """
-  @spec person_for_address(term(), Config.t()) :: struct() | nil
+  @spec person_for_address(term(), Config.t()) :: struct() | :ambiguous | nil
   def person_for_address(_address, %Config{person_resource: nil}), do: nil
 
   def person_for_address(address, %Config{} = config) do
-    case normalize(address) do
-      nil ->
+    case Lookup.find_ready(config.person_resource, :emails, config.org_id, address) do
+      {:ok, []} ->
         nil
 
-      norm ->
-        # FAIL-CLOSED on ambiguity (mirrors `Samen.CRM.AccountLink`'s T160 discipline):
-        # EXACTLY ONE candidate whose resolved addresses contain `norm` matches; zero OR
-        # two-or-more (an address shared across contacts in the org) both resolve to
-        # honest absence — a vaulted mail body is NEVER threaded onto an arbitrary-first
-        # record. A guess is not an honest match.
-        config
-        |> candidate_people()
-        |> Enum.filter(fn person -> norm in resolved_addresses(person) end)
+      {:ok, ids} ->
+        # the same posture as every read here: `authorize?: false` with the org boundary from trusted config, never from the message
+        config.person_resource
+        |> Ash.Query.new()
+        |> Ash.Query.ensure_selected([:company_id])
+        |> Ash.Query.filter(org_id == ^config.org_id and id in ^ids)
+        |> Ash.Query.limit(2)
+        |> Ash.read!(authorize?: false)
         |> case do
+          [] -> nil
           [one] -> one
-          _ -> nil
+          # an address two contacts share is nobody's: a mail body is never put on a record by a guess
+          _several -> :ambiguous
         end
+
+      {:error, :unavailable} ->
+        raise "the key of the fingerprints could not be read, so no person can be matched"
     end
   end
 
@@ -144,7 +146,7 @@ defmodule Samen.Mailbox.Match do
   Find the CRM `Company` for a message: the matched person's `company_id` first,
   then the address DOMAIN against the non-PII `Company.domain` column.
   """
-  @spec company_for(struct() | nil, term(), Config.t()) :: struct() | nil
+  @spec company_for(struct() | :ambiguous | nil, term(), Config.t()) :: struct() | nil
   def company_for(_person, _address, %Config{company_resource: nil}), do: nil
 
   def company_for(person, address, %Config{} = config) do
@@ -153,47 +155,6 @@ defmodule Samen.Mailbox.Match do
 
   # ---------------------------------------------------------------------------
   # Private
-
-  # Org-pinned, BOUNDED candidate read. `authorize?: false` with an explicit
-  # `org_id` filter is the same posture the C5 inbound consumer uses: the org
-  # boundary is pinned from trusted config, never from the message.
-  defp candidate_people(%Config{} = config) do
-    records =
-      config.person_resource
-      |> Ash.Query.new()
-      # `emails` is vault-routed: it must be EXPLICITLY selected or the resolver has
-      # nothing to resolve and every match would silently miss.
-      |> Ash.Query.ensure_selected([:emails, :company_id])
-      |> Ash.Query.filter(org_id == ^config.org_id)
-      |> Ash.Query.limit(config.max_match_candidates)
-      |> Ash.read!(authorize?: false)
-
-    PiiResolution.resolve(records, config.person_resource, %{plane: :tenant}, repo: config.repo)
-  end
-
-  # A `%Samen.Masked{}` (or anything that is not a resolved composite) yields NO
-  # addresses — an unresolvable person simply does not match. Never unwrapped.
-  defp resolved_addresses(%{emails: %Samen.Type.Emails{entries: entries}}) when is_list(entries),
-    do: entries |> Enum.map(&entry_address/1) |> Enum.reject(&is_nil/1)
-
-  defp resolved_addresses(%{emails: entries}) when is_list(entries),
-    do: entries |> Enum.map(&entry_address/1) |> Enum.reject(&is_nil/1)
-
-  # A resolved composite can come back as its JSON encoding (the same shape the CRM
-  # render helpers already handle — `Samen.Web.CRM.ContactLive.render_email/1`).
-  defp resolved_addresses(%{emails: json}) when is_binary(json) do
-    case Jason.decode(json) do
-      {:ok, list} when is_list(list) -> resolved_addresses(%{emails: list})
-      {:ok, %{"entries" => list}} when is_list(list) -> resolved_addresses(%{emails: list})
-      _ -> []
-    end
-  end
-
-  defp resolved_addresses(_), do: []
-
-  defp entry_address(%{address: address}), do: normalize(address)
-  defp entry_address(%{"address" => address}), do: normalize(address)
-  defp entry_address(_), do: nil
 
   defp company_by_id(%{company_id: company_id}, config) when is_binary(company_id) do
     config.company_resource

@@ -1,0 +1,19 @@
+# SABOTAGE: The survey does not follow the organization that asks
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: the survey and the line to unsubscribe are in the default of the organization that writes
+diff --git a/samen_core/lib/samen/scopes/support/csat_survey.ex b/samen_core/lib/samen/scopes/support/csat_survey.ex
+index 99bee31d5..70b107a87 100644
+--- a/samen_core/lib/samen/scopes/support/csat_survey.ex
++++ b/samen_core/lib/samen/scopes/support/csat_survey.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
+     }
+ 
+     {subject, text_body, html_body} =
+-      Rendering.csat_survey_content(raw_token, Samen.Identity.Language.of_recipient(ticket.org_id), base_url: Keyword.get(opts, :base_url))
++      Rendering.csat_survey_content(raw_token, Samen.Identity.Language.of_recipient(nil), base_url: Keyword.get(opts, :base_url))
+ 
+     case Chokepoint.send(message,
+            fallback_adapter: EmailWorker.resolve_adapter(),

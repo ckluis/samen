@@ -359,18 +359,25 @@ managed provider lets a role read.
 ## 5f. The rehearsal of the upgrade
 
 `upgrade_rehearsal_first` and `upgrade_rehearsal_second` (`scripts/upgrade_rehearsal.sh first` and `second`, mode `full`: every night, one
-Actions job each) follow `docs/upgrade/from-v0.1.0.md` on two old apps:
+Actions job each) follow `docs/upgrade/from-v0.1.0.md` on two old apps, up to the tree of 0.9.0:
 
 - `first`: an app as the generator of the tag `v0.1.0` makes it, with rows in every table. Every step that applies, the production day, sign-in,
   an API key, reveal, export, erase and the audit chain, the release before on the migrated database, the way back from the backup and forward
   again, and the managed key store in both directions.
 - `second`: an app of 2026-12-23 with passwords, sessions and stored workflows. Steps D28 to D70 while a visitor asks a page the whole time, then back and forward.
+  At its end it follows `docs/upgrade/from-v0.9.0.md`: with the site up, back and forward again (`scripts/upgrade_rehearsal/newest.py`), and then, with the site down, the end of the earlier engines.
+
+`docs/upgrade/from-v0.1.0.md` leads to 0.9.0, so both follow it on the tree of that release (`nine` in `scripts/upgrade_rehearsal/lib.py`). What this tree changes is met in the last part of `second`.
 
 Both end with a second day, on which Billing and Support become one (D80 to D83, `scripts/upgrade_rehearsal/books.py`): what the dry run refuses, the operator's pages before and after, a customer that
 moved, the way back and forward again.
 
+The second app then goes on from 0.9.0 to the tree of the run by `docs/upgrade/from-v0.9.0.md`: the migration refuses a workflow that is not converted and changes nothing,
+0.9.0 starts again, and after the workflow is gone the columns go and the app runs. The tree of 0.9.0 is the tag `v0.9.0`; until it is there, the commit
+`BEFORE_THE_TAG` of `scripts/upgrade_rehearsal/lib.py`.
+
 Each builds its old app from the clone's history, works on copies of the trees with a Postgres of its own (`initdb`, `pg_ctl` and pgvector are
-needed), and prints the time of each phase and whether the site was down in it. A step added to groups A to D of the guide fails
+needed), and prints the time of each phase and whether the site was down in it. A step added to groups A to D of either guide fails
 `samen_core/test/upgrade_rehearsal_test.exs` until `scripts/upgrade_rehearsal/first.py` or `scripts/upgrade_rehearsal/flow.py` does it, or `NOT_HERE` says why it does not apply.
 `SAMEN_REHEARSAL_KEEP=1` keeps the directory of a run.
 
@@ -418,10 +425,13 @@ its name, header and mutation: re-anchor its hunk and list it, never swap the mu
 section against the current tree, proves the named tests are green without it and flip with it, and
 rewrites it with a byte-identical header. It REFUSES (original untouched) on a conflict, missing pre-image
 blob (history rewritten), create/delete/rename patch, vanished named test, red baseline, a candidate that
-no longer flips or breaks the compile, a patch outside `scripts/sabotages/`, or a number shared by two
-patches (25, 35). When refused, regenerate the patch from a real edit with `sabotage new` — unless it is a SHIPPED patch
-whose target moved (`reanchor` says "moved or deleted"): a patch is never deleted or renamed, so re-anchor it by hand in place
-(same name, same header, new diff paths), as 8889c4fc did for 666 and 682.
+no longer flips or breaks the compile, or a patch outside `scripts/sabotages/`. No two patches share a number: the lint
+refuses the second. When refused, a shipped patch is written again by hand, never deleted: make the same mutation as a real edit
+of the new code, put its diff below the patch's header in place of the old one, and run
+
+**`scripts/sabotage reauthor <n…>`**, which proves it and never edits the patch: the header is the committed one byte for byte
+(at HEAD and at the merge-base with `origin/main`), the patch applies, its named tests fail under it, and the tree comes back
+byte-exact. `REAUTHOR` in `scripts/ci_test.sh` tests each refusal.
 
 **Replaying.** `scripts/sabotage.sh` (filters compose as an intersection; repeating one flag is an
 error; a FILTERED run certifies only its subset; the header preflight still lints ALL patch headers): `--app`, `--not-app`, `--range lo-hi` / `--from`/`--to`,
@@ -715,7 +725,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   `gh run list` / `gh run view --json jobs`, floor 15 min, 60 for a job with no row (it was a flat 350 / 120). A row
   that is not that formula of its own observation is refused: change the observation, not the timeout alone.
   Today: preflight, multinode, kms_container_drill and mutation_changed 15, app_driftwood 20, gen_probes 30,
-  mutation_watchlist_* 60, sabotage_corpus_* 70, sabotage_changed 60 (the 29.8 min PR that touched the driver). The jobs named since
+  mutation_watchlist_* 60, sabotage_corpus_* 70, sabotage_changed 60 (the 29.8 min PR that touched the driver), upgrade_rehearsal_first 65, upgrade_rehearsal_second 35. The jobs named since
   2026-12-23 (below) have no row yet and take the 60 min default; add their rows from the first runs. **The table is refreshed from the nightly's own successful
   jobs** (it was left at its 2026-10 numbers while the nightly doubled, and from 2026-11-25 the watch-list slices, 29.8 min
   under a 30 min limit, and the corpus slices, 34.9 min under 35, were cancelled one after the other); the slice counts are
@@ -857,7 +867,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `role "…" does not exist` | the suites connect as `$USER`/`$PGUSER`: `psql -d postgres -c '\du'` lists roles; export `PGUSER` to one that exists (superuser-capable). Never hardcode a role in a migration or test. |
 | `pgvector not installed` | `brew install pgvector`, then `CREATE EXTENSION vector` works in your server. |
 | `NOT PR-READY: base origin/main is missing` | `git fetch origin main` (or pass `--base`). |
-| `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, regenerate with `sabotage new`. |
+| `apply_check` / `double_sweep` red on a patch | `scripts/sabotage reanchor <n>`; if refused, write its mutation again on the new code and `scripts/sabotage reauthor <n>` (§6). |
 | `counts` red | `scripts/counts --write`, commit the CLAUDE.md change. |
 | `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)`, `could not be audited: <why>` or `<package> has advisories up to <v> and no requirement ... reaches <fixed>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Missing floor: add `"~> x.y and >= x.y.z"` to samen_core's `mix.exs`. Could not be audited: reach repo.hex.pm (proxy, VPN), have `openssl` on PATH, and re-run; "the registry signature does not verify" after a hex.pm key rotation means replacing `scripts/dep_audit_hexpm_public_key.pem`. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
@@ -865,6 +875,8 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | lane leftovers | lane trees `.git/samen-lanes/<key>/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/<key>/b` (then `git worktree prune`) and the `*_scratch_lane_<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_scratch_lane_[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
 | a chunk passed earlier is re-running | its inputs changed (any edit re-keys a `**` step), or `--no-cache` was given: a rising per-item rate alone no longer voids finished chunks (§3, `_ci/partition/`). |
 | patch N fails once under lanes, passes alone | the lanes print `scripts/sabotage.sh --range N-N` to re-check it alone; a flaky guard still fails the run — fix the timing dependence (patch 368 is a known compile-vs-run race). |
+| a gen probe says `Hex could not be reached` | it asks again by itself, three times, after 5, 15 and 30 s (`scripts/gen_probe_bin/mix`). A resolution that fails or a package Hex does not have is judged once. |
+| you want the databases of a gen probe | a probe drops the databases it made when it ends, also after a failure or a signal: each is written down before it is made (`Samen.TestDb.record!/1`, `SAMEN_TEST_DB_RECORD`), and `scripts/gen_probe_guard.sh` drops those and no other. `GEN_PROBE_KEEP_DATABASES=1 scripts/ci pr --only gen_post_probe --no-cache` keeps and names them; drop them yourself with `dropdb <name>`. `warn: databases of this probe were not dropped` names each with the answer of Postgres and does not change the result. A probe started without the guard (`mix run priv/gen_post_probe.exs`) leaves its databases. |
 | a gen probe is slow, or you suspect its dependency cache | each probe prints `gen_deps_cache: HIT|MISS|STORED|CORRUPT …` in `_ci/logs/<probe>.log`. `rm -rf ~/.cache/samen/gen_deps` (or `python3 scripts/gen_deps_cache.py clear`) forgets every entry; `SAMEN_GEN_DEPS_CACHE=off scripts/ci pr --only gen_post_probe --no-cache` proves a result without it. A stale entry cannot be served (a different lock/toolchain/env/dependency config is a different key; a damaged entry fails its MANIFEST check), so this is for disk space or curiosity, not correctness. |
 | a run is "stuck" | another driver holds the lock (a concurrent driver is refused); `scripts/ci status`. Never start a second one beside it. |
 

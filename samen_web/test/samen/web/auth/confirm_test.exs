@@ -102,13 +102,13 @@ defmodule Samen.Web.Auth.ConfirmTest do
       refute is_nil(reread_credential(result.credential.id).verified_at)
     end
 
-    test "a successful consume audits identity.email_verified (subject = credential)" do
+    test "a successful consume audits identity.auth.email_verified (subject = credential)" do
       result = register!()
 
       assert {:ok, _updated} = Confirm.consume(result.raw_verify_token, confirm_mods())
 
       rows = AuditEvent.for_subject(Repo, result.credential.id)
-      assert Enum.any?(rows, &(&1.detail =~ "identity.email_verified"))
+      assert Enum.any?(rows, &(&1.detail =~ "identity.auth.email_verified"))
     end
 
     test "RED PATH: consuming the SAME token a second time fails (single-use)" do

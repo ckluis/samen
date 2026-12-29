@@ -1,12 +1,11 @@
-# SABOTAGE: reply detection drops the sent-after-enrollment floor, so a mailbox's first sync of old mail 
-#   pauses every fresh enrollment of that contact
+# SABOTAGE: the first sync of a mailbox brings old mail of a contact, and it counts as a reply to a run that began later
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: a first sync backfilling mail sent before the enrollment began does not pause it
+# MUST_FAIL: a first sync that brings mail sent before the run began does not count; mail of the run's own second does
 diff --git a/samen_core/lib/samen/sequences/mailbox_reply_check.ex b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
-index 9d5eeec8..be63892d 100644
+index 6e15351e1..4da7668e5 100644
 --- a/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 +++ b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 @@ -61,7 +61,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do

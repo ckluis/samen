@@ -1575,7 +1575,7 @@
         },
         {
           "column_name": "pce_timezone",
-          "description": "IANA time zone name the event is meant to be shown in, Etc/UTC by default. Display information only: stored times are UTC and recurrence expansion never reads it.",
+          "description": "Time zone of the event, such as Europe/Amsterdam; Etc/UTC by default. A repeating event stays at the same local time in it, in summer and in winter. The stored times are UTC.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -2618,6 +2618,14 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "poo_language",
+          "description": "Default language of the organization, one the app offers, such as nl or pt_BR; empty means the default of the app. It counts for a member who chose none, and for mail to people who are no user.",
+          "label": "Language",
+          "logical_name": "language",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "poo_max_concurrent_sessions",
           "description": "Optional cap, at least 1, on a credential's live (unrevoked, unexpired) sessions, applied at sign-in: each sign-in revokes the credential's oldest live sessions beyond cap - 1 before creating its own; empty means unlimited. The smallest cap across the organizations it has memberships in applies.",
           "label": "Max concurrent sessions",
@@ -2662,6 +2670,14 @@
           "description": "Optional short text identifier of the organization; no format rule. The create, update and account-opening actions refuse a non-empty slug that matches another organization's slug (trimmed, ignoring case) or id; an empty slug is not checked.",
           "label": "Slug",
           "logical_name": "slug",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "poo_time_zone",
+          "description": "Default time zone of the organization, such as Europe/Amsterdam; empty means the default of the app. It counts for a member who chose none, for mail to people who are no user, and for the days of a report.",
+          "label": "Time zone",
+          "logical_name": "time_zone",
           "pii": false,
           "type": "String"
         },
@@ -3017,6 +3033,14 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "pou_language",
+          "description": "Language the person chose for their pages and mail in this organization, one the app offers, such as nl or pt_BR; empty means the default of the organization, then of the app.",
+          "label": "Language",
+          "logical_name": "language",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "pou_org_id",
           "description": "Identifier of the organization (tenant) that owns the record.",
           "label": "Org id",
@@ -3029,6 +3053,14 @@
           "description": "Account status as text, active by default; no fixed list of values is enforced. An actor's write cannot change their own status; changing another user's needs an admin role that strictly out-ranks that user's role in the organization.",
           "label": "Status",
           "logical_name": "status",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "pou_time_zone",
+          "description": "Time zone the person chose for the times on their pages and in their mail in this organization, such as Europe/Amsterdam; empty means the default of the organization, then of the app.",
+          "label": "Time zone",
+          "logical_name": "time_zone",
           "pii": false,
           "type": "String"
         },
@@ -6281,7 +6313,7 @@
         },
         {
           "column_name": "vnp_digest_timezone",
-          "description": "IANA time zone name used for the digest's send hour, Etc/UTC by default. The digest converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC.",
+          "description": "Time zone of the digest alone, such as Europe/Amsterdam: its send hour and its days are counted in it. Etc/UTC, the default, means the time zone the person chose, then the default of the organization.",
           "label": "Digest timezone",
           "logical_name": "digest_timezone",
           "pii": false,

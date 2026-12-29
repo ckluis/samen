@@ -39,8 +39,8 @@ defmodule Samen.Automation.Definition do
   `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate), `resource_key` (which
   resource the subject is re-read from) and `event` (what a run that waited still says it was
   started by). `"v" => 2` says that the definition is one of
-  steps. A definition without it was pinned by an earlier release and holds a list of
-  `actions`; `with_steps/1` reads it as the one step it is, and the row that stores it is
+  steps. A run that ended before the workflows had steps holds a list of
+  `actions` instead; `with_steps/1` reads it as the one step it is, and the row that stores it is
   never rewritten.
 
   **Never pinned** — re-read live on every attempt, exactly as before: the two
@@ -56,12 +56,9 @@ defmodule Samen.Automation.Definition do
   and onto every Run row, and a rotated secret must take effect on the next attempt.
   `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
-  Steps the release before does not know are pinned under another name than `steps` (`Samen.Automation.Steps.pinned/1`): after a way back
-  that release finds no step to run or to end, so the run stays as it is.
-
   A `webhook` action is pinned with the host (`url_host`) and the SHA-256 (`url_digest`) of its address. The run sends to the
   address with that digest while the workflow still has it (`webhook_addresses/1`); when it does not, the action fails,
-  `:webhook_address_gone`, and nothing is sent. A definition an earlier release pinned is followed as it is.
+  `:webhook_address_gone`, and nothing is sent.
 
   ## Non-PII by schema (INV-1; ADR-039 §13 untouched)
 
@@ -82,14 +79,10 @@ defmodule Samen.Automation.Definition do
   rejects — that rejection is about persisting prior SUBJECT ATTRIBUTE VALUES. No
   subject value is in a definition, so INV-1's undo-snapshot refusal is untouched.
 
-  ## Unpinned jobs (the one-deploy transition window)
+  ## A job without a pin
 
-  A run's job enqueued by the PREVIOUS release, or enqueued directly by a caller
-  that is not `DispatchWorker` (tests do this to exercise the already-queued half of
-  the kill-switch), carries no pin. `resolve/2` then falls back to the live rule and
-  says so in the log — the pre-T162 behaviour, for jobs that never got a pin, rather
-  than dropping legitimate queued work on deploy. Every job enqueued by this release
-  carries one.
+  A caller that enqueues a run itself, and not through `DispatchWorker`, may pass no definition. `resolve/2` then takes the
+  workflow as it is now and says so in the log.
   """
 
   require Logger
@@ -112,19 +105,18 @@ defmodule Samen.Automation.Definition do
   to JSON-stable form (string keys, atoms as strings) so the map that travels through
   Oban args and jsonb is byte-identical to the one the digest was taken over.
 
-  The steps are the stored ones, or the step form of the row's own list of actions when it has none yet or when that list
-  was written later (`Samen.Automation.Steps.of_workflow/1`). A row without a step form is pinned with `"steps" => nil`:
-  its runs end `:invalid_definition` and never run as a workflow that does nothing.
+  A workflow without steps is pinned with `"steps" => nil`: its runs end `:invalid_definition` and never run as a workflow
+  that does nothing.
   """
   @spec snapshot(map()) :: map()
   def snapshot(wf) do
-    steps =
-      case Steps.of_workflow(wf) do
-        {:ok, steps} -> normalize(steps)
-        {:error, _reason} -> nil
-      end
-
-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "event" => normalize(field(wf, :event, nil))}) |> Map.merge(steps |> named() |> Steps.pinned())
+    %{
+      "v" => 2,
+      "event" => normalize(field(wf, :event, nil)),
+      "steps" => wf |> field(:steps, nil) |> normalize() |> named(),
+      "conditions" => normalize(field(wf, :conditions, [])),
+      "resource_key" => normalize(field(wf, :resource_key, nil))
+    }
   end
 
   defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)
@@ -142,11 +134,14 @@ defmodule Samen.Automation.Definition do
   @doc "The webhook addresses a workflow has now, each under the digest a pinned definition names it by."
   @spec webhook_addresses(map()) :: %{String.t() => String.t()}
   def webhook_addresses(wf) do
-    in_steps = for %{"config" => %{"actions" => actions}} <- wf |> field(:steps, []) |> normalize(), is_list(actions), action <- actions, do: action
-    for %{"kind" => "webhook", "url" => url} when is_binary(url) <- in_steps ++ List.wrap(flat(wf)["actions"]), into: %{}, do: {address_digest(url), url}
+    for %{"config" => %{"actions" => actions}} <- wf |> field(:steps, []) |> normalize(),
+        is_list(actions),
+        %{"kind" => "webhook", "url" => url} when is_binary(url) <- actions,
+        into: %{},
+        do: {address_digest(url), url}
   end
 
-  @edited [:name, :trigger_kind, :resource_key, :event, :schedule_cron, :conditions, :actions, :steps]
+  @edited [:name, :trigger_kind, :resource_key, :event, :schedule_cron, :schedule_time_zone, :conditions, :steps]
 
   @doc """
   The version of a workflow for somebody who edits it: a digest of the fields an editor shows. A pause, a new owner or the
@@ -154,16 +149,6 @@ defmodule Samen.Automation.Definition do
   """
   @spec version(map()) :: String.t()
   def version(wf), do: @edited |> Map.new(&{to_string(&1), normalize(field(wf, &1, nil))}) |> digest()
-
-  @doc "The fields that say what a workflow does as a list of actions, in the form of `snapshot/1`."
-  @spec flat(map()) :: map()
-  def flat(wf) do
-    %{
-      "actions" => normalize(field(wf, :actions, [])),
-      "conditions" => normalize(field(wf, :conditions, [])),
-      "resource_key" => normalize(field(wf, :resource_key, nil))
-    }
-  end
 
   @doc """
   The content digest of a definition map — `sha256` over a canonical encoding (map
@@ -192,28 +177,12 @@ defmodule Samen.Automation.Definition do
   end
 
   @doc """
-  The envelope of a run this release starts. While two releases run, the one before can have pinned steps it does not know under the name it reads.
-  They get the name of `Samen.Automation.Steps.pinned/1` before the row is written, so that release leaves the run to this one.
-  """
-  @spec taken_over(map()) :: map()
-  def taken_over(%{@pin_key => %{"steps" => steps} = pinned} = args) do
-    if Steps.known_before?(steps) do
-      args
-    else
-      definition = pinned |> Map.delete("steps") |> Map.merge(Steps.pinned(steps))
-      Map.merge(args, %{@pin_key => definition, @digest_key => digest(definition)})
-    end
-  end
-
-  def taken_over(args), do: args
-
-  @doc """
   The definition this attempt must execute.
 
   Returns `{:pinned, definition}` when the job args carry a pin (every job enqueued by
-  `DispatchWorker` since T162 — retries of the same job carry the SAME args, so a
+  `DispatchWorker` — retries of the same job carry the SAME args, so a
   retry re-executes the same pin), or `{:unpinned, definition}` built from the live
-  workflow for a pre-T162 / directly-enqueued job (logged).
+  workflow for a job enqueued without one (logged).
   """
   @spec resolve(map(), map()) :: {:pinned | :unpinned, map()}
   def resolve(args, wf) when is_map(args) do
@@ -225,7 +194,7 @@ defmodule Samen.Automation.Definition do
         Logger.debug(
           "[Automation.Definition] no pinned definition in job args for workflow " <>
             "#{inspect(args["workflow_id"])} — executing the LIVE definition " <>
-            "(pre-T162 job or a direct enqueue)"
+            "(a direct enqueue)"
         )
 
         {:unpinned, snapshot(wf)}
@@ -251,18 +220,19 @@ defmodule Samen.Automation.Definition do
 
   # ---------------------------------------------------------------------------
 
+  @doc false
   # A `:map`/`{:array, :map}` attribute keeps whatever shape the caller cast (atom keys
   # survive in memory) while the SAME value comes back string-keyed through jsonb or
   # Oban args. Normalizing both sides is what makes the digest a stable identity rather
   # than an artifact of which side of the JSON boundary the map was read from.
-  defp normalize(%Ash.NotLoaded{}), do: nil
-  defp normalize(%_{} = struct), do: struct
-  defp normalize(m) when is_map(m), do: Map.new(m, fn {k, v} -> {to_string(k), normalize(v)} end)
-  defp normalize(l) when is_list(l), do: Enum.map(l, &normalize/1)
-  defp normalize(nil), do: nil
-  defp normalize(b) when is_boolean(b), do: b
-  defp normalize(a) when is_atom(a), do: Atom.to_string(a)
-  defp normalize(other), do: other
+  def normalize(%Ash.NotLoaded{}), do: nil
+  def normalize(%_{} = struct), do: struct
+  def normalize(m) when is_map(m), do: Map.new(m, fn {k, v} -> {to_string(k), normalize(v)} end)
+  def normalize(l) when is_list(l), do: Enum.map(l, &normalize/1)
+  def normalize(nil), do: nil
+  def normalize(b) when is_boolean(b), do: b
+  def normalize(a) when is_atom(a), do: Atom.to_string(a)
+  def normalize(other), do: other
 
   # Canonical JSON: the SAME map must produce the same bytes regardless of key
   # insertion order (jsonb does not preserve it), so keys are sorted at every level.

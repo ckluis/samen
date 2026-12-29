@@ -1,0 +1,19 @@
+# SABOTAGE: the pages of samen_web are on the list of what 1.x promises
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: pages, what they read, what is not built yet and the commands for an earlier release are internal; what holds parts of pages is not
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 4a7086e59..97a7e1e0b 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Surface do
+   defp covers?(line, name) do
+     cond do
+       String.ends_with?(line, ".") -> String.starts_with?(name, line)
+-      String.contains?(line, "*") -> name =~ Regex.compile!("\\A" <> (line |> String.split("*") |> Enum.map_join("[^.]+", &Regex.escape/1)) <> "\\z")
++      String.contains?(line, "?") -> name =~ Regex.compile!("\\A" <> (line |> String.split("*") |> Enum.map_join("[^.]+", &Regex.escape/1)) <> "\\z")
+       true -> line == name
+     end
+   end

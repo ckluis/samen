@@ -19,6 +19,8 @@ defmodule Samen.Web.Auth.TotpEnrollController do
   # Mounted by `Samen.Web.Router.samen_settings_routes/3` ONLY under the `spine_totp` opt.
   use Phoenix.Controller, formats: [:html]
 
+  use Gettext, backend: Samen.Web.Gettext
+
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
   alias Samen.Web.Auth.Reauth
@@ -43,7 +45,7 @@ defmodule Samen.Web.Auth.TotpEnrollController do
         end
       end,
       fn conn, codes -> landing(conn, codes, "enrolled=1") end,
-      {"totp_enrolled", "Two-factor authentication was enabled on your account."}
+      {"totp_enrolled", fn -> gettext("Two-factor authentication was enabled on your account.") end}
     )
   end
 
@@ -59,7 +61,7 @@ defmodule Samen.Web.Auth.TotpEnrollController do
         with {:ok, _credential, codes} <- Totp.regenerate_recovery_codes(mods, credential_id), do: {:ok, codes}
       end,
       fn conn, codes -> landing(conn, codes, "enrolled=1&regenerated=1") end,
-      {"recovery_codes_regenerated", "Your two-factor recovery codes were regenerated — the old codes no longer work."}
+      {"recovery_codes_regenerated", fn -> gettext("Your two-factor recovery codes were regenerated — the old codes no longer work.") end}
     )
   end
 
@@ -70,7 +72,7 @@ defmodule Samen.Web.Auth.TotpEnrollController do
       params,
       &Totp.disable/2,
       fn conn, _credential -> redirect(conn, to: "#{enroll_path(conn)}?disabled=1") end,
-      {"totp_disabled", "Two-factor authentication was disabled on your account."}
+      {"totp_disabled", fn -> gettext("Two-factor authentication was disabled on your account.") end}
     )
   end
 

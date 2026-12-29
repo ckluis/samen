@@ -15,6 +15,7 @@ defmodule Samen.Sequences.Migration do
 
   import Ecto.Migration
 
+  alias Samen.Schema.{EarlierEngines, OpenWork}
   alias Samen.Sequences.Mount
 
   @added [:reason, :taken_at]
@@ -94,6 +95,25 @@ defmodule Samen.Sequences.Migration do
 
     :ok
   end
+
+  @doc """
+  Raise `Samen.Schema.OpenWork` while the tables of `domain` hold work that only release 0.9.0 can finish: an open enrollment, or a sequence
+  whose emails no workflow sends. It changes nothing. An app that lists the framework's domain has this from `Samen.Schema` and does not call it.
+
+      def up, do: Samen.Sequences.Migration.finish_sequences(repo(), MyApp.Outreach)
+  """
+  @spec finish_sequences(module(), module()) :: :ok
+  def finish_sequences(repo, domain) do
+    flush()
+    {:ok, mount} = Mount.fetch(domain)
+
+    case EarlierEngines.work(repo, :outreach, Map.new([:sequence, :enrollment], &{&1, prefix(mount[&1])})) do
+      [] -> :ok
+      open -> raise OpenWork, work: open
+    end
+  end
+
+  defp prefix(resource), do: resource |> column(:id) |> to_string() |> String.replace_suffix("_id", "")
 
   defp run_index(step_send),
     do: unique_index(table_of(step_send), [column(step_send, :run_id), column(step_send, :visit)], name: "#{table_of(step_send)}_run_index")

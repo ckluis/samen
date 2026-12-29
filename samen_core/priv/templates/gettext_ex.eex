@@ -1,0 +1,7 @@
+defmodule <%= module %>.Gettext do
+  @moduledoc """
+  The texts of this app that a person reads. A page or a mail has `use Gettext, backend: <%= module %>.Gettext` and writes `gettext("Save")`;
+  the translations are in `priv/gettext`. `mix samen.text.language nl` adds a language.
+  """
+  use Samen.Languages.Backend, otp_app: :<%= otp_app %>
+end

@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/identity_authz_test.exs
 # MUST_FAIL: RED: no tenant actor can write
 diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
-index f5c57fc5..b552af46 100644
+index 8324ef009..b848de178 100644
 --- a/samen_core/lib/samen/scopes/identity/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
-@@ -172,7 +172,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
+@@ -236,7 +236,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
            # `force_change_attribute` it; billing/operator paths set it the same way.
            update :update do
              primary?(true)
--            accept([:name, :slug, :max_concurrent_sessions])
-+            accept([:name, :slug, :max_concurrent_sessions, :plan, :onboarded_at])
+-            accept([:name, :slug, :max_concurrent_sessions, :language, :time_zone])
++            accept([:name, :slug, :max_concurrent_sessions, :plan, :onboarded_at, :language, :time_zone])
              change(Samen.Identity.SlugFree)
-             # the admin+ SimpleCheck cannot be folded into an atomic UPDATE ... WHERE
-             require_atomic?(false)
+             validate(Samen.Identity.OfferedLanguage)
+             validate({Samen.Identity.KnownTimeZone, attribute: :time_zone})

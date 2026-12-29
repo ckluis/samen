@@ -1,18 +1,17 @@
-# SABOTAGE: the enrollment of a contact who may not be mailed goes on to its next step (`Samen.Sequences.SendWorker`), as if the
-# refused email had been sent.
+# SABOTAGE: the run of a contact who may not be mailed goes on as if the email had been sent
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: a suppressed recipient's step NEVER reaches the provider; the enrollment stops for good
-diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 9edf2f2e..2349557b 100644
---- a/samen_core/lib/samen/sequences/send_worker.ex
-+++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -145,7 +145,7 @@ defmodule Samen.Sequences.SendWorker do
-     else
-       {:refuse, reason} ->
-         # in the transaction that ends the row
--        Sequences.refused(enrollment, reason)
-+        Sequences.advance(enrollment, ref.mount.sequence)
-         {:refuse, reason}
- 
-       {:error, :unavailable} ->
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is refused for a contact who may not be mailed, and goes to another one
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..9a8a16a98 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -223,7 +223,7 @@ defmodule Samen.Automation.EmailWorker do
+   defp follow(ref, run) do
+     case row(ref) do
+       %{status: :delivered} -> moved(run, "sent")
+-      %{status: :suppressed} -> moved(run, "refused")
++      %{status: :suppressed} -> moved(run, "sent")
+       %{status: :failed} -> moved(run, "unknown")
+       _not_ended -> {:snooze, @again_seconds}
+     end

@@ -14,8 +14,8 @@ defmodule Samen.Automation.RunRecord do
   transition (e.g. finalizing an already-terminal row) answer `nil`, an error value
   or a no-op, reported by name.
 
-  The row is also the claim on the work. `claim/1` moves `:queued` to `:running`
-  under a compare-and-set, and `Samen.Automation.Engine` runs the actions only
+  The row is also the claim on the work. The first move of a run (`Samen.Automation.Advance`) and
+  `begin_step/2` are written under a compare-and-set, and `Samen.Automation.Engine` runs the actions only
   after it answered `{:ok, _}`. A host without a run log has no row to claim and
   keeps Oban's uniqueness alone.
 
@@ -132,21 +132,6 @@ defmodule Samen.Automation.RunRecord do
       nil
   end
 
-  @doc """
-  Claim an opened run for execution: `:queued -> :running`, stamping `started_at`, only while the stored row is still
-  `:queued`. One caller gets `{:ok, run}` and may run the actions.
-
-    * `{:error, :already_started}` - another job claimed the run, or it has finished; the caller runs nothing.
-    * `{:error, :unavailable}` - the claim could not be written (reported by name); nobody may run the actions yet.
-    * `{:ok, nil}` for `nil` - the host has no run log, so there is no row to claim.
-  """
-  @spec claim(struct() | nil) :: {:ok, struct() | nil} | {:error, :already_started | :unavailable}
-  def claim(nil), do: {:ok, nil}
-
-  def claim(%{state: state}) when state != :queued, do: {:error, :already_started}
-
-  def claim(run), do: compare_and_set(run, :start, %{})
-
   defp compare_and_set(run, action, params) do
     run
     |> Ash.Changeset.for_update(action, params, authorize?: false)
@@ -189,7 +174,10 @@ defmodule Samen.Automation.RunRecord do
 
   @doc """
   Begin the step a run has moved to: give it its lease, only while the stored row is still at this move and nobody has
-  begun it. One caller gets `{:ok, run}` and may run the step's actions; the errors are those of `claim/1`.
+  begun it. One caller gets `{:ok, run}` and may run the step's actions.
+
+    * `{:error, :already_started}` - another job has begun the step, or the run has moved on; the caller runs nothing.
+    * `{:error, :unavailable}` - it could not be written (reported by name); nobody may run the actions yet.
   """
   @spec begin_step(struct(), DateTime.t()) :: {:ok, struct()} | {:error, :already_started | :unavailable}
   def begin_step(run, lease_until), do: compare_and_set(run, :begin_step, %{lease_until: lease_until})
@@ -209,14 +197,6 @@ defmodule Samen.Automation.RunRecord do
 
   def skip!(run, reason) do
     finalize(run, :skipped, [], reason)
-  end
-
-  @doc "Finalize a run `:succeeded` with the ordered per-action outcome list."
-  @spec succeed!(struct() | nil, [map()]) :: :ok
-  def succeed!(nil, _outcomes), do: :ok
-
-  def succeed!(run, outcomes) do
-    finalize(run, :succeeded, bounded_outcomes(outcomes), nil)
   end
 
   @doc """

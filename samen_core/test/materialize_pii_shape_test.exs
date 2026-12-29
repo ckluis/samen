@@ -181,6 +181,14 @@ defmodule Samen.MaterializePiiShapeTest do
         assert is_integer(guard) and is_integer(change)
       end)
     end
+
+    test "only a resource with a lookup takes its fingerprints along when a record is deleted for good" do
+      pii = "pii do\n vault :pii_note\n pii_attribute :note, :string, vault: :pii_note\n"
+      forgets = fn subject -> for %{change: {Samen.Pii.Lookup.Forget, _}, on: on} <- Ash.Resource.Info.changes(subject), do: on end
+
+      with_subject(pii <> " lookup :note, by: :address\n end", fn subject -> assert forgets.(subject) == [[:destroy]] end)
+      with_subject(pii <> " end", fn subject -> assert forgets.(subject) == [] end)
+    end
   end
 
   describe "transformer ordering" do

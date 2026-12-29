@@ -446,35 +446,34 @@ defmodule Samen.Web.Support.Reads do
   `metrics/2` plus WHICH of its four numbers could not be read (WP6): `{stats, failed}`, `failed`
   a subset of `[:open_tickets, :breaching_sla, :solved_this_week, :csat_avg]`. A failed number
   keeps its legacy value (`0` / `nil`) in `stats` but is named in `failed`, so a tile shows an
-  error instead of a confident zero. Each number is its own guarded read.
+  error instead of a confident zero. Each number is its own guarded read; `only: [key]` reads no other.
   """
-  def metrics_status(mount, scope) do
-    week_ago = DateTime.add(DateTime.utc_now(), -7 * 86_400, :second)
-    tickets = fn -> Mount.resource(mount, Ticket) end
-
+  def metrics_status(mount, scope, opts \\ []) do
     parts = [
-      open_tickets:
-        {Guard.run(:support_metric_open_tickets, scope, fn ->
-           tickets.() |> Ash.Query.filter(status == :open) |> Ash.count!(scope: scope)
-         end), 0},
-      breaching_sla:
-        {Guard.run(:support_metric_breaching_sla, scope, fn ->
-           tickets.()
-           |> Ash.Query.filter(breached == true and status not in [:resolved, :closed])
-           |> Ash.count!(scope: scope)
-         end), 0},
-      solved_this_week:
-        {Guard.run(:support_metric_solved_this_week, scope, fn ->
-           tickets.()
-           |> Ash.Query.filter(status in [:resolved, :closed] and resolved_at >= ^week_ago)
-           |> Ash.count!(scope: scope)
-         end), 0},
-      csat_avg: {Guard.run(:support_metric_csat_avg, scope, fn -> avg_csat!(mount, scope) end), nil}
+      open_tickets: {:support_metric_open_tickets, 0, fn tickets -> tickets |> Enum.filter(&(&1.status == :open)) |> sum(:count) end},
+      breaching_sla: {:support_metric_breaching_sla, 0, fn tickets -> tickets |> Enum.filter(&(&1.breached and &1.status not in [nil, :resolved, :closed])) |> sum(:count) end},
+      solved_this_week: {:support_metric_solved_this_week, 0, fn tickets -> tickets |> Enum.filter(&(&1.status in [:resolved, :closed])) |> sum(:resolved_lately) end},
+      csat_avg: {:support_metric_csat_avg, nil, fn _tickets -> avg_csat!(mount, scope) end}
     ]
 
-    {Map.new(parts, fn {key, {result, default}} -> {key, Guard.value(result, default)} end),
-     for({key, {result, _default}} <- parts, Guard.unavailable?(result), do: key)}
+    tickets = Guard.run(:support_metric_tickets, scope, fn -> count_tickets!(mount, scope) end)
+
+    results =
+      for {key, {read, default, fun}} <- parts, key in (opts[:only] || Keyword.keys(parts)) do
+        {key, default, with({:ok, tickets} <- if(key == :csat_avg, do: {:ok, []}, else: tickets), do: Guard.run(read, scope, fn -> fun.(tickets) end))}
+      end
+
+    {Map.new(results, fn {key, default, result} -> {key, Guard.value(result, default)} end),
+     for({key, _default, result} <- results, Guard.unavailable?(result), do: key)}
   end
+
+  # every ticket of the organisation in one statement: how many by status and by a missed deadline, and how many of them were resolved in the last week
+  defp count_tickets!(mount, scope) do
+    week_ago = DateTime.add(DateTime.utc_now(), -7 * 86_400, :second)
+    Grouped.rows!(Mount.resource(mount, Ticket), [:status, :breached], [count: :count, resolved_lately: {:since, :resolved_at, week_ago}], scope: scope, limit: :all)
+  end
+
+  defp sum(rows, key), do: rows |> Enum.map(& &1[key]) |> Enum.sum()
 
   # -- A3 write side (sanctioned defaults only) ----------------------------------
 

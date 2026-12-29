@@ -1,0 +1,19 @@
+# SABOTAGE: A member is shown the default language of the organization to change
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: an admin chooses the default of the organization; a member has no such form, and a post of theirs changes nothing
+diff --git a/samen_web/lib/samen/web/settings/language_forms.ex b/samen_web/lib/samen/web/settings/language_forms.ex
+index 285867c41..335b89649 100644
+--- a/samen_web/lib/samen/web/settings/language_forms.ex
++++ b/samen_web/lib/samen/web/settings/language_forms.ex
+@@ -61,7 +61,7 @@ defmodule Samen.Web.Settings.LanguageForms do
+       <p :if={@notice} id={"settings-#{@id}-notice"} role="status" style="margin:8px 0">{@notice}</p>
+       <.choice field={@field} of="person" action={@action} org_id={@org_id} label={@own} none={@own_none} options={@options} chosen={Map.get(@user, @field)} />
+       <.choice
+-        :if={match?({:ok, _}, @org_defaults) and TenantActor.administrable?(@mount, @scope)}
++        :if={match?({:ok, _}, @org_defaults) and is_boolean(TenantActor.administrable?(@mount, @scope))}
+         field={@field}
+         of="organization"
+         action={@action <> "/organization"}

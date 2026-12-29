@@ -1,0 +1,17 @@
+# SABOTAGE: an email that no provider took is stored as delivered (ADR-014 section 3)
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: blocks the email with the reason in any build but a test one, and it is never called delivered
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..39caac315 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -238,7 +238,7 @@ defmodule Samen.Automation.EmailWorker do
+   end
+ 
+   defp blocked(ref, reason) do
+-    waiting(ref, status: :blocked, reason: reason)
++    waiting(ref, status: :delivered, reason: reason)
+     {:snooze, @again_seconds}
+   end
+ 

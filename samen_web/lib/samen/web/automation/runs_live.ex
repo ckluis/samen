@@ -16,7 +16,7 @@ defmodule Samen.Web.Automation.RunsLive do
   alias Samen.Automation.Runs
   alias Samen.UI.Value
   alias Samen.Web.Automation.{Reads, RunReads, RunText}
-  alias Samen.Web.{CurrentOrg, TenantActor}
+  alias Samen.Web.{CurrentOrg, LoadOnce, TenantActor}
   require TenantActor
 
   use Samen.Web.ListLive,
@@ -30,13 +30,13 @@ defmodule Samen.Web.Automation.RunsLive do
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id, workflow_id: workflow_id(params)), org_id)}
+    {:ok, socket |> assign(org_id: org_id, workflow_id: workflow_id(params)) |> LoadOnce.mounted(session, {org_id, workflow_id(params)}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), workflow_id: workflow_id(params), said: nil), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri), workflow_id: workflow_id(params), said: nil) |> LoadOnce.params({org_id, workflow_id(params)}, &load(&1, org_id))}
   end
 
   defp workflow_id(%{"workflow" => id}) when is_binary(id) and id != "", do: id

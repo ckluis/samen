@@ -5,29 +5,53 @@ defmodule Samen.Lint.Text.Baseline do
 
   `check/2` fails when a file has more than its count, and when it has fewer, until the count is lowered (`write/2`). `write/2` refuses a total above the
   one in the file; an app without a file gets one with what it has.
+
+  `mix samen.verify.dates` holds the dates written by hand (`Samen.Lint.Dates`) to such a file too, `priv/dates_baseline.tsv`: `:dates` as the last argument.
   """
 
-  @file_name "priv/text_baseline.tsv"
-  @head """
-  # Texts for people that do not pass through Gettext, per file (mix samen.verify.text). The numbers only go down:
-  # after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
-  """
+  @text %{
+    file: "priv/text_baseline.tsv",
+    task: "mix samen.verify.text",
+    what: "text(s) outside Gettext",
+    all: "texts outside Gettext",
+    how: "Write {gettext(\"…\")}, or give the line a reason (# text: <why>)",
+    head: """
+    # Texts for people that do not pass through Gettext, per file (mix samen.verify.text). The numbers only go down:
+    # after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
+    """
+  }
+  @dates %{
+    file: "priv/dates_baseline.tsv",
+    task: "mix samen.verify.dates",
+    what: "date(s) written by hand",
+    all: "date(s) written by hand",
+    how: "Write Samen.Format.date(…) or datetime(…), Samen.TimeZones.today() for the reader's day, or give the line a reason (# date: <why>)",
+    head: """
+    # Dates and times that a page or a mail writes without Samen.Format, per file (mix samen.verify.dates). The numbers only go down:
+    # after a date went through Samen.Format, run `mix samen.verify.dates --write-baseline`.
+    """
+  }
+
+  @type check :: :text | :dates
+  defp words(:text), do: @text
+  defp words(:dates), do: @dates
 
   @doc "The file, relative to the app."
-  def file_name, do: @file_name
+  @spec file_name(check()) :: String.t()
+  def file_name(check \\ :text), do: words(check).file
 
   @doc "The counts of the file under `root`; no file is an empty baseline. A file that contradicts itself is an error."
-  @spec read(String.t()) :: {:ok, %{String.t() => pos_integer()}} | {:error, String.t()}
-  def read(root) do
-    case File.read(Path.join(root, @file_name)) do
-      {:ok, text} -> parse(text)
+  @spec read(String.t(), check()) :: {:ok, %{String.t() => pos_integer()}} | {:error, String.t()}
+  def read(root, check \\ :text) do
+    case File.read(Path.join(root, file_name(check))) do
+      {:ok, text} -> parse(text, check)
       {:error, :enoent} -> {:ok, %{}}
-      {:error, reason} -> {:error, "#{@file_name} cannot be read (#{reason})"}
+      {:error, reason} -> {:error, "#{file_name(check)} cannot be read (#{reason})"}
     end
   end
 
   @doc false
-  def parse(text) do
+  def parse(text, check \\ :text) do
     rows = for line <- String.split(text, "\n", trim: true), not String.starts_with?(line, "#"), do: String.split(line, "\t")
 
     with {:ok, counts} <- counts(rows),
@@ -36,7 +60,7 @@ defmodule Samen.Lint.Text.Baseline do
          ^total <- files |> Enum.map(&elem(&1, 1)) |> Enum.sum() do
       {:ok, Map.new(files)}
     else
-      _ -> {:error, "#{@file_name} is not what `mix samen.verify.text --write-baseline` writes: a line per file, each file once, and their total"}
+      _ -> {:error, "#{file_name(check)} is not what `#{words(check).task} --write-baseline` writes: a line per file, each file once, and their total"}
     end
   end
 
@@ -51,8 +75,8 @@ defmodule Samen.Lint.Text.Baseline do
   end
 
   @doc "What is wrong with a scan (`Samen.Lint.Text.scan/2`) against the counts, as sentences. `[]` when nothing is."
-  @spec check([{String.t(), [Samen.Lint.Text.finding()]}], %{String.t() => non_neg_integer()}) :: [String.t()]
-  def check(scan, baseline) do
+  @spec check([{String.t(), [Samen.Lint.Text.finding()]}], %{String.t() => non_neg_integer()}, check()) :: [String.t()]
+  def check(scan, baseline, check \\ :text) do
     {early, scan} = split_compile_time(scan)
     found = Map.new(scan)
     paths = Enum.uniq(Map.keys(found) ++ Map.keys(baseline)) |> Enum.sort()
@@ -63,15 +87,15 @@ defmodule Samen.Lint.Text.Baseline do
         allowed = Map.get(baseline, path, 0)
 
         cond do
-          length(findings) > allowed -> [more(path, findings, allowed)]
-          length(findings) < allowed -> ["#{path}: #{length(findings)} text(s) outside Gettext, the baseline says #{allowed}. Lower it: mix samen.verify.text --write-baseline"]
+          length(findings) > allowed -> [more(path, findings, allowed, words(check))]
+          length(findings) < allowed -> ["#{path}: #{length(findings)} #{words(check).what}, the baseline says #{allowed}. Lower it: #{words(check).task} --write-baseline"]
           true -> []
         end
       end)
   end
 
-  defp more(path, findings, allowed) do
-    "#{path}: #{length(findings)} text(s) outside Gettext, #{allowed} allowed. Write {gettext(\"…\")}, or give the line a reason (# text: <why>):" <>
+  defp more(path, findings, allowed, words) do
+    "#{path}: #{length(findings)} #{words.what}, #{allowed} allowed. #{words.how}:" <>
       Enum.map_join(findings, fn finding -> "\n      #{path}:#{finding.line} #{finding.kind} #{inspect(String.slice(finding.text, 0, 90))}" end)
   end
 
@@ -81,20 +105,27 @@ defmodule Samen.Lint.Text.Baseline do
     {early, for({path, findings} <- scan, rest = Enum.reject(findings, &(&1.kind == :compile_time)), rest != [], do: {path, rest})}
   end
 
+  @doc "The file for these counts."
+  @spec render([{String.t(), non_neg_integer()}], check()) :: String.t()
+  def render(counts, check \\ :text) do
+    total = counts |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+    IO.iodata_to_binary([words(check).head, Enum.map(counts, fn {file, count} -> "#{file}\t#{count}\n" end), "total\t#{total}\n"])
+  end
+
   @doc "Write the counts of a scan. `{:error, why}` when the total would rise, or when the file there cannot be read."
-  @spec write(String.t(), [{String.t(), [Samen.Lint.Text.finding()]}]) :: {:ok, non_neg_integer()} | {:error, String.t()}
-  def write(root, scan) do
+  @spec write(String.t(), [{String.t(), [Samen.Lint.Text.finding()]}], check()) :: {:ok, non_neg_integer()} | {:error, String.t()}
+  def write(root, scan, check \\ :text) do
     {_early, scan} = split_compile_time(scan)
-    path = Path.join(root, @file_name)
+    path = Path.join(root, file_name(check))
     counts = for({file, findings} <- scan, do: {file, length(findings)}) |> Enum.sort()
     total = counts |> Enum.map(&elem(&1, 1)) |> Enum.sum()
 
-    with {:ok, before} <- read(root), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or total <= allowed || {:rise, allowed} do
+    with {:ok, before} <- read(root, check), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or total <= allowed || {:rise, allowed} do
       File.mkdir_p!(Path.dirname(path))
-      File.write!(path, [@head, Enum.map(counts, fn {file, count} -> "#{file}\t#{count}\n" end), "total\t#{total}\n"])
+      File.write!(path, render(counts, check))
       {:ok, total}
     else
-      {:rise, allowed} -> {:error, "there are #{total} texts outside Gettext and the baseline has #{allowed}: it only goes down"}
+      {:rise, allowed} -> {:error, "there are #{total} #{words(check).all} and the baseline has #{allowed}: it only goes down"}
       {:error, why} -> {:error, why}
     end
   end

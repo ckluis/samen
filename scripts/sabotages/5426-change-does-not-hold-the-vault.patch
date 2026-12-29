@@ -1,0 +1,19 @@
+# SABOTAGE: A change of an address holds the contact's rows in the vault until it commits.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_erasure_order_test.exs
+# MUST_FAIL: an erasure that begins while a contact is changed waits, and then empties what the change wrote
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 48f2c5873..069d489ba 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -182,7 +182,7 @@ defmodule Samen.Pii.Lookup do
+ 
+   # Holds the rows until the transaction ends, so that an erasure begins before this answers or after that.
+   defp erased?(repo, subject_id) do
+-    held = from(v in Samen.Vault.VaultRow, where: v.subject_id == ^subject_id, order_by: v.token, lock: "FOR SHARE", select: v.state)
++    held = from(v in Samen.Vault.VaultRow, where: v.subject_id == ^subject_id, order_by: v.token, select: v.state)
+     "shredded" in repo.all(held)
+   end
+ 

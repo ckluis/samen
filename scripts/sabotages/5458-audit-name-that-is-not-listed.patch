@@ -1,0 +1,19 @@
+# SABOTAGE: an event of the audit trail gets a name that is not on the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/audit_chain_events_test.exs
+# MUST_FAIL: a name that is written is in the list
+diff --git a/samen_core/lib/samen/identity/password_change.ex b/samen_core/lib/samen/identity/password_change.ex
+index 4cdbad92d..8bd593d12 100644
+--- a/samen_core/lib/samen/identity/password_change.ex
++++ b/samen_core/lib/samen/identity/password_change.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Identity.PasswordChange do
+ 
+     with {:ok, {proof, digests}} <- Reauth.locked(mods, credential_id, change) do
+       SessionRevoke.notify_revoked(mods, digests)
+-      Audit.auth_event(mods.repo, event: "auth.password_changed", subject_id: credential_id, actor_id: credential_id)
++      Audit.auth_event(mods.repo, event: "auth.password_replaced", subject_id: credential_id, actor_id: credential_id)
+ 
+       Notify.notify_credential(
+         mods.user,

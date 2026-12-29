@@ -1,0 +1,19 @@
+# SABOTAGE: an audit event of an account is written without the prefix of the others
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/confirm_test.exs
+# MUST_FAIL: a successful consume audits identity.auth.email_verified (subject = credential)
+diff --git a/samen_core/lib/samen/scopes/identity/audit.ex b/samen_core/lib/samen/scopes/identity/audit.ex
+index d00029773..cc65a58f1 100644
+--- a/samen_core/lib/samen/scopes/identity/audit.ex
++++ b/samen_core/lib/samen/scopes/identity/audit.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Scopes.Identity.Audit do
+   @spec auth_event(module(), keyword()) :: {:ok, term()} | {:error, term()}
+   def auth_event(repo, opts) do
+     # one name for every event of the taxonomy, whether the caller wrote the prefix or not
+-    event = "auth." <> (opts |> Keyword.fetch!(:event) |> to_string() |> String.replace_prefix("auth.", ""))
++    event = Keyword.fetch!(opts, :event)
+     extra = Keyword.get(opts, :detail)
+ 
+     detail =

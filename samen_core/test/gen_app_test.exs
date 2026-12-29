@@ -74,6 +74,11 @@ defmodule Samen.Gen.AppTest do
     "config/runtime.exs",
     # ADR-052 P2: the replay capture storage every tenant-LiveView host mounts.
     "priv/repo/migrations/20261009100000_samen_replay.exs",
+    # the languages of the app
+    "lib/<%= otp_app %>/gettext.ex",
+    "lib/<%= otp_app %>/samen_words.ex",
+    "priv/text_baseline.tsv",
+    "priv/dates_baseline.tsv",
     "lib/<%= otp_app %>_web/endpoint.ex",
     "lib/<%= otp_app %>_web/router.ex",
     "lib/<%= otp_app %>_web/layouts.ex",
@@ -590,6 +595,7 @@ defmodule Samen.Gen.AppTest do
       refute rendered["mix.exs"] =~ "phoenix"
       refute rendered["mix.exs"] =~ "samen_web"
       refute rendered["mix.exs"] =~ "bandit"
+      refute rendered["mix.exs"] =~ "ash_json_api"
       refute rendered["config/config.exs"] =~ "Endpoint"
       refute rendered["config/config.exs"] =~ "PubSub"
       refute rendered["lib/<%= otp_app %>/application.ex"] =~ "Endpoint"
@@ -1456,12 +1462,12 @@ defmodule Samen.Gen.AppTest do
       assert home =~ "import Samen.UI"
       assert home =~ "<.app_shell>"
       assert home =~ "<.module_nav"
-      assert home =~ ~s{<.nav_group label="Product">}
-      assert home =~ ~s{<.nav_item label="Files"}
-      assert home =~ ~s{<.nav_item label="Search"}
-      assert home =~ ~s{<.nav_item label="Settings"}
+      assert home =~ ~s|<.nav_group label={gettext("Product")}>|
+      assert home =~ ~s|<.nav_item label={gettext("Files")}|
+      assert home =~ ~s|<.nav_item label={gettext("Search")}|
+      assert home =~ ~s|<.nav_item label={gettext("Settings")}|
       # No CSV was selected here — the menu lists only what is mounted.
-      refute home =~ ~s{<.nav_item label="CSV import"}
+      refute home =~ ~s|<.nav_item label={gettext("CSV import")}|
     end
 
     # The menu's org id is the organisation the person is signed in for (`CurrentOrg.resolve/3`; `?org=` only selects among

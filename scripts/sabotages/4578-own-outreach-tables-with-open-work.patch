@@ -1,0 +1,19 @@
+# SABOTAGE: an app with Outreach tables of its own is told nothing about open enrollments
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: finish_sequences/2 changes nothing, and refuses while there is work
+diff --git a/samen_core/lib/samen/sequences/migration.ex b/samen_core/lib/samen/sequences/migration.ex
+index 81961e5b4..afbee6bc2 100644
+--- a/samen_core/lib/samen/sequences/migration.ex
++++ b/samen_core/lib/samen/sequences/migration.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Sequences.Migration do
+ 
+     case EarlierEngines.work(repo, :outreach, Map.new([:sequence, :enrollment], &{&1, prefix(mount[&1])})) do
+       [] -> :ok
+-      open -> raise OpenWork, work: open
++      open -> if(open == [], do: raise(OpenWork, work: open), else: :ok)
+     end
+   end
+ 

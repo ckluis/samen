@@ -54,6 +54,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   alias Samen.Web.Page
 
   alias Samen.Web.Billing.Reads
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Settings.Reads, as: SettingsReads
 
   @doc """
@@ -79,7 +80,7 @@ defmodule Samen.Web.Billing.SettingsLive do
     # PP-5: the acting user (the SAME current-user seam the api-key settings surface uses)
     # — needed to resolve the REAL per-org membership role for the admin-gated billing writes.
     user_id = SettingsReads.current_user_id(mount, params, session)
-    {:ok, load(assign(socket, org_id: org_id, user_id: user_id), org_id)}
+    {:ok, socket |> assign(org_id: org_id, user_id: user_id) |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id))}
   end
 
   @impl true
@@ -88,10 +89,7 @@ defmodule Samen.Web.Billing.SettingsLive do
     user_id = Samen.Web.Settings.Reads.reresolve_user(socket, params, org_id)
 
     {:noreply,
-     load(
-       assign(socket, org_id: org_id, user_id: user_id, return_to: return_path(uri), current_uri: uri),
-       org_id
-     )}
+     socket |> assign(org_id: org_id, user_id: user_id, return_to: return_path(uri), current_uri: uri) |> LoadOnce.params({org_id, user_id}, &load(&1, org_id))}
   end
 
   @doc false

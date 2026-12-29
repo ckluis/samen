@@ -18,6 +18,12 @@ defmodule Samen.Lint.RouteGovernance do
   # Not seen: what a gate or a controller does inside, a plug in the endpoint before the router, and the routes behind a
   # `forward` to a router of another kind (the JSON:API router): the forward itself is one route here.
   #
+  # ## The language of a page
+  #
+  # In an app that offers two or more languages (`Samen.Languages`) each page sets the one it is in, `without_language/1`: a LiveView by a hook
+  # of its `live_session` or its own (the three above, or `Samen.Web.Language`), and a route through a pipeline that accepts HTML by
+  # the plug `Samen.Web.Language` in one of its pipelines. A page without it would be in the app's default, whoever reads it.
+  #
   # ## Exceptions
   #
   # A route that is public on purpose, or guarded in a way this check cannot see, is written down with its reason:
@@ -34,6 +40,7 @@ defmodule Samen.Lint.RouteGovernance do
   # By name: samen_core does not depend on samen_web.
   @page_gates [Samen.Web.TenantAuthz, Samen.Web.Operator.Authz, Samen.Web.Auth]
   @pipeline_gates [Samen.Web.AuthGate]
+  @language Samen.Web.Language
   @current_org Samen.Web.CurrentOrg
   @framework_apps [:samen_core, :samen_web]
 
@@ -51,7 +58,7 @@ defmodule Samen.Lint.RouteGovernance do
     gates = Application.get_env(:samen_core, :route_gates, [])
 
     routes =
-      for router <- routers, pipelines = pipelines(router, gates), route <- router.__routes__() do
+      for router <- routers, pipelines = pipelines(router, &gate_plug?(&1, &2, @pipeline_gates ++ gates)), route <- router.__routes__() do
         {key(route), route, router, governed?(route, router, pipelines, gates)}
       end
 
@@ -68,6 +75,35 @@ defmodule Samen.Lint.RouteGovernance do
       exceptions: valid
     }
   end
+
+  @doc "The pages of `routers` that do not set the language of who reads them, each with what to do."
+  @spec without_language([module()]) :: [String.t()]
+  def without_language(routers) do
+    for router <- routers,
+        html = pipelines(router, &html_plug?/2),
+        set = pipelines(router, &gate_plug?(&1, &2, [@language])),
+        route <- router.__routes__(),
+        page?(route, router, html) and not language?(route, router, set),
+        uniq: true,
+        do:
+          "#{key(route)} (#{target(route)}, #{inspect(router)}) does not set the language of who reads it, and this app offers more than one: " <>
+            "put `plug(Samen.Web.Language)` in its pipeline after `fetch_session`, or for a LiveView " <>
+            "`on_mount: [{Samen.Web.Language, :page}], session: {Samen.Web.Language, :page_session, [%{}]}` in its `live_session` when nobody has to be signed in"
+  end
+
+  defp page?(%{metadata: %{phoenix_live_view: _}}, _router, _html), do: true
+  defp page?(%{verb: :get} = route, router, html), do: not framework?(route.plug) and piped?(route, router, html)
+  defp page?(_route, _router, _html), do: false
+
+  defp language?(%{metadata: %{phoenix_live_view: {page, _, _, session}}}, _router, _set) do
+    hooks = @page_gates ++ [@language]
+    hooked?(session |> Map.get(:extra, %{}) |> Map.get(:on_mount, []), hooks) or hooked?(page_hooks(page), hooks)
+  end
+
+  defp language?(route, router, set), do: piped?(route, router, set)
+
+  defp html_plug?({:plug, _, [:accepts, formats]}, _aliases), do: is_list(formats) and "html" in formats
+  defp html_plug?(_, _), do: false
 
   @doc "How a route is named in the config: `GET /path`, or `* /path` for a forward or a route of any method."
   @spec key(map()) :: String.t()
@@ -124,11 +160,11 @@ defmodule Samen.Lint.RouteGovernance do
     found
   end
 
-  # The pipelines of the router that hold a gate, read from its source: a compiled router does not say what is in one.
-  defp pipelines(router, gates) do
+  # The pipelines of the router that hold a plug `holds?` takes, read from its source: a compiled router does not say what is in one.
+  defp pipelines(router, holds?) do
     with {:ok, source} <- ModuleSource.read(router) do
       for {:pipeline, _, [name, [{:do, body} | _]]} <- ModuleSource.top_level(source.ast),
-          Enum.any?(ModuleSource.top_level(body), &gate_plug?(&1, source.aliases, @pipeline_gates ++ gates)),
+          Enum.any?(ModuleSource.top_level(body), &holds?.(&1, source.aliases)),
           do: name
     else
       _ -> []

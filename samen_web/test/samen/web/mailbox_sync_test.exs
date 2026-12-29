@@ -6,9 +6,8 @@ defmodule Samen.Web.MailboxSyncTest do
   What is proved here:
 
     * **Inbound threads onto the RIGHT Person** — matched by the person's VAULTED
-      `emails` (there is no plaintext email column to query), asserted via granted
-      resolution on both sides: the matcher resolves through
-      `Samen.Api.PiiResolution`, and the test independently resolves the matched
+      `emails` (there is no plaintext email column to query) through their keyed
+      fingerprint (`Samen.Pii.Lookup`), and the test independently resolves the matched
       person to show the address it matched really is that person's.
     * **…and onto the right COMPANY** — through the person's `company_id`, so the
       same message shows on both timelines (zero timeline loss).
@@ -214,7 +213,7 @@ defmodule Samen.Web.MailboxSyncTest do
     assert Reads.mail_for_person(crm_mount(), tenant_scope(org_b), person_a.id) == []
 
     # --- THE PIN: a BARE org syncing the SAME address anchors to NOTHING ---
-    # Without the org filter in Match.candidate_people/1 this would silently anchor to
+    # Without the org filter in `Samen.Pii.Lookup.find_ready/4` this would silently anchor to
     # org A's or org B's person — a cross-tenant leak that ships green.
     FakeProvider.reset()
     FakeProvider.set_capabilities([:inbound_sync, :outbound_send])
@@ -266,8 +265,8 @@ defmodule Samen.Web.MailboxSyncTest do
   end
 
   # M2 (phase6-edges F2) — `Samen.Mailbox.Match` must FAIL-CLOSED on ambiguity, mirroring
-  # the T160 `Samen.CRM.AccountLink` discipline: exactly ONE candidate matches; zero OR
-  # two-or-more resolve to honest absence (nil), never an arbitrary-first guess. A vaulted
+  # the T160 `Samen.CRM.AccountLink` discipline: exactly ONE candidate matches; zero is nil,
+  # two or more are `:ambiguous`, never an arbitrary-first guess. A vaulted
   # mail body must never be threaded onto a plausibly-wrong contact/company.
   test "M2 PERSON ambiguity: TWO org people sharing a counterparty address ⇒ no-match (never arbitrary first)",
        %{org_id: org_id} do
@@ -277,8 +276,121 @@ defmodule Samen.Web.MailboxSyncTest do
 
     cfg = config(org_id)
 
-    # THE PIN: 2+ candidates on the SAME address ⇒ honest absence, not the first person.
-    assert Samen.Mailbox.Match.person_for_address(shared, cfg) == nil
+    # THE PIN: 2+ candidates on the SAME address ⇒ said to be ambiguous, not the first person.
+    assert Samen.Mailbox.Match.person_for_address(shared, cfg) == :ambiguous
+
+    # the message is recorded on nothing, and the sync counts it apart from one nobody knows
+    connection = connect!(org_id, cfg)
+    FakeProvider.deliver_to_inbox([inbound(shared), inbound(@stranger), inbound(Seeds.contact_email())])
+    assert {:ok, %{synced: 3, ambiguous: 1}} = Mailbox.sync(connection, cfg)
+    assert [nil, nil, "crm.person"] = org_id |> mail_rows() |> Enum.map(& &1.subject_key) |> Enum.sort()
+  end
+
+  test "an address two contacts share still names the company by its domain", %{org_id: org_id} do
+    company = seed_company!(org_id, "Shared Desk", "shared-desk.invalid")
+    for _ <- 1..2, do: seed_person!(org_id, "desk@shared-desk.invalid", nil)
+    cfg = config(org_id)
+    connection = connect!(org_id, cfg)
+    FakeProvider.deliver_to_inbox([inbound("desk@shared-desk.invalid")])
+    assert {:ok, %{synced: 1, ambiguous: 1}} = Mailbox.sync(connection, cfg)
+    assert [%{subject_key: "crm.company", subject_id: id, company_id: id}] = mail_rows(org_id)
+    assert id == company.id
+  end
+
+  test "a contact in the archive is matched no more, and the other one with its address is", %{org_id: org_id} do
+    [gone, stays] = for _ <- 1..2, do: seed_person!(org_id, "desk@example.invalid", nil)
+    Ash.destroy!(gone, authorize?: false)
+    assert Samen.Mailbox.Match.person_for_address("desk@example.invalid", config(org_id)).id == stays.id
+    Ash.destroy!(stays, authorize?: false)
+    assert Samen.Mailbox.Match.person_for_address("desk@example.invalid", config(org_id)) == nil
+  end
+
+  describe "while a contact was not looked at yet" do
+    # as an email stored before the contact could be found
+    defp unseen!(person), do: Samen.WebTest.Repo.query!("DELETE FROM pii_lookup WHERE subject_id = $1", [Ecto.UUID.dump!(person.id)])
+
+    test "no email is read or sent and the cursor stays; after the backfill the same page is read", %{org_id: org_id, person: person} do
+      cfg = config(org_id)
+      connection = connect!(org_id, cfg)
+      FakeProvider.deliver_to_inbox([inbound(Seeds.contact_email())])
+      unseen!(person)
+
+      assert Mailbox.sync(connection, cfg) == {:error, {:match_unavailable, :addresses_not_ready}}
+      assert Mailbox.send(%{to: Seeds.contact_email(), body: "hi"}, connection, cfg) == {:error, {:match_unavailable, :addresses_not_ready}}
+      assert {FakeProvider.sent(), mail_rows(org_id)} == {[], []}
+
+      # CONTROL: an app that matches nobody waits for nothing
+      assert {:ok, %{direction: :outbound, subject_id: nil}} = Mailbox.send(%{to: "x@nowhere.invalid", body: "hi"}, connection, %{cfg | person_resource: nil, company_resource: nil})
+
+      assert %{unfinished: 0} = Samen.Pii.Lookup.backfill()
+      assert {:ok, %{synced: 1}} = Mailbox.sync(connection, cfg)
+      assert Enum.any?(mail_rows(org_id), &(&1.subject_id == person.id))
+    end
+  end
+
+  describe "match_again/1" do
+    test "puts a stored email on the contact that has its address now, page by page, and touches no other", %{org_id: org_id, person: person, company: company} do
+      cfg = config(org_id)
+      connection = connect!(org_id, cfg)
+      late = for n <- 1..3, do: "late#{n}@late-desk.invalid"
+      FakeProvider.deliver_to_inbox(for address <- [Seeds.contact_email(), @stranger, "twice@example.invalid" | late], do: inbound(address, external_id: "ext-" <> address))
+      assert {:ok, %{synced: 6}} = Mailbox.sync(connection, cfg)
+
+      desk = seed_company!(org_id, "Late Desk", "late-desk.invalid")
+      contact = seed_person!(org_id, "late2@late-desk.invalid", company)
+      for _ <- 1..2, do: seed_person!(org_id, "twice@example.invalid", nil)
+      # another organization that has the stranger
+      seed_person!(Ash.UUID.generate(), @stranger, nil)
+
+      assert Mailbox.match_again(page: 2) == %{put_on_a_record: 3, still_on_none: 2, not_ready: 0}
+      on = Map.new(mail_rows(org_id), &{String.replace_prefix(&1.external_id, "ext-", ""), {&1.subject_key, &1.subject_id, &1.company_id}})
+
+      assert on == %{
+               Seeds.contact_email() => {"crm.person", person.id, company.id},
+               @stranger => {nil, nil, nil},
+               "twice@example.invalid" => {nil, nil, nil},
+               "late1@late-desk.invalid" => {"crm.company", desk.id, desk.id},
+               "late2@late-desk.invalid" => {"crm.person", contact.id, company.id},
+               "late3@late-desk.invalid" => {"crm.company", desk.id, desk.id}
+             }
+
+      assert Mailbox.match_again() == %{put_on_a_record: 0, still_on_none: 2, not_ready: 0}
+    end
+
+    test "leaves an email where somebody put it while the page was read", %{org_id: org_id, company: company} do
+      cfg = config(org_id)
+      FakeProvider.deliver_to_inbox([inbound(@stranger)])
+      assert {:ok, %{synced: 1}} = Mailbox.sync(connect!(org_id, cfg), cfg)
+      [stored] = mail_rows(org_id)
+      late = seed_person!(org_id, @stranger, nil)
+      test = self()
+
+      :telemetry.attach(
+        "match-again-race",
+        [:samen, :web_test, :repo, :query],
+        fn _event, _time, %{query: query}, _config ->
+          if self() == test and query =~ "pii_lookup" and Process.get(:raced) == nil do
+            Process.put(:raced, true)
+            stored |> Ash.Changeset.for_update(:update, %{subject_key: "crm.company", subject_id: company.id}, authorize?: false) |> Ash.update!(authorize?: false)
+          end
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach("match-again-race") end)
+      assert %{put_on_a_record: 0} = Mailbox.match_again()
+      assert Process.get(:raced)
+      assert [%{subject_key: "crm.company", subject_id: id}] = mail_rows(org_id)
+      assert {id, late.id == id} == {company.id, false}
+    end
+
+    test "waits for the contacts of the organization to be looked at", %{org_id: org_id, person: person} do
+      cfg = config(org_id)
+      FakeProvider.deliver_to_inbox([inbound(@stranger)])
+      assert {:ok, %{synced: 1}} = Mailbox.sync(connect!(org_id, cfg), cfg)
+      Samen.WebTest.Repo.query!("DELETE FROM pii_lookup WHERE subject_id = $1", [Ecto.UUID.dump!(person.id)])
+      assert Mailbox.match_again() == %{put_on_a_record: 0, still_on_none: 0, not_ready: 1}
+    end
   end
 
   test "M2 PERSON positive control: EXACTLY ONE person on an address ⇒ that person matches (anti-tautology)",
@@ -324,10 +436,21 @@ defmodule Samen.Web.MailboxSyncTest do
   describe "a failed CRM match read" do
     alias Samen.WebTest.UnreadableMailRecord
 
-    test "RED: person_for_address/company_for raise on an unreadable CRM instead of answering nil", %{org_id: org_id} do
-      broken = %{config(org_id) | person_resource: UnreadableMailRecord, company_resource: UnreadableMailRecord}
+    # A read that fails in the database, and not a stub: the table is away while `fun` runs.
+    defp without_fingerprints(fun) do
+      Samen.WebTest.Repo.query!("ALTER TABLE pii_lookup RENAME TO pii_lookup_away")
+      result = fun.()
+      Samen.WebTest.Repo.query!("ALTER TABLE pii_lookup_away RENAME TO pii_lookup")
+      result
+    end
 
-      assert_raise Ash.Error.Unknown, fn -> Samen.Mailbox.Match.person_for_address(Seeds.contact_email(), broken) end
+    test "RED: person_for_address/company_for raise on an unreadable CRM instead of answering nil", %{org_id: org_id} do
+      broken = %{config(org_id) | company_resource: UnreadableMailRecord}
+
+      without_fingerprints(fn ->
+        assert_raise Postgrex.Error, fn -> Samen.Mailbox.Match.person_for_address(Seeds.contact_email(), config(org_id)) end
+      end)
+
       assert_raise Ash.Error.Unknown, fn -> Samen.Mailbox.Match.company_for(%{company_id: Ash.UUID.generate()}, "x@y.invalid", broken) end
       assert_raise Ash.Error.Unknown, fn -> Samen.Mailbox.Match.company_for(%{company_id: nil}, "x@y.invalid", broken) end
 
@@ -343,14 +466,14 @@ defmodule Samen.Web.MailboxSyncTest do
       connection = connect!(org_id, healthy)
       FakeProvider.deliver_to_inbox([inbound(Seeds.contact_email())])
 
-      broken = %{healthy | person_resource: UnreadableMailRecord}
-
+      # before the provider is asked, and at the message
       log =
         ExUnit.CaptureLog.capture_log(fn ->
-          assert {:error, {:match_unavailable, :read_failed}} = Mailbox.sync(connection, broken)
+          assert {:error, {:match_unavailable, :read_failed}} = without_fingerprints(fn -> Mailbox.sync(connection, healthy) end)
+          assert {:error, {:match_unavailable, :read_failed}} = Mailbox.sync(connection, %{healthy | company_resource: UnreadableMailRecord})
         end)
 
-      assert log =~ "read=mailbox_match"
+      assert length(Regex.scan(~r/read=mailbox_match/, log)) == 2
       assert mail_rows(org_id) == []
 
       # nothing was lost: the cursor did not move, so the healthy sync reads the same page and threads it
@@ -409,7 +532,7 @@ defmodule Samen.Web.MailboxSyncTest do
     test "RED: send/3 whose timeline record fails after the provider sent says the mail WAS sent", %{org_id: org_id} do
       healthy = config(org_id)
       connection = connect!(org_id, healthy)
-      broken = %{healthy | person_resource: UnreadableMailRecord}
+      broken = %{healthy | company_resource: UnreadableMailRecord}
 
       log =
         ExUnit.CaptureLog.capture_log(fn ->
