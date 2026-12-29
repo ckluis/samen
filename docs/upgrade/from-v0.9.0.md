@@ -455,6 +455,9 @@ the app (`/settings/feedback`), and the operator reads it (`/operator/feedback`)
    Usage is reported as the total of the billing period, in Stripe by meter events. It is experimental and was not tried against a real account. The meter, its price and the two jobs are in `docs/guides/generators.md`
    ("Metered usage"). Do not write the second line in an app that reports its usage itself: it would be reported twice. A `Samen.Billing.UsageMirror` of your own names the `customer_ref` in place of the
    `provider_ref`, and a provider of your own gets `:total` in place of `:quantity` in `report_usage/2`: it bills the last one of a period and adds none up.
+7. An app that lists `Samen.Scopes.Support` and has a JSON:API can let a program send feedback and list it, on `/api/v1/feedback`. Add `json_api: true` to `config :samen_core, Samen.Scopes.Support` (write the line when
+   the app has none), add `Samen.Scopes.Support` to the `domains:` of the API's router, and write the two committed files of the API again: `mix samen.verify.api_contract --version v1 --update` and
+   `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. A key needs the scope `support.feedback`; in an app that took over its own Support the first word is the one its keys have now.
 
 **On the deployment, the person** applies the migration with the release: `bin/<app> eval '<App>.Release.migrate'`. The site stays up, and the release before runs with the new columns and the table too. It does
 not know a suspension, so suspend nobody before it has stopped. With D59 it is part of that day. The operator gives money back with the key of your payment provider: a restricted key of Stripe needs the right to

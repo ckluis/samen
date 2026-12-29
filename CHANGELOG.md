@@ -49,7 +49,7 @@ This repository has no accounts at these services. The code is tested against st
 |---|---|---|---|
 | Email through Postmark | Postmark took the request with its public test token, which delivers nothing | an email in a real inbox, and a webhook from Postmark | `SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`, then a sign-up on your own server ([byo-esp.md](docs/guides/byo-esp.md)) |
 | Email through Amazon SES or Resend | the request, and the reading of answers and webhooks written by hand | any call to the service | `SAMEN_ESP_LIVE=1 mix samen.smoke.ses`, or `samen.smoke.resend` |
-| Payments through Stripe | checkout, plans, invoices, refunds, unpaid invoices, reported usage and webhooks, with answers written by hand | any call to Stripe, with a test key or a live one | Stripe's test mode in your own app, before a live key |
+| Payments through Stripe | checkout, plans, invoices, refunds, unpaid invoices, reported usage and webhooks, with answers written by hand | any call to Stripe, with a test key or a live one | [real-accounts.md](docs/runbooks/real-accounts.md), section 6: Stripe's test mode in your own app, before a live key |
 | Master key in AWS KMS | the whole path, with a stand-in for Amazon | any call to AWS | [real-accounts.md](docs/runbooks/real-accounts.md), section 3 |
 | Restore on Neon | the restore and the comparison, on a local Postgres | a Neon branch | section 1 |
 | Deploy on Fly.io | the generated files and the container image, on a local machine | a deploy | section 4 |
@@ -79,7 +79,7 @@ The entries that follow say it in detail, the newest first.
 ### Added: failed payments and usage at the payment provider are kept
 
 - `Samen.Billing.PlatformDunningMirror` keeps an invoice of the operator's book that could not be collected, with the provider's own schedule, in the new `Samen.Scopes.Billing.DunningCase`. An app made with
-  `--payments` has it in its config.
+  `--billing stripe` has it in its config.
 - A failed payment leaves the features for 14 days from the first failure (`config :samen_core, :billing_grace_days`; 0 is at once), and never less than what is paid. They end sooner when the provider says that the
   subscription is unpaid or cancelled. They come back when no invoice of the subscription is owed.
 - An invoice that is voided or given up at the provider closes its case; one that is given up does not give the features back. Stripe has to send `invoice.payment_failed`, `invoice.voided` and
@@ -95,9 +95,12 @@ The entries that follow say it in detail, the newest first.
 ### Added: feedback to whoever runs the app
 
 - In an app that lists `Samen.Scopes.Support` a member writes on `/settings/feedback` what is wrong or missing in the app, or an idea. Everybody reads their own, an owner or admin all of the organization's. A
-  link can say what it is about: `/settings/feedback?about=/deals`. A program with an API key writes it as `Samen.Scopes.Support.Feedback`, and the row says that a program wrote it. Of the page only the route is kept.
+  link can say what it is about: `/settings/feedback?about=/deals`. A program with an API key sends it with `POST /api/v1/feedback` and lists with `GET` what its person may
+  read; the row says that a program wrote it. Of the page only the route is kept.
 - The operator reads what every organization in their scope wrote on `/operator/feedback`, with the text masked, and marks it as seen or done. To read a text they ask the organization, like for any other record.
 - It goes on while the suite Support is switched off; it is the one resource that does. One person writes at most 20 in an hour.
+- An app made with an API serves `/api/v1/feedback`. Another one that lists Support says `json_api: true` in `config :samen_core, Samen.Scopes.Support` and adds the domain to the router of its API. A key needs the
+  scope `support.feedback`. The OpenAPI document of an app names an attribute that a create action asks for with `require_attributes`.
 - `Samen.Policy.AuthorOnly` lets a person read what they wrote.
 - **Upgrade:** step D104 of `docs/upgrade/from-v0.9.0.md`.
 
@@ -127,7 +130,7 @@ The entries that follow say it in detail, the newest first.
 - `Samen.Backup.Restore.RestoredDatabase` checks a database that is restored already, such as a Neon branch at a point in time, against the primary: every table, by its number of rows and a
   checksum. It reads only, and refuses the primary itself. `Samen.Backup.Verification.capture/2` makes the manifest of the primary, for all tables in one snapshot.
 - `Samen.Backup.Verification.verify/1` answers `{:error, :no_expected_manifest}` when it gets no table to compare. `Samen.Backup.Restore.LocalPgDump` reads in UTC, as `capture/2` does.
-- `docs/runbooks/real-accounts.md` has the commands of the checks that need an account at Neon, AWS, Fly.io or Anthropic, and what counts as done. None was run for this repository.
+- `docs/runbooks/real-accounts.md` has the commands of the checks that need an account at Neon, AWS, Fly.io, Anthropic or Stripe, and what counts as done. None was run for this repository.
 - The list of what 1.x promises has the options of the route macros, the names of the audit trail (`Samen.AuditChain.Events`), the addresses that mails and other services hold, the functions of `Samen.UI`, the config key of each part's repo, and every function a generated app calls. It has no page or controller, nothing that is not built yet, and not the machinery behind the Mix
   tasks, the build and the key store, which `docs/compatibility.md` names. That page also says that environment variables, the telemetry events of the alert page and the exit status of a task are promised.
 - **Upgrade:** step D103 of `docs/upgrade/from-v0.9.0.md`, for an app whose own code names such a module or checks its backups.

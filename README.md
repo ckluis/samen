@@ -60,7 +60,7 @@ destroyed by crypto-shred. Put personal data in declared fields.
 | **The proof is generative** — `mix samen.gen.app` emits a running product that passes its full <!--count:gate_steps_app_api-->19<!--/count-->-step verifier gate, seeds vault-aware, boots, and serves every mounted route, with zero hand-edits | `samen_core/priv/gen_app_flagship_probe.exs` + `samen_core/priv/gen_post_probe.exs`, permanent steps of the root `ci.sh` (need local Postgres) |
 | **Self-serve identity spine** — registration (Org+User+Membership atomic, credential PII vaulted), email verification, password reset, sessions (remember-me / listing / revocation / deterministic org-cap eviction), team invites, OIDC that **honors TOTP step-up**, TOTP 2FA + vaulted recovery codes, an onboarding wizard, and login-family auth events → notifications/audit — **emitted by the generator with zero hand-edits** | `samen_web/test/samen/web/auth/*_test.exs` (`confirm`/`session`/`invitation`/`oidc`/`oidc_totp_stepup`/`totp`/`onboarding`/`auth_events`/`login_events`); `samen_core/test/auth/*`; the flagship probe's HTTP-probed `/signup /login /onboarding /settings/security/2fa` |
 | **Rich declared types** — Money, Percent, Score, Duration, Priority, URL, Email, Phone, Address (+ `pii_address`/`pii_dob` vault classes); the vault write path re-runs each type's `cast_input` so vaulted values are validated + normalized on input | `samen_core/test/type/*_test.exs`; `samen_core/test/vault/vault_cast_validation_test.exs` |
-| **Stripe billing as a fail-honest, vendor-free adapter** — hosted checkout, subscription lifecycle sync (fetch-on-event, idempotent, out-of-order-safe), invoice + tax mirroring, hosted-only payment methods (no PAN column can even compile), dunning, metered usage, a signature-fail-closed webhook ingress with DLQ, and a billing settings page with an honest `:not_configured` empty state. The `samen_core` kernel names **zero** Stripe strings; the adapter lives in a sibling `samen_stripe/` package | `samen_core/test/billing_*_test.exs`; `samen_stripe/test/*` (standalone); `scripts/sabotages/{25-b9,29-b3}-*.patch`; **kernel stays vendor-free** — with the adapter packages deleted, `samen_core` + `samen_web` still pass |
+| **Stripe billing as a fail-honest, vendor-free adapter** — hosted checkout, subscription lifecycle sync (fetch-on-event, idempotent, out-of-order-safe), invoice + tax mirroring, hosted-only payment methods (no PAN column can even compile), dunning, metered usage, a signature-fail-closed webhook ingress with DLQ, and a billing settings page with an honest `:not_configured` empty state. The `samen_core` kernel names **zero** Stripe strings; the adapter lives in a sibling `samen_stripe/` package | `samen_core/test/billing_*_test.exs`; `samen_stripe/test/*` (standalone); `scripts/sabotages/{25-b9,29-b3}-*.patch`; **kernel stays vendor-free** — neither `samen_core` nor `samen_web` depends on an adapter package (`samen_core/test/billing_vendor_free_test.exs`) |
 | **ESP email delivery behind one behaviour, three vendors** — a shared, non-vacuous conformance harness satisfied by **Postmark, SES, and Resend** (Basic-Auth / SNS-RSA / Svix-HMAC); a single send chokepoint; PII-safe rendering that resolves through the vault plane with a fail-closed, non-skippable no-leak gate; deliverability (bounce/complaint → suppression) and masked notification digests | `samen_core/lib/samen/delivery/provider_conformance_case.ex`; `samen_core/test/delivery_*` + `test/delivery/*`; `samen_{postmark,ses,resend}/test/conformance_test.exs`; `scripts/sabotages/30-c3-*.patch` |
 | **Auth-surface rate-limiting + bounded `login_failed`** — sign-in / 2FA / registration / reset limited via one shared seam; keys are HMAC-bidx / credential / IP, **never plaintext email**; the brute-force audit signal is a bounded edge row, not O(N) | `samen_web/test/samen/web/auth/rate_limit_test.exs` |
 | **Automation engine** — workflows that start on a record, an event or a schedule and run step by step: conditions keyed **only on non-PII attributes**, actions (email, webhook, reminder, records), waits for a time, an event or a person's decision, a history of every run, and a token-blind operator health view + kill-switch. Written in a tenant-plane editor | `samen_core/test/automation/*`; `samen_web/test/samen/web/{automation_builder_live,automation_editor_live,operator_automation_health}_test.exs` (ADR-039) |
@@ -76,8 +76,9 @@ the identity spine, its auth-surface rate-limiting, and the Stripe/ESP adapters 
 verified — **but everything runs without a key.** Billing and email are proven against
 fakes and answers written by hand; **no host in this repository wires a live provider**. A generated app ships Postmark wired to the `POSTMARK_SERVER_TOKEN` setting:
 production does not start until mail is set up or declared off. `mix samen.gen.app --billing stripe` writes an app that sells its own plans; until both
-keys are set its page lists the plans and says that payments are not set up. The live lanes
-(`STRIPE_TEST_KEY`, `SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) are documented-but-not-CI. The AI layer and the
+keys are set its page lists the plans and says that payments are not set up. The mail adapters have live lanes
+(`SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) that CI does not run. Stripe has none: you try it in Stripe's test mode in your own app
+([real-accounts.md](docs/runbooks/real-accounts.md), section 6). The AI layer and the
 agent loop are built (ADR-043, ADR-047); no shipped screen or trigger starts a run yet.
 
 ## Architecture
@@ -131,7 +132,7 @@ fail is treated as a bug.
   SAMEN_SABOTAGE=1 ./ci.sh
   ```
 
-  It is opt-in because it deliberately breaks the tree hundreds of times and re-runs
+  It is opt-in because it deliberately breaks the tree thousands of times and re-runs
   DB-backed suites; the default CI path stays green-only. Later gates add a new `.patch`
   rather than re-deriving sabotages by hand.
 
@@ -141,14 +142,14 @@ fail is treated as a bug.
   exercised. Nothing else in the output distinguishes an early abort from full coverage,
   and twice it was read as coverage it never had.
 - **The double sweep, as a gate step rather than a convention** (`scripts/double-sweep.sh`,
-  run UNCONDITIONALLY and FIRST by `./ci.sh`). Two questions, both asked on every run:
+  run UNCONDITIONALLY by `./ci.sh`, right after the toolchain check). Two questions, both asked on every run:
   *(a) anchor* — each sabotage patch the branch ADDS is swept against a pristine
   `git archive` of `origin/main` and must **fail** there, or it is not testing anything
   the branch added; *(b) disarm* — the whole corpus is swept against the tree about to
   ship, so an edit that stops an already-shipped sabotage from biting is caught by name.
   Both halves re-derive their own numbers (the new-patch set by set difference, each
   failing set by its own sweep — never inherited from a table). It is `git apply --check`
-  only: ~6s over <!--count:sabotages-->4,200+<!--/count--> patches, no compile and no DB, which is why it is affordable as an
+  only: about two minutes over <!--count:sabotages-->4,200+<!--/count--> patches, no compile and no DB, which is why it is affordable as an
   always-on gate. Nine commits disarmed a shipped sabotage before this existed; each was
   caught by a person deciding to look. `scripts/double_sweep_test.sh` (also in `ci.sh`)
   proves the sweep still goes red once per failure class, including a mutation that

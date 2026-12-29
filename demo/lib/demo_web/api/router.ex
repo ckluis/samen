@@ -19,9 +19,9 @@ defmodule DemoWeb.Api.Router do
   Field exposure is opt-in per resource (`json_api do show_fields … end`). A field
   absent from a resource's allowlist is absent from every payload — including a
   newly added storage column (default not-exposed). See the resource `json_api`
-  blocks (Demo.Crm.Contact, Samen.Scopes.Identity.{Org,User,Membership}).
+  blocks (Demo.Crm.Contact, Samen.Scopes.Identity.{Org,User,Membership}, Samen.Scopes.Support.Feedback).
   """
   use AshJsonApi.Router,
-    domains: [Demo.Crm, Samen.Scopes.Identity],
+    domains: [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Support],
     prefix: "/api/v1"
 end

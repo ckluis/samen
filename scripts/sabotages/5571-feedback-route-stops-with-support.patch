@@ -1,0 +1,19 @@
+# SABOTAGE: The routes of feedback stop with the suite Support
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: it goes on while Support is switched off
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index af5ec1a3c..44969259e 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Suites do
+   # The one resource that stays on while its suite is off, for every organisation: feedback is what people write to whoever runs the app, about the
+   # app itself. Switching off the help desk an app offers its customers says nothing about that, and without this line nobody could say what is
+   # wrong with an app that has no desk. Every other resource of Support follows the switch.
+-  @for_everybody [Samen.Scopes.Support.Feedback]
++  @for_everybody [Samen.Scopes.Support.AccountNote]
+ 
+   @ids Keyword.keys(@switchable)
+   @kernel_ids Keyword.keys(@kernel)

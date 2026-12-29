@@ -1,8 +1,8 @@
 # ADR-061 — Workflows: one stored shape, made of steps
 
-- **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the column, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
-  `condition` steps (§5), the conversion of stored rows in 0.9.0 and the end of the earlier form (§4), waits for a time and for an event, and decisions by a person (§6). Not built: the page on
-  which a person decides, and the editor for steps.
+- **Status:** **ACCEPTED (2026-12-23); BUILT.** Built: the step form, its rules, the column, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
+  `condition` steps (§5), the conversion of stored rows in 0.9.0 and the end of the earlier form (§4), waits for a time and for an event, decisions by a person (§6), the page on
+  which a person decides (`Samen.Web.Automation.DecisionsLive`), and the editor for steps (`Samen.Web.Automation.EditorLive`).
 - **Date:** 2026-12-23
 - **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Schema.EarlierEngines`,
   `Samen.Automation.Advance`, `Samen.Automation.Decide`, `Samen.Automation.Migration`, the column `steps` of the Automation scope's

@@ -1,0 +1,19 @@
+# SABOTAGE: The OpenAPI document does not say that a create action asks for an attribute
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: the OpenAPI document has the routes
+diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
+index ef7b7a6a9..0ae07db70 100644
+--- a/samen_core/lib/samen/api/open_api.ex
++++ b/samen_core/lib/samen/api/open_api.ex
+@@ -237,7 +237,7 @@ defmodule Samen.Api.OpenApi do
+       else: value(field.type, field.constraints)
+   end
+ 
+-  defp required_input?(attribute, action), do: attribute.name in (Map.get(action, :require_attributes) || []) or never_empty?(attribute, action)
++  defp required_input?(attribute, action), do: never_empty?(attribute, action)
+ 
+   defp never_empty?(attribute, %{type: :create} = action),
+     do: not attribute.allow_nil? and is_nil(attribute.default) and attribute.name not in (action.allow_nil_input || [])

@@ -91,6 +91,72 @@
         }
       ],
       "type": "driver"
+    },
+    {
+      "fields": [
+        {
+          "name": "author_id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "body",
+          "required": false,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "name": "id",
+          "required": true,
+          "type": "Ash.Type.UUID"
+        },
+        {
+          "name": "inserted_at",
+          "required": true,
+          "type": "Ash.Type.UtcDatetime"
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "type": "Ash.Type.Atom"
+        },
+        {
+          "name": "source",
+          "required": true,
+          "type": "Ash.Type.Atom"
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "Ash.Type.Atom"
+        },
+        {
+          "name": "surface",
+          "required": false,
+          "type": "Ash.Type.String"
+        }
+      ],
+      "module": "Samen.Scopes.Support.Feedback",
+      "routes": [
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/feedback",
+          "required_args": []
+        },
+        {
+          "action": "api_read",
+          "method": "GET",
+          "path": "/feedback/:id",
+          "required_args": []
+        },
+        {
+          "action": "api_create",
+          "method": "POST",
+          "path": "/feedback",
+          "required_args": []
+        }
+      ],
+      "type": "feedback"
     }
   ],
   "version": "v1"

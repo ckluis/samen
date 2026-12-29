@@ -93,7 +93,7 @@ directions with real fixtures — `samen_stripe/test/invoice_mirror_test.exs` mi
 keys at all (asserting `nil`/`[]`, never `0`); `samen_web`'s
 `billing_invoice_tax_links_test.exs` asserts the tenant page renders the fail-honest "—" and
 never a fabricated "$0.00" in the Tax cell specifically. Nothing here claims Stripe Tax was
-exercised live (that would need `STRIPE_TEST_KEY`, lane 1) — only that samen's mirror + render
+exercised live (that needs a Stripe account, lane 1: `docs/runbooks/real-accounts.md`, section 6) — only that samen's mirror + render
 path handles both the "tax configured" and "tax absent" shapes honestly.
 
 ---

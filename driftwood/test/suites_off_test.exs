@@ -337,7 +337,7 @@ defmodule Driftwood.SuitesOffTest do
       assert allowed.(id) != [], "an owner may do nothing with #{id}"
       off!([id | if(id == :crm, do: [:sales_ops], else: [])])
       # feedback to the people who run the app stays while their Support is off (`Samen.Suites`), and it alone
-      stays = if id == :support, do: for(action <- [:read, :create, :reveal_feedback], do: {Samen.Scopes.Support.Feedback, action}), else: []
+      stays = if id == :support, do: for(action <- [:read, :create, :api_read, :api_create, :reveal_feedback], do: {Samen.Scopes.Support.Feedback, action}), else: []
       assert allowed.(id) == stays
     end
   end

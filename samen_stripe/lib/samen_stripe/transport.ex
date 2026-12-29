@@ -9,8 +9,8 @@ defmodule SamenStripe.Transport do
   present, REPLACES this module. The lifecycle-sync fixture harness (and any other
   hermetic lane-0 test, ADR-038 §7.1/§7.2) supplies a cassette-serving transport there,
   so `mix test` NEVER touches the network and needs no Stripe credential. This module
-  runs for real only in the operator-gated live smoke lane (`STRIPE_TEST_KEY`, §7.1
-  lane 1). This mirrors the `SamenPostmark.Transport` injectable-transport precedent.
+  runs in an app that has a key; a first run in Stripe's test mode is section 6 of
+  `docs/runbooks/real-accounts.md`. This mirrors the `SamenPostmark.Transport` injectable-transport precedent.
 
   ## Request shape
 

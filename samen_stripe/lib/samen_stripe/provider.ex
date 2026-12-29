@@ -1,18 +1,19 @@
 defmodule SamenStripe.Provider do
   @moduledoc """
-  Stripe implementation of `Samen.Billing.Provider` — **SKELETON** (ADR-038 §3;
-  T18/B1). Every callback is present and honest:
+  Stripe implementation of `Samen.Billing.Provider` (ADR-038 §3): checkout, the customer
+  portal, changes and the end of a subscription, refunds, reading subscriptions, customers
+  and invoices, metered usage, and signed webhook events. It was not run against a real
+  Stripe account for this repository. Every callback is honest about what it cannot do:
 
     * `configured?/1` is `true` only when `config[:secret_key]` is a present,
       non-empty string.
     * Every other callback (except `redact_payload/1`) returns
       `{:error, :not_configured}` when `configured?/1` is `false` for the same
-      config, and `{:error, :not_implemented}` when configured but not yet wired
-      — the real Stripe HTTP dispatch (via `Req`) and the Stripe webhook signature
-      scheme are operator/T19–T21 work, NOT faked here (mirrors the
-      `Samen.Delivery.Smtp` skeleton precedent: never a fake `{:ok, _}`).
-    * `redact_payload/1` is pure and does REAL work now — it does not need creds,
-      so it runs regardless of `configured?/1`.
+      config. `{:error, :not_implemented}` answers a webhook event while no
+      `:webhook_secret` is set, and `fetch_object/3` of a kind it does not read:
+      never a fake `{:ok, _}`.
+    * `redact_payload/1` is pure and needs no key, so it runs regardless of
+      `configured?/1`.
 
   This module is the ONLY place in this package (indeed, in the whole adapter
   tree) that references Stripe by name — `samen_core`/`samen_web` never do

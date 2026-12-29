@@ -36,7 +36,7 @@
 - The names of the actions and of the API types of a suite that is experimental: `docs`, `locations` and `sales_ops`, which no page of the framework shows. Its tables are kept and moved by every
   upgrade like those of any suite, and a change of a name stands in the changelog. `mix samen.suites` marks them.
 - What the pages of an account and of feedback call: `Samen.Billing.PlatformWrites`, `Samen.Identity.AccountDelete`, `Samen.Identity.EmailChange`, `Samen.Web.Feedback` and
-  `Samen.Web.Operator.AccountActions`. An app has the pages, and `Samen.Scopes.Support.Feedback` through its API.
+  `Samen.Web.Operator.AccountActions`. An app has the pages, and for feedback also `Samen.Scopes.Support.Feedback` and its routes `/api/v1/feedback`.
 - Reporting usage to a payment provider, which is experimental: `Samen.Billing.UsageReporter`, `Samen.Billing.UsageMirror`, `Samen.Billing.PlatformUsageMirror`, `Samen.Billing.FakeUsageMirror` and the callback
   `report_usage/2` of `Samen.Billing.Provider`. That callback keeps its name, and what it gets may change. No real account was used yet. Recording usage and its totals (`Samen.Billing.Meter`, `Samen.Billing.UsageTally`) is promised.
 - What is not built yet, and answers every call with an error: `Samen.Anchor.S3ObjectLock`, `Samen.Cdc.ClickHouse`, `Samen.Delivery.Api`, `Samen.Delivery.Smtp` and `Samen.Files.Storage.S3`.

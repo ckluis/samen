@@ -21,6 +21,10 @@ defmodule Samen.Scopes.Support.WriteFeedback do
         |> check_text(input(changeset, :body))
         |> Ash.Changeset.before_action(&within_limit(&1, id))
 
+      # a request without a valid key: refused like any other route refuses it, whatever its body says
+      :error when is_nil(actor) ->
+        Ash.Changeset.add_error(changeset, Ash.Error.Forbidden.Policy.exception([]))
+
       :error ->
         # text: the answer of the API; the page has a sentence of its own
         Ash.Changeset.add_error(changeset, field: :author_id, message: "feedback is written by a person or a key of the organization")

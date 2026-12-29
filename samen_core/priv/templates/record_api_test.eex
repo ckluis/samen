@@ -293,6 +293,18 @@ defmodule <%= module %>.RecordApiTest do
     end
   end
 
+  test "a program sends feedback about this app and lists it; a key without the scope does neither" do
+    org = mk_org()
+    {raw, _key} = mk_api_key(org, scopes: %{"support.feedback" => ["read", "write"]})
+    {other, _key} = mk_api_key(org, scopes: %{"vertical" => ["read", "write"]})
+    feedback = %{kind: "missing", surface: "/records", body: "There is no export"}
+
+    assert api_post("/feedback", "feedback", feedback, other).status == 403
+    assert api_get("/feedback", other).status == 403
+    assert api_post("/feedback", "feedback", feedback, raw).status == 201
+    assert [%{"body" => "There is no export", "source" => "agent"}] = Enum.map(json(api_get("/feedback", raw))["data"], & &1["attributes"])
+  end
+
   defp shown_get(path) do
     Ash.DataLayer.Ets.stop(<%= module %>.RecordApiTest.Shown.Thing)
     Ash.Seed.seed!(<%= module %>.RecordApiTest.Shown.Thing, %{label: "L", protected: "P"})

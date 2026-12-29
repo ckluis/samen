@@ -7,7 +7,7 @@ defmodule DriftwoodWeb.Api.Router do
   the operator plane use — one write path, one policy stack, one catalog. It is
   URL-versioned: the top-level plug forwards `/api/v1` to this router (see
   `DriftwoodWeb.Api.Endpoint`), so every route here lives under `/api/v1`
-  (`/api/v1/drivers`, `/api/v1/drivers/:id`).
+  (`/api/v1/drivers`, `/api/v1/drivers/:id`, and `/api/v1/feedback`: what a carrier says about the app itself).
 
   ## Governed both ways
 
@@ -23,6 +23,6 @@ defmodule DriftwoodWeb.Api.Router do
   (`pii_drv_cdl_number`, `drv_org_id`) which is never allowlisted (default not-exposed).
   """
   use AshJsonApi.Router,
-    domains: [Driftwood.Freight],
+    domains: [Driftwood.Freight, Samen.Scopes.Support],
     prefix: "/api/v1"
 end

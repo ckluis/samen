@@ -38,6 +38,9 @@ config :samen_core, :host_domains, [
   Samen.Replay.Domain
 ]
 
+# A program with an API key sends and lists the feedback of its organization: `/api/v1/feedback`.
+config :samen_core, Samen.Scopes.Support, json_api: true
+
 # The suites this app does not use: their pages answer 404 and their data stays (`mix samen.suites`). Take Billing out of the list when
 # an organisation bills its own customers here; what an organisation pays for this app, `/plan`, does not need it.
 config :samen_core, Samen.Suites, off: [:billing]

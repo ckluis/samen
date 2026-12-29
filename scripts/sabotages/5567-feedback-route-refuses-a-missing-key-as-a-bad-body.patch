@@ -1,0 +1,19 @@
+# SABOTAGE: A request without a key is told what its body lacks
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: RED: no key, a key without the scope and a viewer's key send nothing
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index be2e7736c..8e65ba1bb 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+         |> Ash.Changeset.before_action(&within_limit(&1, id))
+ 
+       # a request without a valid key: refused like any other route refuses it, whatever its body says
+-      :error when is_nil(actor) ->
++      :error when actor == :nobody ->
+         Ash.Changeset.add_error(changeset, Ash.Error.Forbidden.Policy.exception([]))
+ 
+       :error ->

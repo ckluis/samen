@@ -82,6 +82,10 @@ defmodule Samen.Scopes.Support.Blueprint do
   above. The public API/catalog only ever sees the logical name.
   """
 
+  # the resources with an API: `config :samen_core, Samen.Scopes.Support, json_api: true`
+  @doc false
+  def json_api_roles, do: [:feedback]
+
   @doc """
   The resources of the scope that a definition takes, by role and in the order of its last arguments (`Samen.Suite`).
   """
@@ -1296,7 +1300,51 @@ defmodule Samen.Scopes.Support.Blueprint do
   # Feedback: what a person or an agent of an organization says about the app itself. Its `org_id` is the writer's organization; whoever runs the
   # app reads all of it on the operator plane, where the text is masked.
   # ---------------------------------------------------------------------------
-  defmacro define_feedback(module, otp_app, domain, repo, abbrev) do
+  # What a program with an API key gets: it sends feedback and reads what it may see of its organization's. The organization is the key's: a body that
+  # names one is refused. The text is resolved per plane on these reads only (`Samen.Api.PiiResolution`), and the answer to a sending has it masked.
+  defp feedback_api(json_api?) do
+    if Samen.Scopes.Identity.Blueprint.api_enabled!(json_api?, "Samen.Scopes.Support") do
+      block =
+        quote do
+          json_api do
+            derive_filter?(false)
+            type("feedback")
+            show_fields([:id, :kind, :surface, :body, :status, :source, :author_id, :inserted_at])
+
+            routes do
+              base("/feedback")
+              get(:api_read)
+              index(:api_read)
+              post(:api_create)
+            end
+          end
+        end
+
+      actions =
+        quote do
+          [
+            read :api_read do
+              prepare(Samen.Api.PiiResolution)
+              pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false, paginate_by_default?: true)
+            end,
+            create :api_create do
+              accept([:kind, :surface, :body])
+              require_attributes([:body])
+              change(set_attribute(:org_id, actor(:org_id)))
+              change(Samen.Scopes.Support.WriteFeedback)
+            end
+          ]
+        end
+
+      {[AshJsonApi.Resource], block, actions}
+    else
+      {[], nil, []}
+    end
+  end
+
+  defmacro define_feedback(module, otp_app, domain, repo, abbrev, json_api? \\ false) do
+    {extensions, json_api_block, api_actions} = feedback_api(json_api?)
+
     quote do
       defmodule unquote(module) do
         @moduledoc "Support.Feedback: what somebody of an organization says is wrong or missing in the app. `body` is vault-routed."
@@ -1306,6 +1354,7 @@ defmodule Samen.Scopes.Support.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
           abbrev: unquote(abbrev),
           keyset_sort: :inserted_at
 
@@ -1323,6 +1372,8 @@ defmodule Samen.Scopes.Support.Blueprint do
           table("#{unquote(abbrev)}_feedback")
           repo(unquote(repo))
         end
+
+        unquote(json_api_block)
 
         attributes do
           attribute(:author_id, :uuid,
@@ -1384,6 +1435,8 @@ defmodule Samen.Scopes.Support.Blueprint do
             accept([:status])
             change(Samen.Scopes.Support.AuditFeedbackStatus)
           end
+
+          unquote_splicing(api_actions)
 
           action :reveal_feedback, :map do
             argument(:subject_id, :string, allow_nil?: false)

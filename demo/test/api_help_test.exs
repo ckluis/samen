@@ -47,7 +47,7 @@ defmodule Demo.ApiHelpTest do
       {all, _} = mk_api_key(org.id, scopes: %{"all" => ["read"]})
 
       assert Samen.Api.Help.index(actor(empty), @router)["resources"] == []
-      assert types(Samen.Api.Help.index(actor(all), @router)) == ["contact", "membership", "org", "user"]
+      assert types(Samen.Api.Help.index(actor(all), @router)) == ["contact", "feedback", "membership", "org", "user"]
     end
 
     test "a bare actor with no key and no policy-allowing role lists nothing" do
@@ -274,6 +274,15 @@ defmodule Demo.ApiHelpTest do
       api_get(String.replace(path, "/api/v1", "") |> String.replace(":id", ids[type]), raw).status
     end
 
+    defp route_status(%{"method" => "POST", "path" => "/api/v1/feedback"}, "feedback", _ids, raw) do
+      Plug.Test.conn(:post, "/api/v1/feedback", Jason.encode!(%{data: %{type: "feedback", attributes: %{kind: "idea", body: "A list"}}}))
+      |> put_req_header("content-type", "application/vnd.api+json")
+      |> put_req_header("accept", "application/vnd.api+json")
+      |> put_req_header("authorization", "Bearer " <> raw)
+      |> DemoWeb.Router.call(DemoWeb.Router.init([]))
+      |> Map.fetch!(:status)
+    end
+
     test "minting a key with exactly the shown scope allows every listed route (role x plane); a route needing read+write shows both" do
       org = mk_org("Grant")
       ids = ids_by_type(org)
@@ -350,6 +359,6 @@ defmodule Demo.ApiHelpTest do
     user = mk_user(org.id, "matrix-user")
     mbr = mk_membership(org.id, user.id, :member)
     contact = mk_contact(org.id, %{display_name: "Row"})
-    %{"contact" => contact.id, "org" => org.id, "user" => user.id, "membership" => mbr.id}
+    %{"contact" => contact.id, "org" => org.id, "user" => user.id, "membership" => mbr.id, "feedback" => mk_feedback(org.id).id}
   end
 end

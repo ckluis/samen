@@ -6,7 +6,8 @@ defmodule AcmeWeb.Api.Router do
   and the operator plane use — one write path, one policy stack, one catalog (doc
   §external-surface). It is URL-versioned: the top-level router forwards `/api/v1` to
   this pipeline (see `AcmeWeb.Api.Endpoint`), so every route here lives under
-  `/api/v1` (`/api/v1/records`, `/api/v1/records/:id`).
+  `/api/v1` (`/api/v1/records`, `/api/v1/records/:id`), and what an organization says about this app
+  (`/api/v1/feedback`, `Samen.Scopes.Support.Feedback`), which a program lists and sends.
 
   ## Governed both ways
 
@@ -24,6 +25,6 @@ defmodule AcmeWeb.Api.Router do
   the resource `json_api` block (Acme.Vertical.Record).
   """
   use AshJsonApi.Router,
-    domains: [Acme.Vertical],
+    domains: [Acme.Vertical, Samen.Scopes.Support],
     prefix: "/api/v1"
 end

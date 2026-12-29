@@ -1,0 +1,18 @@
+# SABOTAGE: The route that lists feedback does not resolve the text by the plane of the key
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: RED: an operator's key has the text left out of the answer
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index a3d1c2c05..fef860519 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1324,7 +1324,6 @@ defmodule Samen.Scopes.Support.Blueprint do
+         quote do
+           [
+             read :api_read do
+-              prepare(Samen.Api.PiiResolution)
+               pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false, paginate_by_default?: true)
+             end,
+             create :api_create do

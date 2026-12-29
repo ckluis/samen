@@ -129,6 +129,85 @@
         ],
         "type": "object"
       },
+      "feedback": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "author_id": {
+                "description": "Id of the user who wrote it, or whose API key did; set from the caller.",
+                "format": "uuid",
+                "title": "Author id",
+                "type": "string"
+              },
+              "body": {
+                "description": "What the writer says, in free text of 1 to 4000 characters. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the organization's own plane. AI egress masks it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Body",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "inserted_at": {
+                "description": "When the record was created.",
+                "format": "date-time",
+                "title": "Inserted at",
+                "type": "string"
+              },
+              "kind": {
+                "description": "What it says: something is wrong, something is missing, or an idea.",
+                "enum": [
+                  "wrong",
+                  "missing",
+                  "idea"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "source": {
+                "description": "Whether a signed-in person wrote it or a program with an API key; set from the caller.",
+                "enum": [
+                  "person",
+                  "agent"
+                ],
+                "title": "Source",
+                "type": "string"
+              },
+              "status": {
+                "description": "What the operator of the app has done with it. Only the operator console changes it.",
+                "enum": [
+                  "new",
+                  "seen",
+                  "done"
+                ],
+                "title": "Status",
+                "type": "string"
+              },
+              "surface": {
+                "description": "The page, API path or tool it is about. Of an address only the path is kept.",
+                "title": "Surface",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "feedback"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
       "membership": {
         "properties": {
           "attributes": {
@@ -496,6 +575,249 @@
         },
         "tags": [
           "contact"
+        ]
+      }
+    },
+    "/feedback": {
+      "get": {
+        "operationId": "get_feedback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: author_id, id, inserted_at, kind, source, status, surface.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/feedback"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "feedback"
+        ]
+      },
+      "post": {
+        "operationId": "post_feedback",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "body": {
+                            "description": "What the writer says, in free text of 1 to 4000 characters. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the organization's own plane. AI egress masks it.",
+                            "type": "string",
+                            "x-samen-pii": true
+                          },
+                          "kind": {
+                            "description": "What it says: something is wrong, something is missing, or an idea.",
+                            "enum": [
+                              "wrong",
+                              "missing",
+                              "idea"
+                            ],
+                            "type": "string"
+                          },
+                          "surface": {
+                            "description": "The page, API path or tool it is about. Of an address only the path is kept.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "body",
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      "type": {
+                        "const": "feedback"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/feedback"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The new record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/feedback/{id}": {
+      "get": {
+        "operationId": "get_feedback_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/feedback"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "feedback"
         ]
       }
     },
@@ -947,6 +1269,11 @@
       "description": "A person known to the demo organization; name, emails and date of birth are vault-routed (clear on the owning organization's tenant plane, masked or omitted on other planes without a reveal grant).",
       "name": "contact",
       "x-samen-label": "Contact"
+    },
+    {
+      "description": "What a person or an agent of an organization found wrong or missing in this app, written to whoever runs it. The writer reads their own, an admin all of the organization's. The operator reads all with the text masked, and sets the status. It works while the suite Support is off.",
+      "name": "feedback",
+      "x-samen-label": "Feedback"
     },
     {
       "description": "Gives a user an RBAC role in the organization; a create is refused when the user already has a membership there. Reads are organization-scoped; writes need the admin role, and any role being set and any role the row holds must each be strictly below the writer's own.",

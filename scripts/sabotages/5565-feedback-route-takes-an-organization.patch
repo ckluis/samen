@@ -1,0 +1,19 @@
+# SABOTAGE: The route that sends feedback accepts an organization from the body
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: the OpenAPI document has the routes, and a sending takes the kind, the page and the text only
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index a3d1c2c05..13f830a68 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1328,7 +1328,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+               pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false, paginate_by_default?: true)
+             end,
+             create :api_create do
+-              accept([:kind, :surface, :body])
++              accept([:org_id, :kind, :surface, :body])
+               require_attributes([:body])
+               change(set_attribute(:org_id, actor(:org_id)))
+               change(Samen.Scopes.Support.WriteFeedback)
