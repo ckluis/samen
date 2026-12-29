@@ -1,5 +1,6 @@
 defmodule Samen.Web.Settings.RevealDecision do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The ONE decision on a pending reveal request in the framework web layer (ADR-056 D4). The page's `approve` / `deny` events
   # (`Samen.Web.Settings.RevealApprovalsLive`) and the plain POSTs (`Samen.Web.Settings.RevealApprovalsController`) both call
   # `decide/5`; `reveal_approve_call_site_scan_test.exs` holds that no other module of `samen_web` calls the engine's
@@ -181,16 +182,16 @@ defmodule Samen.Web.Settings.RevealDecision do
   defp outcome({:error, :unavailable}), do: {:error, :unavailable}
   defp outcome({:error, _reason}), do: {:error, :not_decided}
 
-  @messages %{
-    "approved" => "Reveal approved. A time-boxed grant was issued to the operator who asked.",
-    "denied" => "Reveal request denied. No grant was issued.",
-    "operator_plane" => "Approving and denying are tenant-plane actions.",
-    "admin_required" => "An admin role is required to decide reveal requests.",
-    "not_in_queue" => "That reveal request is not in this org's pending queue.",
-    "already_decided" => "This reveal request was already decided.",
-    "same_person" => "A different person must decide this request: you are the one who asked for it.",
-    "unavailable" => "The decision could not be made right now. Nothing was changed; try again.",
-    "not_decided" => "Could not decide the reveal request."
+  defp messages, do: %{
+    "approved" => gettext("Reveal approved. A time-boxed grant was issued to the operator who asked."),
+    "denied" => gettext("Reveal request denied. No grant was issued."),
+    "operator_plane" => gettext("Approving and denying are tenant-plane actions."),
+    "admin_required" => gettext("An admin role is required to decide reveal requests."),
+    "not_in_queue" => gettext("That reveal request is not in this org's pending queue."),
+    "already_decided" => gettext("This reveal request was already decided."),
+    "same_person" => gettext("A different person must decide this request: you are the one who asked for it."),
+    "unavailable" => gettext("The decision could not be made right now. Nothing was changed; try again."),
+    "not_decided" => gettext("Could not decide the reveal request.")
   }
 
   @doc """
@@ -198,7 +199,7 @@ defmodule Samen.Web.Settings.RevealDecision do
   code. `nil` for anything else, so a made-up code says nothing.
   """
   @spec message(atom() | String.t() | term()) :: String.t() | nil
-  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(@messages, Atom.to_string(code))
-  def message(code) when is_binary(code), do: Map.get(@messages, code)
+  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(messages(), Atom.to_string(code))
+  def message(code) when is_binary(code), do: Map.get(messages(), code)
   def message(_code), do: nil
 end

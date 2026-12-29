@@ -24,6 +24,7 @@ defmodule Samen.Web.AI.Components do
   #   * `{:error, :pii_egress_refused}` — the chokepoint refused the payload (INV-7); honest.
   #   * any other `{:error, _}` — honest error, payload-free (EG6).
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI, only: [pill: 1, nav_group: 1, nav_item: 1]
 
@@ -54,14 +55,14 @@ defmodule Samen.Web.AI.Components do
   @doc "The six AI kit surfaces, in nav order: `{kind, label, sub_path}`."
   def surfaces do
     [
-      {:verbs, "Verbs", ""},
-      {:search, "Semantic search", "/search"},
-      {:crm, "CRM AI", "/crm"},
-      {:analytics, "Analytics", "/analytics"},
-      {:support, "Support draft", "/support"},
+      {:verbs, gettext("Verbs"), ""},
+      {:search, gettext("Semantic search"), "/search"},
+      {:crm, gettext("CRM AI"), "/crm"},
+      {:analytics, gettext("Analytics"), "/analytics"},
+      {:support, gettext("Support draft"), "/support"},
       # ADR-047 A5 — the agent run surface (multi-step runs, transcript, cancel, and the
       # approve/reject card for a proposed write).
-      {:agents, "Agent runs", "/agents"}
+      {:agents, gettext("Agent runs"), "/agents"}
     ]
   end
 
@@ -74,7 +75,7 @@ defmodule Samen.Web.AI.Components do
 
   def ai_sidebar_nav(assigns) do
     ~H"""
-    <.nav_group label="AI">
+    <.nav_group label={gettext("AI")}>
       <.nav_item
         :for={{kind, label, sub} <- shown()}
         href={@base <> sub}
@@ -118,9 +119,9 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="card ai-result ai-result-simulated" id={@id} data-simulated="true">
       <div class="ai-result-head" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <.pill variant="warn"><span id={"#{@id}-badge"}>SIMULATED — not a real model</span></.pill>
+        <.pill variant="warn"><span id={"#{@id}-badge"}>{gettext("SIMULATED — not a real model")}</span></.pill>
         <span style="color:var(--muted);font-size:12px">
-          keyless/deterministic output; wire a provider for a real model result
+          {gettext("keyless/deterministic output; wire a provider for a real model result")}
         </span>
       </div>
       <pre class="ai-result-text" id={"#{@id}-text"} style="white-space:pre-wrap;margin:0">{@completion.text}</pre>
@@ -134,7 +135,7 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="card ai-result ai-result-live" id={@id} data-simulated="false">
       <div class="ai-result-head" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <.pill variant="ok"><span id={"#{@id}-badge"}>Live model</span></.pill>
+        <.pill variant="ok"><span id={"#{@id}-badge"}>{gettext("Live model")}</span></.pill>
         <span :if={@completion.model} style="color:var(--muted);font-size:12px">{@completion.model}</span>
       </div>
       <pre class="ai-result-text" id={"#{@id}-text"} style="white-space:pre-wrap;margin:0">{@completion.text}</pre>
@@ -155,9 +156,9 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="card ai-result ai-result-draft ai-result-simulated" id={@id} data-simulated="true">
       <div class="ai-result-head" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <.pill variant="warn"><span id={"#{@id}-badge"}>SIMULATED — not a real model</span></.pill>
+        <.pill variant="warn"><span id={"#{@id}-badge"}>{gettext("SIMULATED — not a real model")}</span></.pill>
         <span style="color:var(--muted);font-size:12px">
-          keyless/deterministic draft; wire a provider for a real model result
+          {gettext("keyless/deterministic draft; wire a provider for a real model result")}
         </span>
       </div>
       <pre class="ai-result-text" id={"#{@id}-text"} style="white-space:pre-wrap;margin:0">{@body}</pre>
@@ -173,7 +174,7 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="card ai-result ai-result-draft" id={@id} data-simulated="draft">
       <div class="ai-result-head" style="margin-bottom:8px">
-        <.pill variant="info"><span id={"#{@id}-badge"}>Draft</span></.pill>
+        <.pill variant="info"><span id={"#{@id}-badge"}>{gettext("Draft")}</span></.pill>
       </div>
       <pre class="ai-result-text" id={"#{@id}-text"} style="white-space:pre-wrap;margin:0">{@body}</pre>
     </div>
@@ -184,8 +185,8 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="card ai-result ai-result-not-configured" id={@id} data-state="not_configured">
       <div class="ai-result-head" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <.pill variant="bad"><span id={"#{@id}-badge"}>No AI provider wired</span></.pill>
-        <span style="color:var(--muted);font-size:12px">this is not an answer — the plane is fail-honest</span>
+        <.pill variant="bad"><span id={"#{@id}-badge"}>{gettext("No AI provider wired")}</span></.pill>
+        <span style="color:var(--muted);font-size:12px">{gettext("this is not an answer — the plane is fail-honest")}</span>
       </div>
       <pre
         class="ai-config-hint"
@@ -199,11 +200,9 @@ defmodule Samen.Web.AI.Components do
   def ai_result(%{result: {:error, :unauthorized}} = assigns) do
     ~H"""
     <div class="card ai-result ai-result-unauthorized" id={@id} data-state="unauthorized">
-      <.pill variant="bad"><span id={"#{@id}-badge"}>Requires platform/operator authority</span></.pill>
+      <.pill variant="bad"><span id={"#{@id}-badge"}>{gettext("Requires platform/operator authority")}</span></.pill>
       <p style="margin:8px 0 0;color:var(--muted);font-size:13px">
-        Cross-tenant analytics runs on the token-blind aggregate plane and is authorized only for a
-        platform/operator caller (deny-by-default). A tenant-plane session is refused before any row
-        is read — no aggregate is fabricated.
+        {gettext("Cross-tenant analytics runs on the token-blind aggregate plane and is authorized only for a platform/operator caller (deny-by-default). A tenant-plane session is refused before any row is read — no aggregate is fabricated.")}
       </p>
     </div>
     """
@@ -212,10 +211,9 @@ defmodule Samen.Web.AI.Components do
   def ai_result(%{result: {:error, :pii_egress_refused}} = assigns) do
     ~H"""
     <div class="card ai-result ai-result-refused" id={@id} data-state="pii_egress_refused">
-      <.pill variant="bad"><span id={"#{@id}-badge"}>Refused: PII egress blocked</span></.pill>
+      <.pill variant="bad"><span id={"#{@id}-badge"}>{gettext("Refused: PII egress blocked")}</span></.pill>
       <p style="margin:8px 0 0;color:var(--muted);font-size:13px">
-        The masking chokepoint refused this payload (a vault token or unresolved field reached the
-        egress boundary). Nothing was sent. INV-7 held.
+        {gettext("The masking chokepoint refused this payload (a vault token or unresolved field reached the egress boundary). Nothing was sent. INV-7 held.")}
       </p>
     </div>
     """
@@ -224,9 +222,9 @@ defmodule Samen.Web.AI.Components do
   def ai_result(%{result: {:error, _reason}} = assigns) do
     ~H"""
     <div class="card ai-result ai-result-error" id={@id} data-state="error">
-      <.pill variant="warn"><span id={"#{@id}-badge"}>Unavailable</span></.pill>
+      <.pill variant="warn"><span id={"#{@id}-badge"}>{gettext("Unavailable")}</span></.pill>
       <p style="margin:8px 0 0;color:var(--muted);font-size:13px">
-        The AI plane could not complete this request. No result is shown (payload-free, EG6).
+        {gettext("The AI plane could not complete this request. No result is shown (payload-free, EG6).")}
       </p>
     </div>
     """

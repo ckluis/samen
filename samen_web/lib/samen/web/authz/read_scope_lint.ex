@@ -1,3 +1,4 @@
+# text of this file: a developer reads it, in the output of a check or a test
 defmodule Samen.Web.Authz.ReadScopeLint do
   @moduledoc false
   # The five-tree sweep over the `authorize?: false` read-scope lint (T132, companion to T127;

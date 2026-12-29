@@ -1,3 +1,4 @@
+# text of this file: a developer reads it, in the output of a check or a test
 defmodule Samen.Web.TenantActor.Guard do
   @moduledoc """
   The detectors behind `Samen.Web.TenantActorGuardTest` (and the hosts' own guard tests): they find the ways tenant

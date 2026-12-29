@@ -13,6 +13,7 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
   # Token-blind by construction — every rendered value is a bounded stage label or a count /
   # `⊘`; no vault field, no `Samen.Vault`/`PiiResolution` call, no `%Masked{}` branch.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI, only: [error_state: 1]
 
@@ -89,26 +90,26 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
   def render(assigns) do
     ~H"""
     <div id="tenant-analytics">
-      <h2>Your organization · activation</h2>
+      <h2>{gettext("Your organization · activation")}</h2>
       <p class="lane">
-        Aggregate over your OWN org only. A stage reached by fewer than the k-anonymity
-        floor is suppressed (<span class="mono">⊘</span>) so no single person can be
-        re-identified — the framework never un-suppresses, and never exposes an individual.
+        <Samen.UI.sentence text={gettext("Aggregate over your OWN org only. A stage reached by fewer than the k-anonymity floor is suppressed (<code>⊘</code>) so no single person can be re-identified — the framework never un-suppresses, and never exposes an individual.")}>
+          <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+        </Samen.UI.sentence>
       </p>
 
-      <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title="Analytics" nothing="there is no analytics to show" />
+      <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title={gettext("Analytics")} nothing={gettext("there is no analytics to show")} />
 
       <.error_state :if={@load_error} class="analytics-error" body={@load_error} retry_event="retry_load" />
 
       <p :if={@funnel == [] and is_nil(@load_error) and @actor_state == :ok} id="analytics-empty" class="empty">
-        No own-org activation data yet, or analytics is not available for your role.
+        {gettext("No own-org activation data yet, or analytics is not available for your role.")}
       </p>
 
       <table :if={@funnel != []} id="funnel-table">
         <thead>
           <tr>
-            <th>Stage</th>
-            <th>People reached</th>
+            <th>{gettext("Stage")}</th>
+            <th>{gettext("People reached")}</th>
           </tr>
         </thead>
         <tbody>
@@ -120,16 +121,16 @@ defmodule Samen.Web.Tenant.AnalyticsLive do
       </table>
 
       <p :if={@suppressed_count > 0} id="supp-note" class="supp">
-        {@suppressed_count} stage(s) below the k-anonymity floor — suppressed to prevent re-identification.
+        {gettext("%{suppressed_count} stage(s) below the k-anonymity floor — suppressed to prevent re-identification.", suppressed_count: @suppressed_count)}
       </p>
     </div>
     """
   end
 
-  defp stage_label("signup"), do: "Signed up"
-  defp stage_label("first_run"), do: "First run completed"
-  defp stage_label("first_record"), do: "First record created"
-  defp stage_label(other), do: to_string(other)
+  defp stage_label("signup"), do: gettext("Signed up")
+  defp stage_label("first_run"), do: gettext("First run completed")
+  defp stage_label("first_record"), do: gettext("First record created")
+  defp stage_label(other), do: Samen.UI.Names.name(other)
 
   # Token-blind cell: a %Suppressed{} renders ⊘, NEVER the withheld value.
   defp cell(%Suppressed{}), do: "⊘"

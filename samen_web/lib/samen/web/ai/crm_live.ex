@@ -13,6 +13,7 @@ defmodule Samen.Web.AI.CrmLive do
   label (the `flags_namespace` precedent) — an unset label renders an honest empty state.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -100,15 +101,15 @@ defmodule Samen.Web.AI.CrmLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:crm} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · CRM" crumbs={["AI", "CRM"]} />
+      <.topbar title={gettext("AI · CRM")} crumbs={[gettext("AI"), gettext("CRM")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:crm} base={ai_base(@samen_mount)} />
 
@@ -118,29 +119,29 @@ defmodule Samen.Web.AI.CrmLive do
         <% is_nil(@crm_resource) -> %>
           <div class="pane" style="padding:16px">
             <.empty_state
-              title="No CRM resource configured"
-              body="Set the :ai_crm_resource mount label to the CRM object this surface grounds on."
+              title={gettext("No CRM resource configured")}
+              body={gettext("Set the :ai_crm_resource mount label to the CRM object this surface grounds on.")}
               icon="◇"
             />
           </div>
         <% true -> %>
           <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
             <form phx-submit="run" class="card" style="display:flex;flex-direction:column;gap:10px;padding:16px">
-              <label style="font-size:13px;font-weight:600">CRM record id</label>
-              <input type="text" name="record_id" id="ai-crm-id" value={@id} placeholder="a record id in this org" />
+              <label style="font-size:13px;font-weight:600">{gettext("CRM record id")}</label>
+              <input type="text" name="record_id" id="ai-crm-id" value={@id} placeholder={gettext("a record id in this org")} />
 
-              <label style="font-size:13px;font-weight:600">Helper</label>
+              <label style="font-size:13px;font-weight:600">{gettext("Helper")}</label>
               <select name="helper" id="ai-crm-helper">
                 <option :for={h <- Server.crm_helpers()} value={h} selected={h == @helper}>{h}</option>
               </select>
 
-              <label style="font-size:13px;font-weight:600">Free text (classify input / extra instruction)</label>
+              <label style="font-size:13px;font-weight:600">{gettext("Free text (classify input / extra instruction)")}</label>
               <textarea name="input" id="ai-crm-input" rows="3">{@input}</textarea>
 
-              <label style="font-size:13px;font-weight:600">Classify labels (optional)</label>
+              <label style="font-size:13px;font-weight:600">{gettext("Classify labels (optional)")}</label>
               <input type="text" name="labels" id="ai-crm-labels" value={@labels} />
 
-              <div><.button variant="primary" type="submit">Run</.button></div>
+              <div><.button variant="primary" type="submit">{gettext("Run")}</.button></div>
             </form>
 
             <.crm_preview_card :if={@preview} preview={@preview} />
@@ -164,7 +165,7 @@ defmodule Samen.Web.AI.CrmLive do
   defp crm_preview_card(%{preview: {:error, _}} = assigns) do
     ~H"""
     <div class="card" id="ai-crm-preview" data-state="not_found" style="padding:16px">
-      <.pill variant="mut">Record not found in this org</.pill>
+      <.pill variant="mut">{gettext("Record not found in this org")}</.pill>
     </div>
     """
   end
@@ -174,9 +175,9 @@ defmodule Samen.Web.AI.CrmLive do
 
     ~H"""
     <div class="card" id="ai-crm-preview" data-state="ok" style="padding:16px;display:flex;flex-direction:column;gap:6px">
-      <div style="font-size:12px;color:var(--muted)">Grounding on this record (vault fields masked by plane):</div>
-      <div class="ai-preview-row"><b>Name:</b> <span id="ai-preview-full-name">{pii(Map.get(@fields, :full_name))}</span></div>
-      <div class="ai-preview-row"><b>Email:</b> <span id="ai-preview-email">{email(Map.get(@fields, :emails))}</span></div>
+      <div style="font-size:12px;color:var(--muted)">{gettext("Grounding on this record (vault fields masked by plane):")}</div>
+      <div class="ai-preview-row"><b>{gettext("Name:")}</b> <span id="ai-preview-full-name">{pii(Map.get(@fields, :full_name))}</span></div>
+      <div class="ai-preview-row"><b>{gettext("Email:")}</b> <span id="ai-preview-email">{email(Map.get(@fields, :emails))}</span></div>
     </div>
     """
   end

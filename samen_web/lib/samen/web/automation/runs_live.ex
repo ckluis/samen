@@ -25,6 +25,7 @@ defmodule Samen.Web.Automation.RunsLive do
     sortable: [:inserted_at],
     default_sort: {:inserted_at, :desc},
     page_size: 25
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -105,14 +106,12 @@ defmodule Samen.Web.Automation.RunsLive do
 
   def handle_event(event, _params, socket) when event in ["cancel_all", "release"], do: {:noreply, assign(socket, said: {:error, RunText.run_refusal(:not_found)})}
 
-  defp cancelled({:ok, 0}), do: {:ok, "No run was open."}
-  defp cancelled({:ok, 1}), do: {:ok, "1 run was cancelled."}
-  defp cancelled({:ok, count}), do: {:ok, "#{count} runs were cancelled."}
+  defp cancelled({:ok, 0}), do: {:ok, gettext("No run was open.")}
+  defp cancelled({:ok, count}), do: {:ok, ngettext("%{count} run was cancelled.", "%{count} runs were cancelled.", count)}
   defp cancelled({:error, reason}), do: {:error, RunText.run_refusal(reason)}
 
-  defp released({:ok, 0}), do: {:ok, "No run was held."}
-  defp released({:ok, 1}), do: {:ok, "1 held run goes on."}
-  defp released({:ok, count}), do: {:ok, "#{count} held runs go on."}
+  defp released({:ok, 0}), do: {:ok, gettext("No run was held.")}
+  defp released({:ok, count}), do: {:ok, ngettext("%{count} held run goes on.", "%{count} held runs go on.", count)}
   defp released({:error, reason}), do: {:error, RunText.run_refusal(reason)}
 
   @doc false
@@ -137,20 +136,20 @@ defmodule Samen.Web.Automation.RunsLive do
           <.automation_sidebar mount={@samen_mount} org_id={@org_id} active={:automation_runs} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Runs" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Automation", "Runs"]}>
+        <.topbar title={gettext("Runs")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Automation"), gettext("Runs")]}>
           <:actions>
-            <.button :if={@can_admin and match?({:ok, _}, @workflow)} type="button" phx-click="release" id="release-runs" busy_text="Releasing…">
-              Let held runs go on
+            <.button :if={@can_admin and match?({:ok, _}, @workflow)} type="button" phx-click="release" id="release-runs" busy_text={gettext("Releasing…")}>
+              {gettext("Let held runs go on")}
             </.button>
             <.button
               :if={@can_admin and match?({:ok, _}, @workflow)}
               type="button"
               phx-click="cancel_all"
               id="cancel-runs"
-              busy_text="Cancelling…"
-              confirm="Cancel every open run of this workflow? What they did already stays done."
+              busy_text={gettext("Cancelling…")}
+              confirm={gettext("Cancel every open run of this workflow? What they did already stays done.")}
             >
-              Cancel all open runs
+              {gettext("Cancel all open runs")}
             </.button>
           </:actions>
         </.topbar>
@@ -161,16 +160,16 @@ defmodule Samen.Web.Automation.RunsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Runs" nothing="there are no runs to show" />
+          <.actor_refused state={@actor_state} title={gettext("Runs")} nothing={gettext("there are no runs to show")} />
         <% not @configured? -> %>
-          <div class="wrap"><.empty_state title="This app keeps no log of runs." body="Its workflows run without one." /></div>
+          <div class="wrap"><.empty_state title={gettext("This app keeps no log of runs.")} body={gettext("Its workflows run without one.")} /></div>
         <% true -> %>
           <.said said={@said} />
 
           <div class="wrap">
             <div class="gtitle">
               <h3>{heading(@workflow)}</h3>
-              <a :if={@workflow_id} href={runs_path(@samen_mount, @org_id)} class="lane">Show the runs of all workflows</a>
+              <a :if={@workflow_id} href={runs_path(@samen_mount, @org_id)} class="lane">{gettext("Show the runs of all workflows")}</a>
             </div>
             <.list_view
               id="runs-list"
@@ -179,16 +178,16 @@ defmodule Samen.Web.Automation.RunsLive do
               error={@list_error}
               retry_event="list_retry"
               row_class="run-row"
-              filter_placeholder="Workflow or state…"
-              empty_text="No runs yet."
+              filter_placeholder={gettext("Workflow or state…")}
+              empty_text={gettext("No runs yet.")}
               empty_icon="⚙"
-              empty_body="A run appears here when a workflow starts."
+              empty_body={gettext("A run appears here when a workflow starts.")}
             >
               <:head>
-                <th scope="col">Workflow</th>
-                <th scope="col">State</th>
-                <th scope="col">Step</th>
-                <.sort_header field={:inserted_at} label="Started" sort={@list_state.sort} />
+                <th scope="col">{gettext("Workflow")}</th>
+                <th scope="col">{gettext("State")}</th>
+                <th scope="col">{gettext("Step")}</th>
+                <.sort_header field={:inserted_at} label={gettext("Started")} sort={@list_state.sort} />
               </:head>
               <:row :let={row}>
                 <td class="run-workflow"><a href={run_path(@samen_mount, @org_id, row.id)} style="font-weight:600">{row.workflow.name}</a></td>
@@ -205,6 +204,6 @@ defmodule Samen.Web.Automation.RunsLive do
   end
 
   defp heading({:ok, workflow}), do: workflow.name
-  defp heading({:error, _reason}), do: "This workflow is not there"
-  defp heading(nil), do: "All runs"
+  defp heading({:error, _reason}), do: gettext("This workflow is not there")
+  defp heading(nil), do: gettext("All runs")
 end

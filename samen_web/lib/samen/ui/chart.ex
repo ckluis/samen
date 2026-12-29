@@ -26,6 +26,7 @@ defmodule Samen.UI.Chart do
   summed value. The renderer has no "reveal" branch; it draws numbers and non-secret labels.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.UI.State
   alias Samen.Web.Series
@@ -80,9 +81,9 @@ defmodule Samen.UI.Chart do
     <figure id={@id} class="chart chart-bar">
       <figcaption :if={@title} class="chart-title">{@title}</figcaption>
       <%= if @bars == [] do %>
-        <p class="chart-empty">No data</p>
+        <p class="chart-empty">{gettext("No data")}</p>
       <% else %>
-        <svg class="chart-svg" viewBox={@vb} role="img" aria-label={@title || "Bar chart"} preserveAspectRatio="xMidYMid meet">
+        <svg class="chart-svg" viewBox={@vb} role="img" aria-label={@title || gettext("Bar chart")} preserveAspectRatio="xMidYMid meet">
           <line class="chart-axis" x1={@axis_x1} y1={@axis_y} x2={@axis_x2} y2={@axis_y} />
           <%= for {bar, i} <- Enum.with_index(@bars) do %>
             <rect
@@ -141,9 +142,9 @@ defmodule Samen.UI.Chart do
     <figure id={@id} class="chart chart-line">
       <figcaption :if={@title} class="chart-title">{@title}</figcaption>
       <%= if @dots == [] do %>
-        <p class="chart-empty">No data</p>
+        <p class="chart-empty">{gettext("No data")}</p>
       <% else %>
-        <svg class="chart-svg" viewBox={@vb} role="img" aria-label={@title || "Line chart"} preserveAspectRatio="xMidYMid meet">
+        <svg class="chart-svg" viewBox={@vb} role="img" aria-label={@title || gettext("Line chart")} preserveAspectRatio="xMidYMid meet">
           <line class="chart-axis" x1={@axis_x1} y1={@axis_y} x2={@axis_x2} y2={@axis_y} />
           <polyline class="chart-line-path" fill="none" stroke={palette(0)} stroke-width="2" points={polyline_points(@dots)} />
           <%= for dot <- @dots do %>
@@ -196,10 +197,10 @@ defmodule Samen.UI.Chart do
     <figure id={@id} class="chart chart-pie">
       <figcaption :if={@title} class="chart-title">{@title}</figcaption>
       <%= if @slices == [] do %>
-        <p class="chart-empty">No data</p>
+        <p class="chart-empty">{gettext("No data")}</p>
       <% else %>
         <div class="chart-pie-wrap">
-          <svg class="chart-svg-pie" viewBox="0 0 100 100" role="img" aria-label={@title || "Pie chart"} preserveAspectRatio="xMidYMid meet">
+          <svg class="chart-svg-pie" viewBox="0 0 100 100" role="img" aria-label={@title || gettext("Pie chart")} preserveAspectRatio="xMidYMid meet">
             <%= for {slice, i} <- Enum.with_index(@slices) do %>
               <path class="chart-slice" d={slice.d} fill={palette(i)} data-key={to_string(slice.key)} data-value={slice.value}>
                 <title>{@fmt.(slice.point)} ({slice.pct}%)</title>
@@ -233,11 +234,11 @@ defmodule Samen.UI.Chart do
   defp data_table(assigns) do
     ~H"""
     <table class={["chart-data", !@show && "sr-only"]} id={"#{@id}-table"}>
-      <caption>Chart data</caption>
+      <caption>{gettext("Chart data")}</caption>
       <thead>
         <tr>
-          <th scope="col">Category</th>
-          <th scope="col">Value</th>
+          <th scope="col">{gettext("Category")}</th>
+          <th scope="col">{gettext("Value")}</th>
         </tr>
       </thead>
       <tbody>
@@ -392,7 +393,7 @@ defmodule Samen.UI.Chart do
 
   # Default value display: an integer count, or the numeric value verbatim.
   defp default_format(%Series.Point{value: v}) when is_float(v) do
-    :erlang.float_to_binary(v, decimals: 2)
+    Samen.Format.number(v, decimals: 2)
   end
 
   defp default_format(%Series.Point{value: v}), do: to_string(v)

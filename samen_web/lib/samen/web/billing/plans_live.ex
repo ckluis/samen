@@ -47,6 +47,7 @@ defmodule Samen.Web.Billing.PlansLive do
     # other write event here already applies via TenantActor.write_scope/3). The `(scope, socket)` elevator runs the
     # restore with the list's own scope (the acting person's role) on an armed tenant plane.
     write_scope: &Samen.Web.Billing.Reads.restore_admin_scope/2
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -195,7 +196,7 @@ defmodule Samen.Web.Billing.PlansLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that plan"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that plan")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -227,7 +228,7 @@ defmodule Samen.Web.Billing.PlansLive do
         {:noreply, socket |> assign(show_edit: false, edit_plan_id: nil) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that plan"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that plan")))}
 
       {:error, form} ->
         {:noreply, assign(socket, edit_form: form)}
@@ -253,7 +254,7 @@ defmodule Samen.Web.Billing.PlansLive do
         {:noreply, load(assign(socket, delete_error: nil, edit_plan_id: id, show_edit: true), org_id)}
 
       {:error, _} ->
-        {:noreply, assign(socket, delete_error: "Could not update plan features.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not update plan features."))}
     end
   end
 
@@ -271,7 +272,7 @@ defmodule Samen.Web.Billing.PlansLive do
 
     case Reads.grant_entitlement(mount, TenantActor.write_scope(mount, org_id, acting), attrs) do
       {:ok, _ent} -> {:noreply, load(assign(socket, delete_error: nil), org_id)}
-      {:error, _} -> {:noreply, assign(socket, delete_error: "Could not grant this entitlement.")}
+      {:error, _} -> {:noreply, assign(socket, delete_error: gettext("Could not grant this entitlement."))}
     end
   end
 
@@ -281,7 +282,7 @@ defmodule Samen.Web.Billing.PlansLive do
 
     case Reads.revoke_entitlement(mount, TenantActor.write_scope(mount, org_id, acting), attrs) do
       {:ok, _ent} -> {:noreply, load(assign(socket, delete_error: nil), org_id)}
-      {:error, _} -> {:noreply, assign(socket, delete_error: "Could not revoke this entitlement.")}
+      {:error, _} -> {:noreply, assign(socket, delete_error: gettext("Could not revoke this entitlement."))}
     end
   end
 
@@ -291,7 +292,7 @@ defmodule Samen.Web.Billing.PlansLive do
 
     case Reads.toggle_plan(mount, TenantActor.write_scope(mount, org_id, acting), id) do
       {:ok, _plan} -> {:noreply, load(assign(socket, delete_error: nil), org_id)}
-      {:error, _} -> {:noreply, assign(socket, delete_error: "Could not update this plan.")}
+      {:error, _} -> {:noreply, assign(socket, delete_error: gettext("Could not update this plan."))}
     end
   end
 
@@ -310,7 +311,7 @@ defmodule Samen.Web.Billing.PlansLive do
         {:noreply, load(assign(socket, delete_error: nil), org_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this plan.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this plan."))}
     end
   end
 
@@ -353,13 +354,13 @@ defmodule Samen.Web.Billing.PlansLive do
           <.billing_sidebar mount={@samen_mount} org_id={@org_id} active={:billing_plans} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Plans" crumbs={crumbs(@samen_mount, @org_id, "Plans")}>
+        <.topbar title={gettext("Plans")} crumbs={crumbs(@samen_mount, @org_id, gettext("Plans"))}>
           <:actions>
             <.button :if={not @no_org} phx-click="toggle_archived" id="toggle-archived-plans">
-              {if @list_state.show_archived, do: "Hide archived", else: "Show archived"}
+              {if @list_state.show_archived, do: gettext("Hide archived"), else: gettext("Show archived")}
             </.button>
             <.button :if={@can_admin and not @no_org} phx-click="open_ents" id="manage-entitlements">
-              Entitlements
+              {gettext("Entitlements")}
             </.button>
             <.button :if={@can_admin and not @no_org} variant="primary" phx-click="new_plan" id="new-plan">
               <:icon>
@@ -367,7 +368,7 @@ defmodule Samen.Web.Billing.PlansLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New plan
+              {gettext("New plan")}
             </.button>
           </:actions>
         </.topbar>
@@ -378,9 +379,9 @@ defmodule Samen.Web.Billing.PlansLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Plans" nothing="there are no plans to show" />
+          <.actor_refused state={@actor_state} title={gettext("Plans")} nothing={gettext("there are no plans to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Billing plans org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Billing plans org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -391,9 +392,9 @@ defmodule Samen.Web.Billing.PlansLive do
           <div class="wrap">
             <div id="plans">
               <div class="gtitle">
-                <h3>Billing Plans</h3>
+                <h3>{gettext("Billing Plans")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· Tier-0 config rows · admin-gated writes · no PII</span>
+                <span class="lane">{gettext("· Tier-0 config rows · admin-gated writes · no PII")}</span>
               </div>
               <.error_state :if={Enum.any?(@page.items, &(Reads.plan_prices(&1) == :unavailable))} class="prices-error" body={Guard.message()} retry_event="retry_load" />
               <.list_view
@@ -401,21 +402,21 @@ defmodule Samen.Web.Billing.PlansLive do
                 page={@page}
                 state={@list_state}
                 row_class="plan-row"
-                filter_placeholder="Filter plans…"
-                empty_text="No plans yet."
+                filter_placeholder={gettext("Filter plans…")}
+                empty_text={gettext("No plans yet.")}
                 empty_icon="◫"
-                empty_body="Plans define what your customers can subscribe to."
+                empty_body={gettext("Plans define what your customers can subscribe to.")}
               >
                 <:empty_actions :if={@can_admin}>
-                  <.button variant="primary" phx-click="new_plan" id="empty-new-plan">New plan</.button>
+                  <.button variant="primary" phx-click="new_plan" id="empty-new-plan">{gettext("New plan")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:name} label="Plan" sort={@list_state.sort} width="20%" />
-                  <th scope="col" style="width:14%">Price</th>
-                  <.sort_header field={:interval} label="Interval" sort={@list_state.sort} width="12%" />
-                  <.sort_header field={:enabled} label="Status" sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:28%">Entitlements</th>
-                  <th :if={@can_admin} scope="col" style="width:14%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:name} label={gettext("Plan")} sort={@list_state.sort} width="20%" />
+                  <th scope="col" style="width:14%">{gettext("Price")}</th>
+                  <.sort_header field={:interval} label={gettext("Interval")} sort={@list_state.sort} width="12%" />
+                  <.sort_header field={:enabled} label={gettext("Status")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:28%">{gettext("Entitlements")}</th>
+                  <th :if={@can_admin} scope="col" style="width:14%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={plan}>
                   <td class="plan-name">
@@ -437,7 +438,7 @@ defmodule Samen.Web.Billing.PlansLive do
                   </td>
                   <td class="plan-status">
                     <.pill variant={if plan.enabled, do: "ok", else: "mut"}>
-                      {if plan.enabled, do: "active", else: "disabled"}
+                      {if plan.enabled, do: gettext("active"), else: gettext("disabled")}
                     </.pill>
                   </td>
                   <td class="plan-features">
@@ -450,12 +451,12 @@ defmodule Samen.Web.Billing.PlansLive do
                   <td :if={@can_admin} class="plan-actions">
                     <div style="display:flex;gap:6px;align-items:center">
                       <%= if Map.get(plan, :archived_at) do %>
-                        <.pill variant="mut">archived</.pill>
-                        <.button phx-click="restore" phx-value-id={plan.id} class="restore-plan">Restore</.button>
+                        <.pill variant="mut">{gettext("archived")}</.pill>
+                        <.button phx-click="restore" phx-value-id={plan.id} class="restore-plan">{gettext("Restore")}</.button>
                       <% else %>
-                        <.button phx-click="edit_plan" phx-value-id={plan.id} class="edit-plan">Edit</.button>
+                        <.button phx-click="edit_plan" phx-value-id={plan.id} class="edit-plan">{gettext("Edit")}</.button>
                         <.button phx-click="toggle_plan" phx-value-id={plan.id}>
-                          {if plan.enabled, do: "Disable", else: "Enable"}
+                          {if plan.enabled, do: gettext("Disable"), else: gettext("Enable")}
                         </.button>
                         <.delete_confirm phx-click="delete" phx-value-id={plan.id} />
                       <% end %>
@@ -466,20 +467,20 @@ defmodule Samen.Web.Billing.PlansLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-plan-modal" title="New plan" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-plan-modal" title={gettext("New plan")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-plan-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Name" />
-              <.form_field field={f[:label]} label="Label" />
-              <.form_field field={f[:description]} label="Description" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
+              <.form_field field={f[:label]} label={gettext("Label")} />
+              <.form_field field={f[:description]} label={gettext("Description")} />
               <.form_field
                 field={f[:interval]}
-                label="Interval"
+                label={gettext("Interval")}
                 type="select"
-                options={[{"monthly", "monthly"}, {"annual", "annual"}, {"weekly", "weekly"}, {"daily", "daily"}, {"one-time", "one_time"}]}
+                options={[{gettext("monthly"), "monthly"}, {gettext("annual"), "annual"}, {gettext("weekly"), "weekly"}, {gettext("daily"), "daily"}, {gettext("one-time"), "one_time"}]}
               />
               <:actions>
-                <.button variant="primary" type="submit">Save plan</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save plan")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -487,27 +488,27 @@ defmodule Samen.Web.Billing.PlansLive do
           <.modal
             :if={@show_edit and @edit_form != nil and @can_admin}
             id="edit-plan-modal"
-            title="Edit plan"
+            title={gettext("Edit plan")}
             on_cancel="cancel_edit"
           >
             <.simple_form :let={f} for={@edit_form} id="edit-plan-form" phx-change="validate_edit" phx-submit="save_edit">
-              <.form_field field={f[:name]} label="Name" />
-              <.form_field field={f[:label]} label="Label" />
-              <.form_field field={f[:description]} label="Description" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
+              <.form_field field={f[:label]} label={gettext("Label")} />
+              <.form_field field={f[:description]} label={gettext("Description")} />
               <.form_field
                 field={f[:interval]}
-                label="Interval"
+                label={gettext("Interval")}
                 type="select"
-                options={[{"monthly", "monthly"}, {"annual", "annual"}, {"weekly", "weekly"}, {"daily", "daily"}, {"one-time", "one_time"}]}
+                options={[{gettext("monthly"), "monthly"}, {gettext("annual"), "annual"}, {gettext("weekly"), "weekly"}, {gettext("daily"), "daily"}, {gettext("one-time"), "one_time"}]}
               />
               <:actions>
-                <.button variant="primary" type="submit">Save changes</.button>
-                <.button type="button" phx-click="cancel_edit">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save changes")}</.button>
+                <.button type="button" phx-click="cancel_edit">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
 
             <div id="edit-plan-features" style="margin-top:14px;border-top:1px solid #E5E7EB;padding-top:12px">
-              <div style="font-size:12px;font-weight:600;margin-bottom:8px">Entitlements (feature map)</div>
+              <div style="font-size:12px;font-weight:600;margin-bottom:8px">{gettext("Entitlements (feature map)")}</div>
               <% features = normalize_features(find_plan(assigns_socket(assigns), @edit_plan_id)) %>
               <div style="display:flex;flex-wrap:wrap;gap:8px">
                 <label :for={feat <- Reads.feature_keys()} style="display:flex;align-items:center;gap:5px;font-size:12px;color:#374151">
@@ -525,42 +526,42 @@ defmodule Samen.Web.Billing.PlansLive do
             </div>
           </.modal>
 
-          <.modal :if={@show_ents and @can_admin} id="entitlements-modal" title="Subscription entitlements" on_cancel="cancel_ents">
+          <.modal :if={@show_ents and @can_admin} id="entitlements-modal" title={gettext("Subscription entitlements")} on_cancel="cancel_ents">
             <%= if :subscriptions in @section_errors or :entitlements in @section_errors do %>
               <.error_state class="entitlements-error" body={Guard.message()} retry_event="retry_load" />
             <% else %>
             <%= if @subscriptions == [] do %>
-              <p style="font-size:12px;color:var(--muted)">No subscriptions to entitle yet.</p>
+              <p style="font-size:12px;color:var(--muted)">{gettext("No subscriptions to entitle yet.")}</p>
             <% else %>
               <form id="grant-entitlement-form" phx-submit="grant_ent" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px">
                 <label style="display:flex;flex-direction:column;gap:3px;font-size:12px">
-                  Subscription
+                  {gettext("Subscription")}
                   <select name="subscription_id" required>
                     <option :for={sub <- @subscriptions} value={sub.id}>{subscription_label(sub)}</option>
                   </select>
-                  <span :if={@more_subscriptions} class="list-cut" style="color:var(--muted)">The {length(@subscriptions)} newest; there are more.</span>
+                  <span :if={@more_subscriptions} class="list-cut" style="color:var(--muted)">{gettext("The %{count} newest; there are more.", count: length(@subscriptions))}</span>
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;font-size:12px">
-                  Feature
+                  {gettext("Feature")}
                   <select name="feature" required>
                     <option :for={feat <- Reads.feature_keys()} value={to_string(feat)}>{humanize_feature(feat)}</option>
                   </select>
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;font-size:12px">
-                  Expires
+                  {gettext("Expires")}
                   <input type="date" name="expires_at" />
                 </label>
-                <.button variant="primary" type="submit" id="grant-entitlement">Grant</.button>
+                <.button variant="primary" type="submit" id="grant-entitlement">{gettext("Grant")}</.button>
               </form>
 
               <div id="entitlements-list">
-                <div style="font-size:12px;font-weight:600;margin-bottom:6px">Granted entitlements</div>
-                <p :if={@entitlements == []} style="font-size:12px;color:var(--muted)">None granted yet.</p>
-                <p :if={@more_entitlements} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@entitlements)} newest are listed; there are more.</p>
+                <div style="font-size:12px;font-weight:600;margin-bottom:6px">{gettext("Granted entitlements")}</div>
+                <p :if={@entitlements == []} style="font-size:12px;color:var(--muted)">{gettext("None granted yet.")}</p>
+                <p :if={@more_entitlements} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The %{count} newest are listed; there are more.", count: length(@entitlements))}</p>
                 <div :for={ent <- @entitlements} class="entitlement-row" style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px">
                   <span style="font-weight:600">{humanize_feature(ent.feature)}</span>
                   <span style="color:var(--muted)">· {entitlement_label(ent)}</span>
-                  <.button phx-click="revoke_ent" phx-value-subscription_id={ent.subscription_id} phx-value-feature={to_string(ent.feature)} class="revoke-ent">Revoke</.button>
+                  <.button phx-click="revoke_ent" phx-value-subscription_id={ent.subscription_id} phx-value-feature={to_string(ent.feature)} class="revoke-ent">{gettext("Revoke")}</.button>
                 </div>
               </div>
             <% end %>
@@ -579,21 +580,21 @@ defmodule Samen.Web.Billing.PlansLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Billing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Billing"), leaf]
 
   defp primary_price(none) when none in [[], :unavailable], do: "—"
   defp primary_price([price | _]), do: dollars(price.unit_amount)
 
-  defp interval_label(:monthly), do: "monthly"
-  defp interval_label(:annual), do: "annual"
-  defp interval_label(:weekly), do: "weekly"
-  defp interval_label(:daily), do: "daily"
-  defp interval_label(:one_time), do: "one-time"
-  defp interval_label(other), do: to_string(other)
+  defp interval_label(:monthly), do: gettext("monthly")
+  defp interval_label(:annual), do: gettext("annual")
+  defp interval_label(:weekly), do: gettext("weekly")
+  defp interval_label(:daily), do: gettext("daily")
+  defp interval_label(:one_time), do: gettext("one-time")
+  defp interval_label(other), do: Samen.UI.Names.name(other)
 
   defp subscription_label(sub) do
     plan = Map.get(sub, :__plan__)
-    plan_name = (plan && (plan.label || plan.name)) || "plan"
+    plan_name = (plan && (plan.label || plan.name)) || gettext("plan")
     "#{plan_name} · #{String.slice(sub.id, 0, 8)}"
   end
 
@@ -606,9 +607,7 @@ defmodule Samen.Web.Billing.PlansLive do
 
   defp plan_features(_), do: ["basic"]
 
-  defp humanize_feature(key) when is_binary(key), do: String.replace(key, "_", " ")
-  defp humanize_feature(key) when is_atom(key), do: key |> to_string() |> String.replace("_", " ")
-  defp humanize_feature(other), do: to_string(other)
+  defp humanize_feature(key), do: Samen.UI.Names.lower(key)
 
   defp plan_bg("starter"), do: "#F0FDF4"
   defp plan_bg("growth"), do: "#EFF6FF"
@@ -622,9 +621,9 @@ defmodule Samen.Web.Billing.PlansLive do
 
   # ADR-036 §4.5(3): unit_amount is the Money composite now — a plain integer
   # cents count is no longer the sole call shape (dollars(price.unit_amount)).
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 end

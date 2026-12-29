@@ -1,3 +1,4 @@
+# text of this file: the answers of the API are in English
 defmodule Samen.Web.Api.KeyCheckUnavailable do
   @moduledoc """
   The answer to an API request whose bearer key COULD NOT BE CHECKED (the key lookup itself failed: the read

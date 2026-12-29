@@ -4,6 +4,7 @@ defmodule Samen.Web.Settings.Live do
   # nav across the three settings sub-surfaces (Profile · API keys · Security) and the
   # small plane helpers each surface reads. Mirrors `Samen.Web.Files.Live`.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI, only: [sidebar: 1, account_footer: 1]
 
@@ -32,41 +33,41 @@ defmodule Samen.Web.Settings.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Settings"
+      subtitle={gettext("Settings")}
       logo={Mount.label(@mount, :glyph, "S")}
     >
-      <nav class="module-nav" aria-label="Settings">
+      <nav class="module-nav" aria-label={gettext("Settings")}>
         <a href={href("/settings", @org_id, @user_id)} class={nav_class(@active, :profile)} id="settings-nav-profile">
-          Profile
+          {gettext("Profile")}
         </a>
         <a href={href("/settings/api-keys", @org_id, @user_id)} class={nav_class(@active, :api_keys)} id="settings-nav-api-keys">
-          API keys
+          {gettext("API keys")}
         </a>
         <a href={href("/settings/security", @org_id, @user_id)} class={nav_class(@active, :security)} id="settings-nav-security">
-          Security
+          {gettext("Security")}
         </a>
         <a href={href("/settings/members", @org_id, @user_id)} class={nav_class(@active, :members)} id="settings-nav-members">
-          Members
+          {gettext("Members")}
         </a>
         <a
           href={href("/settings/invitations", @org_id, @user_id)}
           class={nav_class(@active, :invitations)}
           id="settings-nav-invitations"
         >
-          Invitations
+          {gettext("Invitations")}
         </a>
         <a href={href("/settings/privacy", @org_id, @user_id)} class={nav_class(@active, :privacy)} id="settings-nav-privacy">
-          Personal data
+          {gettext("Personal data")}
         </a>
         <a
           href={href("/settings/reveal-approvals", @org_id, @user_id)}
           class={nav_class(@active, :reveal_approvals)}
           id="settings-nav-reveal-approvals"
         >
-          Reveal approvals
+          {gettext("Reveal approvals")}
         </a>
         <a href={href("/settings/replays", @org_id, @user_id)} class={nav_class(@active, :replays)} id="settings-nav-replays">
-          Session replays
+          {gettext("Session replays")}
         </a>
       </nav>
 

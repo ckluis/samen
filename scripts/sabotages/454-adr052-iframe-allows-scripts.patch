@@ -5,13 +5,12 @@
 # TEST_FILES: test/samen/web/replay_player_test.exs
 # MUST_FAIL: the iframe sandbox forbids scripts
 diff --git a/samen_web/lib/samen/web/replay/player_live.ex b/samen_web/lib/samen/web/replay/player_live.ex
-index f804f8a..e21753e 100644
 --- a/samen_web/lib/samen/web/replay/player_live.ex
 +++ b/samen_web/lib/samen/web/replay/player_live.ex
-@@ -282,7 +282,7 @@ defmodule Samen.Web.Replay.PlayerLive do
+@@ -284,7 +284,7 @@
                      :if={@frame_html}
                      id="replay-frame"
-                     title="Recorded frame (inert)"
+                     title={gettext("Recorded frame (inert)")}
 -                    sandbox=""
 +                    sandbox="allow-scripts allow-same-origin"
                      referrerpolicy="no-referrer"

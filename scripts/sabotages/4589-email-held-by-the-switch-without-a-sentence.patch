@@ -5,14 +5,13 @@
 # TEST_FILES: test/samen/web/crm_sequences_test.exs
 # MUST_FAIL: every reason an email can have reads as a sentence
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index f1c357127..0232d8bc3 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -495,7 +495,6 @@ defmodule Samen.Web.CRM.SequencesLive do
-   def step_reason(%{reason: :unsubscribe_not_set_up}), do: "The page to unsubscribe is not set up"
-   def step_reason(%{reason: :sender_not_verified}), do: "The sender address is not verified"
-   def step_reason(%{reason: :sender_invalid}), do: "The sender address is not valid"
--  def step_reason(%{reason: :suite_off}), do: "Outreach is switched off"
-   def step_reason(%{reason: :no_contact_resource}), do: "This app does not say who its contacts are"
-   def step_reason(%{reason: :suppression_list}), do: "The contact wants no emails, or an earlier one bounced"
-   def step_reason(%{reason: :contact_removed}), do: "The contact was removed"
+@@ -500,7 +500,6 @@
+   def step_reason(%{reason: :unsubscribe_not_set_up}), do: gettext("The page to unsubscribe is not set up")
+   def step_reason(%{reason: :sender_not_verified}), do: gettext("The sender address is not verified")
+   def step_reason(%{reason: :sender_invalid}), do: gettext("The sender address is not valid")
+-  def step_reason(%{reason: :suite_off}), do: gettext("Outreach is switched off")
+   def step_reason(%{reason: :no_contact_resource}), do: gettext("This app does not say who its contacts are")
+   def step_reason(%{reason: :suppression_list}), do: gettext("The contact wants no emails, or an earlier one bounced")
+   def step_reason(%{reason: :contact_removed}), do: gettext("The contact was removed")

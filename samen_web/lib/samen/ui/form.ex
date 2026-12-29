@@ -7,6 +7,7 @@ defmodule Samen.UI.Form do
   `Samen.UI` re-exports each via `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   @doc """
   The kit form wrapper (ADR-016 §2): an `AshPhoenix.Form`-backed `<form>` (any
@@ -29,7 +30,7 @@ defmodule Samen.UI.Form do
   attr :as, :any, default: nil
 
   attr :busy_text, :string,
-    default: "Saving…",
+    default: nil,
     doc: "default in-flight label for the form's submit button(s) — applied as `phx-disable-with` by app.js to a submit button that sets none (F06)"
 
   attr :rest, :global,
@@ -48,7 +49,7 @@ defmodule Samen.UI.Form do
       end
 
     ~H"""
-    <.form :let={f} for={@for} id={@id} class="simple-form" data-busy-text={@busy_text} {@rest}>
+    <.form :let={f} for={@for} id={@id} class="simple-form" data-busy-text={@busy_text || gettext("Saving…")} {@rest}>
       {render_slot(@inner_block, f)}
       <div :if={@actions != []} class="form-actions" style="display:flex;align-items:center;gap:8px;margin-top:14px">
         {render_slot(@actions, f)}
@@ -83,6 +84,11 @@ defmodule Samen.UI.Form do
 
   attr :options, :list, default: [], doc: "select options (`options_for_select/2` shapes)"
   attr :prompt, :string, default: nil, doc: "select prompt option"
+
+  attr :in_zone, :boolean,
+    default: false,
+    doc: "a `datetime-local` shows the time in the reader's zone; what the form sends then goes through `Samen.UI.Form.params/1`"
+
   attr :rest, :global, include: ~w(placeholder autocomplete rows cols min max step required disabled readonly phx-debounce)
 
   # MASKED branch (MC-1 render half): value is %Samen.Masked{} → a read-only ••••
@@ -100,19 +106,19 @@ defmodule Samen.UI.Form do
         readonly
         data-masked
         aria-disabled="true"
-        title="Masked on this plane"
+        title={gettext("Masked on this plane")}
       />
     </div>
     """
   end
 
   def form_field(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
-    errors = Enum.map(field.errors, &translate_form_error/1)
+    errors = Enum.map(field.errors, &Samen.UI.Errors.text/1)
 
     assigns =
       assigns
       |> assign(:errors, errors)
-      |> assign(:field, %{field | value: Samen.UI.Value.input(field.value)})
+      |> assign(:field, %{field | value: if(assigns[:in_zone], do: local(field.value), else: Samen.UI.Value.input(field.value))})
       |> assign(:error_id, if(errors != [], do: "#{field.id}-errors"))
 
     ~H"""
@@ -152,6 +158,7 @@ defmodule Samen.UI.Form do
             {@rest}
           />
       <% end %>
+      <input :if={@in_zone} type="hidden" name={local_name(@field)} value={@field.field} />
       <div :if={@errors != []} class="field-errors" id={@error_id}>
         <p :for={msg <- @errors} class="field-error" style="margin:0;color:var(--bad, #b91c1c);font-size:12px">{msg}</p>
       </div>
@@ -159,31 +166,35 @@ defmodule Samen.UI.Form do
     """
   end
 
-  # Interpolate `{msg, opts}` error tuples (the Phoenix/Ash error shape). This touches
-  # ERROR MESSAGES only — framework copy + bounded vars — never a field value.
-  #
-  # TOTAL (F05): this runs while rendering the validation errors, so a raise here crashes the
-  # page exactly on the error path. Every shape yields a string: `{msg, opts}` with a
-  # non-enumerable `opts` keeps `msg`; an opt value with no `String.Chars` is `inspect`ed; an
-  # Ash/Exception-style struct with a binary `:message` shows it; a bare atom shows its name;
-  # anything else is the generic "is invalid" (never `inspect`ed — an arbitrary term may carry
-  # a field value).
-  defp translate_form_error({msg, opts}) when is_binary(msg) and (is_list(opts) or is_map(opts)) do
-    Enum.reduce(opts, msg, fn
-      {key, value}, acc -> String.replace(acc, "%{#{key}}", fn _ -> opt_to_string(value) end)
-      _other, acc -> acc
-    end)
+  defp local_name(%{name: name, field: field}), do: String.replace_suffix(name, "[#{field}]", "[_local][]")
+
+  @doc """
+  What a form sent, with every time of a `form_field` that has `in_zone` as a moment in UTC: the reader typed it in their own zone. Call it on the params of
+  `phx-change` and `phx-submit`, before the form sees them.
+  """
+  @spec params(map()) :: map()
+  def params(params) when is_map(params) do
+    {local, params} = Map.pop(params, "_local", [])
+    for name <- List.wrap(local), is_map_key(params, name), reduce: params, do: (params -> Map.update!(params, name, &utc/1))
   end
 
-  defp translate_form_error({msg, _opts}) when is_binary(msg), do: msg
-  defp translate_form_error(msg) when is_binary(msg), do: msg
-  defp translate_form_error(%{message: msg}) when is_binary(msg), do: msg
-  defp translate_form_error(atom) when is_atom(atom) and not is_nil(atom), do: Atom.to_string(atom)
-  defp translate_form_error(_other), do: "is invalid"
-
-  defp opt_to_string(value) do
-    if String.Chars.impl_for(value), do: to_string(value), else: inspect(value)
-  rescue
-    _ -> inspect(value)
+  defp utc(value) do
+    case Samen.Format.parse_input(value) do
+      # date: what the form sends on, for the program
+      {:ok, at} -> DateTime.to_iso8601(at)
+      :error -> value
+    end
   end
+
+  # The value of a field in the reader's zone: a moment, or what `params/1` made of what they typed.
+  defp local(%DateTime{} = at), do: Samen.Format.input(at)
+
+  defp local(value) when is_binary(value) do
+    case DateTime.from_iso8601(value) do
+      {:ok, at, _offset} -> Samen.Format.input(at)
+      {:error, _} -> value
+    end
+  end
+
+  defp local(value), do: value
 end

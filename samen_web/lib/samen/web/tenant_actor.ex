@@ -32,6 +32,7 @@ defmodule Samen.Web.TenantActor do
   `system_scope/2`. `Samen.Web.TenantActorGuardTest` fails on a new implicit `Mount.scope/2` in tenant
   web code.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.{CurrentOrg, Mount, Plane}
   alias Samen.Web.Operator.{Authz, Impersonation}
@@ -460,9 +461,9 @@ defmodule Samen.Web.TenantActor do
   defp unresolved_page?(%{assigns: assigns}),
     do: is_binary(assigns[:org_id]) and not Map.has_key?(assigns, :acting_scope)
 
-  @read_only_copy "You are viewing this organisation as an operator. To make a change, impersonate it."
+  defp read_only_copy, do: gettext("You are viewing this organisation as an operator. To make a change, impersonate it.")
 
-  defp refuse_operator_write(socket), do: Phoenix.LiveView.put_flash(socket, :error, @read_only_copy)
+  defp refuse_operator_write(socket), do: Phoenix.LiveView.put_flash(socket, :error, read_only_copy())
 
   defp recheck_actor(_event, _params, socket) do
     case socket.assigns do

@@ -33,6 +33,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   No mount label names a recipient: a label would make every session one fixed person.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -51,20 +52,20 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   # and the listed system events (blocked/failed sends, invoice state changes).
   # Bounded labels — a host's extra event types join the grid via existing rows.
   # Each with the suite it is of (`Samen.Suites`): the types of one that is off are not offered.
-  @default_event_types [
-    {"sla_breach", "Support SLA breach", :support},
-    {"chat_mention", "Chat mention", :chat},
-    {"marketing.send.blocked", "Marketing send blocked", :marketing},
-    {"marketing.send.failed", "Marketing send failed", :marketing},
-    {"invoice.open", "Invoice issued", :billing},
-    {"invoice.paid", "Invoice paid", :billing},
-    {"workflow_decision", "A workflow waits for your decision", :automation},
-    {"workflow.fired", "A workflow has a message for you", :automation},
-    {"escalation_step", "An escalation reached you", :automation}
+  defp wired_event_types, do: [
+    {"sla_breach", gettext("Support SLA breach"), :support},
+    {"chat_mention", gettext("Chat mention"), :chat},
+    {"marketing.send.blocked", gettext("Marketing send blocked"), :marketing},
+    {"marketing.send.failed", gettext("Marketing send failed"), :marketing},
+    {"invoice.open", gettext("Invoice issued"), :billing},
+    {"invoice.paid", gettext("Invoice paid"), :billing},
+    {"workflow_decision", gettext("A workflow waits for your decision"), :automation},
+    {"workflow.fired", gettext("A workflow has a message for you"), :automation},
+    {"escalation_step", gettext("An escalation reached you"), :automation}
   ]
 
   @doc false
-  def default_event_types, do: for({event, label, suite} <- @default_event_types, Samen.Suites.on?(suite), do: {event, label})
+  def default_event_types, do: for({event, label, suite} <- wired_event_types(), Samen.Suites.on?(suite), do: {event, label})
 
   @impl true
   def mount(params, session, socket) do
@@ -199,7 +200,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
           {:noreply, socket}
 
         {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Couldn't save that preference. Nothing was changed — try again.")}
+          {:noreply, put_flash(socket, :error, gettext("Couldn't save that preference. Nothing was changed — try again."))}
       end
     else
       _ -> {:noreply, socket}
@@ -243,7 +244,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
     extra =
       prefs
       |> Enum.map(& &1.event_type)
-      |> Enum.reject(fn event -> Enum.any?(@default_event_types, fn {e, _, _} -> e == event end) end)
+      |> Enum.reject(fn event -> Enum.any?(wired_event_types(), fn {e, _, _} -> e == event end) end)
       |> Enum.sort()
       |> Enum.map(fn event -> {event, event} end)
 
@@ -300,7 +301,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
           />
         </:sidebar>
 
-        <.topbar title="Notification settings" crumbs={crumbs(@samen_mount, @org_id)} />
+        <.topbar title={gettext("Notification settings")} crumbs={crumbs(@samen_mount, @org_id)} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -310,8 +311,8 @@ defmodule Samen.Web.Notifications.PreferencesLive do
           <div class="wrap">
             <div id="preferences-panel" class="card" style="padding:18px 20px">
               <div class="gtitle">
-                <h3>Notification preferences</h3>
-                <span class="lane">per event type · in-app default on · email opt-in · {plane_note(@samen_mount)}</span>
+                <h3>{gettext("Notification preferences")}</h3>
+                <span class="lane">{gettext("per event type · in-app default on · email opt-in · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
 
               <%= if @load_error do %>
@@ -320,15 +321,13 @@ defmodule Samen.Web.Notifications.PreferencesLive do
               <%= cond do %>
               <% access(assigns) == :denied -> %>
                 <div id="preferences-denied" style="padding:14px 0;color:var(--muted)">
-                  Your account holds no active membership in this workspace, so there are no
-                  preferences to manage here.
+                  {gettext("Your account holds no active membership in this workspace, so there are no preferences to manage here.")}
                 </div>
               <% access(assigns) == :unavailable -> %>
                 <.error_state class="preferences-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
               <% @recipient_id == nil -> %>
                 <div id="no-recipient" style="padding:14px 0;color:var(--muted)">
-                  No signed-in user resolved for this session. Sign in to manage your
-                  notification preferences (a dev host may pass a <code>?recipient=</code> param).
+                  <.sentence text={gettext("No signed-in user resolved for this session. Sign in to manage your notification preferences (a dev host may pass a <code>?recipient=</code> param).")} />
                 </div>
               <% true -> %>
                 <span id="preferences-recipient" style="display:none">{@recipient_id}</span>
@@ -336,9 +335,9 @@ defmodule Samen.Web.Notifications.PreferencesLive do
                   <table class="tbl" id="preferences-grid">
                     <thead>
                       <tr>
-                        <th scope="col" style="width:50%">Event</th>
-                        <th scope="col" style="width:25%">In-app</th>
-                        <th scope="col" style="width:25%">Email</th>
+                        <th scope="col" style="width:50%">{gettext("Event")}</th>
+                        <th scope="col" style="width:25%">{gettext("In-app")}</th>
+                        <th scope="col" style="width:25%">{gettext("Email")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -346,14 +345,14 @@ defmodule Samen.Web.Notifications.PreferencesLive do
                         <td>
                           <span style="font-weight:600;font-size:13px">{row.label}</span>
                           <span class="pref-event" style="display:block;font-size:11px;color:var(--muted)">
-                            {row.event_type}<span :if={!row.explicit}> · default</span>
+                            {Samen.UI.Names.name(row.event_type)}<span :if={!row.explicit}> {gettext("· default")}</span>
                           </span>
                         </td>
                         <td>
                           <.form_field
                             field={@form["#{row.event_type}__in_app"]}
                             type="select"
-                            options={[{"On", "on"}, {"Off", "off"}]}
+                            options={[{gettext("On"), "on"}, {gettext("Off"), "off"}]}
                             disabled={!writable?(@samen_mount)}
                           />
                         </td>
@@ -361,7 +360,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
                           <.form_field
                             field={@form["#{row.event_type}__email"]}
                             type="select"
-                            options={[{"On", "on"}, {"Off", "off"}]}
+                            options={[{gettext("On"), "on"}, {gettext("Off"), "off"}]}
                             disabled={!writable?(@samen_mount)}
                           />
                         </td>
@@ -370,8 +369,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
                   </table>
                 </.simple_form>
                 <p style="margin-top:10px;font-size:12px;color:var(--muted)">
-                  Toggles save immediately. An event switched off writes no notification
-                  record at all (suppressed at dispatch, not hidden in the inbox).
+                  {gettext("Toggles save immediately. An event switched off writes no notification record at all (suppressed at dispatch, not hidden in the inbox).")}
                 </p>
               <% end %>
               <% end %>
@@ -384,8 +382,8 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   end
 
   defp crumbs(mount, org_id),
-    do: [CurrentOrg.name(mount, org_id), "Inbox", "Notification settings"]
+    do: [CurrentOrg.name(mount, org_id), gettext("Inbox"), gettext("Notification settings")]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · read-only"
-  defp plane_note(_), do: "your org"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · read-only")
+  defp plane_note(_), do: gettext("your org")
 end

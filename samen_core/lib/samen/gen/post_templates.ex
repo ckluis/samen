@@ -846,7 +846,7 @@ defmodule Samen.Gen.PostTemplates do
         |> to_form()
       end
 
-      defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+      defp with_org(params, socket), do: params |> Samen.UI.Form.params() |> Map.put("org_id", socket.assigns.org_id)
 
       @impl true
       def render(assigns) do
@@ -1376,8 +1376,8 @@ defmodule Samen.Gen.PostTemplates do
       end
 
       # org_id is a server-side fact on CREATE only; on update the row's org is immutable.
-      defp submit_params(params, %{assigns: %{action: :new, org_id: org_id}}), do: Map.put(params, "org_id", org_id)
-      defp submit_params(params, _socket), do: params
+      defp submit_params(params, %{assigns: %{action: :new, org_id: org_id}}), do: params |> Samen.UI.Form.params() |> Map.put("org_id", org_id)
+      defp submit_params(params, _socket), do: Samen.UI.Form.params(params)
 
       defp index_path(org_id), do: "/<%= scope_path %>/<%= resource_path %>?org=#{org_id}"
 

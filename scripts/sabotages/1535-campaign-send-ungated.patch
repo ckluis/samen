@@ -6,15 +6,14 @@
 # TEST_FILES: test/samen/web/tenant_role_marketing_test.exs
 # MUST_FAIL: a VIEWER and a MEMBER cannot send a campaign to a segment; an admin and an owner can
 diff --git a/samen_web/lib/samen/web/marketing/campaign_live.ex b/samen_web/lib/samen/web/marketing/campaign_live.ex
-index f5cdca06..4e2e144a 100644
 --- a/samen_web/lib/samen/web/marketing/campaign_live.ex
 +++ b/samen_web/lib/samen/web/marketing/campaign_live.ex
-@@ -70,7 +70,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
+@@ -69,7 +69,7 @@
    # The four moves are an admin's. The kernel says so too (they are the campaign's own actions); the page says it first, by name.
    def handle_event(event, params, socket) when event in ~w(send_campaign pause_campaign continue_campaign cancel_campaign) do
      cond do
--      not TenantActor.admin?(socket) -> {:noreply, assign(socket, notice: "Only an admin can send a campaign.")}
-+      false -> {:noreply, assign(socket, notice: "Only an admin can send a campaign.")}
+-      not TenantActor.admin?(socket) -> {:noreply, assign(socket, notice: gettext("Only an admin can send a campaign."))}
++      false -> {:noreply, assign(socket, notice: gettext("Only an admin can send a campaign."))}
        is_nil(socket.assigns.campaign) -> {:noreply, socket}
        true -> {:noreply, move(event, params, socket)}
      end

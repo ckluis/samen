@@ -1,6 +1,7 @@
 defmodule Samen.Web.LoadOnce do
   # The pages that load in both callbacks without it, each with its reason. `Samen.Web.LoadOnceTest` names a page that is neither here nor uses it.
   @left_alone [
+    # text: a developer reads it, in the documentation
     {"Samen.Web.Chat.ThreadLive", "it may subscribe to its conversation only after the load let the person in, so its second load is what shows a message sent in between"}
   ]
 

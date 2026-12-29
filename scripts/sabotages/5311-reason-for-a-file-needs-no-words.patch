@@ -1,0 +1,19 @@
+# SABOTAGE: A file is excused without a reason
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: a file with a reason for the whole file has none, but a call that runs at compile time is still found
+diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
+index 15af15509..bffa4bd0a 100644
+--- a/samen_core/lib/samen/lint/text.ex
++++ b/samen_core/lib/samen/lint/text.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Lint.Text do
+   @docs ~w(moduledoc doc typedoc shortdoc deprecated)a
+ 
+   @marker ~r/(#|<%!--) text: \S/
+-  @file_marker ~r/^\s*# text of this file: \S/m
++  @file_marker ~r/^\s*# text of this file:/m
+ 
+   @doc """
+   The findings of one file, by line. `path` says whether it is a template (`.heex`) or Elixir; `names` are the names that pass; with `every: true` the

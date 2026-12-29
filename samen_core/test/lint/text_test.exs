@@ -146,6 +146,52 @@ defmodule Samen.Lint.TextTest do
            """) == [{:compile_time, 3, "gettext(…)"}, {:compile_time, 4, "ngettext(…)"}]
   end
 
+  test "a file with a reason for the whole file has none, but a call that runs at compile time is still found" do
+    source = """
+    defmodule A do
+      # text of this file: a format that another program reads
+      def label, do: "First line"
+      attr :title, :string, default: gettext("Save")
+    end
+    """
+
+    assert [{:compile_time, 4, _}] = found(source)
+    # CONTROL: without the reason the text counts, and a reason needs words
+    assert {:worded, 3, "First line"} in found(String.replace(source, "text of this file: a", "a"))
+    assert {:worded, 3, "First line"} in found(String.replace(source, ~r/file: .*/, "file: "))
+  end
+
+  describe "with `every: true`, a text is" do
+    defp every(source), do: for(finding <- Text.scan_source(source, "lib/a.ex", [], every: true), do: {finding.kind, finding.line, finding.text})
+
+    test "every string that looks like words, under whatever name, with its reason on its own line" do
+      source = ~S"""
+      defmodule A do
+        def why(:gone, n), do: "The page is gone since #{n} days"
+        def pair(all \\ "All of them"), do: {"Any member", all}
+        # text: the program reads this
+        def key, do: "Any admin"
+      end
+      """
+
+      assert every(source) == [{:string, 2, "The page is gone since … days"}, {:string, 3, "All of them"}, {:string, 3, "Any member"}]
+      assert found(source) == []
+    end
+
+    test "but not what a developer reads, a pattern, a comparison, a code or markup without words" do
+      assert every(~S"""
+             defmodule A do
+               @moduledoc "Says things"
+               @type t :: %{required(String.t()) => integer()}
+               def a("Any member"), do: raise(ArgumentError, "This is wrong")
+               def b(x), do: if(x == "Any member", do: "GET", else: "USD")
+               def c(x), do: case(x, do: ("Any member" -> ~s(<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>)))
+               def d, do: ~w(Any member)
+             end
+             """) == []
+    end
+  end
+
   describe "words?/1" do
     test "takes a capitalised word and two words, in any alphabet" do
       for text <- ["Save", "Save!", "in progress", "Één keer", "Überfällig", "Сохранить", "3 days left"], do: assert(Text.words?(text), text)
@@ -225,7 +271,7 @@ defmodule Samen.Lint.TextTest do
 
     test "the check runs for each app, as a whole command" do
       steps = File.read!(Path.join(repo(), "ci/steps.conf"))
-      for app <- ["samen_core", "samen_web"], do: assert(steps =~ ~r/^(cmd = |    )mix samen\.verify\.text\ncwd = #{app}$/m, app)
+      for {app, args} <- [{"samen_core", ""}, {"samen_web", " --every"}], do: assert(steps =~ ~r/^(cmd = |    )mix samen\.verify\.text#{args}\ncwd = #{app}$/m, app)
       for app <- ["demo", "driftwood", "pawchart"], do: assert(File.read!(Path.join([repo(), app, "ci.sh"])) =~ ~r/^mix samen\.verify\.text$/m, app)
     end
 

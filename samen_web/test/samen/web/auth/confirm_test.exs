@@ -382,7 +382,7 @@ defmodule Samen.Web.Auth.ConfirmTest do
       # the false "Couldn't verify this link" the dogfood re-walk reproduced.
       connected_html = mount_smoke(ConfirmLive, mount, %{"verified" => "1"})
       assert connected_html =~ "Email verified"
-      refute connected_html =~ "Couldn't verify"
+      refute connected_html =~ "Couldn&#39;t verify"
     end
 
     test "SECURITY (T126): a genuinely REUSED token (a second, separate click) still FAILS — single-use is not weakened into reusable" do

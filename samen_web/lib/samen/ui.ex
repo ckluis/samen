@@ -52,6 +52,8 @@ defmodule Samen.UI do
   `import Samen.UI; <.button>` and `<Samen.UI.button …>` both keep working with ZERO
   call-site churn. The families:
 
+    * `Samen.UI.Sentence`, `Samen.UI.Names`, `Samen.UI.DayNames`, `Samen.UI.Errors` — a sentence with tags in it, the
+      values of a list, the days of a week and the messages of a form, each in the language of the page
     * `Samen.UI.Shell`    — `app_shell/1`, `button/1`
     * `Samen.UI.Nav`      — `sidebar/1`, `nav_group/1`, `nav_item/1`, `module_nav/1`,
       `topbar/1`, `tabs/1`, `tab/1`
@@ -212,4 +214,13 @@ defmodule Samen.UI do
   defdelegate palette_label(display), to: Samen.UI.Helpers
   defdelegate social_links(assigns), to: Samen.UI.Helpers
   defdelegate social_networks(), to: Samen.UI.Helpers
+
+  @doc """
+  A sentence with tags in it, as one text, so that a translation can put them where its language needs them. `:tag` says what a tag becomes:
+
+      <.sentence text={gettext("Read <a>the terms</a> first.")}>
+        <:tag :let={words} name="a"><a href="/terms">{words}</a></:tag>
+      </.sentence>
+  """
+  defdelegate sentence(assigns), to: Samen.UI.Sentence
 end

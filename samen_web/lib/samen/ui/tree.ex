@@ -29,6 +29,7 @@ defmodule Samen.UI.Tree do
   expand into). The optional `:expand_event` phx-click is layered on top, never a replacement.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.UI.State
 
@@ -122,7 +123,7 @@ defmodule Samen.UI.Tree do
               expand_event={@expand_event}
             />
             <p :if={node.has_more_children} class="tree-more">
-              +{remaining(node)} more
+              {gettext("+%{count} more", count: remaining(node))}
               <a
                 href={expand_href(@expand_prefix, @expand_param, node.id)}
                 class="tree-drill"
@@ -130,7 +131,7 @@ defmodule Samen.UI.Tree do
                 phx-click={@expand_event}
                 phx-value-id={node.id}
               >
-                view all
+                {gettext("view all")}
               </a>
             </p>
           </details>
@@ -140,7 +141,7 @@ defmodule Samen.UI.Tree do
             <div class="tree-label">{render_slot(@node_slot, node)}</div>
             <%= cond do %>
               <% node.truncated == :cycle -> %>
-                <span class="tree-cycle" title="cycle detected — hierarchy stopped here">↻ cycle</span>
+                <span class="tree-cycle" title={gettext("cycle detected — hierarchy stopped here")}>{gettext("↻ cycle")}</span>
               <% node.expandable? -> %>
                 <a
                   href={expand_href(@expand_prefix, @expand_param, node.id)}
@@ -148,9 +149,9 @@ defmodule Samen.UI.Tree do
                   rel="nofollow"
                   phx-click={@expand_event}
                   phx-value-id={node.id}
-                  aria-label="Expand this branch"
+                  aria-label={gettext("Expand this branch")}
                 >
-                  ▸ expand
+                  {gettext("▸ expand")}
                 </a>
               <% true -> %>
             <% end %>

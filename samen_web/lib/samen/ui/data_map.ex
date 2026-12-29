@@ -22,6 +22,7 @@ defmodule Samen.UI.DataMap do
   this surface to mask; a PII field shows its NAME and a lock, never a sample.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   @box_w 232
   @head_h 46
@@ -65,7 +66,7 @@ defmodule Samen.UI.DataMap do
         viewBox={"0 0 #{@g.width} #{@g.height}"}
         style={"--dmap-w:#{@g.width}px;min-width:#{min(@g.width, 760)}px;max-width:#{@g.width}px"}
         role="img"
-        aria-label={"Entity relationship diagram: #{length(@g.nodes)} tables, #{length(@g.edges)} relationships"}
+        aria-label={gettext("Entity relationship diagram: %{count} tables, %{count2} relationships", count: length(@g.nodes), count2: length(@g.edges))}
         font-family="Inter, -apple-system, sans-serif"
       >
         <defs>
@@ -101,7 +102,7 @@ defmodule Samen.UI.DataMap do
             <a href={"#{@base_path}/#{n.domain}"}>
               <rect x={n.x} y={n.y} width={n.w} height={n.h} rx="10" class="dmap-stub-box" />
               <text x={n.x + 14} y={n.y + 18} class="dmap-stub-name">{n.name}</text>
-              <text x={n.x + 14} y={n.y + 33} class="dmap-stub-dom">in {n.domain_name} →</text>
+              <text x={n.x + 14} y={n.y + 33} class="dmap-stub-dom">{gettext("in %{domain_name} →", domain_name: n.domain_name)}</text>
             </a>
           <% else %>
             <rect x={n.x} y={n.y} width={n.w} height={n.h} rx="10" class="dmap-box" />
@@ -110,17 +111,17 @@ defmodule Samen.UI.DataMap do
             <text x={n.x + 14} y={n.y + 36} class="dmap-table">{n.table_name}</text>
             <g :if={n.anchor}>
               <rect x={n.x + n.w - 70} y={n.y + 10} width="58" height="17" rx="8.5" class="dmap-chip" />
-              <text x={n.x + n.w - 41} y={n.y + 22} text-anchor="middle" class="dmap-chip-t">any object</text>
+              <text x={n.x + n.w - 41} y={n.y + 22} text-anchor="middle" class="dmap-chip-t">{gettext("any object")}</text>
             </g>
             <g :for={{f, i} <- Enum.with_index(n.fields)} class={field_class(f)}>
               <rect :if={f.pii} x={n.x + 1} y={n.y + @head_h + i * @field_h} width={n.w - 2} height={@field_h} class="dmap-pii-row" />
               <text x={n.x + 14} y={n.y + @head_h + i * @field_h + 13} class="dmap-fname">{if f.pii, do: "🔒 ", else: ""}{clip(f.name, 22)}</text>
               <text x={n.x + n.w - 12} y={n.y + @head_h + i * @field_h + 13} text-anchor="end" class="dmap-ftype">{field_type(f)}</text>
             </g>
-            <text :if={n.more > 0} x={n.x + 14} y={n.y + @head_h + length(n.fields) * @field_h + 13} class="dmap-more">+ {n.more} more fields</text>
+            <text :if={n.more > 0} x={n.x + 14} y={n.y + @head_h + length(n.fields) * @field_h + 13} class="dmap-more">{gettext("+ %{more} more fields", more: n.more)}</text>
             <line x1={n.x} x2={n.x + n.w} y1={n.y + n.h - @foot_h} y2={n.y + n.h - @foot_h} class="dmap-rule" />
             <text x={n.x + 14} y={n.y + n.h - 8} class={if n.org_scoped, do: "dmap-foot", else: "dmap-foot dmap-global"}>
-              {if n.org_scoped, do: "id · org_id · timestamps", else: "global · no org_id"}
+              {if n.org_scoped, do: "id · org_id · timestamps", else: gettext("global · no org_id")}
             </text>
           <% end %>
         </g>
@@ -535,7 +536,7 @@ defmodule Samen.UI.DataMap do
   end
 
   defp label(%{type: :many_to_many, name: name, through: through}) when is_binary(through),
-    do: "#{name} via #{through |> String.split(".") |> List.last()}"
+    do: gettext("%{name} via %{through}", name: name, through: through |> String.split(".") |> List.last())
 
   defp label(%{name: name}), do: name
 

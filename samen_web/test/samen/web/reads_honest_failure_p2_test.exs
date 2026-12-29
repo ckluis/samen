@@ -1425,7 +1425,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       {result, _log} = with_log(fn -> ObjectRef.resolve(mount, scope, ref) end)
       assert result == {:error, :unavailable}
       chip = render_component(&Samen.UI.object_card/1, %{card: result})
-      assert chip =~ "Couldn't load this object"
+      assert chip =~ "Couldn&#39;t load this object"
       refute chip =~ "Object not available"
       refute_vault_token(chip)
 

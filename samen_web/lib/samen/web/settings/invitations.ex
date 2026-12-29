@@ -14,6 +14,7 @@ defmodule Samen.Web.Settings.Invitations do
   directly and has no "show plaintext" branch — the guarantee is the same
   chokepoint every other masked list (API keys, notifications, files) proves.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Identity.Invite
   alias Samen.Web.Mount
@@ -94,19 +95,19 @@ defmodule Samen.Web.Settings.Invitations do
   """
   @spec cause_message(term()) :: String.t() | nil
   def cause_message(:mail_declared_none),
-    do: "#{Samen.Delivery.MailDeclaredNone.notice()} Add a person with the server command instead. Nothing was sent."
+    do: gettext("%{notice} Add a person with the server command instead. Nothing was sent.", notice: Samen.Delivery.MailDeclaredNone.notice())
 
-  def cause_message(:no_mail_service), do: "No mail service is configured, so the invitation was not sent."
-  def cause_message(:provider_refused), do: "The mail provider refused the message. The invitation was not sent; send it again."
-  def cause_message(:rate_limited), do: "Too many invitations were sent just now. Nothing was sent; try again later."
-  def cause_message(:already_member), do: "That address already belongs to a member of this organisation. Nothing was sent."
+  def cause_message(:no_mail_service), do: gettext("No mail service is configured, so the invitation was not sent.")
+  def cause_message(:provider_refused), do: gettext("The mail provider refused the message. The invitation was not sent; send it again.")
+  def cause_message(:rate_limited), do: gettext("Too many invitations were sent just now. Nothing was sent; try again later.")
+  def cause_message(:already_member), do: gettext("That address already belongs to a member of this organisation. Nothing was sent.")
 
   def cause_message(:suspended_member),
-    do: "That person is a suspended member of this organisation; reactivate the membership instead. Nothing was sent."
+    do: gettext("That person is a suspended member of this organisation; reactivate the membership instead. Nothing was sent.")
 
-  def cause_message(:already_invited), do: "That address already has a pending invitation; use Resend on it. Nothing was sent."
+  def cause_message(:already_invited), do: gettext("That address already has a pending invitation; use Resend on it. Nothing was sent.")
   def cause_message(:sent_not_recorded),
-    do: "The mail was sent but could not be recorded, so the invitation cannot be accepted yet; send it again."
+    do: gettext("The mail was sent but could not be recorded, so the invitation cannot be accepted yet; send it again.")
 
   def cause_message(_other), do: nil
 

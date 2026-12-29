@@ -50,6 +50,7 @@ defmodule Samen.Web.Operator.ActivityLive do
   # diff to plaintext. It never calls `Samen.Api.PiiResolution`, never unwraps a
   # `%Masked{}` — see the reads module moduledoc.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -90,10 +91,10 @@ defmodule Samen.Web.Operator.ActivityLive do
     end
   end
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(:reason_required), do: gettext("A reason for access is required.")
+  defp open_error_copy(:not_authorized), do: gettext("Your operator role may not open an impersonation session.")
+  defp open_error_copy({:pii_shaped_reason, _}), do: gettext("The reason must name the ticket, not the person.")
+  defp open_error_copy(_), do: gettext("The impersonation session could not be opened.")
 
   defp window_hours_param(params), do: Map.get(params, "window_hours")
 
@@ -150,9 +151,9 @@ defmodule Samen.Web.Operator.ActivityLive do
           <.operator_sidebar mount={@samen_mount} active={:activity} />
         </:sidebar>
 
-        <.topbar title="Activity" crumbs={["Operator plane", "Activity", @org_id || "—"]}>
+        <.topbar title={gettext("Activity")} crumbs={[gettext("Operator plane"), gettext("Activity"), @org_id || "—"]}>
           <:actions>
-            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">← Accounts</a>
+            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">{gettext("← Accounts")}</a>
           </:actions>
         </.topbar>
 
@@ -165,11 +166,10 @@ defmodule Samen.Web.Operator.ActivityLive do
             <div class="wrap">
               <div class="card" id="out-of-scope" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="not-in-scope">
-                  This account is not in your scope.
+                  {gettext("This account is not in your scope.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
-                  Your operator assignment does not cover this tenant, so its activity is not
-                  available to you and no impersonation session can be opened for it.
+                  {gettext("Your operator assignment does not cover this tenant, so its activity is not available to you and no impersonation session can be opened for it.")}
                 </p>
               </div>
             </div>
@@ -177,21 +177,20 @@ defmodule Samen.Web.Operator.ActivityLive do
             <div class="wrap">
               <div class="card" id="impersonation-required" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="no-session">
-                  Access denied — no active impersonation session for this tenant.
+                  {gettext("Access denied — no active impersonation session for this tenant.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 14px;font-size:13px">
-                  Reading one tenant's activity/audit feed is a per-tenant drill-in: it requires a
-                  short-TTL, reason-required impersonation session, recorded in the tenant's ledger.
+                  {gettext("Reading one tenant's activity/audit feed is a per-tenant drill-in: it requires a short-TTL, reason-required impersonation session, recorded in the tenant's ledger.")}
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">
                   {@open_error}
                 </div>
                 <form phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
                   <input type="text" name="reason" id="session-reason-input"
-                    placeholder="Reason (e.g. ticket #1234: what changed?)"
+                    placeholder={gettext("Reason (e.g. ticket #1234: what changed?)")}
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px" />
                   <button type="submit" id="start-session-btn" style="padding:8px 14px;border-radius:8px;background:#3B4CCA;color:#fff;font-size:13px">
-                    Start session
+                    {gettext("Start session")}
                   </button>
                 </form>
               </div>
@@ -199,17 +198,13 @@ defmodule Samen.Web.Operator.ActivityLive do
           <% is_nil(@org_id) or is_nil(@feed) -> %>
             <div class="wrap">
               <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                No tenant org resolved.
+                {gettext("No tenant org resolved.")}
               </div>
             </div>
           <% true -> %>
             <div class="wrap">
-              <.token_blind_bar chip="object-refs + bounded diffs only · vault-routed values never resolved">
-                <b>What changed in this org?</b>
-                Governance-tier rows (below, marked "impersonation") are token-blind by
-                construction — no attribute value is ever written to them. History-tier
-                rows can carry a vault-routed diff value; it renders as its token/class
-                marker here, exactly as stored — this page never resolves it to plaintext.
+              <.token_blind_bar chip={gettext("object-refs + bounded diffs only · vault-routed values never resolved")}>
+                <.sentence text={gettext("<b>What changed in this org?</b> Governance-tier rows (below, marked \"impersonation\") are token-blind by construction — no attribute value is ever written to them. History-tier rows can carry a vault-routed diff value; it renders as its token/class marker here, exactly as stored — this page never resolves it to plaintext.")} />
               </.token_blind_bar>
 
               <%!--
@@ -226,17 +221,13 @@ defmodule Samen.Web.Operator.ActivityLive do
                 class="card"
                 style="margin-top:10px;padding:10px 14px;font-size:12px;line-height:1.5;color:var(--muted);border-color:#E5E7EB"
               >
-                <b style="color:inherit">Coverage.</b>
-                Includes impersonation writes, system events (webhook, file,
-                notification, ticket, workflow, marketing), the approval lifecycle, and
-                versioned diffs. <b style="color:inherit">Does not include:</b>
-                operator suspension, break-glass reveals, grant lifecycle &amp; erasure,
-                or record archival/restore — none of these carry an org-linkable field
-                on the audit event log today.
+                <.sentence text={gettext("<b>Coverage.</b> Includes impersonation writes, system events (webhook, file, notification, ticket, workflow, marketing), the approval lifecycle, and versioned diffs. <b>Does not include:</b> operator suspension, break-glass reveals, grant lifecycle & erasure, or record archival/restore — none of these carry an org-linkable field on the audit event log today.")}>
+                  <:tag :let={words} name="b"><b style="color:inherit">{words}</b></:tag>
+                </.sentence>
               </div>
 
               <div id="window-picker" style="margin-top:12px;font-size:12px;color:var(--muted)">
-                Window:
+                {gettext("Window:")}
                 <a
                   :for={{label, hours} <- [{"24h", 24}, {"7d", 168}, {"30d", 720}]}
                   href={"/operator/activity/#{@org_id}?window_hours=#{hours}"}
@@ -249,11 +240,10 @@ defmodule Samen.Web.Operator.ActivityLive do
 
               <div id="activity-feed" style="margin-top:14px">
                 <div class="gtitle">
-                  <h3>Activity</h3>
+                  <h3>{gettext("Activity")}</h3>
                   <span class="n">{length(@feed.items)}</span>
                   <span class="lane">
-                    · impersonation + system + approval events + versioned change-log
-                    (partial governance coverage — see note above) · last {@feed.window_hours}h
+                    {gettext("· impersonation + system + approval events + versioned change-log (partial governance coverage — see note above) · last %{window_hours}h", window_hours: @feed.window_hours)}
                   </span>
                 </div>
 
@@ -262,7 +252,7 @@ defmodule Samen.Web.Operator.ActivityLive do
                 <.error_state
                   :if={Map.get(@feed, :failed, []) != []}
                   class="activity-error"
-                  title="Part of this feed couldn't be loaded"
+                  title={gettext("Part of this feed couldn't be loaded")}
                   body={failed_copy(@feed.failed)}
                   retry_event="retry_load"
                 />
@@ -271,36 +261,36 @@ defmodule Samen.Web.Operator.ActivityLive do
                   :if={@feed.items == [] and Map.get(@feed, :failed, []) == []}
                   class="activity-empty"
                   icon="🕘"
-                  title="No changes in this window."
-                  body="No governance events or versioned changes for this org in the selected window — try a wider window above."
+                  title={gettext("No changes in this window.")}
+                  body={gettext("No governance events or versioned changes for this org in the selected window — try a wider window above.")}
                 />
 
                 <.data_table :if={@feed.items != []}>
                   <:head>
-                    <th style="width:12%">Tier</th>
-                    <th style="width:14%">Actor</th>
-                    <th style="width:16%">Action</th>
-                    <th>Resource / subject</th>
-                    <th>Diff / detail</th>
-                    <th style="width:16%">When</th>
+                    <th style="width:12%">{gettext("Tier")}</th>
+                    <th style="width:14%">{gettext("Actor")}</th>
+                    <th style="width:16%">{gettext("Action")}</th>
+                    <th>{gettext("Resource / subject")}</th>
+                    <th>{gettext("Diff / detail")}</th>
+                    <th style="width:16%">{gettext("When")}</th>
                   </:head>
                   <tr :for={item <- @feed.items} class={"activity-row #{if item.impersonation?, do: "activity-impersonation"}"} id={item.id}>
                     <td class="a-tier">
-                      <.pill variant={tier_variant(item.tier)}>{item.tier}</.pill>
+                      <.pill variant={tier_variant(item.tier)}>{Samen.UI.Names.name(item.tier)}</.pill>
                     </td>
                     <td class="a-actor">
                       <%= if item.impersonation? do %>
                         <div class="acting-as-badge" id={"acting-as-#{item.id}"}>
-                          <span class="pill pill-warn">acting as tenant</span>
+                          <span class="pill pill-warn">{gettext("acting as tenant")}</span>
                         </div>
-                        <div class="mono" style="font-size:11px;word-break:break-all">operator {item.actor_id || "—"}</div>
-                        <div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all">session {item.session_id || "—"}</div>
-                        <div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all">tenant {item.tenant_subject_id || "—"}</div>
+                        <div class="mono" style="font-size:11px;word-break:break-all">{gettext("operator %{actor_id}", actor_id: item.actor_id || "—")}</div>
+                        <div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all">{gettext("session %{session_id}", session_id: item.session_id || "—")}</div>
+                        <div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all">{gettext("tenant %{tenant_subject_id}", tenant_subject_id: item.tenant_subject_id || "—")}</div>
                       <% else %>
                         <span class="mono" style="font-size:11px">{short_id(item.actor_id)}</span>
                       <% end %>
                     </td>
-                    <td class="a-action">{item.action}</td>
+                    <td class="a-action">{Samen.UI.Names.name(item.action)}</td>
                     <td class="a-object mono" style="font-size:11px;max-width:220px;overflow:auto">
                       {item.object_ref || "—"}
                     </td>
@@ -342,13 +332,13 @@ defmodule Samen.Web.Operator.ActivityLive do
       |> Enum.map(&tier_name/1)
       |> Enum.join(", ")
 
-    "We couldn't load: #{names}. Nothing was lost — try again."
+    gettext("We couldn't load: %{names}. Nothing was lost — try again.", names: names)
   end
 
-  defp tier_name(:impersonation), do: "impersonation events"
-  defp tier_name(:system), do: "system events"
-  defp tier_name(:approval), do: "approval events"
-  defp tier_name(:history), do: "versioned changes"
+  defp tier_name(:impersonation), do: gettext("impersonation events")
+  defp tier_name(:system), do: gettext("system events")
+  defp tier_name(:approval), do: gettext("approval events")
+  defp tier_name(:history), do: gettext("versioned changes")
 
   defp short_id(nil), do: "—"
   defp short_id(id), do: "#{String.slice(to_string(id), 0, 8)}…"
@@ -366,6 +356,6 @@ defmodule Samen.Web.Operator.ActivityLive do
   defp inspect_change(v), do: inspect(v)
 
   defp ts(nil), do: "—"
-  defp ts(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y-%m-%d %H:%M:%S")
+  defp ts(%DateTime{} = dt), do: Samen.Format.datetime(dt, seconds: true)
   defp ts(other), do: to_string(other)
 end

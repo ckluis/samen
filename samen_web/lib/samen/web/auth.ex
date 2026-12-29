@@ -23,6 +23,7 @@ defmodule Samen.Web.Auth do
   dev/settings convenience, never a proof of identity. The security boundary is the
   session the host's login established, nothing a URL can spoof.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn, only: [put_session: 3, delete_session: 2, put_resp_cookie: 4, fetch_cookies: 2]
 
@@ -215,6 +216,7 @@ defmodule Samen.Web.Auth do
     put_resp_cookie(conn, @remember_cookie_key, signed,
       http_only: true,
       secure: true,
+      # text: the setting of a cookie
       same_site: "Lax",
       max_age: Samen.Auth.SessionCreate.default_ttl_seconds()
     )

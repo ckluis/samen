@@ -9,11 +9,10 @@
 # TEST_FILES: test/samen/web/fleet_detail_scope_mask_test.exs
 # MUST_FAIL: a %Suppressed{}-shaped cohort cell renders '⊘', never the underlying wire value
 diff --git a/samen_web/lib/samen/web/operator/fleet_detail_live.ex b/samen_web/lib/samen/web/operator/fleet_detail_live.ex
-index 169af14..3990b6e 100644
 --- a/samen_web/lib/samen/web/operator/fleet_detail_live.ex
 +++ b/samen_web/lib/samen/web/operator/fleet_detail_live.ex
-@@ -203,6 +203,6 @@ defmodule Samen.Web.Operator.FleetDetailLive do
-     |> Enum.map_join(" · ", fn {k, v} -> "#{k}: #{suppressed_or(v)}" end)
+@@ -237,6 +237,6 @@
+     |> Enum.map_join(" · ", fn {k, v} -> "#{Samen.UI.Names.name(k)}: #{suppressed_or(v)}" end)
    end
  
 -  defp suppressed_or(%{"suppressed" => true}), do: "⊘"

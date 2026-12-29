@@ -165,6 +165,7 @@ defmodule Samen.Web.AccountHealth do
   calls the PII resolver or the vault directly (see `crm_account_health_test.exs`'s
   source-grep anti-tautology proof, which greps THIS file, not `AccountLink`'s).
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
   require Logger
@@ -237,8 +238,8 @@ defmodule Samen.Web.AccountHealth do
   `false` — the honest-absence contract callers must render as "—", never as `0`.
   """
   def snapshot(mount, scope) do
-    billing = billing_snapshot(sibling_mount(mount, :billing, ["Billing", "BillingScope"], Customer), scope)
-    support = support_snapshot(sibling_mount(mount, :support, ["Support", "SupportScope"], Ticket), scope)
+    billing = billing_snapshot(sibling_mount(mount, :billing, ~w(Billing BillingScope), Customer), scope)
+    support = support_snapshot(sibling_mount(mount, :support, ~w(Support SupportScope), Ticket), scope)
 
     %{
       billing_available?: billing != nil,
@@ -297,7 +298,7 @@ defmodule Samen.Web.AccountHealth do
   """
   @spec snapshot_for_company(Mount.t(), Samen.Scope.t() | nil, map()) :: map()
   def snapshot_for_company(mount, scope, company) do
-    billing_mount = sibling_mount(mount, :billing, ["Billing", "BillingScope"], Customer)
+    billing_mount = sibling_mount(mount, :billing, ~w(Billing BillingScope), Customer)
 
     case resolve_link(billing_mount, scope_org_id(scope), mount.repo, company) do
       {:ok, customer, source} ->
@@ -442,7 +443,7 @@ defmodule Samen.Web.AccountHealth do
       weight: @weights.billing,
       value: :unknown,
       contribution: 0.0,
-      explanation: "Billing is not mounted for this app — excluded from the composite; the remaining weight renormalizes"
+      explanation: gettext("Billing is not mounted for this app — excluded from the composite; the remaining weight renormalizes")
     }
   end
 
@@ -462,13 +463,13 @@ defmodule Samen.Web.AccountHealth do
     {value, explanation} =
       cond do
         is_nil(scoring_status) and cancelled_count > 0 ->
-          {0.0, "every subscription on file (#{cancelled_count}) is cancelled — full churn, no active book left"}
+          {0.0, gettext("every subscription on file (%{count}) is cancelled — full churn, no active book left", count: cancelled_count)}
 
         is_nil(scoring_status) ->
-          {0.0, "no subscriptions on file across this org's customer book — nothing keeps it current"}
+          {0.0, gettext("no subscriptions on file across this org's customer book — nothing keeps it current")}
 
         scoring_status in [:cancelled, :canceled] ->
-          {0.0, "at least one customer subscription is cancelled — treat as churn risk in this book"}
+          {0.0, gettext("at least one customer subscription is cancelled — treat as churn risk in this book")}
 
         dunning?(scoring_status, pd) ->
           {dunning_value(pd), dunning_explanation(scoring_status, pd)}
@@ -479,10 +480,10 @@ defmodule Samen.Web.AccountHealth do
         # T160 P5 — `:inactive` is a DECLARED blueprint status (paused, not currently
         # billing) — a neutral signal, never "unrecognized".
         scoring_status == :inactive ->
-          {0.5, "at least one customer subscription is inactive (paused, not currently billing) — treated as neutral, not a red flag"}
+          {0.5, gettext("at least one customer subscription is inactive (paused, not currently billing) — treated as neutral, not a red flag")}
 
         true ->
-          {0.25, "at least one customer subscription is in an unrecognized state #{inspect(scoring_status)}"}
+          {0.25, gettext("at least one customer subscription is in an unrecognized state %{status}", status: inspect(scoring_status))}
       end
 
     %{name: :billing, weight: @weights.billing, value: clamp01(value), contribution: 0.0, explanation: explanation}
@@ -495,21 +496,22 @@ defmodule Samen.Web.AccountHealth do
   # never "0 past-due invoice(s) … $0.00 overdue", the hollow-but-technically-true copy
   # T77's delta round shipped.
   defp dunning_explanation(status, pd) do
-    status_note = if status in [:past_due, :unpaid], do: "at least one customer subscription is #{status}"
+    status_note = if status in [:past_due, :unpaid], do: gettext("at least one customer subscription is %{status}", status: Samen.UI.Names.name(status))
     invoice_note = if pd.count > 0, do: invoice_overdue_note(pd)
 
     body =
       case Enum.reject([status_note, invoice_note], &is_nil/1) do
-        [] -> "billing is in dunning"
+        [] -> gettext("billing is in dunning")
         parts -> Enum.join(parts, "; ")
       end
 
-    "this book is in dunning: #{body}" <> if(invoice_note, do: " — capped below the top band until every invoice clears", else: "")
+    if invoice_note,
+      do: gettext("this book is in dunning: %{reasons} — capped below the top band until every invoice clears", reasons: body),
+      else: gettext("this book is in dunning: %{reasons}", reasons: body)
   end
 
   defp invoice_overdue_note(pd) do
-    "#{pd.count} past-due invoice(s) across the org's customers, #{cents(pd.amount_cents)} overdue, " <>
-      "oldest #{pd.max_days_overdue} day(s) past due"
+    gettext("%{count} past-due invoice(s) across the org's customers, %{amount} overdue, oldest %{days} day(s) past due", count: pd.count, amount: cents(pd.amount_cents), days: pd.max_days_overdue)
   end
 
   defp dunning_value(pd) do
@@ -522,11 +524,10 @@ defmodule Samen.Web.AccountHealth do
   end
 
   defp active_explanation(scoring_status, 0),
-    do: "the worst subscription state on file is '#{scoring_status}' — current, no past-due invoices anywhere in the book"
+    do: gettext("the worst subscription state on file is '%{status}' — current, no past-due invoices anywhere in the book", status: Samen.UI.Names.name(scoring_status))
 
   defp active_explanation(scoring_status, cancelled_count) do
-    "the worst LIVE subscription state on file is '#{scoring_status}' — current; #{cancelled_count} cancelled subscription(s) " <>
-      "excluded from the floor as historical churn, not counted against this score"
+    gettext("the worst LIVE subscription state on file is '%{status}' — current; %{count} cancelled subscription(s) excluded from the floor as historical churn, not counted against this score", status: Samen.UI.Names.name(scoring_status), count: cancelled_count)
   end
 
   defp support_factor(nil) do
@@ -535,7 +536,7 @@ defmodule Samen.Web.AccountHealth do
       weight: @weights.support,
       value: :unknown,
       contribution: 0.0,
-      explanation: "Support is not mounted for this app — excluded from the composite; the remaining weight renormalizes"
+      explanation: gettext("Support is not mounted for this app — excluded from the composite; the remaining weight renormalizes")
     }
   end
 
@@ -544,16 +545,16 @@ defmodule Samen.Web.AccountHealth do
 
     explanation =
       case {open, breaching} do
-        {0, 0} -> "no open support tickets across this org's customer book"
-        {o, 0} -> "#{o} open support ticket(s) across the book, none breaching SLA"
-        {o, b} -> "#{o} open support ticket(s) across the book, #{b} breaching SLA"
+        {0, 0} -> gettext("no open support tickets across this org's customer book")
+        {o, 0} -> gettext("%{count} open support ticket(s) across the book, none breaching SLA", count: o)
+        {o, b} -> gettext("%{count} open support ticket(s) across the book, %{breaching} breaching SLA", count: o, breaching: b)
       end
 
     %{name: :support, weight: @weights.support, value: value, contribution: 0.0, explanation: explanation}
   end
 
   defp clamp01(v) when is_number(v), do: v |> max(0.0) |> min(1.0) |> then(&(&1 / 1))
-  defp cents(c), do: "$#{:erlang.float_to_binary(c / 100, decimals: 2)}"
+  defp cents(c), do: Samen.Format.cents(c)
 
   # -- billing/support read assembly (delegates to the EXISTING Billing/Support Reads
   # modules — zero duplicated aggregate logic, A3 read-bounding inherited from them) ---

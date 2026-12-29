@@ -42,6 +42,7 @@ defmodule Samen.Web.Settings.SecurityLive do
   wired for login" state T04 ships in.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [record_ref: 1, settings_sidebar: 1]
@@ -60,18 +61,18 @@ defmodule Samen.Web.Settings.SecurityLive do
   # The host-managed auth items the framework is HONEST it does NOT own, absent the
   # `spine_sessions:` opt-in. Rendered as static "managed by your identity provider"
   # notes — never as a fake toggle.
-  @host_managed_default [
-    {"Password", "Set or reset through your identity provider."},
-    {"Two-factor authentication", "Managed by your identity provider."},
-    {"Active login sessions", "Session revocation is handled by your identity provider."}
+  defp host_managed_default, do: [
+    {:password, gettext("Password"), gettext("Set or reset through your identity provider.")},
+    {:two_factor, gettext("Two-factor authentication"), gettext("Managed by your identity provider.")},
+    {:sessions, gettext("Active login sessions"), gettext("Session revocation is handled by your identity provider.")}
   ]
 
   # With the spine wired, the "Active login sessions" row's placeholder is replaced by the real
   # session-sessions-table block below, and the "Password" row links to the change-password page
   # (`Samen.Web.Settings.PasswordLive`, which owns the write).
-  @host_managed_spine [
-    {"Password", "Set or reset through your identity provider."},
-    {"Two-factor authentication", "Managed by your identity provider."}
+  defp host_managed_spine, do: [
+    {:password, gettext("Password"), gettext("Set or reset through your identity provider.")},
+    {:two_factor, gettext("Two-factor authentication"), gettext("Managed by your identity provider.")}
   ]
 
   @impl true
@@ -129,7 +130,7 @@ defmodule Samen.Web.Settings.SecurityLive do
       login_sessions_unavailable?: false,
       reveal_events: [],
       reveal_ledger_unavailable?: false,
-      host_managed: if(spine?, do: @host_managed_spine, else: @host_managed_default),
+      host_managed: if(spine?, do: host_managed_spine(), else: host_managed_default()),
       spine_sessions?: spine?,
       spine_totp?: false,
       settings_path: Mount.label(mount, :settings_path, "/settings"),
@@ -165,7 +166,7 @@ defmodule Samen.Web.Settings.SecurityLive do
       login_sessions_unavailable?: login_sessions_unavailable?,
       reveal_events: reveal_events,
       reveal_ledger_unavailable?: reveal_unavailable?,
-      host_managed: if(spine?, do: @host_managed_spine, else: @host_managed_default),
+      host_managed: if(spine?, do: host_managed_spine(), else: host_managed_default()),
       spine_sessions?: spine?,
       spine_totp?: totp?,
       settings_path: Mount.label(mount, :settings_path, "/settings"),
@@ -319,7 +320,7 @@ defmodule Samen.Web.Settings.SecurityLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:security} />
         </:sidebar>
 
-        <.topbar title="Security" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "Security"]}>
+        <.topbar title={gettext("Security")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("Security")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -329,23 +330,23 @@ defmodule Samen.Web.Settings.SecurityLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Security" nothing="there is nothing to show" />
+          <.actor_refused state={@actor_state} title={gettext("Security")} nothing={gettext("there is nothing to show")} />
         <% true -> %>
           <div class="wrap">
             <div id="security-panel">
               <div class="gtitle">
-                <h3>Impersonation sessions</h3>
-                <span class="lane">who accessed this org, when, and why — read-only accountability</span>
+                <h3>{gettext("Impersonation sessions")}</h3>
+                <span class="lane">{gettext("who accessed this org, when, and why — read-only accountability")}</span>
               </div>
 
               <table id="security-sessions-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Operator</th>
-                    <th scope="col">Reason</th>
-                    <th scope="col">Opened</th>
-                    <th scope="col">Expires</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">{gettext("Operator")}</th>
+                    <th scope="col">{gettext("Reason")}</th>
+                    <th scope="col">{gettext("Opened")}</th>
+                    <th scope="col">{gettext("Expires")}</th>
+                    <th scope="col">{gettext("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -356,35 +357,35 @@ defmodule Samen.Web.Settings.SecurityLive do
                     <td>{fmt(s.expires_at)}</td>
                     <td>
                       <span class={if s.active?, do: "status-pill status-active", else: "status-pill status-closed"}>
-                        {if s.active?, do: "active", else: "closed"}
+                        {if s.active?, do: gettext("active"), else: gettext("closed")}
                       </span>
                     </td>
                   </tr>
                   <tr :if={@sessions_unavailable?} id="security-sessions-unavailable">
                     <td colspan="5" style="color:var(--muted)">
-                      Impersonation sessions temporarily unavailable — this is a read error, not a clean record. Retry shortly.
+                      {gettext("Impersonation sessions temporarily unavailable — this is a read error, not a clean record. Retry shortly.")}
                     </td>
                   </tr>
                   <tr :if={@sessions == [] and not @sessions_unavailable?}>
-                    <td colspan="5" style="color:var(--muted)">No impersonation sessions recorded.</td>
+                    <td colspan="5" style="color:var(--muted)">{gettext("No impersonation sessions recorded.")}</td>
                   </tr>
                 </tbody>
               </table>
 
               <div class="gtitle" style="margin-top:24px">
-                <h3>Reveal access</h3>
-                <span class="lane">who asked to see a record's protected fields, which record, and who decided — a grant covers all protected fields of one record, for one operator, until its window ends — read-only accountability</span>
+                <h3>{gettext("Reveal access")}</h3>
+                <span class="lane">{gettext("who asked to see a record's protected fields, which record, and who decided — a grant covers all protected fields of one record, for one operator, until its window ends — read-only accountability")}</span>
               </div>
 
               <table id="security-reveal-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Event</th>
-                    <th scope="col">Operator</th>
-                    <th scope="col">Record</th>
-                    <th scope="col">Details</th>
-                    <th scope="col">By</th>
-                    <th scope="col">When</th>
+                    <th scope="col">{gettext("Event")}</th>
+                    <th scope="col">{gettext("Operator")}</th>
+                    <th scope="col">{gettext("Record")}</th>
+                    <th scope="col">{gettext("Details")}</th>
+                    <th scope="col">{gettext("By")}</th>
+                    <th scope="col">{gettext("When")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -398,33 +399,33 @@ defmodule Samen.Web.Settings.SecurityLive do
                   </tr>
                   <tr :if={@reveal_ledger_unavailable?} id="security-reveal-unavailable">
                     <td colspan="6" style="color:var(--muted)">
-                      Reveal ledger temporarily unavailable — this is a read error, not a clean record. Retry shortly.
+                      {gettext("Reveal ledger temporarily unavailable — this is a read error, not a clean record. Retry shortly.")}
                     </td>
                   </tr>
                   <tr :if={@reveal_events == [] and not @reveal_ledger_unavailable?}>
-                    <td colspan="6" style="color:var(--muted)">No reveal access recorded for this org.</td>
+                    <td colspan="6" style="color:var(--muted)">{gettext("No reveal access recorded for this org.")}</td>
                   </tr>
                 </tbody>
               </table>
 
               <div :if={@spine_sessions?} class="gtitle" style="margin-top:24px">
-                <h3>Active login sessions</h3>
-                <span class="lane">devices signed in to your account — revoke any you don't recognize</span>
+                <h3>{gettext("Active login sessions")}</h3>
+                <span class="lane">{gettext("devices signed in to your account — revoke any you don't recognize")}</span>
               </div>
 
               <div :if={@spine_sessions?} id="security-login-sessions">
                 <table id="login-sessions-table" class="tbl">
                   <thead>
                     <tr>
-                      <th scope="col">Device</th>
-                      <th scope="col">Created</th>
-                      <th scope="col">Last seen</th>
+                      <th scope="col">{gettext("Device")}</th>
+                      <th scope="col">{gettext("Created")}</th>
+                      <th scope="col">{gettext("Last seen")}</th>
                       <th scope="col"></th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr :for={s <- @login_sessions} class="login-session-row" id={"login-session-#{s.id}"}>
-                      <td>{s.device_label || "Unknown device"}</td>
+                      <td>{Samen.UI.Names.name(s.device_label) || gettext("Unknown device")}</td>
                       <td>{fmt(s.inserted_at)}</td>
                       <td>{fmt(s.last_seen_at)}</td>
                       <td>
@@ -434,17 +435,17 @@ defmodule Samen.Web.Settings.SecurityLive do
                           id={"revoke-session-#{s.id}"}
                         >
                           <input type="hidden" name="_csrf_token" value={@csrf_token} />
-                          <button type="submit" class="btn btn-sm" id={"revoke-session-btn-#{s.id}"}>Revoke</button>
+                          <button type="submit" class="btn btn-sm" id={"revoke-session-btn-#{s.id}"}>{gettext("Revoke")}</button>
                         </form>
                       </td>
                     </tr>
                     <tr :if={@login_sessions_unavailable?} id="login-sessions-unavailable">
                       <td colspan="4" style="color:var(--muted)">
-                        Login sessions temporarily unavailable — this is a read error, not a clean record. Retry shortly.
+                        {gettext("Login sessions temporarily unavailable — this is a read error, not a clean record. Retry shortly.")}
                       </td>
                     </tr>
                     <tr :if={@login_sessions == [] and not @login_sessions_unavailable?}>
-                      <td colspan="4" style="color:var(--muted)">No active sessions.</td>
+                      <td colspan="4" style="color:var(--muted)">{gettext("No active sessions.")}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -457,32 +458,32 @@ defmodule Samen.Web.Settings.SecurityLive do
                   style="margin-top:10px"
                 >
                   <input type="hidden" name="_csrf_token" value={@csrf_token} />
-                  <button type="submit" class="btn" id="revoke-others-submit">Revoke all other sessions</button>
+                  <button type="submit" class="btn" id="revoke-others-submit">{gettext("Revoke all other sessions")}</button>
                 </form>
               </div>
 
               <div class="gtitle" style="margin-top:24px">
-                <h3>Account security</h3>
-                <span class="lane">{if @spine_sessions? or @totp_enroll_path, do: "how you sign in", else: "managed by your identity provider — the framework is honest about this boundary"}</span>
+                <h3>{gettext("Account security")}</h3>
+                <span class="lane">{if @spine_sessions? or @totp_enroll_path, do: gettext("how you sign in"), else: gettext("managed by your identity provider — the framework is honest about this boundary")}</span>
               </div>
 
               <dl id="security-host-managed" style="margin-top:8px">
-                <div :for={{item, note} <- @host_managed} class="host-managed-item" style="margin-bottom:8px">
+                <div :for={{key, item, note} <- @host_managed} class="host-managed-item" style="margin-bottom:8px">
                   <dt style="font-weight:600">{item}</dt>
-                  <%= if item == "Two-factor authentication" and @totp_enroll_path do %>
+                  <%= if key == :two_factor and @totp_enroll_path do %>
                     <dd style="margin:0">
                       <.link navigate={@totp_enroll_path} id="security-2fa-enroll-link">
-                        Set up two-factor authentication →
+                        {gettext("Set up two-factor authentication →")}
                       </.link>
                     </dd>
                   <% end %>
-                  <%= if item == "Password" and @spine_sessions? do %>
+                  <%= if key == :password and @spine_sessions? do %>
                     <dd style="margin:0">
-                      <a href={Samen.Web.Settings.PasswordLive.path(@samen_mount)} id="security-password-link">Change your password →</a>
+                      <a href={Samen.Web.Settings.PasswordLive.path(@samen_mount)} id="security-password-link">{gettext("Change your password →")}</a>
                     </dd>
                   <% end %>
-                  <%= if not linked?(item, @totp_enroll_path, @spine_sessions?) do %>
-                    <dd style="color:var(--muted);margin:0">{note} <em>Managed by your identity provider.</em></dd>
+                  <%= if not linked?(key, @totp_enroll_path, @spine_sessions?) do %>
+                    <dd style="color:var(--muted);margin:0">{note} <em>{gettext("Managed by your identity provider.")}</em></dd>
                   <% end %>
                 </div>
               </dl>
@@ -495,10 +496,10 @@ defmodule Samen.Web.Settings.SecurityLive do
   end
 
   # The rows this host's opt-ins turned from a note into a link to the page that does it.
-  defp linked?("Password", _totp_path, spine_sessions?), do: spine_sessions?
-  defp linked?("Two-factor authentication", totp_path, _spine_sessions?), do: not is_nil(totp_path)
-  defp linked?(_item, _totp_path, _spine_sessions?), do: false
+  defp linked?(:password, _totp_path, spine_sessions?), do: spine_sessions?
+  defp linked?(:two_factor, totp_path, _spine_sessions?), do: not is_nil(totp_path)
+  defp linked?(_key, _totp_path, _spine_sessions?), do: false
 
-  defp fmt(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+  defp fmt(%DateTime{} = at), do: Samen.Format.datetime(at)
   defp fmt(_), do: "—"
 end

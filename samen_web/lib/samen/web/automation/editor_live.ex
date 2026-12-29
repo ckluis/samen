@@ -52,8 +52,8 @@ defmodule Samen.Web.Automation.EditorLive do
   require TenantActor
 
   @events ~w(change save save_over load_theirs add_step remove_step move_step add_row remove_row open_door close_door)
-  @triggers [{"Something happens to a record", "resource_event"}, {"At fixed times", "schedule"}, {"Somebody starts it by hand", "manual"}]
-  @happens [{"Anything", ""}, {"It is created", "created"}, {"It is changed", "updated"}, {"It is deleted", "destroyed"}]
+  defp triggers, do: [{gettext("Something happens to a record"), "resource_event"}, {gettext("At fixed times"), "schedule"}, {gettext("Somebody starts it by hand"), "manual"}]
+  defp happens, do: [{gettext("Anything"), ""}, {gettext("It is created"), "created"}, {gettext("It is changed"), "updated"}, {gettext("It is deleted"), "destroyed"}]
 
   @impl true
   def mount(params, session, socket) do
@@ -143,8 +143,8 @@ defmodule Samen.Web.Automation.EditorLive do
 
   def handle_event(event, params, socket) when event in @events do
     cond do
-      not TenantActor.admin?(socket) -> {:noreply, say(socket, {:error, "Only an admin can change workflows. Nothing was saved."})}
-      socket.assigns.draft == nil -> {:noreply, say(socket, {:error, "There is no workflow open here. Nothing was saved."})}
+      not TenantActor.admin?(socket) -> {:noreply, say(socket, {:error, gettext("Only an admin can change workflows. Nothing was saved.")})}
+      socket.assigns.draft == nil -> {:noreply, say(socket, {:error, gettext("There is no workflow open here. Nothing was saved.")})}
       true -> {:noreply, act(event, params, socket)}
     end
   end
@@ -155,14 +155,14 @@ defmodule Samen.Web.Automation.EditorLive do
   # The person has read what somebody else changed, and saves over that version and no later one.
   defp act("save_over", _params, %{assigns: %{theirs: %{version: version}}} = socket), do: socket |> assign(based_on: version) |> save()
   defp act("load_theirs", _params, %{assigns: %{theirs: %{}, based_on: based_on}} = socket),
-    do: socket |> assign(own: [], dropped: [based_on]) |> open({:ok, "This is the workflow as it is stored now. What you had typed is gone."})
+    do: socket |> assign(own: [], dropped: [based_on]) |> open({:ok, gettext("This is the workflow as it is stored now. What you had typed is gone.")})
 
-  defp act("open_door", _params, socket), do: door(socket, &Door.open/2, "Members can now enroll contacts in this workflow.")
-  defp act("close_door", _params, socket), do: door(socket, &Door.close/2, "Only admins can start this workflow now. Runs that are open go on.")
+  defp act("open_door", _params, socket), do: door(socket, &Door.open/2, gettext("Members can now enroll contacts in this workflow."))
+  defp act("close_door", _params, socket), do: door(socket, &Door.close/2, gettext("Only admins can start this workflow now. Runs that are open go on."))
 
   defp act("add_step", params, %{assigns: %{draft: draft}} = socket) do
     case Draft.add_step(draft, params["after"], params["outcome"]) do
-      {:ok, draft, key} -> socket |> put_draft(draft) |> point(key, "This step is new. Say what happens in it.")
+      {:ok, draft, key} -> socket |> put_draft(draft) |> point(key, gettext("This step is new. Say what happens in it."))
       {:error, _reason} -> gone(socket)
     end
   end
@@ -172,12 +172,12 @@ defmodule Samen.Web.Automation.EditorLive do
 
     case Draft.remove_step(draft, key) do
       {:ok, draft} ->
-        left = for {card, at} <- Enum.with_index(draft["steps"], 1), {_outcome, ""} <- Draft.outcomes(card), uniq: true, do: "step #{at}"
-        next = if left == [], do: "What led to it goes on to the step after it.", else: "Say where the workflow goes now after #{Enum.join(left, " and ")}."
-        socket |> put_draft(draft) |> point(:steps, "#{was} was removed. #{next}")
+        left = for {card, at} <- Enum.with_index(draft["steps"], 1), {_outcome, ""} <- Draft.outcomes(card), uniq: true, do: gettext("step %{position}", position: at)
+        next = if left == [], do: gettext("What led to it goes on to the step after it."), else: gettext("Say where the workflow goes now after %{left}.", left: Enum.join(left, " " <> gettext("and") <> " "))
+        socket |> put_draft(draft) |> point(:steps, gettext("%{was} was removed. %{next}", was: was, next: next))
 
       {:error, :last_step} ->
-        point(socket, key, "A workflow has at least one step.")
+        point(socket, key, gettext("A workflow has at least one step."))
 
       {:error, :unknown_step} ->
         gone(socket)
@@ -186,21 +186,21 @@ defmodule Samen.Web.Automation.EditorLive do
 
   defp act("move_step", %{"key" => key, "to" => direction}, %{assigns: %{draft: draft}} = socket) do
     case Draft.move_step(draft, key, direction) do
-      {:ok, draft} -> socket |> put_draft(draft) |> point(key, "This is step #{position(draft, key)} now. Where the steps lead was not changed.")
+      {:ok, draft} -> socket |> put_draft(draft) |> point(key, gettext("This is step %{position} now. Where the steps lead was not changed.", position: position(draft, key)))
       {:error, _reason} -> gone(socket)
     end
   end
 
   defp act("add_row", %{"list" => list} = params, %{assigns: %{draft: draft}} = socket) do
     case Draft.add_row(draft, params["key"], list) do
-      {:ok, draft} -> socket |> put_draft(draft) |> point(params["key"] || :conditions, "#{row(list)} #{count(draft, params["key"], list)} was added below.")
+      {:ok, draft} -> socket |> put_draft(draft) |> point(params["key"] || :conditions, gettext("%{row} %{number} was added below.", row: row(list), number: count(draft, params["key"], list)))
       {:error, _reason} -> gone(socket)
     end
   end
 
   defp act("remove_row", %{"list" => list, "index" => index} = params, %{assigns: %{draft: draft}} = socket) do
     with {at, ""} <- Integer.parse(to_string(index)), {:ok, draft} <- Draft.remove_row(draft, params["key"], list, at) do
-      socket |> put_draft(draft) |> point(params["key"] || :conditions, "#{row(list)} #{at + 1} was removed.")
+      socket |> put_draft(draft) |> point(params["key"] || :conditions, gettext("%{row} %{number} was removed.", row: row(list), number: at + 1))
     else
       _none -> gone(socket)
     end
@@ -211,14 +211,14 @@ defmodule Samen.Web.Automation.EditorLive do
   defp door(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting, workflow: %{} = workflow}} = socket, change, done) do
     case change.(TenantActor.write_scope(mount, org_id, acting), workflow) do
       :ok -> socket |> assign(door: Door.state(workflow)) |> say({:ok, done})
-      {:error, :not_possible} -> say(socket, {:error, "Members can only enroll contacts in a workflow that a person starts and that sends emails. Nothing was changed."})
-      {:error, _reason} -> say(socket, {:error, "That could not be done right now. Nothing was changed; try again."})
+      {:error, :not_possible} -> say(socket, {:error, gettext("Members can only enroll contacts in a workflow that a person starts and that sends emails. Nothing was changed.")})
+      {:error, _reason} -> say(socket, {:error, gettext("That could not be done right now. Nothing was changed; try again.")})
     end
   end
 
   defp door(socket, _change, _done), do: gone(socket)
 
-  defp gone(socket), do: say(socket, {:error, "That is not on this page any more. Nothing was changed."})
+  defp gone(socket), do: say(socket, {:error, gettext("That is not on this page any more. Nothing was changed.")})
 
   # What the form holds now. A form that was filled in on another version comes back after a lost connection: the stored settings it
   # stands on are not known then, so nothing of the version that is stored now is taken for them.
@@ -254,7 +254,7 @@ defmodule Samen.Web.Automation.EditorLive do
     problems = problems(draft, opened, org_id)
 
     cond do
-      attrs == %{} -> say(socket, {:ok, "There is nothing to save: the workflow is stored as it is here."})
+      attrs == %{} -> say(socket, {:ok, gettext("There is nothing to save: the workflow is stored as it is here.")})
       problems == [] -> write(socket, attrs)
       true -> socket |> assign(checked: true, problems: problems) |> say({:problems, nil})
     end
@@ -268,12 +268,12 @@ defmodule Samen.Web.Automation.EditorLive do
 
   defp write(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting, workflow_id: id, based_on: based_on}} = socket, attrs) do
     case Reads.save(mount, TenantActor.write_scope(mount, org_id, acting), id, attrs, based_on) do
-      {:ok, %{id: ^id}} -> open(socket, {:ok, "Saved."})
-      {:ok, %{id: new}} -> socket |> assign(workflow_id: new) |> open({:ok, "Saved as a draft. Activate it in the list of workflows when it is ready."}) |> push_patch(to: editor_path(mount, org_id, new))
+      {:ok, %{id: ^id}} -> open(socket, {:ok, gettext("Saved.")})
+      {:ok, %{id: new}} -> socket |> assign(workflow_id: new) |> open({:ok, gettext("Saved as a draft. Activate it in the list of workflows when it is ready.")}) |> push_patch(to: editor_path(mount, org_id, new))
       {:error, :changed} -> changed(socket)
-      {:error, :not_found} -> say(socket, {:error, "This workflow is not there any more, so nothing was saved. What you typed is still on this page."})
-      {:error, {:fields, error}} -> socket |> assign(more_error: error) |> say({:error, "Not saved: something under \"More to fill in\" has to be put right first. It says there what."})
-      {:error, message} -> say(socket, {:error, "Not saved: " <> message})
+      {:error, :not_found} -> say(socket, {:error, gettext("This workflow is not there any more, so nothing was saved. What you typed is still on this page.")})
+      {:error, {:fields, error}} -> socket |> assign(more_error: error) |> say({:error, gettext("Not saved: something under \"More to fill in\" has to be put right first. It says there what.")})
+      {:error, message} -> say(socket, {:error, gettext("Not saved: %{reason}", reason: message)})
     end
   end
 
@@ -285,13 +285,13 @@ defmodule Samen.Web.Automation.EditorLive do
         socket |> assign(theirs: %{version: now.version, changes: changes}) |> say({:changed, nil})
 
       {:error, _reason} ->
-        say(socket, {:error, "This workflow was changed by somebody else and could not be read again. Nothing was saved. What you typed is still on this page."})
+        say(socket, {:error, gettext("This workflow was changed by somebody else and could not be read again. Nothing was saved. What you typed is still on this page.")})
     end
   end
 
   defp position(draft, key), do: Enum.find_index(draft["steps"], &(&1["key"] == key)) + 1
   defp name(draft, key), do: if(card = Draft.step(draft, key), do: EditorCard.called(card, position(draft, key)))
-  defp row(list), do: %{"conditions" => "Condition", "actions" => "Action", "choices" => "Choice"}[list]
+  defp row(list), do: %{"conditions" => gettext("Condition"), "actions" => gettext("Action"), "choices" => gettext("Choice")}[list]
   defp count(draft, nil, list), do: length(draft[list])
   defp count(draft, key, list), do: length(Draft.step(draft, key)[list])
 
@@ -306,10 +306,10 @@ defmodule Samen.Web.Automation.EditorLive do
           <.automation_sidebar mount={@samen_mount} org_id={@org_id} active={:automation} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title={title(@workflow_id, @workflow)} crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Automation", "Workflow"]}>
+        <.topbar title={title(@workflow_id, @workflow)} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Automation"), gettext("Workflow")]}>
           <:actions>
-            <a href={list_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">All workflows</a>
-            <a :if={@workflow} href={runs_path(@samen_mount, @org_id, @workflow.id)} class="btn" style="text-decoration:none">Its runs</a>
+            <a href={list_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">{gettext("All workflows")}</a>
+            <a :if={@workflow} href={runs_path(@samen_mount, @org_id, @workflow.id)} class="btn" style="text-decoration:none">{gettext("Its runs")}</a>
           </:actions>
         </.topbar>
 
@@ -319,14 +319,14 @@ defmodule Samen.Web.Automation.EditorLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Workflow" nothing="there is no workflow to edit" />
+          <.actor_refused state={@actor_state} title={gettext("Workflow")} nothing={gettext("there is no workflow to edit")} />
         <% not @can_admin -> %>
           <.said said={@said} />
-          <div class="wrap"><.empty_state title="Only an admin can change workflows" body="Ask an admin of your organisation. The list of workflows is open to you." /></div>
+          <div class="wrap"><.empty_state title={gettext("Only an admin can change workflows")} body={gettext("Ask an admin of your organisation. The list of workflows is open to you.")} /></div>
         <% @found == :unavailable -> %>
           <div class="wrap"><.error_state body={Guard.message()} /></div>
         <% @draft == nil -> %>
-          <div class="wrap"><.empty_state title="Workflow not found" body="There is no such workflow in this organisation." /></div>
+          <div class="wrap"><.empty_state title={gettext("Workflow not found")} body={gettext("There is no such workflow in this organisation.")} /></div>
         <% true -> %>
           <%!-- What a save answers stands here, and the form moves the focus here as it is sent. --%>
           <div id="workflow-answer" class="wf-answer" tabindex="-1">
@@ -343,40 +343,40 @@ defmodule Samen.Web.Automation.EditorLive do
             <div :if={@door in [{:ok, :open}, {:ok, :closed}]} class="card wf-note" id="workflow-door">
               <p style="margin:0 0 8px">
                 <%= if @door == {:ok, :open} do %>
-                  Members can enroll contacts in this workflow, on the page of the sequences.
+                  {gettext("Members can enroll contacts in this workflow, on the page of the sequences.")}
                 <% else %>
-                  Only admins can start this workflow. You can let members enroll contacts in it, on the page of the sequences.
+                  {gettext("Only admins can start this workflow. You can let members enroll contacts in it, on the page of the sequences.")}
                 <% end %>
               </p>
-              <.button :if={@door == {:ok, :closed}} type="button" phx-click="open_door" id="open-door">Let members enroll contacts</.button>
-              <.button :if={@door == {:ok, :open}} type="button" phx-click="close_door" id="close-door">Let only admins start it</.button>
+              <.button :if={@door == {:ok, :closed}} type="button" phx-click="open_door" id="open-door">{gettext("Let members enroll contacts")}</.button>
+              <.button :if={@door == {:ok, :open}} type="button" phx-click="close_door" id="close-door">{gettext("Let only admins start it")}</.button>
             </div>
 
             <form id="workflow-form" phx-change="change" phx-submit={JS.focus(to: "#workflow-answer") |> JS.push("save")} novalidate>
               <input type="hidden" name="w[base]" value={@based_on} />
 
               <section class="card wf-step" aria-labelledby="workflow-start-h">
-                <div class="wf-head"><h3 id="workflow-start-h">When it starts</h3></div>
+                <div class="wf-head"><h3 id="workflow-start-h">{gettext("When it starts")}</h3></div>
                 <div class="wf-fields">
-                  <.field id="workflow-name" name="w[name]" label="Name" value={@draft["name"]} />
-                  <.field id="workflow-trigger" name="w[trigger_kind]" label="It starts when" type="select" options={triggers()} value={@draft["trigger_kind"]} />
+                  <.field id="workflow-name" name="w[name]" label={gettext("Name")} value={@draft["name"]} />
+                  <.field id="workflow-trigger" name="w[trigger_kind]" label={gettext("It starts when")} type="select" options={triggers()} value={@draft["trigger_kind"]} />
                   <.field
                     id="workflow-resource"
                     name="w[resource_key]"
-                    label="Kind of record"
+                    label={gettext("Kind of record")}
                     value={@draft["resource_key"]}
                     list="workflow-resources"
-                    hint={if @draft["trigger_kind"] == "resource_event", do: "The name of the resource, such as MyApp.Crm.Person.", else: "Optional. The conditions and the steps can use the fields of these records."}
+                    hint={if @draft["trigger_kind"] == "resource_event", do: gettext("The name of the resource, such as MyApp.Crm.Person."), else: gettext("Optional. The conditions and the steps can use the fields of these records.")}
                   />
                   <datalist id="workflow-resources"><option :for={name <- @pick.resources} value={name}>{Meaning.humanize(name |> String.split(".") |> List.last() |> Macro.underscore())}</option></datalist>
-                  <.field :if={@draft["trigger_kind"] == "resource_event"} id="workflow-event" name="w[event]" label="What happens" type="select" options={happens()} value={@draft["event"]} />
+                  <.field :if={@draft["trigger_kind"] == "resource_event"} id="workflow-event" name="w[event]" label={gettext("What happens")} type="select" options={happens()} value={@draft["event"]} />
                   <.field
                     :if={@draft["trigger_kind"] == "schedule"}
                     id="workflow-cron"
                     name="w[schedule_cron]"
-                    label="Times"
+                    label={gettext("Times")}
                     value={@draft["schedule_cron"]}
-                    hint="Five fields: minute, hour, day of the month, month, day of the week. 0 9 * * 1 is every Monday at 9:00."
+                    hint={gettext("Five fields: minute, hour, day of the month, month, day of the week. 0 9 * * 1 is every Monday at 9:00.")}
                   />
                   <.field
                     :if={@draft["trigger_kind"] == "schedule"}
@@ -392,13 +392,13 @@ defmodule Samen.Web.Automation.EditorLive do
               </section>
 
               <section class="card wf-step" id="workflow-conditions" aria-labelledby="workflow-conditions-h">
-                <div class="wf-head"><h3 id="workflow-conditions-h">Only if</h3></div>
+                <div class="wf-head"><h3 id="workflow-conditions-h">{gettext("Only if")}</h3></div>
                 <.here at={at(@here, :conditions)} />
-                <p class="wf-hint">All conditions have to match, or the workflow does not start. The lists offer the fields a workflow may use.</p>
-                <.conditions rows={@draft["conditions"]} name="w[conditions]" id="workflow-condition" fields={@pick.fields} of="the workflow" />
+                <p class="wf-hint">{gettext("All conditions have to match, or the workflow does not start. The lists offer the fields a workflow may use.")}</p>
+                <.conditions rows={@draft["conditions"]} name="w[conditions]" id="workflow-condition" fields={@pick.fields} of={gettext("the workflow")} />
               </section>
 
-              <h2 class="wf-steps-h">Steps</h2>
+              <h2 class="wf-steps-h">{gettext("Steps")}</h2>
               <.here at={at(@here, :steps)} />
               <input type="hidden" name="w[steps][_]" value="" />
               <.step
@@ -413,7 +413,7 @@ defmodule Samen.Web.Automation.EditorLive do
               />
 
               <section :if={OperatorFields.asks?(Mount.resource(@samen_mount, Workflow))} class="card wf-step" id="workflow-more" aria-labelledby="workflow-more-h">
-                <div class="wf-head"><h3 id="workflow-more-h">More to fill in</h3></div>
+                <div class="wf-head"><h3 id="workflow-more-h">{gettext("More to fill in")}</h3></div>
                 <div class="wf-fields">
                   <OperatorFields.inputs
                     resource={Mount.resource(@samen_mount, Workflow)}
@@ -423,8 +423,8 @@ defmodule Samen.Web.Automation.EditorLive do
               </section>
 
               <div class="wf-save">
-                <.button variant="primary" type="submit" id="save-workflow" busy_text="Saving…">{if @workflow_id, do: "Save", else: "Create workflow"}</.button>
-                <span class="wf-hint">Nothing is stored before you save.</span>
+                <.button variant="primary" type="submit" id="save-workflow" busy_text={gettext("Saving…")}>{if @workflow_id, do: gettext("Save"), else: gettext("Create workflow")}</.button>
+                <span class="wf-hint">{gettext("Nothing is stored before you save.")}</span>
               </div>
             </form>
 
@@ -463,9 +463,9 @@ defmodule Samen.Web.Automation.EditorLive do
   defp refused(assigns) do
     ~H"""
     <section class="card wf-problems-all" id="workflow-problems" aria-labelledby="workflow-problems-h">
-      <h3 id="workflow-problems-h">Not saved yet</h3>
+      <h3 id="workflow-problems-h">{gettext("Not saved yet")}</h3>
       <p :if={@focus} id={"workflow-problems-#{@focus}"} tabindex="-1" role="alert" phx-mounted={JS.focus()}>
-        {if length(@problems) == 1, do: "One thing has to be put right first.", else: "#{length(@problems)} things have to be put right first."}
+        {if length(@problems) == 1, do: gettext("One thing has to be put right first."), else: gettext("%{count} things have to be put right first.", count: length(@problems))}
       </p>
       <ul>
         <li :for={%{step: key, message: message} <- @problems}>
@@ -482,26 +482,26 @@ defmodule Samen.Web.Automation.EditorLive do
   defp theirs(assigns) do
     ~H"""
     <section class="card wf-theirs" id="workflow-theirs" aria-labelledby="workflow-theirs-h">
-      <h3 id="workflow-theirs-h">Somebody else changed this workflow</h3>
-      <p id={"workflow-theirs-#{@focus}"} tabindex="-1" role="alert" phx-mounted={@focus && JS.focus()}>Your changes are not saved. They are still on this page.</p>
+      <h3 id="workflow-theirs-h">{gettext("Somebody else changed this workflow")}</h3>
+      <p id={"workflow-theirs-#{@focus}"} tabindex="-1" role="alert" phx-mounted={@focus && JS.focus()}>{gettext("Your changes are not saved. They are still on this page.")}</p>
       <p :if={@theirs.changes == nil}>
-        It was changed while this page had no connection. Stored settings that this page does not show, such as the address of a webhook, have to be typed again before you save yours.
+        {gettext("It was changed while this page had no connection. Stored settings that this page does not show, such as the address of a webhook, have to be typed again before you save yours.")}
       </p>
-      <p :if={@theirs.changes not in [nil, []]}>What was changed: {Enum.map_join(@theirs.changes, ", ", &change/1)}.</p>
+      <p :if={@theirs.changes not in [nil, []]}>{gettext("What was changed: %{changes}.", changes: Enum.map_join(@theirs.changes, ", ", &change/1))}</p>
       <div class="wf-tools">
-        <.button type="button" phx-click="load_theirs" id="load-theirs">Load the stored version</.button>
-        <.button type="button" phx-click="save_over" id="save-over" busy_text="Saving…">Save mine over it</.button>
+        <.button type="button" phx-click="load_theirs" id="load-theirs">{gettext("Load the stored version")}</.button>
+        <.button type="button" phx-click="save_over" id="save-over" busy_text={gettext("Saving…")}>{gettext("Save mine over it")}</.button>
       </div>
-      <p class="wf-hint">Loading the stored version drops what you typed. Saving yours replaces what you changed, and leaves the rest as it is stored now. The steps go together: when you changed one of them, all of them become yours.</p>
+      <p class="wf-hint">{gettext("Loading the stored version drops what you typed. Saving yours replaces what you changed, and leaves the rest as it is stored now. The steps go together: when you changed one of them, all of them become yours.")}</p>
     </section>
     """
   end
 
-  @fields %{"name" => "the name", "trigger_kind" => "when it starts", "resource_key" => "the kind of record", "event" => "what starts it", "schedule_cron" => "the times", "schedule_time_zone" => "the time zone of the times", "conditions" => "the conditions"}
+  defp fields, do: %{"name" => gettext("the name"), "trigger_kind" => gettext("when it starts"), "resource_key" => gettext("the kind of record"), "event" => gettext("what starts it"), "schedule_cron" => gettext("the times"), "schedule_time_zone" => gettext("the time zone of the times"), "conditions" => gettext("the conditions")}
 
-  defp change({:step, what, step}), do: "the step \"#{step["title"] || Meaning.humanize(step["kind"])}\" was #{what}"
-  defp change(:order), do: "the order of the steps"
-  defp change(field), do: @fields[field]
+  defp change({:step, what, step}), do: gettext("the step \"%{step}\" was %{what}", step: step["title"] || Samen.UI.Names.words(step["kind"]), what: what)
+  defp change(:order), do: gettext("the order of the steps")
+  defp change(field), do: fields()[field]
 
   defp at({where, said}, where), do: said
   defp at(_elsewhere, _where), do: nil
@@ -510,15 +510,18 @@ defmodule Samen.Web.Automation.EditorLive do
   defp time_zones(""), do: [{gettext("The workspace's time zone"), ""} | time_zones(nil)]
   defp time_zones(chosen), do: for(zone <- Enum.uniq(TimeZones.names() ++ List.wrap(chosen)), do: {if(TimeZones.known?(zone), do: TimeZones.label(zone), else: zone), zone})
 
-  defp triggers, do: @triggers
-  defp happens, do: @happens
-
-  defp title(nil, _workflow), do: "New workflow"
+  defp title(nil, _workflow), do: gettext("New workflow")
   defp title(_id, %{name: name}), do: name
-  defp title(_id, _none), do: "Workflow"
+  defp title(_id, _none), do: gettext("Workflow")
 
   defp runs({:ok, 0}), do: nil
-  defp runs({:ok, 1}), do: "One run of this workflow is under way. It finishes as the workflow was when it began; a save changes the runs that begin after it."
-  defp runs({:ok, count}), do: "#{count} runs of this workflow are under way. They finish as the workflow was when they began; a save changes the runs that begin after it."
-  defp runs({:error, _reason}), do: "The runs under way could not be counted. They finish as the workflow was when they began."
+  defp runs({:ok, count}) do
+    ngettext(
+      "One run of this workflow is under way. It finishes as the workflow was when it began; a save changes the runs that begin after it.",
+      "%{count} runs of this workflow are under way. They finish as the workflow was when they began; a save changes the runs that begin after it.",
+      count
+    )
+  end
+
+  defp runs({:error, _reason}), do: gettext("The runs under way could not be counted. They finish as the workflow was when they began.")
 end

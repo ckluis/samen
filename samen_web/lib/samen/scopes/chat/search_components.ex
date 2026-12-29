@@ -16,6 +16,7 @@ defmodule Samen.Scopes.Chat.SearchComponents do
   # Progressive enhancement only: the list + the download links are plain server-rendered
   # HTML that works with JS disabled.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Scopes.Chat.Search.Hit
 
@@ -26,12 +27,12 @@ defmodule Samen.Scopes.Chat.SearchComponents do
   and bounded). Each snippet is HTML-escaped, so stored chat content is inert.
   """
   attr :hits, :list, required: true, doc: "list of %Samen.Scopes.Chat.Search.Hit{}"
-  attr :empty, :string, default: "No matching messages."
+  attr :empty, :string, default: nil
 
   def search_results(assigns) do
     ~H"""
     <ul class="chat-search-results" role="list">
-      <li :if={@hits == []} class="chat-search-results__empty">{@empty}</li>
+      <li :if={@hits == []} class="chat-search-results__empty">{@empty || gettext("No matching messages.")}</li>
       <li :for={hit <- @hits} class="chat-search-results__item" data-thread-id={hit.thread_id}>
         <a class="chat-search-results__link" href={thread_path(hit)}>
           <span class="chat-search-results__snippet">{snippet_of(hit)}</span>
@@ -50,12 +51,12 @@ defmodule Samen.Scopes.Chat.SearchComponents do
   filename is escaped (and renders `••••` if the host vaults it).
   """
   attr :files, :list, required: true, doc: "list of File structs"
-  attr :empty, :string, default: "No attachments."
+  attr :empty, :string, default: nil
 
   def attachment_list(assigns) do
     ~H"""
     <ul class="chat-attachments" role="list">
-      <li :if={@files == []} class="chat-attachments__empty">{@empty}</li>
+      <li :if={@files == []} class="chat-attachments__empty">{@empty || gettext("No attachments.")}</li>
       <li :for={file <- @files} class="chat-attachments__item">
         <a
           :if={Samen.Files.previewable?(file)}
@@ -63,7 +64,7 @@ defmodule Samen.Scopes.Chat.SearchComponents do
           href={"/files/#{file.id}"}
         >{file.filename}</a>
         <span :if={not Samen.Files.previewable?(file)} class="chat-attachments__pending">
-          {file.filename} — Scanning…
+          {gettext("%{filename} — Scanning…", filename: file.filename)}
         </span>
       </li>
     </ul>

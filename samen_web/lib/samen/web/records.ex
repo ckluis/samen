@@ -36,6 +36,7 @@ defmodule Samen.Web.Records do
   `create/4` runs the resource's own `:create` action with the acting scope. The posted values are cut down to the form
   fields (an `org_id`, `id` or any other posted key is dropped), and the organisation is set from the gate.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -298,19 +299,19 @@ defmodule Samen.Web.Records do
   def cell(nil), do: ""
   def cell(%Samen.Masked{}), do: Samen.Masked.mask()
   def cell(%Ash.ForbiddenField{}), do: Samen.Masked.mask()
-  def cell(%DateTime{} = v), do: Calendar.strftime(v, "%Y-%m-%d %H:%M")
-  def cell(%NaiveDateTime{} = v), do: Calendar.strftime(v, "%Y-%m-%d %H:%M")
-  def cell(%Date{} = v), do: Date.to_iso8601(v)
-  def cell(%Decimal{} = v), do: Decimal.to_string(v, :normal)
+  def cell(%DateTime{} = v), do: Samen.Format.datetime(v)
+  def cell(%NaiveDateTime{} = v), do: Samen.Format.datetime(v)
+  def cell(%Date{} = v), do: Samen.Format.date(v)
+  def cell(%Decimal{} = v), do: Samen.Format.number(v)
   def cell(v) when is_binary(v), do: v
   def cell(v) when is_boolean(v) or is_number(v) or is_atom(v), do: to_string(v)
   def cell(v) when is_list(v), do: Enum.map_join(v, ", ", &cell/1)
-  def cell(_structured), do: "(structured value)"
+  def cell(_structured), do: gettext("(structured value)")
 
   # -- internals ---------------------------------------------------------------------------------------------------
 
   defp map_params(params) when is_map(params), do: :ok
-  defp map_params(_params), do: {:error, {:invalid, ["The form is not valid"]}}
+  defp map_params(_params), do: {:error, {:invalid, [gettext("The form is not valid")]}}
 
   # The page's own organisation boundary: every query of the screen is narrowed to the organisation the gate resolved
   # (the acting scope's), whatever the resource's policy lets through. No organisation, no rows (the read raises and the
@@ -360,19 +361,19 @@ defmodule Samen.Web.Records do
 
   defp pii_names(resource), do: Enum.map(Samen.Pii.Info.pii_attributes(resource), & &1.name)
 
-  defp label(name), do: name |> Atom.to_string() |> String.replace("_", " ") |> String.capitalize()
+  defp label(name), do: Samen.UI.Names.words(name)
 
   # Field messages without the values: a required field and an invalid one, named by the field's label.
   defp messages(errors, resource) do
     errors
     |> Enum.flat_map(fn
       %{field: field} = error when not is_nil(field) ->
-        what = if match?(%Ash.Error.Changes.Required{}, error), do: "is required", else: "is not valid"
+        what = if match?(%Ash.Error.Changes.Required{}, error), do: gettext("is required"), else: gettext("is not valid")
         column = Enum.find(columns(resource), &(&1.name == field))
         [if(column, do: "#{column.label} #{what}", else: "A value #{what}")]
 
       _ ->
-        ["The form is not valid"]
+        [gettext("The form is not valid")]
     end)
     |> Enum.uniq()
   end

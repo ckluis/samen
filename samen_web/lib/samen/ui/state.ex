@@ -24,6 +24,7 @@ defmodule Samen.UI.State do
   vault token cannot reach the DOM through this module.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Phoenix.LiveView.JS
 
@@ -70,10 +71,10 @@ defmodule Samen.UI.State do
   The error state: the failure sibling of `empty_state/1` (same `.card` family). `body` is the
   optional detail; `retry_event` adds a "Try again" button that fires that LiveView event.
   """
-  attr :title, :string, default: "Something went wrong"
+  attr :title, :string, default: nil
   attr :body, :string, default: nil
   attr :retry_event, :string, default: nil
-  attr :retry_label, :string, default: "Try again"
+  attr :retry_label, :string, default: nil
   attr :class, :any, default: nil
   attr :rest, :global
 
@@ -84,11 +85,11 @@ defmodule Samen.UI.State do
     ~H"""
     <div class={@class_attr} role="alert" {@rest}>
       <div class="error-icon" aria-hidden="true">!</div>
-      <h3 class="error-title">{@title}</h3>
+      <h3 class="error-title">{@title || gettext("Something went wrong")}</h3>
       <p :if={@body} class="error-body">{@body}</p>
       <div :if={@retry_event} class="error-actions">
-        <button type="button" class="btn" phx-click={@retry_event} phx-disable-with="Retrying…">
-          {@retry_label}
+        <button type="button" class="btn" phx-click={@retry_event} phx-disable-with={gettext("Retrying…")}>
+          {@retry_label || gettext("Try again")}
         </button>
       </div>
     </div>
@@ -104,7 +105,7 @@ defmodule Samen.UI.State do
   attr :kind, :any, required: true
   attr :retry, :string, default: nil
   attr :body, :string, default: nil
-  attr :title, :string, default: "Something went wrong"
+  attr :title, :string, default: nil
   attr :rest, :global
 
   def read_error(assigns) do
@@ -153,7 +154,7 @@ defmodule Samen.UI.State do
           class="flash-close"
           role="button"
           tabindex="0"
-          aria-label="Dismiss"
+          aria-label={gettext("Dismiss")}
           phx-click={JS.push("lv:clear-flash", value: %{key: kind})}
         >
           ✕
@@ -193,7 +194,7 @@ defmodule Samen.UI.State do
       phx-disconnected={JS.show(to: "##{@id}")}
       phx-connected={JS.hide(to: "##{@id}")}
     >
-      Connection lost — reconnecting…
+      {gettext("Connection lost — reconnecting…")}
     </div>
     """
   end

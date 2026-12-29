@@ -11,6 +11,7 @@ defmodule Samen.Web.Replay.IndexLive do
   audit row — opening a replay does (`Samen.Web.Replay.PlayerLive`).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Replay.Live
@@ -75,17 +76,15 @@ defmodule Samen.Web.Replay.IndexLive do
         mount={@samen_mount}
         org_id={@org_id}
         user_id={@user_id}
-        title="Session replays"
-        crumbs={[if(@operator?, do: "Operator plane", else: "Settings"), "Replays", @org_id || "—"]}
+        title={gettext("Session replays")}
+        crumbs={[if(@operator?, do: gettext("Operator plane"), else: gettext("Settings")), gettext("Replays"), @org_id || "—"]}
       >
         <%= if @state == :denied do %>
           <.denied reason={@deny_reason} operator?={@operator?} open_error={@open_error} />
         <% else %>
           <div class="wrap">
-            <.token_blind_bar chip="metadata only · values resolve when you open a replay">
-              <b>Recorded sessions.</b>
-              A replay stores references, never personal data. Opening one shows each referenced
-              field as it is NOW, on your plane — and is recorded in this org's audit log.
+            <.token_blind_bar chip={gettext("metadata only · values resolve when you open a replay")}>
+              <.sentence text={gettext("<b>Recorded sessions.</b> A replay stores references, never personal data. Opening one shows each referenced field as it is NOW, on your plane — and is recorded in this org's audit log.")} />
             </.token_blind_bar>
 
             <.error_state :if={@load_error} class="replays-error" body={@load_error} retry_event="retry_load" />
@@ -94,18 +93,18 @@ defmodule Samen.Web.Replay.IndexLive do
               :if={@sessions == [] and is_nil(@load_error)}
               class="replays-empty"
               icon="▶"
-              title="No recorded sessions."
-              body="Session replay is off unless this org's samen.replay flag is on."
+              title={gettext("No recorded sessions.")}
+              body={gettext("Session replay is off unless this org's samen.replay flag is on.")}
             />
 
             <.data_table :if={@sessions != []}>
               <:head>
-                <th>View</th>
-                <th>Started</th>
-                <th>Frames</th>
-                <th>Interactions</th>
-                <th>Exit</th>
-                <th>Code</th>
+                <th>{gettext("View")}</th>
+                <th>{gettext("Started")}</th>
+                <th>{gettext("Frames")}</th>
+                <th>{gettext("Interactions")}</th>
+                <th>{gettext("Exit")}</th>
+                <th>{gettext("Code")}</th>
                 <th></th>
               </:head>
               <tr :for={s <- @sessions} class="replay-row" id={"replay-#{s.id}"}>
@@ -115,7 +114,7 @@ defmodule Samen.Web.Replay.IndexLive do
                 <td class="r-interactions">{s.interaction_count}</td>
                 <td class="r-exit">{s.exit_reason || "—"}</td>
                 <td class="r-drift"><.pill variant={drift_variant(s.drift)}>{drift_label(s.drift)}</.pill></td>
-                <td><a href={replay_path(assigns, s.id)} class="r-open" id={"open-#{s.id}"}>Open →</a></td>
+                <td><a href={replay_path(assigns, s.id)} class="r-open" id={"open-#{s.id}"}>{gettext("Open →")}</a></td>
               </tr>
             </.data_table>
           </div>
@@ -125,14 +124,14 @@ defmodule Samen.Web.Replay.IndexLive do
     """
   end
 
-  defp fmt(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M:%S")
+  defp fmt(%DateTime{} = at), do: Samen.Format.datetime(at, seconds: true)
   defp fmt(_), do: "—"
 
   defp drift_variant(:same), do: "ok"
   defp drift_variant(:changed), do: "warn"
   defp drift_variant(_), do: "bad"
 
-  defp drift_label(:same), do: "unchanged"
-  defp drift_label(:changed), do: "changed since"
-  defp drift_label(_), do: "view removed"
+  defp drift_label(:same), do: gettext("unchanged")
+  defp drift_label(:changed), do: gettext("changed since")
+  defp drift_label(_), do: gettext("view removed")
 end

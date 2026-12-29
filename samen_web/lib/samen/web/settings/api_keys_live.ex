@@ -10,6 +10,7 @@ defmodule Samen.Web.Settings.ApiKeysLive do
   policy); an operator-plane view is read-only.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
@@ -93,9 +94,9 @@ defmodule Samen.Web.Settings.ApiKeysLive do
     user_id = TenantActor.acting_user_id(socket)
 
     cond do
-      operator_plane?(mount) -> {:noreply, assign(socket, mint_error: "API keys are minted on the tenant plane.")}
+      operator_plane?(mount) -> {:noreply, assign(socket, mint_error: gettext("API keys are minted on the tenant plane."))}
       # Minting is an admin's (the kernel's `ApiKey` create policy); the handler checks it itself.
-      not TenantActor.admin?(socket) -> {:noreply, assign(socket, mint_error: "Mint refused (admin role required).")}
+      not TenantActor.admin?(socket) -> {:noreply, assign(socket, mint_error: gettext("Mint refused (admin role required)."))}
       true -> do_mint(socket, mount, org_id, user_id, params)
     end
   end
@@ -124,14 +125,14 @@ defmodule Samen.Web.Settings.ApiKeysLive do
               {:ok, _view} -> nil
               # Already gone: nothing to revoke (the list below shows the truth).
               {:error, :not_found} -> nil
-              _ -> "Couldn't revoke that key — it is still active. Try again."
+              _ -> gettext("Couldn't revoke that key — it is still active. Try again.")
             end
 
           {:error, :not_found} ->
-            "No membership in context — cannot revoke."
+            gettext("No membership in context — cannot revoke.")
 
           {:error, :unavailable} ->
-            "Couldn't revoke that key — it is still active. Try again."
+            gettext("Couldn't revoke that key — it is still active. Try again.")
         end
 
       {:noreply, load(assign(socket, minted_key: nil, mint_error: error), org_id, user_id)}
@@ -143,7 +144,7 @@ defmodule Samen.Web.Settings.ApiKeysLive do
   end
 
   defp refuse_revoke(socket, mount) do
-    if operator_plane?(mount), do: socket, else: assign(socket, mint_error: "Revoke refused (admin role required).")
+    if operator_plane?(mount), do: socket, else: assign(socket, mint_error: gettext("Revoke refused (admin role required)."))
   end
 
   # -- render ------------------------------------------------------------------
@@ -162,7 +163,7 @@ defmodule Samen.Web.Settings.ApiKeysLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:api_keys} />
         </:sidebar>
 
-        <.topbar title="API keys" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "API keys"]}>
+        <.topbar title={gettext("API keys")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("API keys")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -172,15 +173,15 @@ defmodule Samen.Web.Settings.ApiKeysLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="API keys" nothing="there are no API keys to show" />
+          <.actor_refused state={@actor_state} title={gettext("API keys")} nothing={gettext("there are no API keys to show")} />
         <% true -> %>
           <div class="wrap">
             <div id="api-keys-panel">
               <%= if @minted_key do %>
                 <div id="api-key-minted" style="border:1px solid #15803D;padding:12px;border-radius:6px;margin-bottom:14px">
-                  <strong>Copy your new key now — it is shown only once.</strong>
+                  <strong>{gettext("Copy your new key now — it is shown only once.")}</strong>
                   <pre id="api-key-raw" style="margin:8px 0;user-select:all">{@minted_key.raw}</pre>
-                  <button type="button" phx-click="dismiss_key" class="btn" id="api-key-dismiss">Done</button>
+                  <button type="button" phx-click="dismiss_key" class="btn" id="api-key-dismiss">{gettext("Done")}</button>
                 </div>
               <% end %>
 
@@ -189,44 +190,44 @@ defmodule Samen.Web.Settings.ApiKeysLive do
               <%= if @can_admin do %>
                 <form id="api-key-mint-form" phx-submit="mint" style="margin-bottom:16px">
                   <fieldset style="border:0;padding:0">
-                    <legend style="font-weight:600;font-size:13px">Mint a key</legend>
+                    <legend style="font-weight:600;font-size:13px">{gettext("Mint a key")}</legend>
                     <label style="margin-right:12px">
-                      <input type="checkbox" name="key[read]" value="1" checked /> read
+                      <input type="checkbox" name="key[read]" value="1" checked /> {gettext("read")}
                     </label>
                     <label style="margin-right:12px">
-                      <input type="checkbox" name="key[write]" value="1" /> write
+                      <input type="checkbox" name="key[write]" value="1" /> {gettext("write")}
                     </label>
-                    <.button type="submit" variant="primary" id="api-key-mint">Mint key</.button>
+                    <.button type="submit" variant="primary" id="api-key-mint">{gettext("Mint key")}</.button>
                   </fieldset>
                   <p style="color:var(--muted);font-size:12px;margin-top:4px">
-                    Authority is bounded by your role — a viewer cannot mint a write key.
+                    {gettext("Authority is bounded by your role — a viewer cannot mint a write key.")}
                   </p>
                 </form>
               <% end %>
               <p :if={operator_plane?(@samen_mount)} id="api-key-operator-note" style="color:var(--muted)">
-                Minting and revoking are tenant-plane actions.
+                {gettext("Minting and revoking are tenant-plane actions.")}
               </p>
 
               <table id="api-keys-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Key</th>
-                    <th scope="col">Plane</th>
-                    <th scope="col">Scopes</th>
-                    <th scope="col">Minter role</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">{gettext("Key")}</th>
+                    <th scope="col">{gettext("Plane")}</th>
+                    <th scope="col">{gettext("Scopes")}</th>
+                    <th scope="col">{gettext("Minter role")}</th>
+                    <th scope="col">{gettext("Status")}</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr :for={k <- @keys} class="api-key-row" id={"api-key-#{k.id}"}>
                     <td><code>{k.digest_prefix}…</code></td>
-                    <td>{k.plane}</td>
+                    <td>{Samen.UI.Names.name(k.plane)}</td>
                     <td style="font-size:12px">{format_scopes(k.scopes)}</td>
-                    <td>{k.minter_role}</td>
+                    <td>{Samen.UI.Names.name(k.minter_role)}</td>
                     <td>
                       <span class={if k.revoked?, do: "status-pill status-revoked", else: "status-pill status-active"}>
-                        {if k.revoked?, do: "revoked", else: "active"}
+                        {if k.revoked?, do: gettext("revoked"), else: gettext("active")}
                       </span>
                     </td>
                     <td>
@@ -238,12 +239,12 @@ defmodule Samen.Web.Settings.ApiKeysLive do
                         class="btn"
                         id={"api-key-revoke-#{k.id}"}
                       >
-                        Revoke
+                        {gettext("Revoke")}
                       </button>
                     </td>
                   </tr>
                   <tr :if={@keys == [] and not @keys_failed}>
-                    <td colspan="6" style="color:var(--muted)">No API keys yet.</td>
+                    <td colspan="6" style="color:var(--muted)">{gettext("No API keys yet.")}</td>
                   </tr>
                   <tr :if={@keys_failed} id="api-keys-unavailable">
                     <td colspan="6">
@@ -281,23 +282,23 @@ defmodule Samen.Web.Settings.ApiKeysLive do
        |> load(org_id, user_id)}
     else
       {:error, :not_found} ->
-        {:noreply, assign(socket, mint_error: "No membership in context — cannot mint.")}
+        {:noreply, assign(socket, mint_error: gettext("No membership in context — cannot mint."))}
 
       # The lookup / write itself failed (not a refusal): say so, value-free — no key was minted.
       {:error, :unavailable} ->
-        {:noreply, assign(socket, mint_error: "Couldn't mint a key right now. Nothing was created — try again.")}
+        {:noreply, assign(socket, mint_error: gettext("Couldn't mint a key right now. Nothing was created — try again."))}
 
       {:error, :no_scopes} ->
         {:noreply,
          assign(socket,
-           mint_error: "Choose at least one scope (read or write): a key with no scopes cannot do anything. Nothing was created."
+           mint_error: gettext("Choose at least one scope (read or write): a key with no scopes cannot do anything. Nothing was created.")
          )}
 
       {:error, {:invalid_scopes, _reason}} ->
-        {:noreply, assign(socket, mint_error: "Those scopes are not valid for this app. Nothing was created.")}
+        {:noreply, assign(socket, mint_error: gettext("Those scopes are not valid for this app. Nothing was created."))}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, mint_error: "Mint refused (admin role required).")}
+        {:noreply, assign(socket, mint_error: gettext("Mint refused (admin role required)."))}
     end
   end
 
@@ -336,7 +337,7 @@ defmodule Samen.Web.Settings.ApiKeysLive do
 
   defp format_scopes(scopes) when is_map(scopes) do
     Enum.map_join(scopes, "; ", fn {family, actions} ->
-      "#{family}: #{Enum.map_join(actions, ",", &to_string/1)}"
+      "#{Samen.UI.Names.name(family)}: #{Enum.map_join(actions, ",", &Samen.UI.Names.name/1)}"
     end)
   end
 

@@ -33,6 +33,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
   # honored by `mount/3` BEFORE re-running `preview/2` (which, post-accept, would
   # otherwise report `already_accepted`).
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -69,7 +70,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
          assign(socket,
            needs_registration?: true,
            invite_case: registration_case(mods(mount), token),
-           error: "Password must be at least #{PasswordPolicy.min_length()} characters."
+           error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length())
          )}
 
       is_binary(params["error"]) ->
@@ -110,22 +111,22 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
         {:noreply,
          assign(socket,
            needs_registration?: true,
-           error: "Password must be at least #{PasswordPolicy.min_length()} characters.",
+           error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length()),
            trigger_submit: false
          )}
     end
   end
 
   defp preview_error(:suspended_member),
-    do: "Your membership of this organisation is suspended. An administrator reactivates it; an invitation does not."
+    do: gettext("Your membership of this organisation is suspended. An administrator reactivates it; an invitation does not.")
 
   defp preview_error(:address_taken),
-    do: "An account for this address was made while you were on this page. Open the invitation link again to join; your password was not changed."
+    do: gettext("An account for this address was made while you were on this page. Open the invitation link again to join; your password was not changed.")
 
-  defp preview_error(:expired), do: "This invitation has expired."
-  defp preview_error(:revoked), do: "This invitation was revoked."
-  defp preview_error(:already_accepted), do: "This invitation has already been accepted."
-  defp preview_error(_), do: "This invite link is invalid."
+  defp preview_error(:expired), do: gettext("This invitation has expired.")
+  defp preview_error(:revoked), do: gettext("This invitation was revoked.")
+  defp preview_error(:already_accepted), do: gettext("This invitation has already been accepted.")
+  defp preview_error(_), do: gettext("This invite link is invalid.")
 
   # The `?error=<code>` flags `AccountController.accept_invite/2` redirects with.
   defp error_code_message("suspended"), do: preview_error(:suspended_member)
@@ -155,7 +156,7 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
     |> Ash.read!(authorize?: false)
     |> case do
       [%{name: name}] when is_binary(name) and name != "" -> name
-      _ -> "this organisation"
+      _ -> gettext("this organisation")
     end
   end
 
@@ -184,18 +185,17 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
     <div id="auth-invite-accept" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
         <div :if={@joined?}>
-          <h2 id="invite-accept-ok" style="margin:0 0 4px">You're in</h2>
+          <h2 id="invite-accept-ok" style="margin:0 0 4px">{gettext("You're in")}</h2>
           <p style="margin:0;color:var(--muted)">
-            The invitation was accepted — you can sign in now.
+            {gettext("The invitation was accepted — you can sign in now.")}
           </p>
         </div>
 
         <div :if={not @joined? and @needs_registration?}>
-          <h2 :if={@invite_case != :unconfirmed} style="margin:0 0 4px">Set a password to join</h2>
-          <h2 :if={@invite_case == :unconfirmed} id="invite-accept-unconfirmed" style="margin:0 0 4px">Set a new password to join</h2>
+          <h2 :if={@invite_case != :unconfirmed} style="margin:0 0 4px">{gettext("Set a password to join")}</h2>
+          <h2 :if={@invite_case == :unconfirmed} id="invite-accept-unconfirmed" style="margin:0 0 4px">{gettext("Set a new password to join")}</h2>
           <p :if={@invite_case == :unconfirmed} style="margin:0 0 8px;color:var(--muted)">
-            An account for this address exists whose address was never confirmed. This invitation confirms it, replaces
-            its password with the one you set here and signs out everything it had.
+            {gettext("An account for this address exists whose address was never confirmed. This invitation confirms it, replaces its password with the one you set here and signs out everything it had.")}
           </p>
           <p :if={@error} id="invite-accept-form-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
           <.simple_form
@@ -208,24 +208,24 @@ defmodule Samen.Web.Auth.InviteAcceptLive do
           >
             <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-            <.form_field field={@form[:password]} label="Password" type="password" required />
+            <.form_field field={@form[:password]} label={gettext("Password")} type="password" required />
             <:actions>
-              <.button type="submit" variant="primary" id="invite-accept-submit">Join</.button>
+              <.button type="submit" variant="primary" id="invite-accept-submit">{gettext("Join")}</.button>
             </:actions>
           </.simple_form>
         </div>
 
         <div :if={not @joined? and not @needs_registration? and is_nil(@error) and @join_org}>
-          <h2 id="invite-join-title" style="margin:0 0 4px">Join {@join_org}</h2>
-          <p style="margin:0 0 12px;color:var(--muted)">You have an account for this address. Joining adds you to this organisation; your password and your other organisations stay as they are.</p>
+          <h2 id="invite-join-title" style="margin:0 0 4px">{gettext("Join %{join_org}", join_org: @join_org)}</h2>
+          <p style="margin:0 0 12px;color:var(--muted)">{gettext("You have an account for this address. Joining adds you to this organisation; your password and your other organisations stay as they are.")}</p>
           <form id="invite-join-form" action={invite_action(@samen_mount, @token)} method="post">
             <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-            <.button type="submit" variant="primary" id="invite-join-submit">Join</.button>
+            <.button type="submit" variant="primary" id="invite-join-submit">{gettext("Join")}</.button>
           </form>
         </div>
 
         <div :if={not @joined? and not @needs_registration? and @error}>
-          <h2 id="invite-accept-error-title" style="margin:0 0 4px">Couldn't accept this invite</h2>
+          <h2 id="invite-accept-error-title" style="margin:0 0 4px">{gettext("Couldn't accept this invite")}</h2>
           <p id="invite-accept-error" style="margin:0;color:#B91C1C">{@error}</p>
         </div>
       </div>

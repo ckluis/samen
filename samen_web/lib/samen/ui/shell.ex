@@ -6,6 +6,7 @@ defmodule Samen.UI.Shell do
   keeps working unchanged.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   # ---------------------------------------------------------------------------
   # App shell
@@ -36,7 +37,7 @@ defmodule Samen.UI.Shell do
         type="checkbox"
         id="samen-nav-toggle"
         class="nav-toggle-cb"
-        aria-label="Toggle navigation menu"
+        aria-label={gettext("Toggle navigation menu")}
         aria-controls="samen-nav"
       />
       <label for="samen-nav-toggle" class="nav-hamburger" aria-hidden="true">

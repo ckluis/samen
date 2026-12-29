@@ -14,6 +14,7 @@ defmodule Samen.Web.Settings.RevealApprovalsController do
   #   * every other outcome: redirect to the page with a fixed, signed `status` code the page words
   #     (`Samen.Web.Settings.RevealDecision.message/1`). The answer never carries a value.
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -41,7 +42,7 @@ defmodule Samen.Web.Settings.RevealApprovalsController do
     end
   end
 
-  defp decide(conn, _params, _action), do: conn |> put_status(503) |> text("no mount")
+  defp decide(conn, _params, _action), do: conn |> put_status(503) |> text(gettext("no mount"))
 
   defp answer(conn, _mount, _org_id, _action, {:error, reason}) when reason in [:operator_plane, :admin_required],
     do: conn |> put_status(403) |> text(RevealDecision.message(reason))

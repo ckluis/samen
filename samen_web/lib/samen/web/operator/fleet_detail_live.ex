@@ -29,6 +29,7 @@ defmodule Samen.Web.Operator.FleetDetailLive do
   # the mixed-render case (named + masked rows, ONE table, ONE viewer — "the
   # salesperson case") assertable directly against this LiveView's rendered HTML.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [assign_mount: 2, operator_sidebar: 1]
@@ -142,29 +143,29 @@ defmodule Samen.Web.Operator.FleetDetailLive do
           <.operator_sidebar mount={@samen_mount} active={:fleet} />
         </:sidebar>
 
-        <.topbar title="Fleet" crumbs={["Operator plane", "Fleet", @app_id]} />
+        <.topbar title={gettext("Fleet")} crumbs={[gettext("Operator plane"), gettext("Fleet"), @app_id]} />
 
         <div :if={assigns[:not_configured]} class="wrap">
-          <.empty_state class="fleet-not-configured" icon="⛴" title="Fleet not configured." body={inspect(@not_configured)} />
+          <.empty_state class="fleet-not-configured" icon="⛴" title={gettext("Fleet not configured.")} body={inspect(@not_configured)} />
         </div>
 
         <div :if={!assigns[:not_configured] and @app == nil} class="wrap">
-          <.empty_state class="fleet-unknown-app" icon="?" title="Unknown app." body="This product is not registered in the fleet, or was deregistered." />
+          <.empty_state class="fleet-unknown-app" icon="?" title={gettext("Unknown app.")} body={gettext("This product is not registered in the fleet, or was deregistered.")} />
         </div>
 
         <div :if={@app != nil and !@in_product_scope?} class="wrap">
           <.empty_state
             class="fleet-out-of-product-scope"
             icon="🔒"
-            title="Not in your product scope."
-            body="You hold a fleet role but no role in this specific product — this row's counts are hidden."
+            title={gettext("Not in your product scope.")}
+            body={gettext("You hold a fleet role but no role in this specific product — this row's counts are hidden.")}
           />
         </div>
 
         <div :if={@app != nil and @in_product_scope?} class="wrap">
           <div class="gtitle" id="fleet-detail-header">
             <h3>{@app.display_name || @app.slug}</h3>
-            <span class="lane">· {@app.slug} · {@app.mode} · {@app.status}</span>
+            <span class="lane">· {@app.slug} · {Samen.UI.Names.name(@app.mode)} · {Samen.UI.Names.name(@app.status)}</span>
           </div>
 
           <%!-- P16 (ADR-044 §16.2) — whole-page attribution when the NAME-resolution
@@ -174,30 +175,30 @@ defmodule Samen.Web.Operator.FleetDetailLive do
             :if={not @name_seam_reachable?}
             class="fleet-name-seam-unreachable"
             icon="⚠"
-            title="Names unavailable — resolution seam not reachable."
-            body="This cockpit deployment has no fleet name-resolution seam wired for this product (a separately-deployed / cross-origin composition). Tenant names cannot be resolved here — cohort counts remain visible, names are withheld fail-closed."
+            title={gettext("Names unavailable — resolution seam not reachable.")}
+            body={gettext("This cockpit deployment has no fleet name-resolution seam wired for this product (a separately-deployed / cross-origin composition). Tenant names cannot be resolved here — cohort counts remain visible, names are withheld fail-closed.")}
           />
 
           <div :for={{kind, rows} <- @cohorts} id={"cohort-#{kind}"} style="margin-top:18px">
             <div class="gtitle">
-              <h3>{Phoenix.Naming.humanize(kind)}</h3>
+              <h3>{Samen.UI.Names.words(to_string(kind))}</h3>
               <span class="n">{length(rows)}</span>
-              <span class="lane">· k-anon floored at source · names resolved per-viewer scope</span>
+              <span class="lane">{gettext("· k-anon floored at source · names resolved per-viewer scope")}</span>
             </div>
 
             <.empty_state
               :if={rows == []}
               class={"cohort-#{kind}-empty"}
               icon="⊘"
-              title="No cohort data reported."
-              body="This product has not opted into tier-2 cohort reporting for this section."
+              title={gettext("No cohort data reported.")}
+              body={gettext("This product has not opted into tier-2 cohort reporting for this section.")}
             />
 
             <table :if={rows != []} class="tbl" id={"cohort-#{kind}-table"}>
               <thead>
                 <tr>
-                  <th scope="col">Tenant</th>
-                  <th scope="col">Metrics</th>
+                  <th scope="col">{gettext("Tenant")}</th>
+                  <th scope="col">{gettext("Metrics")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,7 +206,7 @@ defmodule Samen.Web.Operator.FleetDetailLive do
                   <%= if row.masked? do %>
                     <tr id={"cohort-#{kind}-row-#{idx}-masked"} class="cohort-row cohort-row-masked">
                       <td class="cohort-name-masked">
-                        <span class="masked-affordance">{if @name_seam_reachable?, do: "not in your scope", else: "name unavailable"}</span>
+                        <span class="masked-affordance">{if @name_seam_reachable?, do: gettext("not in your scope"), else: gettext("name unavailable")}</span>
                       </td>
                       <td>{cohort_metrics_text(row.item)}</td>
                     </tr>
@@ -233,7 +234,7 @@ defmodule Samen.Web.Operator.FleetDetailLive do
   defp cohort_metrics_text(item) when is_map(item) do
     item
     |> Map.drop(["handle"])
-    |> Enum.map_join(" · ", fn {k, v} -> "#{k}: #{suppressed_or(v)}" end)
+    |> Enum.map_join(" · ", fn {k, v} -> "#{Samen.UI.Names.name(k)}: #{suppressed_or(v)}" end)
   end
 
   defp suppressed_or(%{"suppressed" => true}), do: "⊘"

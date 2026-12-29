@@ -7,6 +7,7 @@ defmodule Samen.Web.Settings.MembersController do
   # (`Samen.Web.Settings.Reads.party/3`), and `Samen.Web.Settings.Members.decide/6` decides. A refusal by plane or role is
   # 403, an outage is 503, and everything else goes back to the page with a fixed `status` code that the page words.
   use Phoenix.Controller, formats: []
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -34,7 +35,7 @@ defmodule Samen.Web.Settings.MembersController do
     end
   end
 
-  defp decide(conn, _params, _decision), do: conn |> put_status(503) |> text("no mount")
+  defp decide(conn, _params, _decision), do: conn |> put_status(503) |> text(gettext("no mount"))
 
   defp answer(conn, _mount, _org_id, {:error, reason}) when reason in [:operator_plane, :admin_required],
     do: conn |> put_status(403) |> text(Members.message(reason))

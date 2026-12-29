@@ -44,6 +44,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
   ADR-042, may depend on the live client.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -189,10 +190,10 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
   def handle_event("kill", %{"id" => workflow_id}, socket), do: switch(socket, :kill, workflow_id)
   def handle_event("rearm", %{"id" => workflow_id}, socket), do: switch(socket, :rearm, workflow_id)
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(:reason_required), do: gettext("A reason for access is required.")
+  defp open_error_copy(:not_authorized), do: gettext("Your operator role may not open an impersonation session.")
+  defp open_error_copy({:pii_shaped_reason, _}), do: gettext("The reason must name the ticket, not the person.")
+  defp open_error_copy(_), do: gettext("The impersonation session could not be opened.")
 
   defp switch(socket, action, workflow_id) do
     target_org_id = socket.assigns[:target_org_id]
@@ -227,10 +228,10 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
     end
   end
 
-  defp error_copy(:not_authorized), do: "You do not have permission to manage automation for this org."
-  defp error_copy(:not_found), do: "That workflow was not found in this org."
-  defp error_copy(:no_automation_module), do: "Automation is not configured on this host."
-  defp error_copy(_other), do: "That action could not be completed."
+  defp error_copy(:not_authorized), do: gettext("You do not have permission to manage automation for this org.")
+  defp error_copy(:not_found), do: gettext("That workflow was not found in this org.")
+  defp error_copy(:no_automation_module), do: gettext("Automation is not configured on this host.")
+  defp error_copy(_other), do: gettext("That action could not be completed.")
 
   # ---------------------------------------------------------------------------
 
@@ -261,7 +262,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
   defp operator_actor(_), do: nil
 
   defp ts(nil), do: "—"
-  defp ts(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y-%m-%d %H:%M:%S")
+  defp ts(%DateTime{} = dt), do: Samen.Format.datetime(dt, seconds: true)
   defp ts(other), do: to_string(other)
 
   defp counts_str(map) when map == %{}, do: "—"
@@ -269,7 +270,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
   defp counts_str(map) when is_map(map) do
     map
     |> Enum.sort_by(fn {k, _v} -> to_string(k) end)
-    |> Enum.map_join(" · ", fn {k, v} -> "#{k}: #{v}" end)
+    |> Enum.map_join(" · ", fn {k, v} -> "#{Samen.UI.Names.name(k)}: #{v}" end)
   end
 
   defp counts_str(_), do: "—"
@@ -283,7 +284,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
           <.operator_sidebar mount={@samen_mount} active={:automation} />
         </:sidebar>
 
-        <.topbar title="Automation health" crumbs={["Operator plane", "Automation"]}>
+        <.topbar title={gettext("Automation health")} crumbs={[gettext("Operator plane"), gettext("Automation")]}>
           <:actions>
             <a
               :if={@target_org_id}
@@ -291,7 +292,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
               id="back-to-accounts-from-automation"
               style="font-size:12px;color:#3B4CCA"
             >
-              ← Accounts
+              {gettext("← Accounts")}
             </a>
           </:actions>
         </.topbar>
@@ -300,12 +301,11 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
           <%= cond do %>
             <% @no_org -> %>
               <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                No operator org resolved.
+                {gettext("No operator org resolved.")}
               </div>
             <% is_nil(@target_org_id) -> %>
               <div class="card" id="no-target-org" style="padding:22px 20px;color:var(--muted)">
-                Open an account (Operator plane → Accounts) and follow "Automation health →"
-                to inspect a tenant's workflows.
+                {gettext("Open an account (Operator plane → Accounts) and follow \"Automation health →\" to inspect a tenant's workflows.")}
               </div>
             <% @impersonation == :unavailable -> %>
               <div id="gate-unavailable">
@@ -314,47 +314,38 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
             <% @impersonation == :out_of_scope -> %>
               <div class="card" id="out-of-scope" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="not-in-scope">
-                  This account is not in your scope.
+                  {gettext("This account is not in your scope.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
-                  Your operator assignment does not cover this tenant, so its automation health is
-                  not available to you and no impersonation session can be opened for it.
+                  {gettext("Your operator assignment does not cover this tenant, so its automation health is not available to you and no impersonation session can be opened for it.")}
                 </p>
               </div>
             <% @impersonation == :denied -> %>
               <div class="card" id="impersonation-required" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="no-session">
-                  Access denied — no active impersonation session for this tenant.
+                  {gettext("Access denied — no active impersonation session for this tenant.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 14px;font-size:13px">
-                  Inspecting (and killing) one tenant's workflows is a per-tenant drill-in: it
-                  requires a short-TTL, reason-required impersonation session, recorded in the
-                  tenant's audit ledger.
+                  {gettext("Inspecting (and killing) one tenant's workflows is a per-tenant drill-in: it requires a short-TTL, reason-required impersonation session, recorded in the tenant's audit ledger.")}
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">
                   {@open_error}
                 </div>
                 <form phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
                   <input type="text" name="reason" id="session-reason-input"
-                    placeholder="Reason (e.g. ticket #1234: runaway workflow)"
+                    placeholder={gettext("Reason (e.g. ticket #1234: runaway workflow)")}
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px" />
                   <button type="submit" id="start-session-btn" style="padding:8px 14px;border-radius:8px;background:#3B4CCA;color:#fff;font-size:13px">
-                    Start session
+                    {gettext("Start session")}
                   </button>
                 </form>
               </div>
             <% true -> %>
               <div :if={@session_info} id="session-accountability" class="card" style="padding:10px 14px;margin-bottom:12px;font-size:12px;color:var(--muted)">
-                <b style="color:inherit">Impersonation session.</b>
-                operator <span class="mono">{@session_info.operator_id}</span>
-                · reason: <span id="session-reason">{@session_info.reason}</span>
-                · expires <span id="session-expiry">{@session_info.expires_at}</span>
+                <Samen.Web.Operator.SessionLine.session_line info={@session_info} text={gettext("<b>Impersonation session.</b> operator <operator/> · reason: <reason/> · expires <expires/>")} />
               </div>
-              <.token_blind_bar chip="run log + health are bounded ids/enums only · no vault token">
-                <b>Token-blind observability.</b>
-                The run log carries only ids, enums, timestamps, and a bounded per-action
-                outcome list — never a subject attribute value, never a vault-routed
-                token (ADR-039 §8.1/INV-1).
+              <.token_blind_bar chip={gettext("run log + health are bounded ids/enums only · no vault token")}>
+                <.sentence text={gettext("<b>Token-blind observability.</b> The run log carries only ids, enums, timestamps, and a bounded per-action outcome list — never a subject attribute value, never a vault-routed token (ADR-039 §8.1/INV-1).")} />
               </.token_blind_bar>
 
               <div :if={@action_error} id="action-error" class="card" style="padding:12px 16px;margin-top:12px;color:#B42318;border-color:#F4B4AC">
@@ -363,7 +354,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
 
               <div id="workflow-health" style="margin-top:14px">
                 <div class="gtitle">
-                  <h3>Workflows</h3>
+                  <h3>{gettext("Workflows")}</h3>
                   <span class="n">{length(@summary)}</span>
                 </div>
 
@@ -373,29 +364,29 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                   :if={@summary == [] and :summary not in @read_errors}
                   class="wf-empty"
                   icon="⚙"
-                  title="No workflows for this org."
-                  body="Nothing to observe yet — a tenant-authored workflow will show up here once created."
+                  title={gettext("No workflows for this org.")}
+                  body={gettext("Nothing to observe yet — a tenant-authored workflow will show up here once created.")}
                 />
 
                 <.data_table :if={@summary != []}>
                   <:head>
-                    <th>Workflow</th>
-                    <th>Status</th>
-                    <th>Kill switch</th>
-                    <th>Runs</th>
-                    <th>By state</th>
-                    <th>Error kinds</th>
-                    <th>Last failure</th>
+                    <th>{gettext("Workflow")}</th>
+                    <th>{gettext("Status")}</th>
+                    <th>{gettext("Kill switch")}</th>
+                    <th>{gettext("Runs")}</th>
+                    <th>{gettext("By state")}</th>
+                    <th>{gettext("Error kinds")}</th>
+                    <th>{gettext("Last failure")}</th>
                     <th></th>
                   </:head>
                   <tr :for={w <- @summary} class="wf-row" id={"wf-#{w.workflow_id}"}>
                     <td class="w-name">{w.name}</td>
-                    <td class="w-status"><span class={"pill pill-#{w.status}"}>{w.status}</span></td>
+                    <td class="w-status"><span class={"pill pill-#{w.status}"}>{Samen.UI.Names.name(w.status)}</span></td>
                     <td class="w-killed">
                       <span :if={w.killed} class="pill pill-killed" id={"killed-badge-#{w.workflow_id}"}>
-                        killed ({w.disabled_reason})
+                        {gettext("killed (%{disabled_reason})", disabled_reason: w.disabled_reason)}
                       </span>
-                      <span :if={!w.killed}>active</span>
+                      <span :if={!w.killed}>{gettext("active")}</span>
                     </td>
                     <td class="w-total">{w.total_runs}</td>
                     <td class="w-by-state">{counts_str(w.run_counts)}</td>
@@ -408,9 +399,9 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                         id={"kill-#{w.workflow_id}"}
                         phx-click="kill"
                         phx-value-id={w.workflow_id}
-                        data-confirm="Kill this workflow? It will stop firing until re-armed."
+                        data-confirm={gettext("Kill this workflow? It will stop firing until re-armed.")}
                       >
-                        Kill
+                        {gettext("Kill")}
                       </button>
                       <button
                         :if={w.killed}
@@ -419,7 +410,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                         phx-click="rearm"
                         phx-value-id={w.workflow_id}
                       >
-                        Re-arm
+                        {gettext("Re-arm")}
                       </button>
                     </td>
                   </tr>
@@ -428,7 +419,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
 
               <div id="run-log" style="margin-top:22px">
                 <div class="gtitle">
-                  <h3>Recent runs</h3>
+                  <h3>{gettext("Recent runs")}</h3>
                   <span class="n">{length(@runs)}</span>
                 </div>
 
@@ -438,25 +429,25 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                   :if={@runs == [] and :runs not in @read_errors}
                   class="run-empty"
                   icon="✓"
-                  title="No runs recorded."
-                  body="Fired, skipped, and failed executions will appear here as workflows dispatch."
+                  title={gettext("No runs recorded.")}
+                  body={gettext("Fired, skipped, and failed executions will appear here as workflows dispatch.")}
                 />
 
                 <.data_table :if={@runs != []}>
                   <:head>
-                    <th>State</th>
-                    <th>Workflow id</th>
-                    <th>Trigger</th>
-                    <th>Reason</th>
-                    <th>Subject ref</th>
-                    <th>Started</th>
-                    <th>Duration (ms)</th>
+                    <th>{gettext("State")}</th>
+                    <th>{gettext("Workflow id")}</th>
+                    <th>{gettext("Trigger")}</th>
+                    <th>{gettext("Reason")}</th>
+                    <th>{gettext("Subject ref")}</th>
+                    <th>{gettext("Started")}</th>
+                    <th>{gettext("Duration (ms)")}</th>
                   </:head>
                   <tr :for={r <- @runs} class="run-row" id={"run-#{r.id}"}>
-                    <td class="r-state"><span class={"pill pill-#{r.state}"}>{r.state}</span></td>
+                    <td class="r-state"><span class={"pill pill-#{r.state}"}>{Samen.UI.Names.name(r.state)}</span></td>
                     <td class="r-workflow mono">{r.workflow_id}</td>
-                    <td class="r-trigger">{r.trigger_kind}</td>
-                    <td class="r-error" style="color:#B42318">{r.error_kind}</td>
+                    <td class="r-trigger">{Samen.UI.Names.name(r.trigger_kind)}</td>
+                    <td class="r-error" style="color:#B42318">{Samen.UI.Names.name(r.error_kind)}</td>
                     <td class="r-subject mono" style="max-width:220px;overflow:auto">{r.subject_ref}</td>
                     <td class="r-started" style="color:var(--muted)">{ts(r.started_at)}</td>
                     <td class="r-duration">{r.duration_ms}</td>

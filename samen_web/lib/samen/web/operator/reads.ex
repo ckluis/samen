@@ -600,6 +600,7 @@ defmodule Samen.Web.Operator.Reads do
         Mount.resource(mount, Conversation)
         |> Ash.Changeset.for_create(
           :create,
+          # text: stored on the ticket, for everybody who reads it
           %{org_id: org_id, ticket_id: ticket_id, channel: :internal, status: :open, subject: "Operator reply"},
           scope: scope
         )

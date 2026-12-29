@@ -4,6 +4,7 @@ defmodule Samen.Web.ObjectRef.Cards.Company do
   plus industry/size/domain. Renders resolved values only (no company field is vaulted, so
   nothing masks here — but the card still goes through `FieldValue`, so it stays uniform).
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.ObjectRef.{Card, FieldValue}
 
@@ -11,17 +12,17 @@ defmodule Samen.Web.ObjectRef.Cards.Company do
   def card(key, _resource, company) do
     fields =
       [
-        {"Industry", FieldValue.generic(Map.get(company, :industry))},
-        {"Size", FieldValue.generic(Map.get(company, :size))},
-        {"Domain", FieldValue.generic(Map.get(company, :domain))}
+        {gettext("Industry"), FieldValue.generic(Map.get(company, :industry))},
+        {gettext("Size"), FieldValue.generic(Map.get(company, :size))},
+        {gettext("Domain"), FieldValue.generic(Map.get(company, :domain))}
       ]
       |> Enum.reject(fn {_l, v} -> v == nil end)
 
     %Card{
       key: key,
       id: company.id,
-      title: FieldValue.generic(Map.get(company, :name)) || "Company",
-      subtitle: "Company",
+      title: FieldValue.generic(Map.get(company, :name)) || gettext("Company"),
+      subtitle: gettext("Company"),
       fields: fields,
       icon: "C"
     }

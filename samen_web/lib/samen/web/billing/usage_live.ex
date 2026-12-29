@@ -21,6 +21,7 @@ defmodule Samen.Web.Billing.UsageLive do
   planes render the same values and nothing is masked.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1]
@@ -111,7 +112,7 @@ defmodule Samen.Web.Billing.UsageLive do
           <.billing_sidebar mount={@samen_mount} org_id={@org_id} active={:billing_usage} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Usage" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Billing", "Usage"]} />
+        <.topbar title={gettext("Usage")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Billing"), gettext("Usage")]} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -119,20 +120,20 @@ defmodule Samen.Web.Billing.UsageLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Usage" nothing="there is no usage to show" />
+          <.actor_refused state={@actor_state} title={gettext("Usage")} nothing={gettext("there is no usage to show")} />
         <% true -> %>
           <div class="wrap">
             <div id="usage">
               <div class="gtitle">
-                <h3>Metered usage by period</h3>
+                <h3>{gettext("Metered usage by period")}</h3>
                 <span class="n">{length(@rows)}</span>
-                <span class="lane">· quantities only</span>
+                <span class="lane">{gettext("· quantities only")}</span>
               </div>
 
               <p id="usage-charges-note" style="font-size:12px;color:var(--muted);margin:0 0 12px">
-                Charges for this usage appear on your
-                <a href={"#{billing_path(@return_to)}/invoices?org=#{@org_id}"} id="usage-invoices-link">invoices</a>
-                from your billing provider.
+                <.sentence text={gettext("Charges for this usage appear on your <link>invoices</link> from your billing provider.")}>
+                  <:tag :let={words} name="link"><a href={"#{billing_path(@return_to)}/invoices?org=#{@org_id}"} id="usage-invoices-link">{words}</a></:tag>
+                </.sentence>
               </p>
 
               <.error_state :if={@load_error} class="usage-error" body={@load_error} retry_event="retry_load" />
@@ -141,17 +142,17 @@ defmodule Samen.Web.Billing.UsageLive do
                 :if={@rows == [] and is_nil(@load_error)}
                 class="usage-empty"
                 icon="∅"
-                title="No metered usage yet."
-                body="Usage appears here once it is recorded and tallied for a billing period."
+                title={gettext("No metered usage yet.")}
+                body={gettext("Usage appears here once it is recorded and tallied for a billing period.")}
               />
 
               <.data_table :if={@rows != []}>
                 <:head>
-                  <th style="width:22%">Metric</th>
-                  <th style="width:30%">Period</th>
-                  <th style="width:16%">Used</th>
-                  <th style="width:16%">Sent to provider</th>
-                  <th style="width:16%">Status</th>
+                  <th style="width:22%">{gettext("Metric")}</th>
+                  <th style="width:30%">{gettext("Period")}</th>
+                  <th style="width:16%">{gettext("Used")}</th>
+                  <th style="width:16%">{gettext("Sent to provider")}</th>
+                  <th style="width:16%">{gettext("Status")}</th>
                 </:head>
                 <tr :for={row <- @rows} class="usage-row" id={"usage-#{row.id}"}>
                   <td class="u-metric" style="font-weight:500;color:#3a3b45">{metric_label(row.metric)}</td>
@@ -187,35 +188,28 @@ defmodule Samen.Web.Billing.UsageLive do
     end
   end
 
-  defp metric_label(:api_calls), do: "API calls"
-  defp metric_label(:seats), do: "Seats"
-  defp metric_label(:storage_gb), do: "Storage (GB)"
-  defp metric_label(:events), do: "Events"
-  defp metric_label(:messages), do: "Messages"
-  defp metric_label(:custom_metric), do: "Custom metric"
-  defp metric_label(other), do: to_string(other)
+  defp metric_label(:api_calls), do: gettext("API calls")
+  defp metric_label(:seats), do: gettext("Seats")
+  defp metric_label(:storage_gb), do: gettext("Storage (GB)")
+  defp metric_label(:events), do: gettext("Events")
+  defp metric_label(:messages), do: gettext("Messages")
+  defp metric_label(:custom_metric), do: gettext("Custom metric")
+  defp metric_label(other), do: Samen.UI.Names.name(other)
 
   defp period(%DateTime{} = from, %DateTime{} = to), do: "#{date(from)} – #{date(to)}"
-  defp period(%DateTime{} = from, _), do: "from #{date(from)}"
+  defp period(%DateTime{} = from, _), do: gettext("from %{date}", date: date(from))
   defp period(_, _), do: "—"
 
-  defp date(%DateTime{} = dt), do: Calendar.strftime(dt, "%b %-d, %Y")
+  defp date(%DateTime{} = dt), do: Samen.UI.DayNames.date(dt, "Etc/UTC")
 
-  # Thousands separators, no currency: these are counts.
-  defp count(n) when is_integer(n) do
-    n
-    |> Integer.to_string()
-    |> String.reverse()
-    |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
-    |> String.reverse()
-  end
-
+  # these are counts, not amounts
+  defp count(n) when is_integer(n), do: Samen.Format.number(n, group: true)
   defp count(_), do: "0"
 
   defp status_label(%{quantity: q, reported_quantity: r}) when is_integer(q) and is_integer(r) and q > r,
-    do: "#{count(q - r)} not yet sent"
+    do: gettext("%{count} not yet sent", count: count(q - r))
 
-  defp status_label(_), do: "sent"
+  defp status_label(_), do: gettext("sent")
 
   defp status_variant(%{quantity: q, reported_quantity: r}) when is_integer(q) and is_integer(r) and q > r,
     do: "info"

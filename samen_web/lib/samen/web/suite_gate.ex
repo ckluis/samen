@@ -29,6 +29,7 @@ defmodule Samen.Web.SuiteGate do
     defexception [:suite, plug_status: 404]
 
     @impl true
+    # text: an exception, for the log
     def message(%{suite: suite}), do: "this page belongs to #{inspect(suite)}, which is switched off (Samen.Suites)"
   end
 

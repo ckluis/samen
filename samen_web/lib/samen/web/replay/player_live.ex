@@ -27,6 +27,7 @@ defmodule Samen.Web.Replay.PlayerLive do
   re-driven. Resolved values are labelled CURRENT. Only the frame on screen is held.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Replay.Live
@@ -229,48 +230,46 @@ defmodule Samen.Web.Replay.PlayerLive do
         mount={@samen_mount}
         org_id={@org_id}
         user_id={@user_id}
-        title="Session replay"
-        crumbs={[if(@operator?, do: "Operator plane", else: "Settings"), "Replays", (@session && @session.view_short) || "—"]}
+        title={gettext("Session replay")}
+        crumbs={[if(@operator?, do: gettext("Operator plane"), else: gettext("Settings")), gettext("Replays"), (@session && @session.view_short) || "—"]}
       >
         <:actions>
-          <a href={index_path(assigns)} id="back-to-replays" class="btn">← Replays</a>
+          <a href={index_path(assigns)} id="back-to-replays" class="btn">{gettext("← Replays")}</a>
         </:actions>
 
         <%= cond do %>
           <% @state in [:denied, :stopped] -> %>
             <.denied reason={@deny_reason} operator?={@operator?} open_error={@open_error} />
           <% @state == :connecting -> %>
-            <div class="wrap"><div class="card" id="replay-connecting" style="padding:22px 20px;color:var(--muted)">Loading replay…</div></div>
+            <div class="wrap"><div class="card" id="replay-connecting" style="padding:22px 20px;color:var(--muted)">{gettext("Loading replay…")}</div></div>
           <% @state == :not_found -> %>
-            <div class="wrap"><div class="card" id="replay-not-found" style="padding:22px 20px;color:var(--muted)">No such replay in this org.</div></div>
+            <div class="wrap"><div class="card" id="replay-not-found" style="padding:22px 20px;color:var(--muted)">{gettext("No such replay in this org.")}</div></div>
           <% @state == :unavailable -> %>
-            <div class="wrap"><.error_state id="replay-unavailable" body="This replay could not be loaded right now. Try again in a moment." /></div>
+            <div class="wrap"><.error_state id="replay-unavailable" body={gettext("This replay could not be loaded right now. Try again in a moment.")} /></div>
           <% @state == :audit_failed -> %>
-            <div class="wrap"><div class="card" id="replay-audit-failed" style="padding:22px 20px;color:var(--red)">This replay could not be opened: the access could not be recorded.</div></div>
+            <div class="wrap"><div class="card" id="replay-audit-failed" style="padding:22px 20px;color:var(--red)">{gettext("This replay could not be opened: the access could not be recorded.")}</div></div>
           <% true -> %>
             <div class="wrap replay-wrap">
-              <.token_blind_bar chip="values are CURRENT · resolved on your plane now">
+              <.token_blind_bar chip={gettext("values are CURRENT · resolved on your plane now")}>
                 <b>{@session.view_short}</b>
-                recorded {fmt(@session.started_at)} · {length(@frames)} frames.
-                Referenced fields show their <b>current</b> value (late binding), resolved for you
-                now — not the value at recording time. Typed input is shape only.
+                <.sentence text={gettext("recorded %{at} · %{count} frames. Referenced fields show their <b>current</b> value (late binding), resolved for you now — not the value at recording time. Typed input is shape only.", at: fmt(@session.started_at), count: length(@frames))} />
               </.token_blind_bar>
 
               <div id="replay-drift" class="replay-meta">
                 <.pill variant={drift_variant(@drift)}>{drift_label(@drift)}</.pill>
-                <span :if={@playing?} id="replay-playing" class="pill info"><span class="d"></span>playing</span>
+                <span :if={@playing?} id="replay-playing" class="pill info"><span class="d"></span>{gettext("playing")}</span>
               </div>
 
               <div id="replay-controls" class="replay-controls">
-                <button type="button" class="btn" id="replay-prev" phx-click="step" phx-value-dir="prev" disabled={@index == 0}>← Prev</button>
+                <button type="button" class="btn" id="replay-prev" phx-click="step" phx-value-dir="prev" disabled={@index == 0}>{gettext("← Prev")}</button>
                 <%= if @playing? do %>
-                  <button type="button" class="btn" id="replay-pause" phx-click="pause">Pause</button>
+                  <button type="button" class="btn" id="replay-pause" phx-click="pause">{gettext("Pause")}</button>
                 <% else %>
-                  <button type="button" class="btn primary" id="replay-play" phx-click="play">Play</button>
+                  <button type="button" class="btn primary" id="replay-play" phx-click="play">{gettext("Play")}</button>
                 <% end %>
-                <button type="button" class="btn" id="replay-next" phx-click="step" phx-value-dir="next" disabled={@index >= length(@frames) - 1}>Next →</button>
+                <button type="button" class="btn" id="replay-next" phx-click="step" phx-value-dir="next" disabled={@index >= length(@frames) - 1}>{gettext("Next →")}</button>
                 <form phx-change="seek" id="replay-scrub-form" class="replay-scrub">
-                  <label for="replay-scrub">Frame {@index + 1} / {length(@frames)}</label>
+                  <label for="replay-scrub">{gettext("Frame %{index} / %{count}", index: @index + 1, count: length(@frames))}</label>
                   <input type="range" id="replay-scrub" name="frame" min="0" max={max(length(@frames) - 1, 0)} value={@index} />
                 </form>
               </div>
@@ -279,12 +278,12 @@ defmodule Samen.Web.Replay.PlayerLive do
                 <div class="replay-screen">
                   <div class="replay-frame-head">
                     <span class="mono" id="replay-frame-label">{@frame && Player.label(@frame)}</span>
-                    <span class="lane">at {(@frame && @frame.at_ms) || 0} ms</span>
+                    <span class="lane">{gettext("at %{at_ms} ms", at_ms: (@frame && @frame.at_ms) || 0)}</span>
                   </div>
                   <iframe
                     :if={@frame_html}
                     id="replay-frame"
-                    title="Recorded frame (inert)"
+                    title={gettext("Recorded frame (inert)")}
                     sandbox=""
                     referrerpolicy="no-referrer"
                     loading="lazy"
@@ -297,9 +296,9 @@ defmodule Samen.Web.Replay.PlayerLive do
                 </div>
 
                 <aside class="replay-side">
-                  <div class="gtitle"><h3>This frame</h3></div>
+                  <div class="gtitle"><h3>{gettext("This frame")}</h3></div>
                   <.data_table :if={Player.shape_rows(@frame || %{}) != []}>
-                    <:head><th>Param</th><th>Type</th><th>Len</th><th>Shape</th><th>Kept value</th></:head>
+                    <:head><th>{gettext("Param")}</th><th>{gettext("Type")}</th><th>{gettext("Len")}</th><th>{gettext("Shape")}</th><th>{gettext("Kept value")}</th></:head>
                     <tr :for={row <- Player.shape_rows(@frame)} class="shape-row">
                       <td class="mono">{row.key || "—"}</td>
                       <td>{row.type}</td>
@@ -309,20 +308,20 @@ defmodule Samen.Web.Replay.PlayerLive do
                     </tr>
                   </.data_table>
 
-                  <div class="gtitle" style="margin-top:14px"><h3>References</h3><span class="n">{length(@refs)}</span><span class="lane">· current values</span></div>
+                  <div class="gtitle" style="margin-top:14px"><h3>{gettext("References")}</h3><span class="n">{length(@refs)}</span><span class="lane">{gettext("· current values")}</span></div>
                   <.data_table :if={@refs != []}>
-                    <:head><th>Field</th><th>Current value</th></:head>
+                    <:head><th>{gettext("Field")}</th><th>{gettext("Current value")}</th></:head>
                     <tr :for={r <- @refs} class="ref-row" data-outcome={r.outcome}>
                       <td class="mono">{r.resource}.{r.attribute}</td>
                       <td><.pill variant={outcome_variant(r.outcome)}>{outcome_label(r.outcome)}</.pill></td>
                     </tr>
                   </.data_table>
-                  <p :if={@refs == []} class="lane" id="replay-no-refs">No referenced personal data in this frame.</p>
+                  <p :if={@refs == []} class="lane" id="replay-no-refs">{gettext("No referenced personal data in this frame.")}</p>
                 </aside>
               </div>
 
               <div id="replay-timeline" class="replay-timeline">
-                <div class="gtitle"><h3>Timeline</h3></div>
+                <div class="gtitle"><h3>{gettext("Timeline")}</h3></div>
                 <ol>
                   <%= for e <- @timeline do %>
                     <%= if e.type == :gap do %>
@@ -330,7 +329,7 @@ defmodule Samen.Web.Replay.PlayerLive do
                     <% else %>
                       <li class={["tl-frame", e.index == @index && "on"]}>
                         <button type="button" phx-click="seek" phx-value-frame={e.index} class="tl-btn" id={"tl-#{e.index}"}>
-                          <span class="mono">{e.at_ms} ms</span> {e.label}
+                          <span class="mono">{gettext("%{at_ms} ms", at_ms: e.at_ms)}</span> {e.label}
                         </button>
                       </li>
                     <% end %>
@@ -362,37 +361,37 @@ defmodule Samen.Web.Replay.PlayerLive do
     """
   end
 
-  defp fmt(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M:%S")
+  defp fmt(%DateTime{} = at), do: Samen.Format.datetime(at, seconds: true)
   defp fmt(_), do: "—"
 
   defp drift_variant(:same), do: "ok"
   defp drift_variant(:changed), do: "warn"
   defp drift_variant(_), do: "bad"
 
-  defp drift_label(:same), do: "code unchanged since recording"
-  defp drift_label(:changed), do: "code changed since recording — frames render with today's view"
-  defp drift_label(_), do: "the recorded view no longer exists"
+  defp drift_label(:same), do: gettext("code unchanged since recording")
+  defp drift_label(:changed), do: gettext("code changed since recording — frames render with today's view")
+  defp drift_label(_), do: gettext("the recorded view no longer exists")
 
   defp outcome_variant(:clear), do: "ok"
   defp outcome_variant(:masked), do: "mut"
   defp outcome_variant(:shredded), do: "bad"
   defp outcome_variant(_), do: "warn"
 
-  defp outcome_label(:clear), do: "shown (current)"
-  defp outcome_label(:masked), do: "•••• masked"
-  defp outcome_label(:shredded), do: "erased (shredded)"
-  defp outcome_label(:gone), do: "gone"
-  defp outcome_label(:empty), do: "empty"
-  defp outcome_label(_), do: "code changed"
+  defp outcome_label(:clear), do: gettext("shown (current)")
+  defp outcome_label(:masked), do: gettext("•••• masked")
+  defp outcome_label(:shredded), do: gettext("erased (shredded)")
+  defp outcome_label(:gone), do: gettext("gone")
+  defp outcome_label(:empty), do: gettext("empty")
+  defp outcome_label(_), do: gettext("code changed")
 
-  defp frame_error_copy(_error, nil), do: "The recorded view no longer exists in this release."
+  defp frame_error_copy(_error, nil), do: gettext("The recorded view no longer exists in this release.")
 
   defp frame_error_copy(:render_failed, _view),
-    do: "This frame cannot be rendered by today's view (a placeholder or changed code)."
+    do: gettext("This frame cannot be rendered by today's view (a placeholder or changed code).")
 
-  defp frame_error_copy(_error, _view), do: "No frame to show."
+  defp frame_error_copy(_error, _view), do: gettext("No frame to show.")
 
-  defp gap_copy(%{reason: :missing_frames, n: n}), do: "— #{n} frame(s) not stored —"
-  defp gap_copy(%{reason: :idle, n: n}), do: "— #{n}s idle —"
-  defp gap_copy(_), do: "— gap —"
+  defp gap_copy(%{reason: :missing_frames, n: n}), do: gettext("— %{count} frame(s) not stored —", count: n)
+  defp gap_copy(%{reason: :idle, n: n}), do: gettext("— %{seconds}s idle —", seconds: n)
+  defp gap_copy(_), do: gettext("— gap —")
 end

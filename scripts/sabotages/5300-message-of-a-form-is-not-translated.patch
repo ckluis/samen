@@ -1,0 +1,19 @@
+# SABOTAGE: A form says in English what is wrong with a field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/names_test.exs
+# MUST_FAIL: is translated before its values stand in it
+diff --git a/samen_web/lib/samen/ui/errors.ex b/samen_web/lib/samen/ui/errors.ex
+index f5878ed95..edf3a68d5 100644
+--- a/samen_web/lib/samen/ui/errors.ex
++++ b/samen_web/lib/samen/ui/errors.ex
+@@ -89,7 +89,7 @@ defmodule Samen.UI.Errors do
+     places = for {name, _} when is_atom(name) <- vars, into: %{}, do: {name, "%{#{name}}"}
+ 
+     case Samen.Web.Gettext.lgettext(Gettext.get_locale(Samen.Web.Gettext), "errors", nil, message, places) do
+-      {:ok, translation} -> translation
++      {:ok, _translation} -> message
+       {:missing_bindings, partly, _names} -> partly
+       {:default, _same} -> message
+     end

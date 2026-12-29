@@ -1,3 +1,4 @@
+# text of this file: a page for the developer, on a development machine only
 defmodule Samen.Web.DevMailboxController do
   @moduledoc false
   # The development mailbox: `GET /dev/mailbox` lists the messages `Samen.Delivery.LocalSink` captured, newest
@@ -67,6 +68,7 @@ defmodule Samen.Web.DevMailboxController do
       (Regex.match?(~r{\Ahttps?://}i, link) or Regex.match?(~r{\A/[^/\\]}, link))
   end
 
+  # date: a page for the developer, which a program reads too
   defp stamp(%DateTime{} = at), do: DateTime.to_iso8601(at)
   defp stamp(_), do: ""
 

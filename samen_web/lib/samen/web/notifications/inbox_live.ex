@@ -66,6 +66,7 @@ defmodule Samen.Web.Notifications.InboxLive do
     sortable: [:inserted_at, :event_type, :status],
     filter_fields: [:event_type],
     default_sort: {:inserted_at, :desc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -201,7 +202,7 @@ defmodule Samen.Web.Notifications.InboxLive do
       :ok -> {:noreply, refresh(socket)}
       # A missing / cross-org id is a no-op (OrgScope; no existence oracle) — not a failure.
       {:error, :not_found} -> {:noreply, refresh(socket)}
-      {:error, _} -> {:noreply, socket |> write_failed("Couldn't mark that notification read.") |> refresh()}
+      {:error, _} -> {:noreply, socket |> write_failed(gettext("Couldn't mark that notification read.")) |> refresh()}
     end
   end
 
@@ -210,13 +211,13 @@ defmodule Samen.Web.Notifications.InboxLive do
 
     case Reads.mark_all_read(mount, recipient_scope(socket, org_id)) do
       :ok -> {:noreply, refresh(socket)}
-      {:error, _} -> {:noreply, socket |> write_failed("Couldn't mark all notifications read.") |> refresh()}
+      {:error, _} -> {:noreply, socket |> write_failed(gettext("Couldn't mark all notifications read.")) |> refresh()}
     end
   end
 
   # A failed write is told to the user (flash group) with value-free copy — never the error
   # term — and the list is re-read so it shows what is REALLY stored (nothing half-applied).
-  defp write_failed(socket, copy), do: put_flash(socket, :error, copy <> " Nothing was changed — try again.")
+  defp write_failed(socket, copy), do: put_flash(socket, :error, copy <> " " <> gettext("Nothing was changed — try again."))
 
   # -- realtime ------------------------------------------------------------------
 
@@ -300,7 +301,7 @@ defmodule Samen.Web.Notifications.InboxLive do
           />
         </:sidebar>
 
-        <.topbar title="Notifications" crumbs={crumbs(@samen_mount, @org_id)}>
+        <.topbar title={gettext("Notifications")} crumbs={crumbs(@samen_mount, @org_id)}>
           <:actions>
             <.button
               :if={writable?(@samen_mount) and not @no_org and @unread_count > 0}
@@ -308,7 +309,7 @@ defmodule Samen.Web.Notifications.InboxLive do
               phx-click="mark_all_read"
               id="mark-all-read"
             >
-              Mark all read
+              {gettext("Mark all read")}
             </.button>
           </:actions>
         </.topbar>
@@ -321,70 +322,70 @@ defmodule Samen.Web.Notifications.InboxLive do
         <% recipient_state(assigns) == :denied -> %>
           <div class="wrap">
             <div id="notifications-denied" class="gtitle">
-              <h3>No access</h3>
-              <span class="lane">Your account holds no active membership in this workspace, so there is no inbox to show.</span>
+              <h3>{gettext("No access")}</h3>
+              <span class="lane">{gettext("Your account holds no active membership in this workspace, so there is no inbox to show.")}</span>
             </div>
           </div>
         <% recipient_state(assigns) == :unavailable -> %>
           <div class="wrap">
             <div id="notifications-unavailable" class="gtitle">
-              <h3>Notifications unavailable</h3>
-              <span class="lane">We couldn't check who you are in this workspace. Nothing is shown rather than a wrong inbox.</span>
-              <.button phx-click="retry_load" id="notifications-retry">Retry</.button>
+              <h3>{gettext("Notifications unavailable")}</h3>
+              <span class="lane">{gettext("We couldn't check who you are in this workspace. Nothing is shown rather than a wrong inbox.")}</span>
+              <.button phx-click="retry_load" id="notifications-retry">{gettext("Retry")}</.button>
             </div>
           </div>
         <% true -> %>
-          <span id="org-banner" style="display:none">Notifications org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Notifications org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="wrap">
             <div id="notifications-panel">
               <div class="gtitle">
-                <h3>Inbox</h3>
-                <span :if={is_nil(assigns[:user_id])} class="lane" id="notifications-no-user">no signed-in user: only org-wide notices are shown</span>
+                <h3>{gettext("Inbox")}</h3>
+                <span :if={is_nil(assigns[:user_id])} class="lane" id="notifications-no-user">{gettext("no signed-in user: only org-wide notices are shown")}</span>
                 <span :if={not @unread_failed} class="n" id="notifications-unread">{@unread_count}</span>
                 <span :if={@unread_failed} class="n" id="notifications-unread-unavailable">—</span>
-                <span class="lane">{if @unread_failed, do: "unread count unavailable", else: "unread"} · body via PiiResolution · {plane_note(@samen_mount)}</span>
+                <span class="lane">{if @unread_failed, do: gettext("unread count unavailable"), else: gettext("unread")} {gettext("· body via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="notifications"
                 page={@page}
                 state={@list_state}
                 row_class="notification-row"
-                filter_placeholder="Filter by event type…"
-                empty_text="No notifications yet."
+                filter_placeholder={gettext("Filter by event type…")}
+                empty_text={gettext("No notifications yet.")}
                 empty_icon="✶"
-                empty_body="System events, mentions, and SLA alerts land here as they happen — nothing needs your attention yet."
+                empty_body={gettext("System events, mentions, and SLA alerts land here as they happen — nothing needs your attention yet.")}
               >
                 <:head>
-                  <.sort_header field={:event_type} label="Event" sort={@list_state.sort} width="16%" />
-                  <th scope="col" style="width:44%">Notification</th>
-                  <th scope="col" style="width:10%">Channel</th>
-                  <.sort_header field={:inserted_at} label="Received" sort={@list_state.sort} width="16%" />
-                  <th scope="col" style="width:14%"><span class="sr-only">Read state</span></th>
+                  <.sort_header field={:event_type} label={gettext("Event")} sort={@list_state.sort} width="16%" />
+                  <th scope="col" style="width:44%">{gettext("Notification")}</th>
+                  <th scope="col" style="width:10%">{gettext("Channel")}</th>
+                  <.sort_header field={:inserted_at} label={gettext("Received")} sort={@list_state.sort} width="16%" />
+                  <th scope="col" style="width:14%"><span class="sr-only">{gettext("Read state")}</span></th>
                 </:head>
                 <:row :let={n}>
                   <td class="n-event">
-                    <span class="n-event-type" style="font-size:12px;font-weight:600">{n.event_type}</span>
+                    <span class="n-event-type" style="font-size:12px;font-weight:600">{Samen.UI.Names.name(n.event_type)}</span>
                   </td>
                   <td class="n-body-cell">
                     <span class="n-body">{n.rendered_body || "—"}</span>
-                    <a :if={path = run_path(@samen_mount, @org_id, n)} href={path} class="n-run">Open the run</a>
+                    <a :if={path = run_path(@samen_mount, @org_id, n)} href={path} class="n-run">{gettext("Open the run")}</a>
                     <.subject_card :if={!run_path(@samen_mount, @org_id, n)} mount={@samen_mount} scope={recipient_scope(%{assigns: assigns}, @org_id)} notification={n} />
                   </td>
-                  <td class="n-channel" style="font-size:12px;color:var(--muted)">{n.channel}</td>
+                  <td class="n-channel" style="font-size:12px;color:var(--muted)">{Samen.UI.Names.name(n.channel)}</td>
                   <td class="n-received" style="font-size:12px;color:var(--muted)">{received_at(n)}</td>
                   <td class="n-read">
                     <%= if n.read_at do %>
-                      <span class="n-read-state" style="font-size:12px;color:var(--muted)">read</span>
+                      <span class="n-read-state" style="font-size:12px;color:var(--muted)">{gettext("read")}</span>
                     <% else %>
-                      <span class="n-unread-dot" aria-label="unread" style="color:#B45309;font-weight:700">●</span>
+                      <span class="n-unread-dot" aria-label={gettext("unread")} style="color:#B45309;font-weight:700">●</span>
                       <.button
                         :if={writable?(@samen_mount)}
                         phx-click="mark_read"
                         phx-value-id={n.id}
-                        aria-label="Mark read"
+                        aria-label={gettext("Mark read")}
                       >
-                        Mark read
+                        {gettext("Mark read")}
                       </.button>
                     <% end %>
                   </td>
@@ -446,15 +447,15 @@ defmodule Samen.Web.Notifications.InboxLive do
     end
   end
 
-  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), "Inbox", "Notifications"]
+  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), gettext("Inbox"), gettext("Notifications")]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
-  defp received_at(%{sent_at: %DateTime{} = at}), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+  defp received_at(%{sent_at: %DateTime{} = at}), do: Samen.Format.datetime(at)
 
   defp received_at(%{inserted_at: %DateTime{} = at}),
-    do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+    do: Samen.Format.datetime(at)
 
   defp received_at(_), do: "—"
 end

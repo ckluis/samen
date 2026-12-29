@@ -3,6 +3,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
   # What the three pages under `/settings/privacy` share: who may see them, how they load for the person who acts, and the
   # frame around them. None of them is recorded for a session replay.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1]
@@ -60,7 +61,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
   def address(%{address: value}), do: Render.render_email(value)
 
   @doc "A time as the pages write it."
-  def at(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+  def at(%DateTime{} = at), do: Samen.Format.datetime(at, zone_name: true)
   def at(_none), do: ""
 
   attr(:id, :string, required: true)
@@ -77,7 +78,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
           <.settings_sidebar mount={@page.samen_mount} org_id={@page.org_id} user_id={@page.user_id} active={:privacy} />
         </:sidebar>
 
-        <.topbar title={@title} crumbs={[CurrentOrg.name(@page.samen_mount, @page.org_id), "Settings", "Personal data"]}>
+        <.topbar title={@title} crumbs={[CurrentOrg.name(@page.samen_mount, @page.org_id), gettext("Settings"), gettext("Personal data")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -87,12 +88,12 @@ defmodule Samen.Web.Settings.PrivacyPage do
         <% is_nil(@page.org_id) -> %>
           <.no_org_card mount={@page.samen_mount} />
         <% @page.actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@page.actor_state} title="Personal data" nothing="there is nothing to show" />
+          <.actor_refused state={@page.actor_state} title={gettext("Personal data")} nothing={gettext("there is nothing to show")} />
         <% not shown?(@page) -> %>
           <div class="wrap">
             <div id="privacy-admin-only" class="card" style="padding:16px">
-              <h3>Personal data</h3>
-              <p style="color:var(--muted)">Exporting and erasing what this organisation holds about a person is up to its owners and admins.</p>
+              <h3>{gettext("Personal data")}</h3>
+              <p style="color:var(--muted)">{gettext("Exporting and erasing what this organisation holds about a person is up to its owners and admins.")}</p>
             </div>
           </div>
         <% true -> %>

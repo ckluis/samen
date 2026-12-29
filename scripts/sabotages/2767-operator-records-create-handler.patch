@@ -5,10 +5,9 @@
 # TEST_FILES: test/samen/web/operator_records_live_test.exs
 # MUST_FAIL: crafted write events change no row
 diff --git a/samen_web/lib/samen/web/operator/records_live.ex b/samen_web/lib/samen/web/operator/records_live.ex
-index fbd55355..1dcb0e0d 100644
 --- a/samen_web/lib/samen/web/operator/records_live.ex
 +++ b/samen_web/lib/samen/web/operator/records_live.ex
-@@ -236,6 +236,13 @@ defmodule Samen.Web.Operator.RecordsLive do
+@@ -236,6 +236,13 @@
      {:noreply, socket |> put_flash(kind, text) |> then(&list_event("list_retry", %{}, &1))}
    end
  
@@ -21,4 +20,4 @@ index fbd55355..1dcb0e0d 100644
 +
    def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
    def handle_event(event, params, socket) when event in @list_events, do: {:noreply, list_event(event, params, socket)}
-   def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, @read_only)}
+   def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, read_only())}

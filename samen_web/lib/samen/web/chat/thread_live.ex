@@ -20,6 +20,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   # Every rendered PII value is the resolver's ALREADY-RESOLVED field; this LiveView has NO
   # unmasking branch and NEVER calls the vault.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Chat.Components
@@ -274,20 +275,20 @@ defmodule Samen.Web.Chat.ThreadLive do
       # and each cause gets its OWN true copy: a lapsed gate, a participants outage, a genuine
       # non-participant, a write denial and a write outage are five different facts.
       {:member, false} ->
-        {:noreply, put_flash(socket, :error, "Your role can't post in this conversation, so your message wasn't sent.")}
+        {:noreply, put_flash(socket, :error, gettext("Your role can't post in this conversation, so your message wasn't sent."))}
 
       false ->
-        {:noreply, put_flash(socket, :error, "This conversation is no longer open to you, so your message wasn't sent. Reload to continue.")}
+        {:noreply, put_flash(socket, :error, gettext("This conversation is no longer open to you, so your message wasn't sent. Reload to continue."))}
 
       :error ->
         {:noreply, put_flash(socket, :error, no_participant_copy(socket))}
 
       {:error, :unavailable} ->
-        {:noreply, put_flash(socket, :error, "Your message wasn't sent. Nothing was posted — try again.")}
+        {:noreply, put_flash(socket, :error, gettext("Your message wasn't sent. Nothing was posted — try again."))}
 
       # A denial (e.g. the operator-plane vault WriteGuard refusing a chat post): retrying will not help.
       {:error, denied} when denied == :forbidden or is_struct(denied, Ash.Error.Forbidden) ->
-        {:noreply, put_flash(socket, :error, "You're not allowed to post in this conversation, so your message wasn't sent.")}
+        {:noreply, put_flash(socket, :error, gettext("You're not allowed to post in this conversation, so your message wasn't sent."))}
 
       # The operator plane can never write a chat body: `Samen.Pii.WriteGuard` (MC-1 / L1) refuses it at
       # the vault write chokepoint as an `Invalid` changeset error. That is a structural fact about the
@@ -296,19 +297,19 @@ defmodule Samen.Web.Chat.ThreadLive do
         copy =
           cond do
             operator_plane?(socket.assigns.samen_mount) ->
-              "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent."
+              gettext("Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent.")
 
             OpenThread.refused?(error) ->
               OpenThread.message()
 
             true ->
-              "Your message wasn't sent. Nothing was posted — check it and try again."
+              gettext("Your message wasn't sent. Nothing was posted — check it and try again.")
           end
 
         {:noreply, put_flash(socket, :error, copy)}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "Your message wasn't sent. Nothing was posted — check it and try again.")}
+        {:noreply, put_flash(socket, :error, gettext("Your message wasn't sent. Nothing was posted — check it and try again."))}
     end
   end
 
@@ -337,7 +338,7 @@ defmodule Samen.Web.Chat.ThreadLive do
 
   defp set_status(socket, status) do
     %{samen_mount: mount, acting_scope: scope, thread_id: thread_id} = socket.assigns
-    what = if status == :closed, do: "close this conversation", else: "reopen this conversation"
+    what = if status == :closed, do: gettext("close this conversation"), else: gettext("reopen this conversation")
 
     with true <- socket.assigns.can_write and TenantActor.member?(socket),
          {:ok, _thread} <- Guard.write(:chat_set_status, scope, fn -> Chat.set_status(mount, scope, thread_id, status) end) do
@@ -352,7 +353,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   defp reread_thread(socket) do
     case Reads.get_thread_result(socket.assigns.samen_mount, socket.assigns.acting_scope, socket.assigns.thread_id) do
       {:ok, thread} -> assign(socket, thread: thread)
-      {:error, _reason} -> put_flash(socket, :error, "The conversation has changed. Reload to see it as it is now.")
+      {:error, _reason} -> put_flash(socket, :error, gettext("The conversation has changed. Reload to see it as it is now."))
     end
   end
 
@@ -360,14 +361,14 @@ defmodule Samen.Web.Chat.ThreadLive do
   # whether the viewer may post) or the viewer genuinely is not a participant.
   defp no_participant_copy(socket) do
     if :participants in Map.get(socket.assigns, :section_errors, []),
-      do: "We couldn't check who is in this conversation right now. Your message wasn't sent — try again.",
-      else: "You can't post in this conversation right now."
+      do: gettext("We couldn't check who is in this conversation right now. Your message wasn't sent — try again."),
+      else: gettext("You can't post in this conversation right now.")
   end
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(:reason_required), do: gettext("A reason for access is required.")
+  defp open_error_copy(:not_authorized), do: gettext("Your operator role may not open an impersonation session.")
+  defp open_error_copy({:pii_shaped_reason, _}), do: gettext("The reason must name the ticket, not the person.")
+  defp open_error_copy(_), do: gettext("The impersonation session could not be opened.")
 
   # ---------------------------------------------------------------------------
   # REALTIME — the id-only broadcast re-read per THIS viewer's plane (§3.2)
@@ -414,7 +415,7 @@ defmodule Samen.Web.Chat.ThreadLive do
 
         # The broadcast arrived but its re-read failed: say a message is missing, don't drop it.
         {:error, :unavailable} ->
-          {:noreply, put_flash(socket, :error, "A new message couldn't be loaded. Reload to see it.")}
+          {:noreply, put_flash(socket, :error, gettext("A new message couldn't be loaded. Reload to see it."))}
       end
     else
       {:noreply, socket}
@@ -429,44 +430,41 @@ defmodule Samen.Web.Chat.ThreadLive do
         <:sidebar>
           <div class="side-min">
             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
-            <span>Chat</span>
+            <span>{gettext("Chat")}</span>
             <.account_footer mount={@samen_mount} org_id={@org_id} initials="C" />
           </div>
         </:sidebar>
 
         <%= cond do %>
           <% @actor_state in [:denied, :unavailable, :below_role] -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
-            <.actor_refused state={@actor_state} title="Chat" nothing="there is no conversation to show" />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
+            <.actor_refused state={@actor_state} title={gettext("Chat")} nothing={gettext("there is no conversation to show")} />
           <% @impersonation == :unavailable -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
             <div class="wrap" id="gate-unavailable">
               <.error_state class="gate-unavailable" body={Guard.message()} retry_event="retry_load" />
             </div>
           <% @impersonation == :out_of_scope -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
             <div class="wrap">
               <div class="card" id="out-of-scope" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="not-in-scope">
-                  This account is not in your scope.
+                  {gettext("This account is not in your scope.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
-                  Your operator assignment does not cover this tenant, so its conversations are not
-                  available to you and no impersonation session can be opened for it.
+                  {gettext("Your operator assignment does not cover this tenant, so its conversations are not available to you and no impersonation session can be opened for it.")}
                 </p>
               </div>
             </div>
           <% @impersonation == :denied -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
             <div class="wrap">
               <div class="card" id="impersonation-required" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="no-session">
-                  Access denied — no active impersonation session for this tenant.
+                  {gettext("Access denied — no active impersonation session for this tenant.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 14px;font-size:13px">
-                  Reading a specific tenant's conversation is a per-tenant drill-in: it requires a
-                  short-TTL, reason-required <b>impersonation session</b>, recorded in the tenant's
-                  audit ledger (who / when / why). Start one below — the conversation still renders masked.
+                  <.sentence text={gettext("Reading a specific tenant's conversation is a per-tenant drill-in: it requires a short-TTL, reason-required <b>impersonation session</b>, recorded in the tenant's audit ledger (who / when / why). Start one below — the conversation still renders masked.")} />
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">
                   {@open_error}
@@ -476,51 +474,47 @@ defmodule Samen.Web.Chat.ThreadLive do
                     type="text"
                     name="reason"
                     id="session-reason-input"
-                    placeholder="Reason (e.g. ticket #1234: dispatch dispute)"
+                    placeholder={gettext("Reason (e.g. ticket #1234: dispatch dispute)")}
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px"
                   />
                   <button type="submit" id="start-session-btn" style="padding:8px 14px;border-radius:8px;background:#3B4CCA;color:#fff;font-size:13px">
-                    Start session (masked)
+                    {gettext("Start session (masked)")}
                   </button>
                 </form>
               </div>
             </div>
           <% @no_thread and @load_error != nil -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
             <div class="wrap">
               <.error_state class="thread-error" body={@load_error} retry_event="retry_load" />
             </div>
           <% @no_thread -> %>
-            <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
+            <.topbar title={gettext("Chat")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat")]} />
             <div class="wrap">
               <div class="card" id="no-thread" style="padding:22px 20px;color:var(--muted)">
-                Conversation not available.
+                {gettext("Conversation not available.")}
               </div>
             </div>
           <% true -> %>
             <.topbar
-              title={@thread.subject || "Conversation"}
-              crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat", @thread.subject || "Conversation"]}
+              title={@thread.subject || gettext("Conversation")}
+              crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Chat"), @thread.subject || gettext("Conversation")]}
             >
               <:actions>
-                <span class="lane">{plane_note(@samen_mount)} · disclosure: {@thread.disclosure_mode}</span>
+                <span class="lane">{gettext("%{plane_note} · disclosure: %{disclosure_mode}", plane_note: plane_note(@samen_mount), disclosure_mode: @thread.disclosure_mode)}</span>
                 <.button
                   :if={@can_write and @thread.status == :open}
                   id="close-conversation"
                   phx-click="close_conversation"
-                  confirm="Close this conversation? Nobody can write in it until somebody reopens it."
-                >Close</.button>
-                <.button :if={@can_write and @thread.status == :closed} id="reopen-conversation" phx-click="reopen_conversation">Reopen</.button>
+                  confirm={gettext("Close this conversation? Nobody can write in it until somebody reopens it.")}
+                >{gettext("Close")}</.button>
+                <.button :if={@can_write and @thread.status == :closed} id="reopen-conversation" phx-click="reopen_conversation">{gettext("Reopen")}</.button>
               </:actions>
             </.topbar>
 
             <div :if={@session_info} id="session-accountability" class="wrap" style="padding-bottom:0">
               <div class="card" style="padding:10px 14px;font-size:12px;color:var(--muted)">
-                <b style="color:inherit">Masked impersonation session.</b>
-                operator <span class="mono">{@session_info.operator_id}</span>
-                · reason: <span id="session-reason">{@session_info.reason}</span>
-                · expires <span id="session-expiry">{@session_info.expires_at}</span>
-                — recorded in this tenant's audit ledger.
+                <Samen.Web.Operator.SessionLine.session_line info={@session_info} text={gettext("<b>Masked impersonation session.</b> operator <operator/> · reason: <reason/> · expires <expires/> — recorded in this tenant's audit ledger.")} />
               </div>
             </div>
 
@@ -529,7 +523,7 @@ defmodule Samen.Web.Chat.ThreadLive do
               <.error_state :if={:messages in @section_errors} class="messages-error" body={Guard.message()} retry_event="retry_load" />
               <div id="chat-messages" class="chat-messages">
                 <div :if={@earlier_hidden} id="earlier-messages-hidden" class="chat-earlier" style="text-align:center;color:var(--muted);font-size:12px;padding:8px 0">
-                  Earlier messages are not shown — this is the latest part of the conversation.
+                  {gettext("Earlier messages are not shown — this is the latest part of the conversation.")}
                 </div>
                 <.chat_message
                   :for={%{message: m, cards: cards} <- @messages}
@@ -542,13 +536,13 @@ defmodule Samen.Web.Chat.ThreadLive do
 
               <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
               <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
-                <input type="text" name="body" placeholder="Message… (paste a samen:crm.person:<id> ref to unfurl)" autocomplete="off" />
-                <.button variant="primary" type="submit">Send</.button>
+                <input type="text" name="body" placeholder={gettext("Message… (paste a samen:crm.person:<id> ref to unfurl)")} autocomplete="off" />
+                <.button variant="primary" type="submit">{gettext("Send")}</.button>
               </form>
             </div>
 
             <aside class="chat-aside">
-              <div class="gtitle"><h3>Participants</h3><span class="n">{length(@participants)}</span></div>
+              <div class="gtitle"><h3>{gettext("Participants")}</h3><span class="n">{length(@participants)}</span></div>
               <.error_state :if={:participants in @section_errors} class="participants-error" body={Guard.message()} retry_event="retry_load" />
               <.presence_roster :if={:participants not in @section_errors} participants={@participants} online_ids={online_ids(@participants)} />
               <OperatorFields.more_fields resource={Mount.resource(@samen_mount, ChatThread)} record={@thread} />
@@ -609,7 +603,7 @@ defmodule Samen.Web.Chat.ThreadLive do
         push_message(socket, %{message: message, cards: cards})
 
       {:error, _} ->
-        put_flash(socket, :error, "Your message was sent, but it couldn't be shown just now. Reload to see it.")
+        put_flash(socket, :error, gettext("Your message was sent, but it couldn't be shown just now. Reload to see it."))
     end
   end
 
@@ -640,6 +634,6 @@ defmodule Samen.Web.Chat.ThreadLive do
   defp plane_party(%Mount{plane: %{kind: :operator}}), do: :operator
   defp plane_party(_), do: :tenant
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator desk · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator desk · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 end

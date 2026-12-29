@@ -293,7 +293,8 @@ defmodule Samen.Gen.FieldEdit do
       t when t in ~w(decimal percent score) -> ~s( type="number" step="any")
       "duration" -> " placeholder=" <> attribute(source, "Seconds, or PT1H30M")
       "money" -> " placeholder=" <> attribute(source, "USD 12.34")
-      "datetime" -> ~s( type="datetime-local")
+      # a screen of an older scaffold reads what the form sent as UTC, and shows it so
+      "datetime" -> ~s( type="datetime-local") <> if(source =~ "Samen.UI.Form.params(", do: " in_zone", else: "")
       "boolean" -> choice(source, "[{#{word(source, "Yes")}, \"true\"}, {#{word(source, "No")}, \"false\"}]")
       "enum" -> choice(source, options(source, f.values))
       "priority" -> choice(source, options(source, Enum.map(Samen.Type.Priority.values(), &to_string/1)))

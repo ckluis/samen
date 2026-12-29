@@ -1,0 +1,19 @@
+# SABOTAGE: The strict check asks a reason for a string that a clause matches
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: but not what a developer reads, a pattern, a comparison, a code or markup without words
+diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
+index 15af15509..9c448a34a 100644
+--- a/samen_core/lib/samen/lint/text.ex
++++ b/samen_core/lib/samen/lint/text.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Lint.Text do
+   defp other({:<<>>, meta, parts}, found), do: {nil, add_other(expressions(plain(parts), :string, meta[:line]) ++ found, joined(parts), meta[:line])}
+   defp other({:__block__, meta, [text]}, found) when is_binary(text), do: {nil, add_other(found, text, meta[:line])}
+   defp other({def, _, [head | body]}, found) when def in [:def, :defp, :defmacro, :defmacrop], do: {[defaults(head) | body], found}
+-  defp other({:->, meta, [heads, body]}, found), do: {{:->, meta, [without_text(heads), body]}, found}
++  defp other({:->, meta, [heads, body]}, found), do: {{:->, meta, [heads, body]}, found}
+   defp other(node, found), do: {if(quiet?(node), do: nil, else: node), found}
+ 
+   # Markup without a word between its tags, an icon for example, is no text, and neither is a code such as `GET` or `USD`.

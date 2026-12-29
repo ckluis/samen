@@ -31,6 +31,11 @@ defmodule Samen.UI.ValueTest do
     assert for(s <- [5400, 59, 3600, 0, nil], do: Value.duration(s)) == ["1h 30m", "59s", "1h", "0s", "—"]
   end
 
+  test "a pill has its variant and its word, and the word is escaped" do
+    html = "ok" |> Value.pill("<b>In use</b>") |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
+    assert html == ~s(<span class="pill ok"><span class="d"></span>&lt;b&gt;In use&lt;/b&gt;</span>)
+  end
+
   test "an entry is called by its field, or by the start of its id" do
     id = "0a1b2c3d-0000-4000-8000-000000000000"
     assert Value.title(%{id: id, name: "Acme"}, :name) == "Acme"

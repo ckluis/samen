@@ -49,6 +49,7 @@ defmodule Samen.Web.CRM.DashboardLive do
   not a silently-truncated table).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
@@ -153,58 +154,58 @@ defmodule Samen.Web.CRM.DashboardLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_dashboard} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Dashboard" crumbs={crumbs(@samen_mount, @org_id, "Dashboard")} />
+        <.topbar title={gettext("Dashboard")} crumbs={crumbs(@samen_mount, @org_id, gettext("Dashboard"))} />
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
         <%= cond do %>
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Dashboard" nothing="there is no dashboard to show" />
+          <.actor_refused state={@actor_state} title={gettext("Dashboard")} nothing={gettext("there is no dashboard to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <.error_state
             :if={@dash.errors != %{}}
-            title="Some figures couldn't be loaded"
+            title={gettext("Some figures couldn't be loaded")}
             body={Guard.message()}
             retry_event="retry_load"
           />
 
           <.dashboard id="crm-dash-grid">
-            <:tile title="Companies">
-              <.metric label="Companies" value={@dash.stats.companies} error={metric_error?(@dash, :companies)} />
+            <:tile title={gettext("Companies")}>
+              <.metric label={gettext("Companies")} value={@dash.stats.companies} error={metric_error?(@dash, :companies)} />
             </:tile>
-            <:tile title="Contacts">
-              <.metric label="Contacts" value={@dash.stats.contacts} error={metric_error?(@dash, :contacts)} />
+            <:tile title={gettext("Contacts")}>
+              <.metric label={gettext("Contacts")} value={@dash.stats.contacts} error={metric_error?(@dash, :contacts)} />
             </:tile>
-            <:tile title="Open opportunities">
-              <.metric label="Open" value={@dash.stats.open_opps} error={metric_error?(@dash, :open_opps)} />
+            <:tile title={gettext("Open opportunities")}>
+              <.metric label={gettext("Open")} value={@dash.stats.open_opps} error={metric_error?(@dash, :open_opps)} />
             </:tile>
-            <:tile title="Pipeline value">
-              <.metric label="Value" value={dollars(@dash.stats.pipeline_value)} sub="open pipeline" error={metric_error?(@dash, :pipeline_value)} />
+            <:tile title={gettext("Pipeline value")}>
+              <.metric label={gettext("Value")} value={dollars(@dash.stats.pipeline_value)} sub={gettext("open pipeline")} error={metric_error?(@dash, :pipeline_value)} />
             </:tile>
 
             <%!-- T76/I3 — win-rate (closed-deals basis) + conversion-rate (all-created basis).
                  See Samen.Web.CRM.Reads.pipeline_rates/2 for the two denominators; a nil rate
                  (no closed/no created deals yet) renders "—", never a fabricated 0%. Fix round
                  1 LOW-3: both tiles disclose their raw denominator, symmetrically. --%>
-            <:tile title="Win rate" error={tile_error(@dash, :rates)}>
-              <.metric label="Win rate" value={pct(@dash.rates.win_rate)} sub={"#{@dash.rates.won} won / #{@dash.rates.won + @dash.rates.lost} closed"} />
+            <:tile title={gettext("Win rate")} error={tile_error(@dash, :rates)}>
+              <.metric label={gettext("Win rate")} value={pct(@dash.rates.win_rate)} sub={gettext("%{won} won / %{closed} closed", won: @dash.rates.won, closed: @dash.rates.won + @dash.rates.lost)} />
             </:tile>
-            <:tile title="Conversion rate" error={tile_error(@dash, :rates)}>
-              <.metric label="Conversion" value={pct(@dash.rates.conversion_rate)} sub={"#{@dash.rates.won} won / #{@dash.rates.won + @dash.rates.lost + @dash.rates.open + @dash.rates.on_hold} created"} />
+            <:tile title={gettext("Conversion rate")} error={tile_error(@dash, :rates)}>
+              <.metric label={gettext("Conversion")} value={pct(@dash.rates.conversion_rate)} sub={gettext("%{won} won / %{created} created", won: @dash.rates.won, created: @dash.rates.won + @dash.rates.lost + @dash.rates.open + @dash.rates.on_hold)} />
             </:tile>
 
-            <:tile title="Pipeline value by stage" span={2} error={tile_error(@dash, :value_by_stage)}>
+            <:tile title={gettext("Pipeline value by stage")} span={2} error={tile_error(@dash, :value_by_stage)}>
               <.bar_chart id="dash-value-by-stage" series={@dash.value_by_stage} format={&money_cents/1} />
             </:tile>
 
-            <:tile title="Opportunities by status" error={tile_error(@dash, :by_status)}>
+            <:tile title={gettext("Opportunities by status")} error={tile_error(@dash, :by_status)}>
               <.pie_chart id="dash-by-status" series={@dash.by_status} />
             </:tile>
 
-            <:tile title="Closing over time" span={2} error={tile_error(@dash, :closing_over_time)}>
+            <:tile title={gettext("Closing over time")} span={2} error={tile_error(@dash, :closing_over_time)}>
               <.line_chart id="dash-closing-over-time" series={@dash.closing_over_time} />
             </:tile>
 
@@ -214,16 +215,16 @@ defmodule Samen.Web.CRM.DashboardLive do
                  never resolved through the vault. Fix round 1 MED-1: ranked BEFORE capped, so
                  the true top performer always appears; the cap — when it binds — is DISCLOSED
                  (mirrors Samen.UI.Map's geo-map-capped idiom), never silently swallowed. --%>
-            <:tile title="Activity leaderboard" span={2} error={tile_error(@dash, :leaderboard)}>
+            <:tile title={gettext("Activity leaderboard")} span={2} error={tile_error(@dash, :leaderboard)}>
               <div id="dash-leaderboard">
                 <%= if @dash.leaderboard.rows == [] do %>
-                  <p class="chart-empty">No activity yet</p>
+                  <p class="chart-empty">{gettext("No activity yet")}</p>
                 <% else %>
                   <.data_table>
                     <:head>
-                      <th>Rank</th>
-                      <th>Owner</th>
-                      <th>Activities</th>
+                      <th>{gettext("Rank")}</th>
+                      <th>{gettext("Owner")}</th>
+                      <th>{gettext("Activities")}</th>
                     </:head>
                     <tr :for={row <- @dash.leaderboard.rows} id={"lb-row-#{row.rank}"} data-owner-id={row.owner_id}>
                       <td>{row.rank}</td>
@@ -246,26 +247,24 @@ defmodule Samen.Web.CRM.DashboardLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), leaf]
 
   # A value-by-stage slice's `value` is a Money sum in cents → dollars.
   defp money_cents(%Series.Point{value: cents}) when is_integer(cents), do: dollars_cents(cents)
   defp money_cents(%Series.Point{value: v}), do: to_string(v)
 
-  defp dollars(%Money{} = money), do: dollars_cents(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
   defp dollars(cents) when is_integer(cents), do: dollars_cents(cents)
-  defp dollars(_), do: "$0"
+  defp dollars(_), do: Samen.Format.cents(0, decimals: 0)
 
   defp dollars_cents(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
-
-  defp dollars_cents(_), do: "$0.00"
+    do: Samen.Format.cents(cents)
 
   # T76/I3 — a rate is a fraction 0.0..1.0 or nil (honest-empty: no closed/created deals
   # yet). nil renders "—", never a fabricated "0.0%".
   defp pct(nil), do: "—"
   defp pct(rate) when is_float(rate) or is_integer(rate),
-    do: "#{:erlang.float_to_binary(rate * 100 / 1, decimals: 1)}%"
+    do: Samen.Format.number(rate * 100 / 1, decimals: 1) <> "%"
 
   defp pct(_), do: "—"
 
@@ -273,7 +272,7 @@ defmodule Samen.Web.CRM.DashboardLive do
   # `Samen.Web.CRM.Reads.activity_leaderboard/3`'s doc) — there is no name to resolve, so
   # this renders a short, stable, non-secret id chip. NEVER calls PiiResolution/reveal.
   defp owner_label(nil), do: "—"
-  defp owner_label(owner_id) when is_binary(owner_id), do: "Member " <> String.slice(owner_id, 0, 8)
+  defp owner_label(owner_id) when is_binary(owner_id), do: gettext("Member %{id}", id: String.slice(owner_id, 0, 8))
   defp owner_label(other), do: to_string(other)
 
   # T76/I3 P2 (phase6-punchlist) — the leaderboard cap disclosure.
@@ -291,14 +290,11 @@ defmodule Samen.Web.CRM.DashboardLive do
   # BOTH branches regardless of which cap bound the read.
   @doc false
   def cap_disclosure(%{shown: shown, hidden_owners: nil, hidden_count: hidden_count}) do
-    "Showing #{shown} members ranked within a bounded sample " <>
-      "(the full roster exceeds the ranking pool, so the overall top performer is not guaranteed shown) — " <>
-      "#{hidden_count} more activities not shown."
+    gettext("Showing %{shown} members ranked within a bounded sample (the full roster exceeds the ranking pool, so the overall top performer is not guaranteed shown) — %{activities} more activities not shown.", shown: shown, activities: hidden_count)
   end
 
   def cap_disclosure(%{shown: shown, hidden_owners: hidden_owners, hidden_count: hidden_count})
       when is_integer(hidden_owners) do
-    "Showing the top #{shown} members — #{hidden_owners} more member(s), " <>
-      "#{hidden_count} more activities not shown."
+    gettext("Showing the top %{shown} members — %{members} more member(s), %{activities} more activities not shown.", shown: shown, members: hidden_owners, activities: hidden_count)
   end
 end

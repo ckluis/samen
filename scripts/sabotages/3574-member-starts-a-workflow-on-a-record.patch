@@ -5,10 +5,9 @@
 # TEST_FILES: test/samen/web/automation_start_on_test.exs
 # MUST_FAIL: a member and a viewer see no form, and a forged event starts nothing
 diff --git a/samen_web/lib/samen/web/automation/start_on.ex b/samen_web/lib/samen/web/automation/start_on.ex
-index 464cb54f1..5204633e5 100644
 --- a/samen_web/lib/samen/web/automation/start_on.ex
 +++ b/samen_web/lib/samen/web/automation/start_on.ex
-@@ -36,7 +36,7 @@ defmodule Samen.Web.Automation.StartOn do
+@@ -37,7 +37,7 @@
    def none(socket), do: assign(socket, start_on: nil)
  
    defp offered(socket, resource, id) do
@@ -17,12 +16,12 @@ index 464cb54f1..5204633e5 100644
        names = Names.names_of(resource)
        scope = socket.assigns.acting_scope
  
-@@ -58,7 +58,7 @@ defmodule Samen.Web.Automation.StartOn do
+@@ -59,7 +59,7 @@
    def answer("start_workflow", params, %{assigns: %{start_on: %{resource: resource, id: id} = start_on}} = socket) do
      said =
        cond do
--        not TenantActor.admin?(socket) -> {:error, "Only an admin can start a workflow. Nothing was started."}
-+        is_nil(resource) -> {:error, "Only an admin can start a workflow. Nothing was started."}
+-        not TenantActor.admin?(socket) -> {:error, gettext("Only an admin can start a workflow. Nothing was started.")}
++        is_nil(resource) -> {:error, gettext("Only an admin can start a workflow. Nothing was started.")}
          workflow = Enum.find(offered(socket, resource, id), &(&1.id == params["workflow"])) -> start(socket, workflow, id)
-         true -> {:error, "Choose a workflow that is active. Nothing was started."}
+         true -> {:error, gettext("Choose a workflow that is active. Nothing was started.")}
        end

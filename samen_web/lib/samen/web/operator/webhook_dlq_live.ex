@@ -26,6 +26,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   rescued to `[]`) and sees the honest empty state — never a 500.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -127,20 +128,20 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   end
 
   # Value-free copy: outage copy only for an outage, denial copy only for a real denial.
-  defp action_copy(_action, :denied), do: "Your operator role may not change the webhook queue."
-  defp action_copy(_action, :forbidden), do: "Your operator role may not change the webhook queue."
-  defp action_copy(_action, :not_found), do: "That envelope is no longer in the dead-letter set — nothing was changed."
+  defp action_copy(_action, :denied), do: gettext("Your operator role may not change the webhook queue.")
+  defp action_copy(_action, :forbidden), do: gettext("Your operator role may not change the webhook queue.")
+  defp action_copy(_action, :not_found), do: gettext("That envelope is no longer in the dead-letter set — nothing was changed.")
 
   defp action_copy(:replay, reason) when reason in [:unavailable, :enqueue_failed],
-    do: "We couldn't replay that envelope right now — nothing was changed and it is still in the dead-letter set. Try again."
+    do: gettext("We couldn't replay that envelope right now — nothing was changed and it is still in the dead-letter set. Try again.")
 
   defp action_copy(:replay, :queue_repo_mismatch),
-    do: "Replay is unavailable: this host's job queue is not on the webhook database. Nothing was changed."
+    do: gettext("Replay is unavailable: this host's job queue is not on the webhook database. Nothing was changed.")
 
   defp action_copy(:resolve, :unavailable),
-    do: "We couldn't mark that envelope handled right now — nothing was changed. Try again."
+    do: gettext("We couldn't mark that envelope handled right now — nothing was changed. Try again.")
 
-  defp action_copy(_action, _other), do: "The webhook queue was not changed."
+  defp action_copy(_action, _other), do: gettext("The webhook queue was not changed.")
 
   # The S14 write gate, three ANDed conjuncts — all strictly narrowing, never widening:
   #   1. ROLE — `:samen_operator_role` ∈ `Authz.write_roles/0` (see above; fail closed on nil);
@@ -179,23 +180,20 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
           <.operator_sidebar mount={@samen_mount} active={:webhooks} />
         </:sidebar>
 
-        <.topbar title="Webhook DLQ" crumbs={["Operator plane", "Webhook DLQ"]} />
+        <.topbar title={gettext("Webhook DLQ")} crumbs={[gettext("Operator plane"), gettext("Webhook DLQ")]} />
 
         <%= if @no_org do %>
           <div class="wrap">
             <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-              No operator org resolved.
+              {gettext("No operator org resolved.")}
             </div>
           </div>
         <% else %>
           <div class="wrap">
-            <.token_blind_bar chip="payloads redacted at ingress · no vault token">
-              <b>Token-blind dead-letter view.</b>
-              Envelopes are stored with the vendor payload's PII already pruned
-              (<span class="mono">redact_payload/1</span>, ADR-038 §5.4) — this surface
-              renders only bounded ids, enums, timestamps, an error summary, and the
-              already-redacted payload. No vault token, no plaintext email/name, by
-              construction.
+            <.token_blind_bar chip={gettext("payloads redacted at ingress · no vault token")}>
+              <.sentence text={gettext("<b>Token-blind dead-letter view.</b> Envelopes are stored with the vendor payload's PII already pruned (<code>redact_payload/1</code>, ADR-038 §5.4) — this surface renders only bounded ids, enums, timestamps, an error summary, and the already-redacted payload. No vault token, no plaintext email/name, by construction.")}>
+                <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+              </.sentence>
             </.token_blind_bar>
 
             <div :if={@action_error} id="dlq-action-error" class="card form-error" role="alert" style="padding:10px 14px;margin-top:14px;font-size:12px">
@@ -204,10 +202,10 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
 
             <div id="dlq-envelopes" style="margin-top:14px">
               <div class="gtitle">
-                <h3>Webhook envelopes</h3>
+                <h3>{gettext("Webhook envelopes")}</h3>
                 <span class="n">{length(@envelopes)}</span>
                 <span class="lane">
-                  · {@dead_count} dead · replay is safe (processing is idempotent) · resolve marks handled
+                  {gettext("· %{dead_count} dead · replay is safe (processing is idempotent) · resolve marks handled", dead_count: @dead_count)}
                 </span>
               </div>
 
@@ -217,26 +215,26 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                 :if={@envelopes == [] and not @load_error}
                 class="dlq-empty"
                 icon="✓"
-                title="No webhook envelopes."
-                body="Failed or unprocessable webhook deliveries land here for operator replay. An empty queue means nothing has dead-lettered."
+                title={gettext("No webhook envelopes.")}
+                body={gettext("Failed or unprocessable webhook deliveries land here for operator replay. An empty queue means nothing has dead-lettered.")}
               />
 
               <.data_table :if={@envelopes != []}>
                 <:head>
-                  <th>Status</th>
-                  <th>Provider</th>
-                  <th>Domain</th>
-                  <th>Org</th>
-                  <th>Kind</th>
-                  <th>Event id</th>
-                  <th>Occurred</th>
-                  <th>Attempts</th>
-                  <th>Error</th>
-                  <th>Payload (redacted)</th>
+                  <th>{gettext("Status")}</th>
+                  <th>{gettext("Provider")}</th>
+                  <th>{gettext("Domain")}</th>
+                  <th>{gettext("Org")}</th>
+                  <th>{gettext("Kind")}</th>
+                  <th>{gettext("Event id")}</th>
+                  <th>{gettext("Occurred")}</th>
+                  <th>{gettext("Attempts")}</th>
+                  <th>{gettext("Error")}</th>
+                  <th>{gettext("Payload (redacted)")}</th>
                   <th></th>
                 </:head>
                 <tr :for={e <- @envelopes} class="dlq-row" id={"dlq-#{e.id}"}>
-                  <td class="d-status"><span class={"pill pill-#{e.status}"}>{e.status}</span></td>
+                  <td class="d-status"><span class={"pill pill-#{e.status}"}>{Samen.UI.Names.name(e.status)}</span></td>
                   <td class="d-provider">{e.provider}</td>
                   <td class="d-domain">{e.domain}</td>
                   <td class="d-org">
@@ -245,7 +243,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                     </a>
                     <span :if={!e.org_id} style="color:var(--muted)">—</span>
                   </td>
-                  <td class="d-kind">{e.kind}</td>
+                  <td class="d-kind">{Samen.UI.Names.name(e.kind)}</td>
                   <td class="d-event-id mono">{e.event_id}</td>
                   <td class="d-occurred" style="color:var(--muted)">{ts(e.occurred_at)}</td>
                   <td class="d-attempts">{e.attempt_count}</td>
@@ -260,7 +258,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                       phx-click="replay"
                       phx-value-id={e.id}
                     >
-                      Replay
+                      {gettext("Replay")}
                     </button>
                     <button
                       :if={e.status == "dead"}
@@ -268,7 +266,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                       phx-click="resolve"
                       phx-value-id={e.id}
                     >
-                      Resolve
+                      {gettext("Resolve")}
                     </button>
                   </td>
                 </tr>
@@ -284,7 +282,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   # -- helpers -----------------------------------------------------------------
 
   defp ts(nil), do: "—"
-  defp ts(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y-%m-%d %H:%M")
+  defp ts(%DateTime{} = dt), do: Samen.Format.datetime(dt)
   defp ts(other), do: to_string(other)
 
   # T114/R5: the org column was stored but unsurfaced (`whk_event.org_id`, nilable

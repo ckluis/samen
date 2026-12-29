@@ -50,6 +50,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
     sortable: [:name, :status, :scheduled_at],
     filter_fields: [:name, :description],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -150,7 +151,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that campaign"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that campaign")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -176,7 +177,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
       {:error, _reason} ->
         {:noreply,
          assign(socket,
-           delete_error: "Could not delete this campaign."
+           delete_error: gettext("Could not delete this campaign.")
          )}
     end
   end
@@ -206,16 +207,16 @@ defmodule Samen.Web.Marketing.CampaignsLive do
           <.marketing_sidebar mount={@samen_mount} org_id={@org_id} active={:marketing_campaigns} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Campaigns" crumbs={crumbs(@samen_mount, @org_id, "Campaigns")}>
+        <.topbar title={gettext("Campaigns")} crumbs={crumbs(@samen_mount, @org_id, gettext("Campaigns"))}>
           <:actions>
-            <a href={segments_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">Segments</a>
+            <a href={segments_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">{gettext("Segments")}</a>
             <.button :if={@can_admin and not @no_org} variant="primary" phx-click="new_campaign" id="new-campaign">
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New campaign
+              {gettext("New campaign")}
             </.button>
           </:actions>
         </.topbar>
@@ -226,9 +227,9 @@ defmodule Samen.Web.Marketing.CampaignsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Campaigns" nothing="there are no campaigns to show" />
+          <.actor_refused state={@actor_state} title={gettext("Campaigns")} nothing={gettext("there are no campaigns to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Marketing org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Marketing org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -239,9 +240,9 @@ defmodule Samen.Web.Marketing.CampaignsLive do
           <div class="wrap">
             <div id="campaigns">
               <div class="gtitle">
-                <h3>Campaigns &amp; sequences</h3>
+                <h3>{gettext("Campaigns & sequences")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· consent + suppression enforced on every send · {marketing_plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· consent + suppression enforced on every send · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
 
               <.list_view
@@ -249,32 +250,32 @@ defmodule Samen.Web.Marketing.CampaignsLive do
                 page={@page}
                 state={@list_state}
                 row_class="campaign-row"
-                filter_placeholder="Filter campaigns…"
-                empty_text="No campaigns yet."
+                filter_placeholder={gettext("Filter campaigns…")}
+                empty_text={gettext("No campaigns yet.")}
                 empty_icon="✉"
-                empty_body="Campaigns send to a segment through the fail-honest delivery engine."
+                empty_body={gettext("Campaigns send to a segment through the fail-honest delivery engine.")}
               >
                 <:empty_actions :if={@can_admin}>
-                  <.button variant="primary" phx-click="new_campaign" id="empty-new-campaign">New campaign</.button>
+                  <.button variant="primary" phx-click="new_campaign" id="empty-new-campaign">{gettext("New campaign")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:name} label="Campaign" sort={@list_state.sort} width="30%" />
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="14%" />
-                  <.sort_header field={:scheduled_at} label="Scheduled" sort={@list_state.sort} width="20%" />
-                  <th scope="col" style="width:12%">Sends</th>
+                  <.sort_header field={:name} label={gettext("Campaign")} sort={@list_state.sort} width="30%" />
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="14%" />
+                  <.sort_header field={:scheduled_at} label={gettext("Scheduled")} sort={@list_state.sort} width="20%" />
+                  <th scope="col" style="width:12%">{gettext("Sends")}</th>
                   <th scope="col" style="width:14%"></th>
-                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
+                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={c}>
                   <td style="font-weight:500">
                     <a href={campaign_path(@samen_mount, @org_id, c.id)} style="color:#3B4CCA;text-decoration:none">{c.name}</a>
                     <div :if={c.description} style="font-size:12px;color:var(--muted)">{c.description}</div>
                   </td>
-                  <td><.pill variant={status_variant(c.status)}>{c.status}</.pill></td>
+                  <td><.pill variant={status_variant(c.status)}>{Samen.UI.Names.name(c.status)}</.pill></td>
                   <td style="color:var(--muted);font-size:12px">{fmt_dt(c.scheduled_at)}</td>
                   <td class="campaign-sends" style="color:var(--muted)">{Map.get(c, :send_count, 0)}</td>
                   <td>
-                    <a href={campaign_path(@samen_mount, @org_id, c.id)} class="btn" style="text-decoration:none;font-size:12px">Compose</a>
+                    <a href={campaign_path(@samen_mount, @org_id, c.id)} class="btn" style="text-decoration:none;font-size:12px">{gettext("Compose")}</a>
                   </td>
                   <td :if={@can_admin} class="campaign-actions">
                     <.delete_confirm phx-click="delete" phx-value-id={c.id} />
@@ -284,14 +285,14 @@ defmodule Samen.Web.Marketing.CampaignsLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-campaign-modal" title="New campaign" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-campaign-modal" title={gettext("New campaign")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-campaign-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Name" />
-              <.form_field field={f[:description]} label="Description" type="textarea" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
+              <.form_field field={f[:description]} label={gettext("Description")} type="textarea" />
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Campaign)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save campaign</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save campaign")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -301,7 +302,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Marketing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Marketing"), leaf]
 
   defp campaign_path(mount, org_id, id),
     do: "#{marketing_path(mount)}/campaigns/#{id}?org=#{org_id}"
@@ -318,9 +319,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
   defp status_variant(_), do: "mut"
 
   defp fmt_dt(%DateTime{} = dt),
-    do: "#{dt.year}-#{pad(dt.month)}-#{pad(dt.day)} #{pad(dt.hour)}:#{pad(dt.minute)} UTC"
+    do: Samen.Format.datetime(dt, zone_name: true)
 
   defp fmt_dt(_), do: "—"
-
-  defp pad(n), do: String.pad_leading(to_string(n), 2, "0")
 end

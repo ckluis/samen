@@ -5,6 +5,10 @@ defmodule Samen.UI.Value do
   opens a vault value.
   """
 
+  use Gettext, backend: Samen.Web.Gettext
+
+  import Phoenix.Component, only: [sigil_H: 2]
+
   alias Samen.Masked
 
   @none "—"
@@ -12,13 +16,13 @@ defmodule Samen.UI.Value do
   @doc "Any value as text; a missing one is a dash."
   def show(%Masked{} = masked), do: masked
   def show(value) when value in [nil, ""], do: @none
-  def show(true), do: "Yes"
-  def show(false), do: "No"
-  def show(value) when is_atom(value), do: Samen.Catalog.Meaning.humanize(value)
-  def show(%Decimal{} = value), do: Decimal.to_string(value, :normal)
-  def show(%DateTime{} = value), do: Calendar.strftime(value, "%Y-%m-%d %H:%M ") <> value.zone_abbr
-  def show(%Date{} = value), do: Date.to_iso8601(value)
-  def show(%Money{} = value), do: Money.to_string!(value)
+  def show(true), do: gettext("Yes")
+  def show(false), do: gettext("No")
+  def show(value) when is_atom(value), do: Samen.UI.Names.words(value)
+  def show(%Decimal{} = value), do: Samen.Format.number(value)
+  def show(%DateTime{} = value), do: Samen.Format.datetime(value, zone_name: true)
+  def show(%Date{} = value), do: Samen.Format.date(value)
+  def show(%Money{} = value), do: Samen.Format.money(value)
   def show(value) when is_binary(value) or is_number(value), do: to_string(value)
   def show(_other), do: @none
 
@@ -35,6 +39,12 @@ defmodule Samen.UI.Value do
 
   def duration(0), do: "0s"
   def duration(value), do: show(value)
+
+  @doc "A pill for a cell: its variant (`ok`, `warn`, `bad`, `info`, `mut`) and its word."
+  def pill(variant, word) do
+    assigns = %{variant: variant, word: word}
+    ~H|<span class={"pill " <> @variant}><span class="d"></span>{@word}</span>|
+  end
 
   @doc "What to call a record: its `field`, or the start of its id when it has no such field or no value in it."
   def title(record, field)

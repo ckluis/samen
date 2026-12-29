@@ -34,6 +34,7 @@ defmodule Samen.Web.CRM.CalendarLive do
   proof is required for this surface. Reads still ride Ash/OrgScope.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
@@ -53,14 +54,14 @@ defmodule Samen.Web.CRM.CalendarLive do
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    month = Calendar.parse_month(Map.get(params, "month"), Date.utc_today())
+    month = Calendar.parse_month(Map.get(params, "month"), Samen.TimeZones.today())
     {:ok, socket |> assign(org_id: org_id, month: month) |> LoadOnce.mounted(session, {org_id, month}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
-    month = Calendar.parse_month(Map.get(params, "month"), socket.assigns[:month] || Date.utc_today())
+    month = Calendar.parse_month(Map.get(params, "month"), socket.assigns[:month] || Samen.TimeZones.today())
     {:noreply, socket |> assign(org_id: org_id, month: month, return_to: return_path(uri)) |> LoadOnce.params({org_id, month}, &load(&1, org_id))}
   end
 
@@ -68,7 +69,7 @@ defmodule Samen.Web.CRM.CalendarLive do
   def load(socket, org_id, month \\ nil)
 
   def load(socket, nil, month) do
-    month = month || socket.assigns[:month] || Date.utc_today()
+    month = month || socket.assigns[:month] || Samen.TimeZones.today()
 
     socket
     |> ensure_return_to()
@@ -103,7 +104,7 @@ defmodule Samen.Web.CRM.CalendarLive do
   def actor_lost(%{assigns: %{org_id: _}} = socket), do: load_refused(socket, socket.assigns.org_id, nil)
 
   defp load_refused(socket, org_id, month) do
-    month = Calendar.first_of_month(month || socket.assigns[:month] || Date.utc_today())
+    month = Calendar.first_of_month(month || socket.assigns[:month] || Samen.TimeZones.today())
 
     socket
     |> ensure_return_to()
@@ -120,7 +121,7 @@ defmodule Samen.Web.CRM.CalendarLive do
 
   defp load_for(socket, org_id, month, scope) do
     mount = socket.assigns.samen_mount
-    month = Calendar.first_of_month(month || socket.assigns[:month] || Date.utc_today())
+    month = Calendar.first_of_month(month || socket.assigns[:month] || Samen.TimeZones.today())
 
     # A FAILED read is not an empty month (WP6): the calendar shows the kit error state + retry.
     {board, board_error} =
@@ -188,7 +189,7 @@ defmodule Samen.Web.CRM.CalendarLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_calendar} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Calendar" crumbs={crumbs(@samen_mount, @org_id, "Calendar")} />
+        <.topbar title={gettext("Calendar")} crumbs={crumbs(@samen_mount, @org_id, gettext("Calendar"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -196,12 +197,12 @@ defmodule Samen.Web.CRM.CalendarLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Calendar" nothing="there are no opportunities to show" />
+          <.actor_refused state={@actor_state} title={gettext("Calendar")} nothing={gettext("there are no opportunities to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="metrics">
-            <.metric label="Opportunities this month" value={@total_opps} sub="by close date" error={@board_error != nil}>
+            <.metric label={gettext("Opportunities this month")} value={@total_opps} sub={gettext("by close date")} error={@board_error != nil}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" />
@@ -226,7 +227,7 @@ defmodule Samen.Web.CRM.CalendarLive do
                   <span class="mono opp-ev-name">{opp.name}</span>
                   <span class="opp-ev-meta">
                     <span class="mono num">{dollars(opp.value)}</span>
-                    <.pill variant={status_variant(opp.status)}>{opp.status}</.pill>
+                    <.pill variant={status_variant(opp.status)}>{Samen.UI.Names.name(opp.status)}</.pill>
                   </span>
                 </div>
               </:event>
@@ -238,7 +239,7 @@ defmodule Samen.Web.CRM.CalendarLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), leaf]
 
   defp status_variant(:open), do: "info"
   defp status_variant(:won), do: "ok"
@@ -247,10 +248,10 @@ defmodule Samen.Web.CRM.CalendarLive do
   defp status_variant(s) when is_binary(s), do: status_variant(String.to_atom(s))
   defp status_variant(_), do: "mut"
 
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
 
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 end

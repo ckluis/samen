@@ -43,6 +43,7 @@ defmodule Samen.Web.Operator.AccountsLive do
     sortable: [:name, :plan],
     filter_fields: [:name],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(_params, session, socket) do
@@ -128,10 +129,10 @@ defmodule Samen.Web.Operator.AccountsLive do
           <.operator_sidebar mount={@samen_mount} active={:accounts} />
         </:sidebar>
 
-        <.topbar title="Accounts" crumbs={["Operator plane", "Accounts"]}>
+        <.topbar title={gettext("Accounts")} crumbs={[gettext("Operator plane"), gettext("Accounts")]}>
           <:actions>
             <a :if={writable?(@samen_mount) and not @no_org} href="#new-account-panel" class="btn btn-primary" id="new-account">
-              New account
+              {gettext("New account")}
             </a>
           </:actions>
         </.topbar>
@@ -139,41 +140,40 @@ defmodule Samen.Web.Operator.AccountsLive do
         <%= if @no_org do %>
           <div class="wrap">
             <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-              No operator org resolved. Seed the operator org or configure
-              <code>operator_org_id</code>.
+              <.sentence text={gettext("No operator org resolved. Seed the operator org or configure <code>operator_org_id</code>.")} />
             </div>
           </div>
         <% else %>
           <div :if={@metrics_error} class="wrap" id="metrics-error" style="margin-bottom:0">
             <div class="card" style="padding:10px 14px;font-size:12px" role="alert">
               {Samen.Web.Reads.Guard.message(@metrics_error)}
-              <.button :if={@metrics_error != :forbidden} type="button" phx-click="retry_load" id="metrics-retry">Try again</.button>
+              <.button :if={@metrics_error != :forbidden} type="button" phx-click="retry_load" id="metrics-retry">{gettext("Try again")}</.button>
             </div>
           </div>
 
           <div class="metrics">
-            <.metric label="Accounts" value={@metrics && @metrics.accounts || 0} sub="tenant orgs" error={metric_error(@metrics_error)}>
+            <.metric label={gettext("Accounts")} value={@metrics && @metrics.accounts || 0} sub={gettext("tenant orgs")} error={metric_error(@metrics_error)}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Healthy" value={@metrics && @metrics.active || 0} sub="healthy band · dunning-coherent" error={metric_error(@metrics_error)}>
+            <.metric label={gettext("Healthy")} value={@metrics && @metrics.active || 0} sub={gettext("healthy band · dunning-coherent")} error={metric_error(@metrics_error)}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="At risk" value={@metrics && @metrics.at_risk || 0} sub="at-risk + critical bands" error={metric_error(@metrics_error)}>
+            <.metric label={gettext("At risk")} value={@metrics && @metrics.at_risk || 0} sub={gettext("at-risk + critical bands")} error={metric_error(@metrics_error)}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Platform MRR" value={dollars((@metrics && @metrics.mrr_cents) || 0)} sub="across accounts" error={metric_error(@metrics_error)}>
+            <.metric label={gettext("Platform MRR")} value={dollars((@metrics && @metrics.mrr_cents) || 0)} sub={gettext("across accounts")} error={metric_error(@metrics_error)}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -189,31 +189,31 @@ defmodule Samen.Web.Operator.AccountsLive do
           <div class="wrap">
             <div id="accounts">
               <div class="gtitle">
-                <h3>Accounts</h3>
+                <h3>{gettext("Accounts")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· each account IS a tenant org · primary contact (tenant-admin) in the clear</span>
+                <span class="lane">{gettext("· each account IS a tenant org · primary contact (tenant-admin) in the clear")}</span>
               </div>
               <.list_view
                 id="accounts-list"
                 page={@page}
                 state={@list_state}
                 row_class="account-row"
-                filter_placeholder="Filter accounts…"
-                empty_text="No accounts yet."
+                filter_placeholder={gettext("Filter accounts…")}
+                empty_text={gettext("No accounts yet.")}
                 empty_icon="▤"
-                empty_body="Accounts are the tenant orgs on your platform — create the first to open your book of business."
+                empty_body={gettext("Accounts are the tenant orgs on your platform — create the first to open your book of business.")}
               >
                 <:empty_actions :if={writable?(@samen_mount)}>
-                  <a href="#new-account-panel" class="btn btn-primary" id="empty-new-account">New account</a>
+                  <a href="#new-account-panel" class="btn btn-primary" id="empty-new-account">{gettext("New account")}</a>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:name} label="Account" sort={@list_state.sort} width="24%" />
-                  <th scope="col" style="width:22%">Primary contact</th>
-                  <th scope="col" style="width:20%">Email</th>
-                  <.sort_header field={:plan} label="Plan" sort={@list_state.sort} width="10%" />
-                  <th scope="col" style="width:8%">Health</th>
-                  <th scope="col" style="width:8%">Seats</th>
-                  <th scope="col" style="width:8%">MRR</th>
+                  <.sort_header field={:name} label={gettext("Account")} sort={@list_state.sort} width="24%" />
+                  <th scope="col" style="width:22%">{gettext("Primary contact")}</th>
+                  <th scope="col" style="width:20%">{gettext("Email")}</th>
+                  <.sort_header field={:plan} label={gettext("Plan")} sort={@list_state.sort} width="10%" />
+                  <th scope="col" style="width:8%">{gettext("Health")}</th>
+                  <th scope="col" style="width:8%">{gettext("Seats")}</th>
+                  <th scope="col" style="width:8%">{gettext("MRR")}</th>
                 </:head>
                 <:row :let={a}>
                   <%= if name_masked?(@scope_masking?, @name_scope, a.tenant_org_id) do %>
@@ -230,7 +230,7 @@ defmodule Samen.Web.Operator.AccountsLive do
                         <div class="av" style="width:28px;height:28px;border-radius:6px;background:#ECECF2;color:#9aa0b5;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">
                           •
                         </div>
-                        <span class="masked-affordance" style="color:var(--muted)">not in your scope</span>
+                        <span class="masked-affordance" style="color:var(--muted)">{gettext("not in your scope")}</span>
                       </div>
                     </td>
                     <td class="a-contact" style="color:var(--muted)">—</td>
@@ -269,9 +269,9 @@ defmodule Samen.Web.Operator.AccountsLive do
                                 type="submit"
                                 class="open-account"
                                 style="color:#3B4CCA;background:none;border:0;padding:0;font:inherit;cursor:pointer"
-                                title="Act as this tenant on the TENANT plane (clear) — fill out / QA the demo"
+                                title={gettext("Act as this tenant on the TENANT plane (clear) — fill out / QA the demo")}
                               >
-                                Open account →
+                                {gettext("Open account →")}
                               </button>
                             </form>
                             <a
@@ -279,9 +279,9 @@ defmodule Samen.Web.Operator.AccountsLive do
                               class="impersonate-account"
                               href={impersonate_href(@samen_mount, a.tenant_org_id)}
                               style="color:var(--muted)"
-                              title="Impersonate on the OPERATOR plane (masked) — the support drill-in"
+                              title={gettext("Impersonate on the OPERATOR plane (masked) — the support drill-in")}
                             >
-                              Impersonate (masked) →
+                              {gettext("Impersonate (masked) →")}
                             </a>
                           </div>
                         </div>
@@ -298,7 +298,7 @@ defmodule Samen.Web.Operator.AccountsLive do
                       <a
                         class="account-drill"
                         href={"/operator/accounts/#{a.id}"}
-                        title="Health drill-down — why this score (ADR-019)"
+                        title={gettext("Health drill-down — why this score (ADR-019)")}
                         style="text-decoration:none"
                       >
                         <.pill variant={health_variant(a.__health__.band)}>
@@ -332,27 +332,27 @@ defmodule Samen.Web.Operator.AccountsLive do
 
     ~H"""
     <details id="new-account-panel" class="card" style="padding:12px 16px;margin-bottom:12px">
-      <summary style="cursor:pointer;font-weight:600">Open an account</summary>
+      <summary style="cursor:pointer;font-weight:600">{gettext("Open an account")}</summary>
       <form id="new-account-nojs-form" method="post" action={@action} phx-submit="save_new" style="margin-top:10px">
         <input type="hidden" name="_csrf_token" value={@csrf} />
         <p>
-          <label for="new-account-name">Account name</label>
+          <label for="new-account-name">{gettext("Account name")}</label>
           <input type="text" id="new-account-name" name="form[name]" required />
         </p>
         <p :if={@plans != []}>
-          <label for="new-account-plan">Plan</label>
+          <label for="new-account-plan">{gettext("Plan")}</label>
           <select id="new-account-plan" name="form[plan]">
             <option :for={{key, label} <- @plans} value={key} selected={key == elem(hd(@plans), 0)}>{label}</option>
           </select>
         </p>
         <p :if={not @no_mail}>
-          <label for="new-account-nojs-owner">Owner email (optional)</label>
+          <label for="new-account-nojs-owner">{gettext("Owner email (optional)")}</label>
           <input type="email" id="new-account-nojs-owner" name="form[owner_email]" autocomplete="off" />
         </p>
         <p :if={@no_mail} id="new-account-no-mail" style="color:var(--muted)">
-          {Samen.Delivery.MailDeclaredNone.notice()} The owner is added with the server command <code>{@command}</code>.
+          {Samen.Delivery.MailDeclaredNone.notice()} <.sentence text={gettext("The owner is added with the server command <code>%{command}</code>.", command: @command)} />
         </p>
-        <button type="submit" id="new-account-nojs-submit">Save account</button>
+        <button type="submit" id="new-account-nojs-submit">{gettext("Save account")}</button>
       </form>
     </details>
     """
@@ -451,9 +451,9 @@ defmodule Samen.Web.Operator.AccountsLive do
   defp health_variant(:critical), do: "bad"
   defp health_variant(_), do: "mut"
 
-  defp health_label(:healthy), do: "healthy"
-  defp health_label(:watch), do: "watch"
-  defp health_label(:at_risk), do: "at risk"
-  defp health_label(:critical), do: "critical"
-  defp health_label(_), do: "unknown"
+  defp health_label(:healthy), do: gettext("healthy")
+  defp health_label(:watch), do: gettext("watch")
+  defp health_label(:at_risk), do: gettext("at risk")
+  defp health_label(:critical), do: gettext("critical")
+  defp health_label(_), do: gettext("unknown")
 end

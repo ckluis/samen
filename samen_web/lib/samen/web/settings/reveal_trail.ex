@@ -1,5 +1,7 @@
 defmodule Samen.Web.Settings.RevealTrail do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
+
   # What the organisation's Security page and its approval queue say about a reveal besides the stored event (ADR-056 D4):
   # which operator it is about, which record, and what a grant covers.
   #
@@ -32,11 +34,11 @@ defmodule Samen.Web.Settings.RevealTrail do
     operators = operators(mount, org_id, Enum.map(events, & &1.correlation_id))
 
     for event <- events do
-      {label, detail} = describe(event)
+      {kind, detail} = describe(event)
 
       %{
-        label: label,
-        operator: operator(label, event, operators),
+        label: label(kind),
+        operator: operator(kind, event, operators),
         record: event.subject_id,
         path: Map.get(links, event.subject_id),
         detail: detail,
@@ -73,7 +75,7 @@ defmodule Samen.Web.Settings.RevealTrail do
   @doc "What a grant covers, for the kernel's window: the sentence both pages use."
   @spec coverage(pos_integer()) :: String.t()
   def coverage(minutes \\ Samen.Reveal.Grants.default_window_minutes()),
-    do: "all protected fields of this record, for #{minutes} #{if minutes == 1, do: "minute", else: "minutes"}"
+    do: ngettext("all protected fields of this record, for %{count} minute", "all protected fields of this record, for %{count} minutes", minutes)
 
   # The requester behind each correlation id (a request's own id, or its grant's), of this organisation's requests only.
   defp operators(mount, org_id, correlations) do
@@ -99,32 +101,39 @@ defmodule Samen.Web.Settings.RevealTrail do
   end
 
   # Who asked is in the request's own event. For the others it is looked up; a failed lookup is said, never left blank.
-  defp operator("Reveal requested", event, _operators), do: event.actor_id
-  defp operator(_label, event, {:ok, operators}), do: Map.get(operators, event.correlation_id, "not recorded")
-  defp operator(_label, _event, {:error, _}), do: "temporarily unavailable"
+  defp operator(:requested, event, _operators), do: event.actor_id
+  defp operator(_kind, event, {:ok, operators}), do: Map.get(operators, event.correlation_id, gettext("not recorded"))
+  defp operator(_kind, _event, {:error, _}), do: gettext("temporarily unavailable")
 
-  # The stored `detail` ("event=requested <reason>") as a label and a sentence.
+  # The stored `detail` ("event=requested <reason>") as its kind and a sentence.
   defp describe(%{detail: detail, occurred_at: at}) do
     case detail || "" do
-      "event=requested" <> reason -> {"Reveal requested", String.trim(reason)}
-      "event=granted" <> rest -> {"Reveal granted", granted(String.trim(rest), at)}
-      "event=revoked" <> rest -> {"Reveal revoked", String.trim(rest)}
-      "event=expired" <> rest -> {"Reveal window expired", expired(String.trim(rest))}
-      "event=denied" <> rest -> {"Reveal denied", String.trim(rest)}
-      other -> {"Reveal event", String.trim(other)}
+      "event=requested" <> reason -> {:requested, String.trim(reason)}
+      "event=granted" <> rest -> {:granted, granted(String.trim(rest), at)}
+      "event=revoked" <> rest -> {:revoked, String.trim(rest)}
+      "event=expired" <> rest -> {:expired, expired(String.trim(rest))}
+      "event=denied" <> rest -> {:denied, String.trim(rest)}
+      other -> {:other, String.trim(other)}
     end
   end
 
+  defp label(:requested), do: gettext("Reveal requested")
+  defp label(:granted), do: gettext("Reveal granted")
+  defp label(:revoked), do: gettext("Reveal revoked")
+  defp label(:expired), do: gettext("Reveal window expired")
+  defp label(:denied), do: gettext("Reveal denied")
+  defp label(:other), do: gettext("Reveal event")
+
   defp granted(rest, at) do
     case ends_at(rest) do
-      %DateTime{} = ends -> "#{coverage(max(1, round(DateTime.diff(ends, at) / 60)))}, until #{utc(ends)}"
+      %DateTime{} = ends -> gettext("%{coverage}, until %{at}", coverage: coverage(max(1, round(DateTime.diff(ends, at) / 60))), at: utc(ends))
       nil -> rest
     end
   end
 
   defp expired(rest) do
     case ends_at(rest) do
-      %DateTime{} = ends -> "the window ended #{utc(ends)}"
+      %DateTime{} = ends -> gettext("the window ended %{at}", at: utc(ends))
       nil -> rest
     end
   end
@@ -133,5 +142,5 @@ defmodule Samen.Web.Settings.RevealTrail do
     with [_, iso] <- Regex.run(~r/expires_at=(\S+)/, text), {:ok, ends, _offset} <- DateTime.from_iso8601(iso), do: ends, else: (_ -> nil)
   end
 
-  defp utc(at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+  defp utc(at), do: Samen.Format.datetime(at, zone_name: true)
 end

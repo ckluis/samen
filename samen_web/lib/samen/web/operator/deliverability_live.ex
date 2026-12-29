@@ -40,6 +40,7 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
   PII surface (`render_name/1` / `render_email/1`, `Samen.Web.Operator.Live`).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -84,10 +85,10 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
   # A failed pane's "Try again": re-run the gated load (the session gate decides again).
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns[:org_id])}
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person (no email/SSN/phone)."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(:reason_required), do: gettext("A reason for access is required.")
+  defp open_error_copy(:not_authorized), do: gettext("Your operator role may not open an impersonation session.")
+  defp open_error_copy({:pii_shaped_reason, _}), do: gettext("The reason must name the ticket, not the person (no email/SSN/phone).")
+  defp open_error_copy(_), do: gettext("The impersonation session could not be opened.")
 
   @doc false
   # `opts` carries the sanctioned `:actor`/`:grant`/`:repo` test-injection seam
@@ -139,9 +140,9 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
           <.operator_sidebar mount={@samen_mount} active={:deliverability} />
         </:sidebar>
 
-        <.topbar title="Deliverability" crumbs={["Operator plane", "Deliverability", @org_id || "—"]}>
+        <.topbar title={gettext("Deliverability")} crumbs={[gettext("Operator plane"), gettext("Deliverability"), @org_id || "—"]}>
           <:actions>
-            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">← Accounts</a>
+            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">{gettext("← Accounts")}</a>
           </:actions>
         </.topbar>
 
@@ -154,12 +155,10 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
             <div class="wrap">
               <div class="card" id="out-of-scope" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="not-in-scope">
-                  This account is not in your scope.
+                  {gettext("This account is not in your scope.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
-                  Your operator assignment does not cover this tenant, so its deliverability is not
-                  available to you and no impersonation session can be opened for it. Ask an
-                  operator-admin to assign this account if you need access.
+                  {gettext("Your operator assignment does not cover this tenant, so its deliverability is not available to you and no impersonation session can be opened for it. Ask an operator-admin to assign this account if you need access.")}
                 </p>
               </div>
             </div>
@@ -167,12 +166,10 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
             <div class="wrap">
               <div class="card" id="impersonation-required" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="no-session">
-                  Access denied — no active impersonation session for this tenant.
+                  {gettext("Access denied — no active impersonation session for this tenant.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 14px;font-size:13px">
-                  Viewing a specific tenant's deliverability is a per-tenant drill-in: it requires a
-                  short-TTL, reason-required <b>impersonation session</b>, recorded in the tenant's
-                  audit ledger (who / when / why). Start one below.
+                  <.sentence text={gettext("Viewing a specific tenant's deliverability is a per-tenant drill-in: it requires a short-TTL, reason-required <b>impersonation session</b>, recorded in the tenant's audit ledger (who / when / why). Start one below.")} />
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">
                   {@open_error}
@@ -182,11 +179,11 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                     type="text"
                     name="reason"
                     id="session-reason-input"
-                    placeholder="Reason (e.g. ticket #1234: bounce investigation)"
+                    placeholder={gettext("Reason (e.g. ticket #1234: bounce investigation)")}
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px"
                   />
                   <button type="submit" id="start-session-btn" style="padding:8px 14px;border-radius:8px;background:#3B4CCA;color:#fff;font-size:13px">
-                    Start session (masked)
+                    {gettext("Start session (masked)")}
                   </button>
                 </form>
               </div>
@@ -194,31 +191,23 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
           <% is_nil(@org_id) or is_nil(@detail) -> %>
             <div class="wrap">
               <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                No tenant org resolved.
+                {gettext("No tenant org resolved.")}
               </div>
             </div>
           <% true -> %>
             <div class="wrap">
               <div :if={@session_info} id="session-accountability" class="card" style="padding:10px 14px;margin-bottom:12px;font-size:12px;color:var(--muted)">
-                <b style="color:inherit">Masked impersonation session.</b>
-                operator <span class="mono">{@session_info.operator_id}</span>
-                · reason: <span id="session-reason">{@session_info.reason}</span>
-                · expires <span id="session-expiry">{@session_info.expires_at}</span>
-                — recorded in this tenant's audit ledger.
+                <Samen.Web.Operator.SessionLine.session_line info={@session_info} text={gettext("<b>Masked impersonation session.</b> operator <operator/> · reason: <reason/> · expires <expires/> — recorded in this tenant's audit ledger.")} />
               </div>
-              <.token_blind_bar chip="subscriber ids only · recipient resolves per plane">
-                <b>Why didn't this tenant get their email?</b>
-                Check suppression first — a suppressed recipient is refused BEFORE the
-                provider ever sees the send. Then check the event history below for a
-                bounce or complaint. There is no "sent" log here: lifecycle/auth sends
-                are stateless by design — never fabricated on this page.
+              <.token_blind_bar chip={gettext("subscriber ids only · recipient resolves per plane")}>
+                <.sentence text={gettext("<b>Why didn't this tenant get their email?</b> Check suppression first — a suppressed recipient is refused BEFORE the provider ever sees the send. Then check the event history below for a bounce or complaint. There is no \"sent\" log here: lifecycle/auth sends are stateless by design — never fabricated on this page.")} />
               </.token_blind_bar>
 
               <div id="suppression-list" style="margin-top:14px">
                 <div class="gtitle">
-                  <h3>Suppression list</h3>
+                  <h3>{gettext("Suppression list")}</h3>
                   <span class="n">{length(@detail.suppressions)}</span>
-                  <span class="lane">· dlv_suppression · refused BEFORE the provider ever sees the send</span>
+                  <span class="lane">{gettext("· dlv_suppression · refused BEFORE the provider ever sees the send")}</span>
                 </div>
 
                 <div
@@ -229,10 +218,17 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                   style="padding:10px 14px;margin-bottom:10px;font-size:13px;color:var(--red)"
                 >
                   <%= if :unfinished_addresses in @detail.failed do %>
-                    Whether every address of these people is stopped couldn't be read.
+                    {gettext("Whether every address of these people is stopped couldn't be read.")}
                   <% else %>
-                    Not finished: the address of {@detail.unfinished_addresses} {if @detail.unfinished_addresses == 1, do: "person", else: "people"} could not be read,
-                    so another record with the same address can still get an email. The job <span class="mono">Samen.Delivery.StoppedAddress.Worker</span> tries again.
+                    <.sentence text={
+                      ngettext(
+                        "Not finished: the address of %{count} person could not be read, so another record with the same address can still get an email. The job <code>Samen.Delivery.StoppedAddress.Worker</code> tries again.",
+                        "Not finished: the address of %{count} people could not be read, so another record with the same address can still get an email. The job <code>Samen.Delivery.StoppedAddress.Worker</code> tries again.",
+                        @detail.unfinished_addresses
+                      )
+                    }>
+                      <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+                    </.sentence>
                   <% end %>
                 </div>
 
@@ -246,16 +242,16 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                   :if={@detail.suppressions == [] and :suppressions not in @detail.failed}
                   class="suppressions-empty"
                   icon="✓"
-                  title="No suppressions."
-                  body="Nobody in this tenant is currently suppressed — a delivery failure here is not a suppression."
+                  title={gettext("No suppressions.")}
+                  body={gettext("Nobody in this tenant is currently suppressed — a delivery failure here is not a suppression.")}
                 />
 
                 <.data_table :if={@detail.suppressions != []}>
                   <:head>
-                    <th>Recipient</th>
-                    <th style="width:14%">Reason</th>
-                    <th style="width:16%">Source</th>
-                    <th style="width:20%">Since</th>
+                    <th>{gettext("Recipient")}</th>
+                    <th style="width:14%">{gettext("Reason")}</th>
+                    <th style="width:16%">{gettext("Source")}</th>
+                    <th style="width:20%">{gettext("Since")}</th>
                   </:head>
                   <tr :for={s <- @detail.suppressions} class="suppression-row" id={"suppression-#{s.id}"}>
                     <td class="s-recipient">
@@ -264,14 +260,14 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                         <div style="font-size:11px;color:var(--muted)">{render_name(s.__recipient__.name)}</div>
                       <% else %>
                         <span :if={Map.get(s, :__recipient_failed__, false)} class="recipient-unavailable" style="color:var(--muted)">
-                          couldn't load recipient
+                          {gettext("couldn't load recipient")}
                         </span>
                         <span :if={!Map.get(s, :__recipient_failed__, false)} class="mono" style="color:var(--muted)">
-                          subscriber {short_id(s.subscriber_id)} · unknown
+                          {gettext("subscriber %{subscriber_id} · unknown", subscriber_id: short_id(s.subscriber_id))}
                         </span>
                       <% end %>
                     </td>
-                    <td class="s-reason"><.pill variant={reason_variant(s.reason)}>{s.reason}</.pill></td>
+                    <td class="s-reason"><.pill variant={reason_variant(s.reason)}>{Samen.UI.Names.name(s.reason)}</.pill></td>
                     <td class="s-source" style="color:var(--muted)">{s.source_provider || "—"}</td>
                     <td class="s-since" style="color:var(--muted)">{ts(s.inserted_at)}</td>
                   </tr>
@@ -280,9 +276,9 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
 
               <div id="delivery-timeline" style="margin-top:18px">
                 <div class="gtitle">
-                  <h3>Delivery timeline</h3>
+                  <h3>{gettext("Delivery timeline")}</h3>
                   <span class="n">{length(@detail.events)}</span>
-                  <span class="lane">· dlv_email_event · delivered / bounce / complaint / open / click</span>
+                  <span class="lane">{gettext("· dlv_email_event · delivered / bounce / complaint / open / click")}</span>
                 </div>
 
                 <.error_state
@@ -295,40 +291,40 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                   :if={@detail.events == [] and :events not in @detail.failed}
                   class="events-empty"
                   icon="✉"
-                  title="No delivery events."
-                  body="No webhook-confirmed delivery events for this tenant yet — real sends generate these via the provider's bounce/complaint webhooks."
+                  title={gettext("No delivery events.")}
+                  body={gettext("No webhook-confirmed delivery events for this tenant yet — real sends generate these via the provider's bounce/complaint webhooks.")}
                 />
 
                 <.data_table :if={@detail.events != []}>
                   <:head>
-                    <th style="width:14%">Kind</th>
-                    <th>Recipient</th>
-                    <th style="width:12%">Provider</th>
-                    <th style="width:12%">Suppressed?</th>
-                    <th style="width:20%">Occurred</th>
+                    <th style="width:14%">{gettext("Kind")}</th>
+                    <th>{gettext("Recipient")}</th>
+                    <th style="width:12%">{gettext("Provider")}</th>
+                    <th style="width:12%">{gettext("Suppressed?")}</th>
+                    <th style="width:20%">{gettext("Occurred")}</th>
                   </:head>
                   <tr :for={e <- @detail.events} class="event-row" id={"event-#{e.id}"}>
-                    <td class="e-kind"><.pill variant={kind_variant(e.kind)}>{e.kind}</.pill></td>
+                    <td class="e-kind"><.pill variant={kind_variant(e.kind)}>{Samen.UI.Names.name(e.kind)}</.pill></td>
                     <td class="e-recipient">
                       <%= if e.__recipient__ do %>
                         <div>{render_email(e.__recipient__.email)}</div>
                         <div style="font-size:11px;color:var(--muted)">{render_name(e.__recipient__.name)}</div>
                       <% else %>
                         <span :if={Map.get(e, :__recipient_failed__, false)} class="recipient-unavailable" style="color:var(--muted)">
-                          couldn't load recipient
+                          {gettext("couldn't load recipient")}
                         </span>
                         <span :if={!Map.get(e, :__recipient_failed__, false)} class="mono" style="color:var(--muted)">
-                          subscriber {short_id(e.subscriber_id)} · unknown
+                          {gettext("subscriber %{subscriber_id} · unknown", subscriber_id: short_id(e.subscriber_id))}
                         </span>
                       <% end %>
                     </td>
                     <td class="e-provider" style="color:var(--muted)">{e.provider}</td>
                     <td class="e-suppressed">
                       <span :if={:suppressions in @detail.failed} class="suppressed-unknown" style="color:var(--muted)">
-                        unknown
+                        {gettext("unknown")}
                       </span>
                       <span :if={:suppressions not in @detail.failed and MapSet.member?(@detail.suppressed_subscriber_ids, e.subscriber_id)} class="pill pill-bad">
-                        suppressed
+                        {gettext("suppressed")}
                       </span>
                       <span :if={:suppressions not in @detail.failed and !MapSet.member?(@detail.suppressed_subscriber_ids, e.subscriber_id)} style="color:var(--muted)">
                         —
@@ -363,6 +359,6 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
   defp kind_variant(_), do: "mut"
 
   defp ts(nil), do: "—"
-  defp ts(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y-%m-%d %H:%M")
+  defp ts(%DateTime{} = dt), do: Samen.Format.datetime(dt)
   defp ts(other), do: to_string(other)
 end

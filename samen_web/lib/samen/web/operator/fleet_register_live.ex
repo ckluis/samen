@@ -10,6 +10,7 @@ defmodule Samen.Web.Operator.FleetRegisterLive do
   # step 1) — `@revealed` is a one-shot flash assign, never persisted to the
   # socket beyond the render that follows the mutation.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [assign_mount: 2, operator_sidebar: 1]
@@ -67,8 +68,8 @@ defmodule Samen.Web.Operator.FleetRegisterLive do
     %{admin?: admin?, namespace: namespace, principal_id: principal_id} = socket.assigns.fleet_ctx
 
     cond do
-      not admin? -> {:noreply, assign(socket, error: "Only roles[:fleet] == :operator_admin may register/enroll.")}
-      is_nil(namespace) -> {:noreply, assign(socket, error: "No fleet_namespace configured on this mount.")}
+      not admin? -> {:noreply, assign(socket, error: gettext("Only roles[:fleet] == :operator_admin may register/enroll."))}
+      is_nil(namespace) -> {:noreply, assign(socket, error: gettext("No fleet_namespace configured on this mount."))}
       true -> fun.(namespace, AdminActor.new(principal_id))
     end
   end
@@ -85,11 +86,11 @@ defmodule Samen.Web.Operator.FleetRegisterLive do
           <.operator_sidebar mount={@samen_mount} active={:fleet} />
         </:sidebar>
 
-        <.topbar title="Register / enroll" crumbs={["Operator plane", "Fleet", "Register"]} />
+        <.topbar title={gettext("Register / enroll")} crumbs={[gettext("Operator plane"), gettext("Fleet"), gettext("Register")]} />
 
         <div class="wrap">
           <div :if={!@fleet_ctx.admin?} class="card" id="register-not-admin" style="padding:16px 20px">
-            Read-only — `roles[:fleet] == :operator_admin` is required to register an app or mint an enrollment token.
+            {gettext("Read-only — `roles[:fleet] == :operator_admin` is required to register an app or mint an enrollment token.")}
           </div>
 
           <div :if={@error} class="card form-error" id="register-error" style="padding:10px 14px;color:var(--bad,#b91c1c)">
@@ -97,26 +98,26 @@ defmodule Samen.Web.Operator.FleetRegisterLive do
           </div>
 
           <div :if={@revealed} class="card" id="revealed-secret" style="padding:16px 20px">
-            <strong>Shown once — copy it now:</strong>
+            <strong>{gettext("Shown once — copy it now:")}</strong>
             <pre>{elem(@revealed, 2)}</pre>
           </div>
 
-          <div :if={@fleet_ctx.admin?} class="gtitle" style="margin-top:14px"><h3>Mode A — register with a shared secret</h3></div>
+          <div :if={@fleet_ctx.admin?} class="gtitle" style="margin-top:14px"><h3>{gettext("Mode A — register with a shared secret")}</h3></div>
           <.simple_form :if={@fleet_ctx.admin?} :let={f} for={@slug_form} id="register-form" phx-submit="register_app">
-            <.form_field field={f[:slug]} label="Slug" placeholder="pawchart" />
-            <.form_field field={f[:display_name]} label="Display name" placeholder="PawChart" />
-            <.form_field field={f[:base_url]} label="Base URL (optional)" placeholder="https://pawchart.example.com" />
+            <.form_field field={f[:slug]} label={gettext("Slug")} placeholder={gettext("pawchart")} />
+            <.form_field field={f[:display_name]} label={gettext("Display name")} placeholder={gettext("PawChart")} />
+            <.form_field field={f[:base_url]} label={gettext("Base URL (optional)")} placeholder="https://pawchart.example.com" />
             <:actions>
-              <.button variant="primary" type="submit">Register</.button>
+              <.button variant="primary" type="submit">{gettext("Register")}</.button>
             </:actions>
           </.simple_form>
 
-          <div :if={@fleet_ctx.admin?} class="gtitle" style="margin-top:22px"><h3>Mode B — mint an enrollment token</h3></div>
+          <div :if={@fleet_ctx.admin?} class="gtitle" style="margin-top:22px"><h3>{gettext("Mode B — mint an enrollment token")}</h3></div>
           <.simple_form :if={@fleet_ctx.admin?} :let={f} for={@token_form} id="enroll-form" phx-submit="mint_token">
-            <.form_field field={f[:app_slug]} label="Slug" placeholder="pawchart" />
-            <.form_field field={f[:display_name]} label="Display name" placeholder="PawChart" />
+            <.form_field field={f[:app_slug]} label={gettext("Slug")} placeholder={gettext("pawchart")} />
+            <.form_field field={f[:display_name]} label={gettext("Display name")} placeholder={gettext("PawChart")} />
             <:actions>
-              <.button variant="primary" type="submit">Mint token</.button>
+              <.button variant="primary" type="submit">{gettext("Mint token")}</.button>
             </:actions>
           </.simple_form>
         </div>

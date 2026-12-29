@@ -7,6 +7,7 @@ defmodule Samen.Web.CRM.Live do
   the ADR-009 rule: vertical-specific COPY is data on the mount, not forked code.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -95,29 +96,29 @@ defmodule Samen.Web.CRM.Live do
       `%Samen.Masked{}` can never reach the editable branch by construction.
   """
   attr :field, Phoenix.HTML.FormField, required: true
-  attr :label, :string, default: "Full name"
+  attr :label, :string, default: nil
 
   def full_name_field(%{field: %Phoenix.HTML.FormField{value: %Samen.Masked{}}} = assigns) do
     ~H"""
-    <Samen.UI.form_field field={@field} label={@label} />
+    <Samen.UI.form_field field={@field} label={@label || gettext("Full name")} />
     """
   end
 
   def full_name_field(assigns) do
-    errors = Enum.map(assigns.field.errors, &interpolate_error/1)
+    errors = Enum.map(assigns.field.errors, &Samen.UI.Errors.text/1)
     assigns = assign(assigns, :errors, errors)
 
     ~H"""
     <div class={["field", "field-composite", @errors != [] && "field-invalid"]} style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px">
-      <span class="field-label" style="font-size:12px;font-weight:600">{@label}</span>
+      <span class="field-label" style="font-size:12px;font-weight:600">{@label || gettext("Full name")}</span>
       <div style="display:flex;gap:8px">
         <input
           type="text"
           id={"#{@field.id}_first"}
           name={"#{@field.name}[first]"}
           value={name_part(@field.value, :first)}
-          placeholder="First"
-          aria-label="First name"
+          placeholder={gettext("First")}
+          aria-label={gettext("First name")}
           aria-invalid={@errors != [] && "true"}
           style="flex:1"
         />
@@ -126,8 +127,8 @@ defmodule Samen.Web.CRM.Live do
           id={"#{@field.id}_last"}
           name={"#{@field.name}[last]"}
           value={name_part(@field.value, :last)}
-          placeholder="Last"
-          aria-label="Last name"
+          placeholder={gettext("Last")}
+          aria-label={gettext("Last name")}
           aria-invalid={@errors != [] && "true"}
           style="flex:1"
         />
@@ -161,14 +162,6 @@ defmodule Samen.Web.CRM.Live do
 
   defp name_part(_, _), do: nil
 
-  defp interpolate_error({msg, opts}) when is_binary(msg) do
-    Enum.reduce(opts, msg, fn {key, value}, acc ->
-      String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
-    end)
-  end
-
-  defp interpolate_error(msg) when is_binary(msg), do: msg
-
   attr :mount, Mount, required: true
   attr :org_id, :string, default: nil
   attr :active, :atom, default: nil
@@ -182,7 +175,7 @@ defmodule Samen.Web.CRM.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="CRM"
+      subtitle={gettext("CRM")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#0E7C5A,#17A06E)")}
     >
@@ -190,7 +183,7 @@ defmodule Samen.Web.CRM.Live do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
       <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
-        <.search_box org_id={@org_id} placeholder="Search companies, contacts…" />
+        <.search_box org_id={@org_id} placeholder={gettext("Search companies, contacts…")} />
       </:search>
 
       <.module_nav mount={@mount} org_id={@org_id} active={@active}>

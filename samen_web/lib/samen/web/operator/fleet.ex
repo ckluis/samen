@@ -27,6 +27,7 @@ defmodule Samen.Web.Operator.Fleet do
   Fail-CLOSED: no mount, no `otp_app`, no `:fleet_authority` seam, or no
   `roles[:fleet]` entry ⇒ `:denied` — the caller renders NOTHING (RP-J-5).
   """
+  use Gettext, backend: Samen.Web.Gettext
   @spec gate(Mount.t() | nil, map()) :: {:ok, ctx()} | :denied
   def gate(%Mount{} = mount, session) when is_map(session) do
     principal_id = Samen.Web.Operator.Authz.principal_id(mount, session)
@@ -78,6 +79,7 @@ defmodule Samen.Web.Operator.Fleet do
 
   @doc "n=1==n=N chrome header (§8.2 rule 5) — the ONE place a row-count literal is allowed."
   @spec pluralize(non_neg_integer(), String.t()) :: String.t()
+  def pluralize(n, "product"), do: ngettext("%{count} product", "%{count} products", n)
   def pluralize(1, noun), do: "1 #{noun}"
   def pluralize(n, noun), do: "#{n} #{noun}s"
 

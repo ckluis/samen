@@ -1,0 +1,19 @@
+# SABOTAGE: A time typed on the clock of the reader is stored as UTC
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/form_components_test.exs
+# MUST_FAIL: is shown on their clock, and what the form sends is the moment in UTC
+diff --git a/samen_web/lib/samen/ui/form.ex b/samen_web/lib/samen/ui/form.ex
+index 75b6cc0cb..b05c03456 100644
+--- a/samen_web/lib/samen/ui/form.ex
++++ b/samen_web/lib/samen/ui/form.ex
+@@ -181,7 +181,7 @@ defmodule Samen.UI.Form do
+   defp utc(value) do
+     case Samen.Format.parse_input(value) do
+       # date: what the form sends on, for the program
+-      {:ok, at} -> DateTime.to_iso8601(at)
++      {:ok, _at} -> value <> ":00Z"
+       :error -> value
+     end
+   end

@@ -13,6 +13,7 @@ defmodule Samen.Web.Work.TaskLive do
   # `Reads.update_task_status/4` (client input never mints an atom; garbage is
   # refused). Write affordances are offered on the tenant plane only.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1, work_path: 1]
@@ -127,7 +128,7 @@ defmodule Samen.Web.Work.TaskLive do
 
     case Reads.update_task_status(mount, scope, task_id, status) do
       {:ok, _task} -> {:noreply, load(socket, org_id, task_id)}
-      {:error, _reason} -> {:noreply, assign(socket, status_error: "Could not update status.")}
+      {:error, _reason} -> {:noreply, assign(socket, status_error: gettext("Could not update status."))}
     end
   end
 
@@ -140,9 +141,9 @@ defmodule Samen.Web.Work.TaskLive do
           <.work_sidebar mount={@samen_mount} org_id={@org_id} active={:work_tasks} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Task" crumbs={crumbs(@samen_mount, @org_id, @task)}>
+        <.topbar title={gettext("Task")} crumbs={crumbs(@samen_mount, @org_id, @task)}>
           <:actions>
-            <.button href={"#{work_path(@samen_mount)}?org=#{@org_id}"}>← Back to tasks</.button>
+            <.button href={"#{work_path(@samen_mount)}?org=#{@org_id}"}>{gettext("← Back to tasks")}</.button>
           </:actions>
         </.topbar>
 
@@ -152,14 +153,14 @@ defmodule Samen.Web.Work.TaskLive do
           <% @no_org -> %>
             <.no_org_card mount={@samen_mount} />
           <% @actor_state in [:denied, :unavailable] -> %>
-            <.actor_refused state={@actor_state} title="Task" nothing="there is no task to show" />
+            <.actor_refused state={@actor_state} title={gettext("Task")} nothing={gettext("there is no task to show")} />
           <% is_nil(@task) and @load_error != nil -> %>
             <div class="wrap">
               <.error_state class="task-error" body={@load_error} retry_event="retry_load" />
             </div>
           <% is_nil(@task) -> %>
             <div class="wrap">
-              <div class="card" id="task-not-found" style="padding:20px">Task not found.</div>
+              <div class="card" id="task-not-found" style="padding:20px">{gettext("Task not found.")}</div>
             </div>
           <% true -> %>
             <div class="wrap">
@@ -173,11 +174,11 @@ defmodule Samen.Web.Work.TaskLive do
 
                 <div class="meta" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px">
                   <div>
-                    <span style="font-size:11px;color:var(--muted);display:block">Kind</span>
-                    <.pill variant="mut">{@task.kind}</.pill>
+                    <span style="font-size:11px;color:var(--muted);display:block">{gettext("Kind")}</span>
+                    <.pill variant="mut">{Samen.UI.Names.name(@task.kind)}</.pill>
                   </div>
                   <div>
-                    <span style="font-size:11px;color:var(--muted);display:block">Status</span>
+                    <span style="font-size:11px;color:var(--muted);display:block">{gettext("Status")}</span>
                     <%= if @can_write do %>
                       <form phx-change="update_status" id="status-form">
                         <select name="status">
@@ -187,23 +188,23 @@ defmodule Samen.Web.Work.TaskLive do
                         </select>
                       </form>
                     <% else %>
-                      <.pill variant="info">{@task.status}</.pill>
+                      <.pill variant="info">{Samen.UI.Names.name(@task.status)}</.pill>
                     <% end %>
                   </div>
                   <div>
-                    <span style="font-size:11px;color:var(--muted);display:block">Priority</span>
-                    <.pill variant="info">{@task.priority}</.pill>
+                    <span style="font-size:11px;color:var(--muted);display:block">{gettext("Priority")}</span>
+                    <.pill variant="info">{Samen.UI.Names.name(@task.priority)}</.pill>
                   </div>
                   <div :if={@task.due_at}>
-                    <span style="font-size:11px;color:var(--muted);display:block">Due</span>
-                    {@task.due_at}
+                    <span style="font-size:11px;color:var(--muted);display:block">{gettext("Due")}</span>
+                    {Samen.UI.Value.show(@task.due_at)}
                   </div>
                 </div>
 
                 <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Task)} record={@task} />
 
                 <h3 id="subtasks-heading" style="font-size:14px;margin-bottom:8px">
-                  Subtasks <span class="n">{length(@subtasks)}</span>
+                  {gettext("Subtasks")} <span class="n">{length(@subtasks)}</span>
                 </h3>
                 <.error_state :if={@subtasks_failed} class="subtasks-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
                 <ul :if={@subtasks != []} id="subtasks-list" style="list-style:none;padding:0;margin:0">
@@ -211,10 +212,10 @@ defmodule Samen.Web.Work.TaskLive do
                     <a href={"#{work_path(@samen_mount)}/tasks/#{sub.id}?org=#{@org_id}"} style="text-decoration:none;color:#3a3b45;font-weight:500">
                       {sub.title || "(untitled)"}
                     </a>
-                    <.pill variant={if sub.status == :completed, do: "ok", else: "mut"}>{sub.status}</.pill>
+                    <.pill variant={if sub.status == :completed, do: "ok", else: "mut"}>{Samen.UI.Names.name(sub.status)}</.pill>
                   </li>
                 </ul>
-                <p :if={@subtasks == [] and not @subtasks_failed} id="subtasks-empty" style="color:var(--muted);font-size:13px">No subtasks.</p>
+                <p :if={@subtasks == [] and not @subtasks_failed} id="subtasks-empty" style="color:var(--muted);font-size:13px">{gettext("No subtasks.")}</p>
               </div>
             </div>
         <% end %>
@@ -223,6 +224,6 @@ defmodule Samen.Web.Work.TaskLive do
     """
   end
 
-  defp crumbs(_mount, _org_id, nil), do: ["Work", "Task"]
-  defp crumbs(mount, org_id, task), do: [CurrentOrg.name(mount, org_id), "Work", task.title || "Task"]
+  defp crumbs(_mount, _org_id, nil), do: [gettext("Work"), gettext("Task")]
+  defp crumbs(mount, org_id, task), do: [CurrentOrg.name(mount, org_id), gettext("Work"), task.title || gettext("Task")]
 end

@@ -11,6 +11,7 @@ defmodule Samen.Web.Records.RecordsController do
   #   * a person below `:member`, or the operator plane: 403;
   #   * saved: redirect to the screen with `status=saved`; refused values: `status=invalid` (a fixed code the page words, signed: `Samen.Web.Outcome`).
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -33,9 +34,9 @@ defmodule Samen.Web.Records.RecordsController do
     end
   end
 
-  def create(conn, _params), do: conn |> put_status(503) |> text("no mount")
+  def create(conn, _params), do: conn |> put_status(503) |> text(gettext("no mount"))
 
-  defp act(conn, _mount, _org_id, :denied, _params, _path), do: conn |> put_status(403) |> text("no access")
+  defp act(conn, _mount, _org_id, :denied, _params, _path), do: conn |> put_status(403) |> text(gettext("no access"))
   defp act(conn, _mount, _org_id, {:error, :unavailable}, _params, _path), do: conn |> put_status(503) |> text("unavailable")
 
   defp act(conn, mount, org_id, {:ok, scope}, params, path) do
@@ -48,16 +49,16 @@ defmodule Samen.Web.Records.RecordsController do
           redirect(conn, to: back(conn, path, org_id, params, "invalid"))
 
         {:error, :forbidden} ->
-          conn |> put_status(403) |> text("no access")
+          conn |> put_status(403) |> text(gettext("no access"))
 
         {:error, :unknown_resource} ->
-          conn |> put_status(404) |> text("not found")
+          conn |> put_status(404) |> text(gettext("not found"))
 
         {:error, _} ->
           conn |> put_status(503) |> text("unavailable")
       end
     else
-      conn |> put_status(403) |> text("no access")
+      conn |> put_status(403) |> text(gettext("no access"))
     end
   end
 

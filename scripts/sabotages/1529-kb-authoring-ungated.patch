@@ -6,10 +6,9 @@
 # TEST_FILES: test/samen/web/tenant_role_support_test.exs
 # MUST_FAIL: a VIEWER cannot create or edit an article; a member can; only an admin publishes
 diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
-index ed3dab3..31aa3c3 100644
 --- a/samen_core/lib/samen/policy/below_write_floor.ex
 +++ b/samen_core/lib/samen/policy/below_write_floor.ex
-@@ -20,7 +20,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+@@ -20,7 +20,7 @@
    def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
      {:ok,
       name in Keyword.get(opts, :closed, []) or
@@ -19,16 +18,15 @@ index ed3dab3..31aa3c3 100644
    end
  
 diff --git a/samen_web/lib/samen/web/support/kb_live.ex b/samen_web/lib/samen/web/support/kb_live.ex
-index 0f99720..86d6b9c 100644
 --- a/samen_web/lib/samen/web/support/kb_live.ex
 +++ b/samen_web/lib/samen/web/support/kb_live.ex
-@@ -144,11 +144,6 @@ defmodule Samen.Web.Support.KbLive do
+@@ -146,11 +146,6 @@
  
    # Authoring (new, edit, save) is member-or-above. The article resource refuses anybody below; the page asks first, to say it in words.
    # `publish` keeps its own, stricter, kernel gate.
 -  def handle_event(event, _params, %{assigns: %{can_write: false}} = socket)
 -      when event in ~w(new_article validate_new save_new edit_article validate_edit save_edit) do
--    {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, "change articles"))}
+-    {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, gettext("change articles")))}
 -  end
 -
    def handle_event("new_article", _params, socket) do

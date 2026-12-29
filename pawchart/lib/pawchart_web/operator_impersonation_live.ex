@@ -204,12 +204,9 @@ defmodule PawChartWeb.OperatorImpersonationLive do
     end
   end
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy(:out_of_scope), do: "This account is not in your operator scope."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
+  # text: an example app without translations of its own; the framework has the other outcomes
   defp open_error_copy(:unavailable), do: "Couldn't open the session right now. Nothing was opened — try again."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(reason), do: reason |> Samen.Web.Operator.Impersonation.open_message() |> elem(1)
 
   @impl true
   def render(assigns) do

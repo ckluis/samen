@@ -14,6 +14,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
   # A row that was not sent (`sending`, `send_failed`) or is still pending has a Resend button, which ends the earlier
   # tokens of the address.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
@@ -100,9 +101,9 @@ defmodule Samen.Web.Settings.InvitationsLive do
     cond do
       # A deployment that sends no mail shows no form, and a POSTed event does nothing (as sign-up and reset there).
       MailDeclaredNone.declared?() -> {:noreply, socket}
-      operator_plane?(mount) -> {:noreply, assign(socket, invite_error: "Invitations are sent from the tenant plane.")}
+      operator_plane?(mount) -> {:noreply, assign(socket, invite_error: gettext("Invitations are sent from the tenant plane."))}
       # Inviting is an admin's (the kernel's `Invitation` create policy); the handler checks it itself.
-      not TenantActor.admin?(socket) -> {:noreply, assign(socket, invite_error: "Invite refused (admin role required).")}
+      not TenantActor.admin?(socket) -> {:noreply, assign(socket, invite_error: gettext("Invite refused (admin role required)."))}
       true -> do_invite(socket, mount, org_id, user_id, session, params)
     end
   end
@@ -117,7 +118,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
 
       # Revoking is an admin's (the kernel's `Invitation` update policy); the handler checks it itself.
       not TenantActor.admin?(socket) ->
-        {:noreply, assign(socket, invite_error: "Revoke refused (admin role required, or the invitation is no longer pending).")}
+        {:noreply, assign(socket, invite_error: gettext("Revoke refused (admin role required, or the invitation is no longer pending)."))}
 
       true ->
         {:noreply, revoke_invitation(socket, mount, org_id, user_id, invitation_id)}
@@ -136,14 +137,14 @@ defmodule Samen.Web.Settings.InvitationsLive do
         {:noreply, socket}
 
       not TenantActor.admin?(socket) ->
-        {:noreply, assign(socket, invite_error: "Resend refused (admin role required).")}
+        {:noreply, assign(socket, invite_error: gettext("Resend refused (admin role required)."))}
 
       true ->
         scope = member_scope(socket.assigns.acting_scope, mount, org_id, user_id, socket.assigns.samen_session)
 
         socket =
           case Invitations.resend(mount, scope, invitation_id) do
-            {:ok, _invitation, _raw_token} -> assign(socket, invite_notice: "Invitation sent again.", invite_error: nil)
+            {:ok, _invitation, _raw_token} -> assign(socket, invite_notice: gettext("Invitation sent again."), invite_error: nil)
             {:error, reason} -> assign(socket, invite_notice: nil, invite_error: invite_error(reason))
           end
 
@@ -158,8 +159,8 @@ defmodule Samen.Web.Settings.InvitationsLive do
     error =
       case Invitations.revoke(mount, scope, invitation_id) do
         {:ok, _invitation} -> nil
-        {:error, :unavailable} -> "Couldn't revoke that invitation — it is still pending. Try again."
-        {:error, _reason} -> "Revoke refused (admin role required, or the invitation is no longer pending)."
+        {:error, :unavailable} -> gettext("Couldn't revoke that invitation — it is still pending. Try again.")
+        {:error, _reason} -> gettext("Revoke refused (admin role required, or the invitation is no longer pending).")
       end
 
     load(assign(socket, invite_notice: nil, invite_error: error), org_id, user_id)
@@ -181,7 +182,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:invitations} />
         </:sidebar>
 
-        <.topbar title="Team invitations" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "Invitations"]}>
+        <.topbar title={gettext("Team invitations")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("Invitations")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -191,7 +192,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Invitations" nothing="there are no invitations to show" />
+          <.actor_refused state={@actor_state} title={gettext("Invitations")} nothing={gettext("there are no invitations to show")} />
         <% true -> %>
           <div class="wrap">
             <div id="invitations-panel">
@@ -200,47 +201,47 @@ defmodule Samen.Web.Settings.InvitationsLive do
               <p :if={@invite_error} id="invitation-error" style="color:#B91C1C">{@invite_error}</p>
 
               <p :if={@can_admin and MailDeclaredNone.declared?()} id="invitations-no-mail" style="color:var(--muted)">
-                {MailDeclaredNone.notice()} The administrator adds a person with the server command <code>member.add</code>.
+                {MailDeclaredNone.notice()} <.sentence text={gettext("The administrator adds a person with the server command <code>member.add</code>.")} />
               </p>
               <%= if @can_admin and not MailDeclaredNone.declared?() do %>
                 <form id="invite-form" phx-submit="invite" style="margin-bottom:16px">
                   <fieldset style="border:0;padding:0">
-                    <legend style="font-weight:600;font-size:13px">Invite a teammate</legend>
+                    <legend style="font-weight:600;font-size:13px">{gettext("Invite a teammate")}</legend>
                     <input type="email" name="invitation[email]" placeholder="teammate@example.com" required id="invite-email" />
                     <select name="invitation[role]" id="invite-role">
-                      <option value="member" selected>member</option>
-                      <option value="admin">admin</option>
-                      <option value="viewer">viewer</option>
+                      <option value="member" selected>{gettext("member")}</option>
+                      <option value="admin">{gettext("admin")}</option>
+                      <option value="viewer">{gettext("viewer")}</option>
                     </select>
-                    <.button type="submit" variant="primary" id="invite-submit">Send invite</.button>
+                    <.button type="submit" variant="primary" id="invite-submit">{gettext("Send invite")}</.button>
                   </fieldset>
                   <p style="color:var(--muted);font-size:12px;margin-top:4px">
-                    You can only invite a role you could yourself hold or manage — no invite above your own rank.
+                    {gettext("You can only invite a role you could yourself hold or manage — no invite above your own rank.")}
                   </p>
                 </form>
               <% end %>
               <p :if={operator_plane?(@samen_mount)} id="invitations-operator-note" style="color:var(--muted)">
-                Inviting and revoking are tenant-plane actions.
+                {gettext("Inviting and revoking are tenant-plane actions.")}
               </p>
 
               <table id="invitations-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Expires</th>
+                    <th scope="col">{gettext("Email")}</th>
+                    <th scope="col">{gettext("Role")}</th>
+                    <th scope="col">{gettext("Status")}</th>
+                    <th scope="col">{gettext("Expires")}</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr :for={inv <- @invitations} class="invitation-row" id={"invitation-#{inv.id}"}>
                     <td class="invitation-email">{inv.email}</td>
-                    <td>{inv.role}</td>
+                    <td>{Samen.UI.Names.name(inv.role)}</td>
                     <td>
-                      <span class={"status-pill status-#{inv.status}"}>{inv.status}</span>
+                      <span class={"status-pill status-#{inv.status}"}>{Samen.UI.Names.name(inv.status)}</span>
                     </td>
-                    <td>{inv.expires_at}</td>
+                    <td>{Samen.UI.Value.show(inv.expires_at)}</td>
                     <td>
                       <button
                         :if={inv.status in ["pending", "sending", "send_failed"] and @can_admin and not MailDeclaredNone.declared?()}
@@ -250,7 +251,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
                         class="btn"
                         id={"invitation-resend-#{inv.id}"}
                       >
-                        Resend
+                        {gettext("Resend")}
                       </button>
                       <button
                         :if={inv.status == "pending" and @can_admin}
@@ -260,12 +261,12 @@ defmodule Samen.Web.Settings.InvitationsLive do
                         class="btn"
                         id={"invitation-revoke-#{inv.id}"}
                       >
-                        Revoke
+                        {gettext("Revoke")}
                       </button>
                     </td>
                   </tr>
                   <tr :if={@invitations == [] and not @invitations_failed}>
-                    <td colspan="5" style="color:var(--muted)">No invitations yet.</td>
+                    <td colspan="5" style="color:var(--muted)">{gettext("No invitations yet.")}</td>
                   </tr>
                   <tr :if={@invitations_failed} id="invitations-unavailable">
                     <td colspan="5">
@@ -291,7 +292,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
            Invitations.create(mount, scope, Map.get(params, "email", ""), Map.get(params, "role", "member")) do
       {:noreply,
        socket
-       |> assign(invite_notice: "Invitation sent. The invitee gets the link by mail.", invite_error: nil)
+       |> assign(invite_notice: gettext("Invitation sent. The invitee gets the link by mail."), invite_error: nil)
        |> load(org_id, user_id)}
     else
       {:error, reason} ->
@@ -300,14 +301,14 @@ defmodule Samen.Web.Settings.InvitationsLive do
     end
   end
 
-  defp invite_error(:not_found), do: "No membership in context — cannot invite."
+  defp invite_error(:not_found), do: gettext("No membership in context — cannot invite.")
 
   # The lookup / write itself failed (not a refusal): say so, value-free — nothing was sent.
-  defp invite_error(:unavailable), do: "Couldn't send that invitation right now. Nothing was sent — try again."
+  defp invite_error(:unavailable), do: gettext("Couldn't send that invitation right now. Nothing was sent — try again.")
 
   defp invite_error(reason) do
     Invitations.cause_message(reason) ||
-      "Invite refused (admin role required, verified account required, or the invited role outranks yours)."
+      gettext("Invite refused (admin role required, verified account required, or the invited role outranks yours).")
   end
 
   # The person's own membership row (the inviter's real rank), read with the acting scope.

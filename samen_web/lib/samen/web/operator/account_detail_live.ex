@@ -27,6 +27,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   branch. Bounded reads only, through `Reads.account_detail/5`.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -101,8 +102,8 @@ defmodule Samen.Web.Operator.AccountDetailLive do
         </:sidebar>
 
         <.topbar
-          title={(@detail && @detail.account.name) || "Account"}
-          crumbs={["Operator plane", "Accounts", (@detail && @detail.account.name) || "—"]}
+          title={(@detail && @detail.account.name) || gettext("Account")}
+          crumbs={[gettext("Operator plane"), gettext("Accounts"), (@detail && @detail.account.name) || "—"]}
         >
           <:actions>
             <a
@@ -111,7 +112,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-deliverability-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Deliverability →
+              {gettext("Deliverability →")}
             </a>
             <a
               :if={@account_id && Samen.Suites.on?(:automation)}
@@ -119,7 +120,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-automation-health-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Automation health →
+              {gettext("Automation health →")}
             </a>
             <%!-- ADR-047 A5: the agent oversight drill-in (per-definition health + the
                   durable per-{org, definition} kill), the automation sibling. --%>
@@ -129,7 +130,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-agent-health-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Agent health →
+              {gettext("Agent health →")}
             </a>
             <a
               :if={@account_id}
@@ -137,7 +138,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-activity-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Activity →
+              {gettext("Activity →")}
             </a>
             <%!-- ADR-052 P3: the per-tenant session replays (impersonation-gated, like Activity). --%>
             <a
@@ -146,7 +147,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-replays-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Replays →
+              {gettext("Replays →")}
             </a>
             <%!-- ADR-056 D4: the account's records, masked (impersonation-gated); only where the host mounts the drill-in. --%>
             <a
@@ -155,9 +156,9 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               id="account-records-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"
             >
-              Records →
+              {gettext("Records →")}
             </a>
-            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">← Accounts</a>
+            <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">{gettext("← Accounts")}</a>
           </:actions>
         </.topbar>
 
@@ -165,13 +166,13 @@ defmodule Samen.Web.Operator.AccountDetailLive do
           <% @no_org -> %>
             <div class="wrap">
               <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                No operator org resolved.
+                {gettext("No operator org resolved.")}
               </div>
             </div>
           <% @load_error -> %>
             <div class="wrap" id="account-load-error">
               <.error_state
-                title={if @load_error == :forbidden, do: "Not permitted"}
+                title={if @load_error == :forbidden, do: gettext("Not permitted")}
                 body={Samen.Web.Reads.Guard.message(@load_error)}
                 retry_event={if @load_error != :forbidden, do: "retry_load"}
               />
@@ -179,33 +180,33 @@ defmodule Samen.Web.Operator.AccountDetailLive do
           <% is_nil(@detail) -> %>
             <div class="wrap">
               <div class="card" id="account-missing" style="padding:22px 20px;color:var(--muted)">
-                Account not found in this book of business.
+                {gettext("Account not found in this book of business.")}
               </div>
             </div>
           <% true -> %>
             <div class="metrics">
-              <.metric label="Health score" value={"#{@detail.account.__health__.score} / 100"} sub={band_label(@detail.account.__health__.band)}>
+              <.metric label={gettext("Health score")} value={"#{@detail.account.__health__.score} / 100"} sub={band_label(@detail.account.__health__.band)}>
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                   </svg>
                 </:icon>
               </.metric>
-              <.metric label="MRR" value={dollars(@detail.account.__mrr_cents__)} sub="subscription to the SaaS">
+              <.metric label={gettext("MRR")} value={dollars(@detail.account.__mrr_cents__)} sub={gettext("subscription to the SaaS")}>
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                   </svg>
                 </:icon>
               </.metric>
-              <.metric label="Seats" value={@detail.account.__seats__} sub="active memberships">
+              <.metric label={gettext("Seats")} value={@detail.account.__seats__} sub={gettext("active memberships")}>
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a6 6 0 0 1 12 0v2" /><path d="M16 4a4 4 0 0 1 0 8" />
                   </svg>
                 </:icon>
               </.metric>
-              <.metric label="Open tickets" value={@detail.account.__open_tickets__} sub={"#{@detail.account.__breaching_tickets__} breaching SLA"}>
+              <.metric label={gettext("Open tickets")} value={@detail.account.__open_tickets__} sub={gettext("%{breaching_tickets} breaching SLA", breaching_tickets: @detail.account.__breaching_tickets__)}>
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -218,13 +219,13 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               <form id="invite-owner-form" method="post" action={"#{owner_action(@samen_mount, @account_id)}"} phx-submit="invite_owner">
                 <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(owner_action(@samen_mount, @account_id))} />
                 <p :if={Samen.Delivery.MailDeclaredNone.declared?()} id="invite-owner-no-mail" style="color:var(--muted)">
-                  {Samen.Delivery.MailDeclaredNone.notice()} The owner is added with the server command <code>{Accounts.server_command()}</code>.
+                  {Samen.Delivery.MailDeclaredNone.notice()} <.sentence text={gettext("The owner is added with the server command <code>%{command}</code>.", command: Accounts.server_command())} />
                 </p>
                 <p :if={not Samen.Delivery.MailDeclaredNone.declared?()}>
-                  This account has no members yet.
-                  <label for="invite-owner-email">Invite an owner</label>
+                  {gettext("This account has no members yet.")}
+                  <label for="invite-owner-email">{gettext("Invite an owner")}</label>
                   <input type="email" id="invite-owner-email" name="form[owner_email]" autocomplete="off" required />
-                  <button type="submit" id="invite-owner-submit">Send invitation</button>
+                  <button type="submit" id="invite-owner-submit">{gettext("Send invitation")}</button>
                 </p>
               </form>
             </div>
@@ -232,26 +233,26 @@ defmodule Samen.Web.Operator.AccountDetailLive do
             <div class="wrap">
               <div id="health-breakdown">
                 <div class="gtitle">
-                  <h3>Why this score</h3>
+                  <h3>{gettext("Why this score")}</h3>
                   <.pill variant={band_variant(@detail.account.__health__.band)}>
                     {band_label(@detail.account.__health__.band)}
                   </.pill>
-                  <span class="lane">· four weighted dimensions · contributions sum to the composite · dunning caps billing (ADR-019)</span>
+                  <span class="lane">{gettext("· four weighted dimensions · contributions sum to the composite · dunning caps billing (ADR-019)")}</span>
                 </div>
                 <.data_table>
                   <:head>
-                    <th style="width:12%">Dimension</th>
-                    <th style="width:8%">Weight</th>
-                    <th style="width:10%">Input</th>
-                    <th style="width:12%">Contribution</th>
-                    <th style="width:10%">Rating</th>
-                    <th>Why</th>
+                    <th style="width:12%">{gettext("Dimension")}</th>
+                    <th style="width:8%">{gettext("Weight")}</th>
+                    <th style="width:10%">{gettext("Input")}</th>
+                    <th style="width:12%">{gettext("Contribution")}</th>
+                    <th style="width:10%">{gettext("Rating")}</th>
+                    <th>{gettext("Why")}</th>
                   </:head>
                   <tr :for={f <- @detail.account.__health__.factors} class="factor-row" id={"factor-#{f.name}"}>
                     <td class="f-name" style="font-weight:500;color:#3a3b45">{factor_label(f.name)}</td>
                     <td class="f-weight" style="color:var(--muted)">{f.weight}</td>
                     <td class="f-value">{factor_value(f.value)}</td>
-                    <td class="f-contribution" style="font-weight:500">{f.contribution} pts</td>
+                    <td class="f-contribution" style="font-weight:500">{gettext("%{contribution} pts", contribution: f.contribution)}</td>
                     <td class="f-band">
                       <.pill variant={band_variant(HealthScore.factor_band(f))}>{band_label(HealthScore.factor_band(f))}</.pill>
                     </td>
@@ -262,79 +263,79 @@ defmodule Samen.Web.Operator.AccountDetailLive do
 
               <div id="mov-timeline" style="margin-top:18px">
                 <div class="gtitle">
-                  <h3>MRR movement timeline</h3>
+                  <h3>{gettext("MRR movement timeline")}</h3>
                   <span class="n">{length(@detail.movements)}</span>
-                  <span class="lane">· the mov ledger (B1) · token-blind ids / enums / cents</span>
+                  <span class="lane">{gettext("· the mov ledger (B1) · token-blind ids / enums / cents")}</span>
                 </div>
-                <.timeline entries={movement_entries(@detail.movements)} empty="No subscription movements on the ledger yet." />
-                <.newest_only :if={@detail.more.movements} shown={length(@detail.movements)} what="movements" />
+                <.timeline entries={movement_entries(@detail.movements)} empty={gettext("No subscription movements on the ledger yet.")} />
+                <.newest_only :if={@detail.more.movements} shown={length(@detail.movements)} what={gettext("movements")} />
               </div>
 
               <div id="account-tickets" style="margin-top:18px">
                 <div class="gtitle">
-                  <h3>Desk tickets</h3>
+                  <h3>{gettext("Desk tickets")}</h3>
                   <span class="n">{length(@detail.tickets)}</span>
-                  <span class="lane">· the support factor's evidence · requester resolves per plane</span>
+                  <span class="lane">{gettext("· the support factor's evidence · requester resolves per plane")}</span>
                 </div>
                 <.empty_state
                   :if={@detail.tickets == []}
                   class="tickets-empty"
                   icon="◫"
-                  title="No desk tickets."
-                  body="Tickets this account files with the SaaS land here and feed the support dimension."
+                  title={gettext("No desk tickets.")}
+                  body={gettext("Tickets this account files with the SaaS land here and feed the support dimension.")}
                 />
                 <.data_table :if={@detail.tickets != []}>
                   <:head>
-                    <th style="width:40%">Subject</th>
-                    <th style="width:12%">Status</th>
-                    <th style="width:12%">Priority</th>
-                    <th style="width:12%">SLA</th>
-                    <th>Requester</th>
+                    <th style="width:40%">{gettext("Subject")}</th>
+                    <th style="width:12%">{gettext("Status")}</th>
+                    <th style="width:12%">{gettext("Priority")}</th>
+                    <th style="width:12%">{gettext("SLA")}</th>
+                    <th>{gettext("Requester")}</th>
                   </:head>
                   <tr :for={t <- @detail.tickets} class="ticket-row" id={"account-ticket-#{t.id}"}>
                     <td class="t-subject" style="font-weight:500;color:#3a3b45">{t.subject}</td>
-                    <td class="t-status"><.pill variant={ticket_status_variant(t.status)}>{t.status}</.pill></td>
-                    <td class="t-priority" style="color:var(--muted)">{t.priority}</td>
-                    <td class="t-sla">{if t.breached, do: "breached", else: "ok"}</td>
+                    <td class="t-status"><.pill variant={ticket_status_variant(t.status)}>{Samen.UI.Names.name(t.status)}</.pill></td>
+                    <td class="t-priority" style="color:var(--muted)">{Samen.UI.Names.name(t.priority)}</td>
+                    <td class="t-sla">{if t.breached, do: gettext("breached"), else: gettext("ok")}</td>
                     <td class="t-requester">{t.__requester__ && render_name(t.__requester__.full_name)}</td>
                   </tr>
                 </.data_table>
-                <.newest_only :if={@detail.more.tickets} shown={length(@detail.tickets)} what="tickets" />
+                <.newest_only :if={@detail.more.tickets} shown={length(@detail.tickets)} what={gettext("tickets")} />
               </div>
 
               <div id="account-invoices" style="margin-top:18px">
                 <div class="gtitle">
-                  <h3>Billing events</h3>
+                  <h3>{gettext("Billing events")}</h3>
                   <span class="n">{length(@detail.invoices)}</span>
-                  <span class="lane">· the billing factor's evidence · past-due rows are the dunning input</span>
+                  <span class="lane">{gettext("· the billing factor's evidence · past-due rows are the dunning input")}</span>
                 </div>
                 <.empty_state
                   :if={@detail.invoices == []}
                   class="invoices-empty"
                   icon="▤"
-                  title="No invoices."
-                  body="Invoices the SaaS issues this account land here and feed the billing dimension."
+                  title={gettext("No invoices.")}
+                  body={gettext("Invoices the SaaS issues this account land here and feed the billing dimension.")}
                 />
                 <.data_table :if={@detail.invoices != []}>
                   <:head>
-                    <th style="width:16%">Status</th>
-                    <th style="width:18%">Amount due</th>
-                    <th style="width:22%">Due</th>
-                    <th style="width:22%">Paid</th>
-                    <th>Dunning</th>
+                    <th style="width:16%">{gettext("Status")}</th>
+                    <th style="width:18%">{gettext("Amount due")}</th>
+                    <th style="width:22%">{gettext("Due")}</th>
+                    <th style="width:22%">{gettext("Paid")}</th>
+                    <th>{gettext("Dunning")}</th>
                   </:head>
                   <tr :for={inv <- @detail.invoices} class="invoice-row" id={"account-invoice-#{inv.id}"}>
-                    <td class="i-status"><.pill variant={invoice_status_variant(inv)}>{inv.status}</.pill></td>
+                    <td class="i-status"><.pill variant={invoice_status_variant(inv)}>{Samen.UI.Names.name(inv.status)}</.pill></td>
                     <td class="i-amount" style="font-weight:500">{dollars(inv.amount_due_cents || 0)}</td>
                     <td class="i-due" style="color:var(--muted)">{dt(inv.due_date)}</td>
                     <td class="i-paid" style="color:var(--muted)">{dt(inv.paid_at)}</td>
                     <td class="i-dunning">
-                      <span :if={inv.__past_due__} class="dunning-flag" style="color:#B42318;font-weight:500">past due</span>
+                      <span :if={inv.__past_due__} class="dunning-flag" style="color:#B42318;font-weight:500">{gettext("past due")}</span>
                       <span :if={!inv.__past_due__} style="color:var(--muted)">—</span>
                     </td>
                   </tr>
                 </.data_table>
-                <.newest_only :if={@detail.more.invoices} shown={length(@detail.invoices)} what="invoices" />
+                <.newest_only :if={@detail.more.invoices} shown={length(@detail.invoices)} what={gettext("invoices")} />
               </div>
             </div>
         <% end %>
@@ -347,7 +348,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
 
   defp newest_only(assigns) do
     ~H"""
-    <p class="more-note" style="color:var(--muted);font-size:12px;margin-top:8px">The newest {@shown} {@what} are shown; there are older ones.</p>
+    <p class="more-note" style="color:var(--muted);font-size:12px;margin-top:8px">{gettext("The newest %{shown} %{what} are shown; there are older ones.", shown: @shown, what: @what)}</p>
     """
   end
 
@@ -356,11 +357,11 @@ defmodule Samen.Web.Operator.AccountDetailLive do
       %{
         id: m.id,
         type: m.kind,
-        subject: "#{m.kind} #{signed_dollars(m.mrr_delta_cents)}",
+        subject: "#{Samen.UI.Names.name(m.kind)} #{signed_dollars(m.mrr_delta_cents)}",
         status: nil,
         at: m.occurred_at,
         who: nil,
-        body: "MRR #{dollars(m.mrr_before_cents || 0)} → #{dollars(m.mrr_after_cents || 0)}"
+        body: gettext("MRR %{before} → %{after}", before: dollars(m.mrr_before_cents || 0), after: dollars(m.mrr_after_cents || 0))
       }
     end)
   end
@@ -369,13 +370,13 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   defp signed_dollars(cents) when is_integer(cents), do: "+#{dollars(cents)}"
   defp signed_dollars(_), do: dollars(0)
 
-  defp factor_label(:billing), do: "Billing"
-  defp factor_label(:activity), do: "Activity"
-  defp factor_label(:support), do: "Support"
-  defp factor_label(:adoption), do: "Adoption"
-  defp factor_label(other), do: to_string(other)
+  defp factor_label(:billing), do: gettext("Billing")
+  defp factor_label(:activity), do: gettext("Activity")
+  defp factor_label(:support), do: gettext("Support")
+  defp factor_label(:adoption), do: gettext("Adoption")
+  defp factor_label(other), do: Samen.UI.Names.name(other)
 
-  defp factor_value(:unknown), do: "no signal"
+  defp factor_value(:unknown), do: gettext("no signal")
   defp factor_value(v) when is_float(v), do: "#{round(v * 100)}%"
   defp factor_value(other), do: to_string(other)
 
@@ -385,11 +386,11 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   defp band_variant(:critical), do: "bad"
   defp band_variant(_), do: "mut"
 
-  defp band_label(:healthy), do: "healthy"
-  defp band_label(:watch), do: "watch"
-  defp band_label(:at_risk), do: "at risk"
-  defp band_label(:critical), do: "critical"
-  defp band_label(_), do: "no signal"
+  defp band_label(:healthy), do: gettext("healthy")
+  defp band_label(:watch), do: gettext("watch")
+  defp band_label(:at_risk), do: gettext("at risk")
+  defp band_label(:critical), do: gettext("critical")
+  defp band_label(_), do: gettext("no signal")
 
   defp ticket_status_variant(:open), do: "warn"
   defp ticket_status_variant(:pending), do: "info"
@@ -408,6 +409,6 @@ defmodule Samen.Web.Operator.AccountDetailLive do
     end
   end
 
-  defp dt(%DateTime{} = d), do: Calendar.strftime(d, "%Y-%m-%d")
+  defp dt(%DateTime{} = d), do: Samen.Format.date(d)
   defp dt(_), do: "—"
 end

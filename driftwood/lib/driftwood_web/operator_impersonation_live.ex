@@ -624,12 +624,9 @@ defmodule DriftwoodWeb.OperatorImpersonationLive do
 
   defp request_reason(_), do: "operator console reveal request"
 
-  defp open_error_copy(:reason_required), do: "A reason for access is required."
-  defp open_error_copy(:not_authorized), do: "Your operator role may not open an impersonation session."
-  defp open_error_copy(:out_of_scope), do: "This account is not in your operator scope."
-  defp open_error_copy({:pii_shaped_reason, _}), do: "The reason must name the ticket, not the person."
+  # text: an example app without translations of its own; the framework has the other outcomes
   defp open_error_copy(:unavailable), do: "Couldn't open the session right now. Nothing was opened — try again."
-  defp open_error_copy(_), do: "The impersonation session could not be opened."
+  defp open_error_copy(reason), do: reason |> Samen.Web.Operator.Impersonation.open_message() |> elem(1)
 
   defp cast_id(socket, driver_id) do
     case Enum.find(socket.assigns.drivers, &(to_string(&1.id) == driver_id)) do
@@ -731,7 +728,7 @@ defmodule DriftwoodWeb.OperatorImpersonationLive do
     "#{div(secs, 60)}m #{rem(secs, 60)}s"
   end
 
-  defp clock(%DateTime{} = dt), do: Calendar.strftime(dt, "%H:%M:%S UTC")
+  defp clock(%DateTime{} = dt), do: Samen.Format.time(dt, seconds: true, zone_name: true)
   defp clock(_), do: "—"
 
   # P6-F6: the resolved composite name renders as a map — format it "First Last" for

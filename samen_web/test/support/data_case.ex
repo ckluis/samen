@@ -123,10 +123,11 @@ defmodule Samen.WebTest.DataCase do
   `handle_params` — the class of a documented past production 500 on mount. It asserts
   the mount returns `{:ok, socket}` and the render yields a non-empty binary; a raise
   anywhere in the lifecycle fails the smoke. `params` is the route params map (string
-  keys, e.g. `%{"org" => org_id}` or `%{"org" => org_id, "id" => id}`).
+  keys, e.g. `%{"org" => org_id}` or `%{"org" => org_id, "id" => id}`). `session` is what the
+  browser's session holds besides the mount, e.g. who is signed in.
   """
-  def mount_smoke(module, mount, params \\ %{}, extra_assigns \\ %{}) do
-    session = mount_session(mount)
+  def mount_smoke(module, mount, params \\ %{}, extra_assigns \\ %{}, session \\ %{}) do
+    session = Map.merge(session, mount_session(mount))
 
     {:ok, socket} =
       case module.mount(params, session, %Phoenix.LiveView.Socket{}) do

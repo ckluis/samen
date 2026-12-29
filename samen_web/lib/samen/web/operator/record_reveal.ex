@@ -1,5 +1,6 @@
 defmodule Samen.Web.Operator.RecordReveal do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The ONE way the framework web layer files a reveal request (ADR-056 D4): an operator asks for the protected fields of one
   # record of the organisation they hold an impersonation session for. The page's `request_reveal` event
   # (`Samen.Web.Operator.RecordsLive`) and the plain POST (`Samen.Web.Operator.RecordsController`) both call `request/4`.
@@ -128,25 +129,25 @@ defmodule Samen.Web.Operator.RecordReveal do
     repo.exists?(from(q in RevealRequest, where: q.requestor_id == ^attrs.requestor_id and q.subject_id == ^attrs.subject_id and q.status == "pending"))
   end
 
-  @messages %{
-    requested: {:info, "The request was sent. An owner or admin of this account decides it; reload the page after that."},
-    already_requested: {:info, "You already asked for this record. An owner or admin of the account has yet to decide."},
-    forbidden: {:error, "Your operator role may not request a reveal."},
-    reason_required: {:error, "A reason is required to request a reveal."},
-    personal_reason: {:error, "The reason must name the ticket, not the person."},
-    rate_limited: {:error, "Too many requests were sent just now. Nothing was sent; try again later."},
-    denied: {:error, "An active impersonation session for this account is needed first."},
-    out_of_scope: {:error, "This account is not in your scope."},
-    not_found: {:error, "That record is not in this account."},
-    nothing_to_reveal: {:error, "This record type has no protected field to reveal."},
-    unavailable: {:error, "The request could not be sent right now. Nothing was changed; try again."}
+  defp messages, do: %{
+    requested: {:info, gettext("The request was sent. An owner or admin of this account decides it; reload the page after that.")},
+    already_requested: {:info, gettext("You already asked for this record. An owner or admin of the account has yet to decide.")},
+    forbidden: {:error, gettext("Your operator role may not request a reveal.")},
+    reason_required: {:error, gettext("A reason is required to request a reveal.")},
+    personal_reason: {:error, gettext("The reason must name the ticket, not the person.")},
+    rate_limited: {:error, gettext("Too many requests were sent just now. Nothing was sent; try again later.")},
+    denied: {:error, gettext("An active impersonation session for this account is needed first.")},
+    out_of_scope: {:error, gettext("This account is not in your scope.")},
+    not_found: {:error, gettext("That record is not in this account.")},
+    nothing_to_reveal: {:error, gettext("This record type has no protected field to reveal.")},
+    unavailable: {:error, gettext("The request could not be sent right now. Nothing was changed; try again.")}
   }
 
   @doc "Every outcome `message/1` words."
   @spec codes() :: [atom()]
-  def codes, do: Map.keys(@messages)
+  def codes, do: Map.keys(messages())
 
   @doc "The flash for an outcome: `:requested` or a `t:refusal/0`."
   @spec message(atom()) :: {:info | :error, String.t()}
-  def message(code), do: Map.fetch!(@messages, code)
+  def message(code), do: Map.fetch!(messages(), code)
 end

@@ -20,6 +20,19 @@ A sentence is one text, with its values inside. Two halves with a value between 
 `mix samen.verify.text` names a text that does not pass through Gettext. A generated app runs it in `ci.sh`. An app that begins later writes down what it has with
 `mix samen.verify.text --write-baseline`, and the number only goes down. `mix samen.text.wrap --backend MyApp.Gettext lib/my_app_web` does the plain ones for you and prints the rest.
 
+A sentence with a link or a word in bold is one text too. The page says what each tag is:
+
+```elixir
+<Samen.UI.sentence text={gettext("Read <a>the terms</a> first.")}>
+  <:tag :let={words} name="a"><.link navigate={~p"/terms"}>{words}</.link></:tag>
+</Samen.UI.sentence>
+```
+
+A value of a list that a page shows, such as a status, is translated with `Samen.UI.Names`: `name/1` keeps it as it is stored (`past_due`), `words/1` writes it out (`Past due`). It knows the values of the
+framework. Your app's own values are shown in English until your files have them.
+
+A file that writes no text for people says so once: `# text of this file: <why>`. `mix samen.verify.text --every` asks more than the plain check: every string that looks like words, whatever its name is. samen_web is checked that way.
+
 A mail or a notice is written by a job or by somebody else's request, so it says whose language it is in:
 
 ```elixir
@@ -49,7 +62,8 @@ reader = Samen.Identity.Reader.of_recipient(org_id, user_id)
 Samen.Identity.Reader.as(reader, fn -> gettext("Your trial ends on %{date}.", date: Samen.Format.date(ends_at)) end)
 ```
 
-A form's `datetime-local` field shows `Samen.Format.input(at)`, and `Samen.Format.parse_input(value)` reads what it sent. `mix samen.verify.dates` names a date that a page or a mail writes by hand; an app that begins with it later writes down
+In a form, `<.form_field type="datetime-local" in_zone />` shows and asks for a time in the reader's zone; call `Samen.UI.Form.params(params)` in the events of the form before it reads them. Without `in_zone` the field means UTC. In a
+form of your own, a `datetime-local` field shows `Samen.Format.input(at)`, and `Samen.Format.parse_input(value)` reads what it sent. `mix samen.verify.dates` names a date that a page or a mail writes by hand; an app that begins with it later writes down
 what it has with `--write-baseline`. The decisions are in [ADR-065](../adr/ADR-065-time-zones.md).
 
 ## Add a language
@@ -70,6 +84,8 @@ what it has with `--write-baseline`. The decisions are in [ADR-065](../adr/ADR-0
    |---|---|
    | `priv/gettext/nl/LC_MESSAGES/default.po` | the texts of your app |
    | `priv/samen_gettext/nl/LC_MESSAGES/default.po` | the pages and notices of samen |
+   | `priv/samen_gettext/nl/LC_MESSAGES/names.po` | the values of its lists and the names of its fields, such as `past_due` |
+   | `priv/samen_gettext/nl/LC_MESSAGES/errors.po` | what a form says under a field |
    | `priv/samen_gettext/nl/LC_MESSAGES/mail.po` | the mails of samen |
 
 3. Translate them: fill in each `msgstr`. Any editor for `.po` files works, and so does a translation service. Keep what stands in `%{…}` as it is.

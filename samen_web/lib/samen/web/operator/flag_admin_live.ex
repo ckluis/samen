@@ -45,6 +45,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
     sortable: [:name, :enabled, :rollout_pct, :stage],
     filter_fields: [:name, :description],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(_params, session, socket) do
@@ -169,7 +170,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
         {:noreply, mutate(socket, &Reads.set_rollout(&1, &2, socket.assigns.edit_flag.id, pct))}
 
       :error ->
-        {:noreply, assign(socket, flag_error: "Rollout must be a whole percentage (0–100).")}
+        {:noreply, assign(socket, flag_error: gettext("Rollout must be a whole percentage (0–100)."))}
     end
   end
 
@@ -201,7 +202,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
   # A KILLED flag is enabled: false regardless of prior state (idempotent, unlike toggle).
   defp kill(flags_mount, scope, id) do
     case Reads.get_flag_result(flags_mount, scope, id) do
-      {:error, :not_found} -> {:error, "Flag not found."}
+      {:error, :not_found} -> {:error, gettext("Flag not found.")}
       {:error, :unavailable} -> {:error, Samen.Web.Reads.Guard.message()}
       {:ok, %{enabled: false} = flag} -> {:ok, flag}
       {:ok, _flag} -> Reads.toggle_flag(flags_mount, scope, id)
@@ -212,7 +213,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
   # times Re-enable fires — the raw toggle is never exposed as a UI event.
   defp enable(flags_mount, scope, id) do
     case Reads.get_flag_result(flags_mount, scope, id) do
-      {:error, :not_found} -> {:error, "Flag not found."}
+      {:error, :not_found} -> {:error, gettext("Flag not found.")}
       {:error, :unavailable} -> {:error, Samen.Web.Reads.Guard.message()}
       {:ok, %{enabled: true} = flag} -> {:ok, flag}
       {:ok, _flag} -> Reads.toggle_flag(flags_mount, scope, id)
@@ -230,7 +231,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
         {:error, message} -> {:error, message, socket}
       end
     else
-      {:error, "Read-only on this plane.", socket}
+      {:error, gettext("Read-only on this plane."), socket}
     end
   end
 
@@ -267,7 +268,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
           <.operator_sidebar mount={@samen_mount} active={:flags} />
         </:sidebar>
 
-        <.topbar title="Feature flags" crumbs={["Operator plane", "Flags"]} />
+        <.topbar title={gettext("Feature flags")} crumbs={[gettext("Operator plane"), gettext("Flags")]} />
 
         <%= cond do %>
           <% @no_flags_ns -> %>
@@ -275,14 +276,14 @@ defmodule Samen.Web.Operator.FlagAdminLive do
               <.empty_state
                 class="flags-ns-empty"
                 icon="⚑"
-                title="No flags namespace wired."
-                body="Wire the host's Primitives namespace on the operator mount via the flags_namespace: label (e.g. flags_namespace: Driftwood.Primitives) to manage platform feature flags here."
+                title={gettext("No flags namespace wired.")}
+                body={gettext("Wire the host's Primitives namespace on the operator mount via the flags_namespace: label (e.g. flags_namespace: Driftwood.Primitives) to manage platform feature flags here.")}
               />
             </div>
           <% @operator_org_id == nil -> %>
             <div class="wrap">
               <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                No operator org resolved.
+                {gettext("No operator org resolved.")}
               </div>
             </div>
           <% true -> %>
@@ -295,28 +296,28 @@ defmodule Samen.Web.Operator.FlagAdminLive do
             <div class="wrap">
               <div id="platform-flags">
                 <div class="gtitle">
-                  <h3>Platform flags</h3>
+                  <h3>{gettext("Platform flags")}</h3>
                   <span class="n">{length(@page.items)}</span>
-                  <span class="lane">· the operator org's own config rows · kill switch is fail-safe (unconfirmed = OFF) · writes are kernel admin-gated</span>
+                  <span class="lane">{gettext("· the operator org's own config rows · kill switch is fail-safe (unconfirmed = OFF) · writes are kernel admin-gated")}</span>
                 </div>
                 <.list_view
                   id="platform-flags-list"
                   page={@page}
                   state={@list_state}
                   row_class="flag-row"
-                  filter_placeholder="Filter flags…"
-                  empty_text="No platform flags yet."
+                  filter_placeholder={gettext("Filter flags…")}
+                  empty_text={gettext("No platform flags yet.")}
                   empty_icon="⚑"
-                  empty_body="Platform feature flags gate rollouts across tenant cohorts — ramp by percentage, target by plan/tier, and kill instantly in an incident."
+                  empty_body={gettext("Platform feature flags gate rollouts across tenant cohorts — ramp by percentage, target by plan/tier, and kill instantly in an incident.")}
                 >
                   <:head>
-                    <.sort_header field={:name} label="Flag" sort={@list_state.sort} width="24%" />
-                    <.sort_header field={:stage} label="Stage" sort={@list_state.sort} width="10%" />
-                    <.sort_header field={:enabled} label="Status" sort={@list_state.sort} width="12%" />
-                    <.sort_header field={:rollout_pct} label="Rollout" sort={@list_state.sort} width="10%" />
-                    <th scope="col" style="width:8%">Rules</th>
+                    <.sort_header field={:name} label={gettext("Flag")} sort={@list_state.sort} width="24%" />
+                    <.sort_header field={:stage} label={gettext("Stage")} sort={@list_state.sort} width="10%" />
+                    <.sort_header field={:enabled} label={gettext("Status")} sort={@list_state.sort} width="12%" />
+                    <.sort_header field={:rollout_pct} label={gettext("Rollout")} sort={@list_state.sort} width="10%" />
+                    <th scope="col" style="width:8%">{gettext("Rules")}</th>
                     <th :if={writable?(@samen_mount)} scope="col" style="width:36%">
-                      <span class="sr-only">Actions</span>
+                      <span class="sr-only">{gettext("Actions")}</span>
                     </th>
                   </:head>
                   <:row :let={flag}>
@@ -324,27 +325,27 @@ defmodule Samen.Web.Operator.FlagAdminLive do
                       <div style="font-weight:600;color:#3a3b45">{flag.name}</div>
                       <div style="font-size:11px;color:var(--muted)">{flag.description}</div>
                     </td>
-                    <td class="flag-stage"><.pill variant="info">{flag.stage}</.pill></td>
+                    <td class="flag-stage"><.pill variant="info">{Samen.UI.Names.name(flag.stage)}</.pill></td>
                     <td class="flag-status">
                       <.pill variant={if flag.enabled, do: "ok", else: "bad"}>
-                        {if flag.enabled, do: "live", else: "killed / off"}
+                        {if flag.enabled, do: gettext("live"), else: gettext("killed / off")}
                       </.pill>
                     </td>
                     <td class="flag-rollout" style="font-weight:500">{flag.rollout_pct}%</td>
                     <td class="flag-rules-count" style="color:var(--muted)">{length(flag.target_rules || [])}</td>
                     <td :if={writable?(@samen_mount)} class="flag-actions">
                       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                        <.button phx-click="edit_flag" phx-value-id={flag.id}>Ramp &amp; targeting</.button>
+                        <.button phx-click="edit_flag" phx-value-id={flag.id}>{gettext("Ramp & targeting")}</.button>
                         <span :if={flag.enabled} class="kill-switch">
                           <.delete_confirm
                             phx-click="kill_flag"
                             phx-value-id={flag.id}
-                            label="⛔ Kill switch"
-                            message="KILL this flag? Every evaluation, for every org, returns OFF until it is re-enabled. This is the incident lever."
+                            label={gettext("⛔ Kill switch")}
+                            message={gettext("KILL this flag? Every evaluation, for every org, returns OFF until it is re-enabled. This is the incident lever.")}
                           />
                         </span>
                         <.button :if={!flag.enabled} phx-click="enable_flag" phx-value-id={flag.id}>
-                          Re-enable
+                          {gettext("Re-enable")}
                         </.button>
                       </div>
                     </td>
@@ -356,27 +357,27 @@ defmodule Samen.Web.Operator.FlagAdminLive do
             <.modal
               :if={@edit_flag != nil and writable?(@samen_mount)}
               id="flag-admin-modal"
-              title={"#{@edit_flag.name} — ramp, targeting & per-org state"}
+              title={gettext("%{name} — ramp, targeting & per-org state", name: @edit_flag.name)}
               on_cancel="close_edit"
             >
               <.simple_form :let={f} for={@ramp_form} id="ramp-form" phx-submit="save_ramp">
                 <.form_field
                   field={f[:rollout_pct]}
-                  label="Rollout percentage (0–100)"
+                  label={gettext("Rollout percentage (0–100)")}
                   type="number"
                   min="0"
                   max="100"
                   step="1"
                 />
                 <:actions>
-                  <.button variant="primary" type="submit">Save ramp</.button>
+                  <.button variant="primary" type="submit">{gettext("Save ramp")}</.button>
                 </:actions>
               </.simple_form>
 
               <div class="gtitle" style="margin-top:4px">
-                <h3>Targeting rules · tenant cohorts</h3>
+                <h3>{gettext("Targeting rules · tenant cohorts")}</h3>
                 <span class="n">{length(@edit_flag.target_rules || [])}</span>
-                <span class="lane">· first match wins · non-PII cohort keys only (org_id, plan, tier, stage, role, region)</span>
+                <span class="lane">{gettext("· first match wins · non-PII cohort keys only (org_id, plan, tier, stage, role, region)")}</span>
               </div>
 
               <.rules_table rules={@edit_flag.target_rules || []} writable={writable?(@samen_mount)} />
@@ -386,44 +387,44 @@ defmodule Samen.Web.Operator.FlagAdminLive do
               </div>
 
               <.simple_form :let={f} for={@rule_form} id="rule-form" phx-submit="add_rule">
-                <.form_field field={f[:attribute]} label="Attribute" placeholder="plan" />
+                <.form_field field={f[:attribute]} label={gettext("Attribute")} placeholder={gettext("plan")} />
                 <.form_field
                   field={f[:op]}
-                  label="Operator"
+                  label={gettext("Operator")}
                   type="select"
-                  options={[{"equals", "eq"}, {"not equals", "neq"}, {"in", "in"}, {"not in", "not_in"}]}
+                  options={[{gettext("equals"), "eq"}, {gettext("not equals"), "neq"}, {gettext("in"), "in"}, {gettext("not in"), "not_in"}]}
                 />
-                <.form_field field={f[:values]} label="Values (comma-separated)" placeholder="pro, enterprise" />
+                <.form_field field={f[:values]} label={gettext("Values (comma-separated)")} placeholder={gettext("pro, enterprise")} />
                 <.form_field
                   field={f[:then]}
-                  label="Then"
+                  label={gettext("Then")}
                   type="select"
-                  options={[{"on", "on"}, {"off", "off"}, {"allow", "allow"}, {"deny", "deny"}]}
+                  options={[{gettext("on"), "on"}, {gettext("off"), "off"}, {gettext("allow"), "allow"}, {gettext("deny"), "deny"}]}
                 />
                 <:actions>
-                  <.button variant="primary" type="submit">Add rule</.button>
-                  <.button type="button" phx-click="close_edit">Done</.button>
+                  <.button variant="primary" type="submit">{gettext("Add rule")}</.button>
+                  <.button type="button" phx-click="close_edit">{gettext("Done")}</.button>
                 </:actions>
               </.simple_form>
 
               <div class="gtitle" style="margin-top:14px">
-                <h3>Evaluated state per tenant org</h3>
+                <h3>{gettext("Evaluated state per tenant org")}</h3>
                 <span class="n">{length(@cohorts)}</span>
-                <span class="lane">· cache-free preview (no ETS warm, no assignment emit) · bounded cohort</span>
+                <span class="lane">{gettext("· cache-free preview (no ETS warm, no assignment emit) · bounded cohort")}</span>
               </div>
               <.empty_state
                 :if={@cohorts == []}
                 class="cohorts-empty"
                 icon="◫"
-                title="No tenant accounts yet."
-                body="Once tenant orgs exist as accounts, each row here shows this flag's evaluated decision for that org."
+                title={gettext("No tenant accounts yet.")}
+                body={gettext("Once tenant orgs exist as accounts, each row here shows this flag's evaluated decision for that org.")}
               />
               <table :if={@cohorts != []} class="tbl" id="per-org-state">
                 <thead>
                   <tr>
-                    <th scope="col" style="width:44%">Account</th>
-                    <th scope="col" style="width:20%">Plan</th>
-                    <th scope="col" style="width:36%">Decision</th>
+                    <th scope="col" style="width:44%">{gettext("Account")}</th>
+                    <th scope="col" style="width:20%">{gettext("Plan")}</th>
+                    <th scope="col" style="width:36%">{gettext("Decision")}</th>
                   </tr>
                 </thead>
                 <tbody>

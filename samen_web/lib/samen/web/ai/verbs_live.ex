@@ -7,6 +7,7 @@ defmodule Samen.Web.AI.VerbsLive do
   # `Samen.Web.AI.Server` → `Samen.AI.Verbs` → `Samen.AI.complete/4` → `Samen.AI.Chokepoint`
   # (INV-7). SIMULATED vs live and `:not_configured` are signposted by `ai_result/1`.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -66,15 +67,15 @@ defmodule Samen.Web.AI.VerbsLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:verbs} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · Verbs" crumbs={["AI", "Verbs"]} />
+      <.topbar title={gettext("AI · Verbs")} crumbs={[gettext("AI"), gettext("Verbs")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:verbs} base={ai_base(@samen_mount)} />
 
@@ -83,19 +84,19 @@ defmodule Samen.Web.AI.VerbsLive do
       <% else %>
         <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <form phx-submit="run" class="card" style="display:flex;flex-direction:column;gap:10px;padding:16px">
-            <label style="font-size:13px;font-weight:600">Verb</label>
+            <label style="font-size:13px;font-weight:600">{gettext("Verb")}</label>
             <select name="verb" id="ai-verb-select">
-              <option :for={v <- Server.verbs()} value={v} selected={v == @verb}>{v}</option>
+              <option :for={v <- Server.verbs()} value={v} selected={v == @verb}>{Samen.UI.Names.name(v)}</option>
             </select>
 
-            <label style="font-size:13px;font-weight:600">Record content / input</label>
-            <textarea name="input" id="ai-verb-input" rows="6" placeholder="Paste the record's content…">{@input}</textarea>
+            <label style="font-size:13px;font-weight:600">{gettext("Record content / input")}</label>
+            <textarea name="input" id="ai-verb-input" rows="6" placeholder={gettext("Paste the record's content…")}>{@input}</textarea>
 
-            <label style="font-size:13px;font-weight:600">Classify labels (optional, comma-separated)</label>
-            <input type="text" name="labels" id="ai-verb-labels" value={@labels} placeholder="billing, sales, bug" />
+            <label style="font-size:13px;font-weight:600">{gettext("Classify labels (optional, comma-separated)")}</label>
+            <input type="text" name="labels" id="ai-verb-labels" value={@labels} placeholder={gettext("billing, sales, bug")} />
 
             <div>
-              <.button variant="primary" type="submit">Run verb</.button>
+              <.button variant="primary" type="submit">{gettext("Run verb")}</.button>
             </div>
           </form>
 

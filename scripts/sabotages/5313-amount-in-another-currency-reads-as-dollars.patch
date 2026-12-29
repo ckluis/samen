@@ -1,0 +1,19 @@
+# SABOTAGE: An amount in another currency has the sign of the dollar
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/format_test.exs
+# MUST_FAIL: an amount in cents: the sign before it and no signs between thousands in English, the code of the currency after it elsewhere
+diff --git a/samen_core/lib/samen/format.ex b/samen_core/lib/samen/format.ex
+index dec878ca8..d7ba41fea 100644
+--- a/samen_core/lib/samen/format.ex
++++ b/samen_core/lib/samen/format.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Format do
+     amount = cents |> Decimal.new() |> Decimal.div(100)
+ 
+     if String.starts_with?(language, "en"),
+-      do: Map.get(@symbols, currency, currency <> "\u00A0") <> number(amount, language: language, decimals: decimals),
++      do: Map.get(@symbols, currency, "$") <> number(amount, language: language, decimals: decimals),
+       else: number(amount, language: language, decimals: decimals, group: true) <> "\u00A0" <> currency
+   end
+ 

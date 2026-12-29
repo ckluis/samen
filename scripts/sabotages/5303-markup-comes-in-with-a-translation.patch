@@ -1,0 +1,19 @@
+# SABOTAGE: A translation brings markup of its own into the page
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/sentence_test.exs
+# MUST_FAIL: no markup comes in with the text: an unknown tag shows its words, and the rest is escaped
+diff --git a/samen_web/lib/samen/ui/sentence.ex b/samen_web/lib/samen/ui/sentence.ex
+index 5f763169b..3af09fd47 100644
+--- a/samen_web/lib/samen/ui/sentence.ex
++++ b/samen_web/lib/samen/ui/sentence.ex
+@@ -37,7 +37,7 @@ defmodule Samen.UI.Sentence do
+   end
+ 
+   # `slot` is the slot of the tag, or `[]`
+-  defp part(%{tag: nil} = assigns), do: ~H"{@words}"
++  defp part(%{tag: nil} = assigns), do: ~H"{Phoenix.HTML.raw(@words)}"
+   defp part(%{slot: [_ | _]} = assigns), do: ~H"{render_slot(@slot, @words)}"
+   defp part(%{tag: tag} = assigns) when tag in @plain, do: ~H"<.dynamic_tag tag_name={@tag}>{@words}</.dynamic_tag>"
+   defp part(assigns), do: ~H"{@words}"

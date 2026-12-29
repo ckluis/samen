@@ -22,6 +22,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   "show plaintext" branch. A `%Masked{}` recipient email renders `••••` verbatim.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Marketing.Live, only: [assign_mount: 2, marketing_sidebar: 1, marketing_path: 1, marketing_plane_note: 1]
@@ -68,7 +69,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   # The four moves are an admin's. The kernel says so too (they are the campaign's own actions); the page says it first, by name.
   def handle_event(event, params, socket) when event in ~w(send_campaign pause_campaign continue_campaign cancel_campaign) do
     cond do
-      not TenantActor.admin?(socket) -> {:noreply, assign(socket, notice: "Only an admin can send a campaign.")}
+      not TenantActor.admin?(socket) -> {:noreply, assign(socket, notice: gettext("Only an admin can send a campaign."))}
       is_nil(socket.assigns.campaign) -> {:noreply, socket}
       true -> {:noreply, move(event, params, socket)}
     end
@@ -94,21 +95,21 @@ defmodule Samen.Web.Marketing.CampaignLive do
   defp start(campaign, params, opts) do
     case {nz(params["template_id"]), nz(params["segment_id"])} do
       {template_id, segment_id} when is_nil(template_id) or is_nil(segment_id) ->
-        {:error, {:refused, "Choose a template and a segment before sending."}}
+        {:error, {:refused, gettext("Choose a template and a segment before sending.")}}
 
       {template_id, segment_id} ->
         Campaigns.start(campaign, template_id, segment_id, opts)
     end
   end
 
-  defp said("send_campaign", {:ok, _campaign}), do: "The campaign is being sent. You can leave this page."
-  defp said("pause_campaign", {:ok, _campaign}), do: "The campaign is paused. An email the mail provider already had may still arrive."
-  defp said("continue_campaign", {:ok, _campaign}), do: "The campaign goes on with the emails that are still queued."
-  defp said("cancel_campaign", {:ok, _campaign}), do: "The campaign is cancelled. No further email is sent."
+  defp said("send_campaign", {:ok, _campaign}), do: gettext("The campaign is being sent. You can leave this page.")
+  defp said("pause_campaign", {:ok, _campaign}), do: gettext("The campaign is paused. An email the mail provider already had may still arrive.")
+  defp said("continue_campaign", {:ok, _campaign}), do: gettext("The campaign goes on with the emails that are still queued.")
+  defp said("cancel_campaign", {:ok, _campaign}), do: gettext("The campaign is cancelled. No further email is sent.")
   defp said(_event, {:error, {:refused, sentence}}), do: sentence
-  defp said(_event, {:error, kind}) when kind in [:forbidden, :unavailable], do: Guard.write_copy(kind, "change this campaign")
+  defp said(_event, {:error, kind}) when kind in [:forbidden, :unavailable], do: Guard.write_copy(kind, gettext("change this campaign"))
   # Never the error itself: it can carry the values of the write.
-  defp said(_event, {:error, _error}), do: "This campaign could not be changed. Load the page again and check its state."
+  defp said(_event, {:error, _error}), do: gettext("This campaign could not be changed. Load the page again and check its state.")
 
   # A message of the page's own timer. It loads like a navigation does, so who acts is asked again too.
   @impl true
@@ -269,7 +270,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
 
         <.topbar title={campaign_title(@campaign)} crumbs={crumbs(@samen_mount, @org_id, campaign_title(@campaign))}>
           <:actions>
-            <a href={campaigns_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">Back to campaigns</a>
+            <a href={campaigns_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">{gettext("Back to campaigns")}</a>
           </:actions>
         </.topbar>
 
@@ -279,26 +280,26 @@ defmodule Samen.Web.Marketing.CampaignLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Campaign" nothing="there is no campaign to show" />
+          <.actor_refused state={@actor_state} title={gettext("Campaign")} nothing={gettext("there is no campaign to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Marketing org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Marketing org: %{org_id}", org_id: @org_id)}</span>
 
           <%= if @campaign == nil do %>
             <div :if={@load_error} class="wrap">
               <.error_state class="campaign-error" body={@load_error} retry_event="retry_load" />
             </div>
             <div :if={is_nil(@load_error)} class="wrap">
-              <div class="card" style="padding:22px 20px;color:var(--muted)">Campaign not found.</div>
+              <div class="card" style="padding:22px 20px;color:var(--muted)">{gettext("Campaign not found.")}</div>
             </div>
           <% else %>
             <div class="wrap" style="margin-bottom:0">
               <div class="card" id="campaign-header" style="padding:18px 20px">
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                   <h1 style="font-weight:600;font-size:18px;color:#2a2b35;margin:0">{@campaign.name}</h1>
-                  <.pill variant={status_variant(@campaign.status)}>{@campaign.status}</.pill>
+                  <.pill variant={status_variant(@campaign.status)}>{Samen.UI.Names.name(@campaign.status)}</.pill>
                 </div>
                 <div :if={@campaign.description} style="font-size:12px;color:var(--muted);margin-top:4px">{@campaign.description}</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:6px">· suppression and consent are read for each email when it is about to go · {marketing_plane_note(@samen_mount)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:6px">{gettext("· suppression and consent are read for each email when it is about to go · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</div>
               </div>
             </div>
 
@@ -316,22 +317,22 @@ defmodule Samen.Web.Marketing.CampaignLive do
               <div class="wrap" id="compose-pane" style="margin-bottom:0;padding-top:8px">
                 <.error_state :if={:templates in @section_errors or :segments in @section_errors} class="compose-error" body={Guard.message()} retry_event="retry_load" />
                 <div class="card" style="padding:18px 20px">
-                  <div class="gtitle" style="margin-bottom:12px"><h3>Compose &amp; send</h3></div>
+                  <div class="gtitle" style="margin-bottom:12px"><h3>{gettext("Compose & send")}</h3></div>
                   <form id="send-campaign-form" phx-submit="send_campaign" style="display:flex;flex-direction:column;gap:10px">
-                    <label style="font-size:12px;color:var(--muted)">Template
+                    <label style="font-size:12px;color:var(--muted)">{gettext("Template")}
                       <select name="send[template_id]" style="display:block;margin-top:4px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;min-width:280px">
-                        <option value="">— select a template —</option>
+                        <option value="">{gettext("— select a template —")}</option>
                         <option :for={t <- @templates} value={t.id}>{t.name} — {t.subject_line}</option>
                       </select>
                     </label>
-                    <label style="font-size:12px;color:var(--muted)">Segment (audience)
+                    <label style="font-size:12px;color:var(--muted)">{gettext("Segment (audience)")}
                       <select name="send[segment_id]" style="display:block;margin-top:4px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;min-width:280px">
-                        <option value="">— select a segment —</option>
-                        <option :for={s <- @segments} value={s.id}>{s.name} ({s.__audience__} subscribers)</option>
+                        <option value="">{gettext("— select a segment —")}</option>
+                        <option :for={s <- @segments} value={s.id}>{gettext("%{name} (%{audience} subscribers)", name: s.name, audience: s.__audience__)}</option>
                       </select>
                     </label>
                     <div>
-                      <.button variant="primary" type="submit" phx-disable-with="Starting…">Send to segment</.button>
+                      <.button variant="primary" type="submit" phx-disable-with={gettext("Starting…")}>{gettext("Send to segment")}</.button>
                     </div>
                   </form>
                 </div>
@@ -343,37 +344,37 @@ defmodule Samen.Web.Marketing.CampaignLive do
             </div>
 
             <div class="wrap" id="progress-pane" style="margin-bottom:0;padding-top:8px">
-              <div class="gtitle"><h3>Emails</h3></div>
+              <div class="gtitle"><h3>{gettext("Emails")}</h3></div>
               <.error_state :if={:delivery in @section_errors} class="delivery-error" body={Guard.message()} retry_event="retry_load" />
               <div :if={@progress && :delivery not in @section_errors} class="card" style="padding:14px 16px">
                 <%= if total(@progress) == 0 do %>
                   <span style="color:var(--muted);font-size:13px">{empty_text(@campaign.status)}</span>
                 <% else %>
                   <div style="display:flex;gap:8px;flex-wrap:wrap" id="campaign-counts">
-                    <.pill variant="info">queued {@progress.queued}</.pill>
-                    <.pill :if={@progress.sending > 0} variant="warn">at the mail provider {@progress.sending}</.pill>
-                    <.pill variant="ok">sent {@progress.sent}</.pill>
-                    <.pill variant="mut">refused {@progress.refused}</.pill>
-                    <.pill variant={if @progress.failed > 0, do: "bad", else: "mut"}>failed {@progress.failed}</.pill>
+                    <.pill variant="info">{gettext("queued %{queued}", queued: @progress.queued)}</.pill>
+                    <.pill :if={@progress.sending > 0} variant="warn">{gettext("at the mail provider %{sending}", sending: @progress.sending)}</.pill>
+                    <.pill variant="ok">{gettext("sent %{sent}", sent: @progress.sent)}</.pill>
+                    <.pill variant="mut">{gettext("refused %{refused}", refused: @progress.refused)}</.pill>
+                    <.pill variant={if @progress.failed > 0, do: "bad", else: "mut"}>{gettext("failed %{failed}", failed: @progress.failed)}</.pill>
                   </div>
                   <ul :if={@progress.reasons != %{}} id="campaign-reasons" style="margin:10px 0 0;padding-left:18px;font-size:12px;color:var(--muted)">
                     <li :for={{reason, count} <- Enum.sort(@progress.reasons)}>{count} {reason_text(reason)}</li>
                   </ul>
                 <% end %>
-                <div :if={@campaign.status == :sending and is_nil(@campaign.audience_read_at) and is_nil(@progress.stuck)} style="font-size:12px;color:var(--muted);margin-top:8px">The segment is still being read, so the numbers grow.</div>
+                <div :if={@campaign.status == :sending and is_nil(@campaign.audience_read_at) and is_nil(@progress.stuck)} style="font-size:12px;color:var(--muted);margin-top:8px">{gettext("The segment is still being read, so the numbers grow.")}</div>
                 <div :if={@progress.stuck} id="campaign-stuck" style="font-size:13px;color:#2a2b35;margin-top:10px">{stuck_text(@progress)}</div>
-                <div :if={@progress.waiting_until} id="campaign-waiting" style="font-size:12px;color:var(--muted);margin-top:8px">The next email goes after {time(@progress.waiting_until)}. The mail provider asked to wait, or an attempt failed and is repeated.</div>
+                <div :if={@progress.waiting_until} id="campaign-waiting" style="font-size:12px;color:var(--muted);margin-top:8px">{gettext("The next email goes after %{waiting_until}. The mail provider asked to wait, or an attempt failed and is repeated.", waiting_until: time(@progress.waiting_until))}</div>
                 <div :if={composer?(@samen_mount) and @can_admin and moves(@campaign, @progress) != []} id="campaign-controls" style="display:flex;gap:8px;margin-top:12px">
-                  <.button :if={:pause in moves(@campaign, @progress)} phx-click="pause_campaign">Pause</.button>
-                  <.button :if={:continue in moves(@campaign, @progress)} variant="primary" phx-click="continue_campaign">Continue</.button>
-                  <.button phx-click="cancel_campaign" confirm="Cancel this campaign for good? The emails that are still queued are not sent.">Cancel campaign</.button>
+                  <.button :if={:pause in moves(@campaign, @progress)} phx-click="pause_campaign">{gettext("Pause")}</.button>
+                  <.button :if={:continue in moves(@campaign, @progress)} variant="primary" phx-click="continue_campaign">{gettext("Continue")}</.button>
+                  <.button phx-click="cancel_campaign" confirm={gettext("Cancel this campaign for good? The emails that are still queued are not sent.")}>{gettext("Cancel campaign")}</.button>
                 </div>
               </div>
             </div>
 
             <div class="wrap" id="audience-pane" style="margin-bottom:0;padding-top:8px">
-              <div class="gtitle"><h3>Recipients (first segment)</h3><span class="n">{@audience_size}</span>
-                <span class="lane">· email via PiiResolution · {marketing_plane_note(@samen_mount)}</span>
+              <div class="gtitle"><h3>{gettext("Recipients (first segment)")}</h3><span class="n">{@audience_size}</span>
+                <span class="lane">{gettext("· email via PiiResolution · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
               <%= if :audience in @section_errors or :segments in @section_errors do %>
                 <.error_state class="audience-error" body={Guard.message()} retry_event="retry_load" />
@@ -382,21 +383,21 @@ defmodule Samen.Web.Marketing.CampaignLive do
                 <.empty_state
                   class="recipients-empty"
                   icon="◔"
-                  title="No subscribers in the first segment yet."
-                  body="Add subscribers to the campaign's segment and they appear here as recipients."
+                  title={gettext("No subscribers in the first segment yet.")}
+                  body={gettext("Add subscribers to the campaign's segment and they appear here as recipients.")}
                 />
               <% else %>
-                <p :if={@audience_size > length(@audience)} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@audience)} newest of {@audience_size} are listed.</p>
+                <p :if={@audience_size > length(@audience)} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The %{count} newest of %{audience_size} are listed.", count: length(@audience), audience_size: @audience_size)}</p>
                 <.data_table>
                   <:head>
-                    <th style="width:50%">Email</th>
-                    <th style="width:25%">Status</th>
-                    <th style="width:25%">Source</th>
+                    <th style="width:50%">{gettext("Email")}</th>
+                    <th style="width:25%">{gettext("Status")}</th>
+                    <th style="width:25%">{gettext("Source")}</th>
                   </:head>
                   <tr :for={s <- @audience} class="recipient-row" id={"recipient-#{s.id}"}>
                     <td class="recipient-email" style="font-size:12px;color:var(--muted)">{s.email}</td>
-                    <td><.pill variant={sub_status_variant(s.status)}>{s.status}</.pill></td>
-                    <td style="font-size:12px;color:var(--muted)">{s.source || "—"}</td>
+                    <td><.pill variant={sub_status_variant(s.status)}>{Samen.UI.Names.name(s.status)}</.pill></td>
+                    <td style="font-size:12px;color:var(--muted)">{Samen.UI.Names.name(s.source) || "—"}</td>
                   </tr>
                 </.data_table>
               <% end %>
@@ -404,9 +405,9 @@ defmodule Samen.Web.Marketing.CampaignLive do
             </div>
 
             <div class="wrap" id="events-pane" style="padding-top:8px">
-              <div class="gtitle"><h3>Delivery events</h3></div>
+              <div class="gtitle"><h3>{gettext("Delivery events")}</h3></div>
               <div :if={:delivery not in @section_errors} class="card" style="padding:14px 16px;display:flex;gap:8px;flex-wrap:wrap">
-                <span :if={@event_counts == %{}} style="color:var(--muted);font-size:13px">No events yet.</span>
+                <span :if={@event_counts == %{}} style="color:var(--muted);font-size:13px">{gettext("No events yet.")}</span>
                 <.pill :for={{type, count} <- @event_counts} variant={event_variant(type)}>{type} {count}</.pill>
               </div>
             </div>
@@ -421,13 +422,13 @@ defmodule Samen.Web.Marketing.CampaignLive do
   defp composer?(%Mount{plane: %{kind: :operator}}), do: false
   defp composer?(_), do: true
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Marketing", "Campaigns", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Marketing"), gettext("Campaigns"), leaf]
 
   defp campaigns_path(mount, org_id), do: "#{marketing_path(mount)}/campaigns?org=#{org_id}"
 
-  defp campaign_title(nil), do: "Campaign"
+  defp campaign_title(nil), do: gettext("Campaign")
   defp campaign_title(%{name: name}) when is_binary(name), do: name
-  defp campaign_title(_), do: "Campaign"
+  defp campaign_title(_), do: gettext("Campaign")
 
   # Which moves the page offers. A run that is stuck can be started again; one that is at work cannot need it.
   defp moves(%{status: :sending}, %{stuck: nil}), do: [:pause, :cancel]
@@ -438,65 +439,65 @@ defmodule Samen.Web.Marketing.CampaignLive do
 
   defp total(progress), do: progress.queued + progress.sending + progress.sent + progress.refused + progress.failed
 
-  defp empty_text(:sending), do: "The campaign has started. No email is queued yet."
-  defp empty_text(_status), do: "No emails yet."
+  defp empty_text(:sending), do: gettext("The campaign has started. No email is queued yet.")
+  defp empty_text(_status), do: gettext("No emails yet.")
 
-  defp stuck_text(%{stuck: :no_job}), do: "This run is stuck: the campaign is being sent, but no job is left that would do it. Continue it to go on."
+  defp stuck_text(%{stuck: :no_job}), do: gettext("This run is stuck: the campaign is being sent, but no job is left that would do it. Continue it to go on.")
 
   defp stuck_text(%{stuck: :no_progress, moved_at: at}),
-    do: "This run is stuck: nothing has moved since #{time(at)}. Continue it to go on; nobody gets a second email."
+    do: gettext("This run is stuck: nothing has moved since %{at}. Continue it to go on; nobody gets a second email.", at: time(at))
 
   @doc false
   # One sentence for each reason of `Samen.Marketing.Campaigns.failure_reasons/0`.
-  def failure_text(:mail_not_configured), do: "The campaign stopped: no mail provider is set up, so nothing more was sent. Continue it when there is one."
-  def failure_text(:template_missing), do: "The campaign stopped: its template is gone. Restore the template from the archive, then continue."
+  def failure_text(:mail_not_configured), do: gettext("The campaign stopped: no mail provider is set up, so nothing more was sent. Continue it when there is one.")
+  def failure_text(:template_missing), do: gettext("The campaign stopped: its template is gone. Restore the template from the archive, then continue.")
 
   def failure_text(:template_disabled),
-    do: "The campaign stopped: its template is switched off. Switch the template on again, then continue."
+    do: gettext("The campaign stopped: its template is switched off. Switch the template on again, then continue.")
 
   def failure_text(:provider_without_headers),
-    do: "The campaign stopped: the mail provider of this app cannot add an unsubscribe button to an email. Continue it when that is changed."
+    do: gettext("The campaign stopped: the mail provider of this app cannot add an unsubscribe button to an email. Continue it when that is changed.")
 
   def failure_text(:unsubscribe_not_set_up),
-    do: "The campaign stopped: the page to unsubscribe is not set up in this app, and no email goes without its link. Continue it when it is."
+    do: gettext("The campaign stopped: the page to unsubscribe is not set up in this app, and no email goes without its link. Continue it when it is.")
 
   def failure_text(:sender_not_verified),
-    do: "The campaign stopped: the sender's address in its template is not verified for your organization. Change it or have it verified, then continue."
+    do: gettext("The campaign stopped: the sender's address in its template is not verified for your organization. Change it or have it verified, then continue.")
 
   def failure_text(:sender_invalid),
-    do: "The campaign stopped: the sender in its template is not a valid name and address. Correct it, then continue."
+    do: gettext("The campaign stopped: the sender in its template is not a valid name and address. Correct it, then continue.")
 
-  def failure_text(:segment_missing), do: "The campaign stopped: its segment is gone. Restore the segment from the archive, then continue."
-  def failure_text(:no_recipients), do: "The campaign stopped: nobody is in its segment. Continue it when the segment has subscribers."
-  def failure_text(:nobody_reached), do: "The campaign ended and no email was sent. The reasons are below."
-  def failure_text(:provider_failing), do: "The campaign stopped: the mail provider failed ten times in a row. Continue it when the provider works again."
-  def failure_text(:address_unreadable), do: "The campaign stopped: the addresses could not be read ten times in a row. Continue it when they can."
-  def failure_text(:gave_up), do: "The campaign stopped after its last attempt. The app's log has the cause."
-  def failure_text(_reason), do: "The campaign stopped."
+  def failure_text(:segment_missing), do: gettext("The campaign stopped: its segment is gone. Restore the segment from the archive, then continue.")
+  def failure_text(:no_recipients), do: gettext("The campaign stopped: nobody is in its segment. Continue it when the segment has subscribers.")
+  def failure_text(:nobody_reached), do: gettext("The campaign ended and no email was sent. The reasons are below.")
+  def failure_text(:provider_failing), do: gettext("The campaign stopped: the mail provider failed ten times in a row. Continue it when the provider works again.")
+  def failure_text(:address_unreadable), do: gettext("The campaign stopped: the addresses could not be read ten times in a row. Continue it when they can.")
+  def failure_text(:gave_up), do: gettext("The campaign stopped after its last attempt. The app's log has the cause.")
+  def failure_text(_reason), do: gettext("The campaign stopped.")
 
   @doc false
   # What stands after the number, for each reason of `Samen.Marketing.Campaigns.send_reasons/0`.
-  def reason_text(:suppression_list), do: "on the suppression list"
-  def reason_text(:unsubscribed), do: "unsubscribed"
-  def reason_text(:bounced), do: "bounced before"
-  def reason_text(:complained), do: "complained before"
-  def reason_text(:consent_withdrawn), do: "withdrew their consent"
-  def reason_text(:no_address), do: "without an address"
-  def reason_text(:gave_up), do: "not sent after the last attempt"
-  def reason_text(:template_missing), do: "without their template"
-  def reason_text(:template_disabled), do: "with a template that is switched off"
-  def reason_text(:provider_without_headers), do: "not sent: the mail provider cannot add an unsubscribe button"
-  def reason_text(:unsubscribe_not_set_up), do: "not sent: the page to unsubscribe is not set up"
-  def reason_text(:sender_not_verified), do: "not sent: the sender's address is not verified"
-  def reason_text(:sender_invalid), do: "not sent: the sender is not a valid name and address"
-  def reason_text(:subscriber_removed), do: "removed from the subscribers"
-  def reason_text(:provider_error), do: "refused by the mail provider or without an answer from it; not repeated"
-  def reason_text(:address_unreadable), do: "with an address that could not be read"
-  def reason_text(:suite_off), do: "not sent: Marketing was switched off"
-  def reason_text(:interrupted), do: "interrupted at the mail provider, so nobody knows whether they arrived; not repeated"
-  def reason_text(_reason), do: "for another reason"
+  def reason_text(:suppression_list), do: gettext("on the suppression list")
+  def reason_text(:unsubscribed), do: gettext("unsubscribed")
+  def reason_text(:bounced), do: gettext("bounced before")
+  def reason_text(:complained), do: gettext("complained before")
+  def reason_text(:consent_withdrawn), do: gettext("withdrew their consent")
+  def reason_text(:no_address), do: gettext("without an address")
+  def reason_text(:gave_up), do: gettext("not sent after the last attempt")
+  def reason_text(:template_missing), do: gettext("without their template")
+  def reason_text(:template_disabled), do: gettext("with a template that is switched off")
+  def reason_text(:provider_without_headers), do: gettext("not sent: the mail provider cannot add an unsubscribe button")
+  def reason_text(:unsubscribe_not_set_up), do: gettext("not sent: the page to unsubscribe is not set up")
+  def reason_text(:sender_not_verified), do: gettext("not sent: the sender's address is not verified")
+  def reason_text(:sender_invalid), do: gettext("not sent: the sender is not a valid name and address")
+  def reason_text(:subscriber_removed), do: gettext("removed from the subscribers")
+  def reason_text(:provider_error), do: gettext("refused by the mail provider or without an answer from it; not repeated")
+  def reason_text(:address_unreadable), do: gettext("with an address that could not be read")
+  def reason_text(:suite_off), do: gettext("not sent: Marketing was switched off")
+  def reason_text(:interrupted), do: gettext("interrupted at the mail provider, so nobody knows whether they arrived; not repeated")
+  def reason_text(_reason), do: gettext("for another reason")
 
-  defp time(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
+  defp time(%DateTime{} = at), do: Samen.Format.datetime(at, zone_name: true)
 
   defp status_variant(:draft), do: "mut"
   defp status_variant(:scheduled), do: "info"

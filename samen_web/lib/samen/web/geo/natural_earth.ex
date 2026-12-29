@@ -1,3 +1,4 @@
+# text of this file: the names in a data set
 defmodule Samen.Web.Geo.NaturalEarth do
   @moduledoc """
   The VENDORED, self-contained world base-map geometry for the G7 map view (T55) — a coarse

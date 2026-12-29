@@ -4,6 +4,7 @@ defmodule Samen.Web.Settings.PrivacyErasuresLive do
   # `samen_settings_routes`. The state comes from the audit chain, the job and the key store each time the page is read
   # (`Samen.Erasure.Requests.states/2`). "Complete" is said only when no backup can hold the key any more.
   use Phoenix.LiveView, log: false
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.PrivacyPage, except: [mount: 4, params: 3, load: 2]
@@ -41,18 +42,18 @@ defmodule Samen.Web.Settings.PrivacyErasuresLive do
     assigns = assign(assigns, :path, path(assigns.samen_mount))
 
     ~H"""
-    <.frame id="settings-privacy-erasures" title="Erasures" page={assigns}>
-      <p><a href={link_to(@path, org: @org_id)} id="privacy-back">All records</a></p>
+    <.frame id="settings-privacy-erasures" title={gettext("Erasures")} page={assigns}>
+      <p><a href={link_to(@path, org: @org_id)} id="privacy-back">{gettext("All records")}</a></p>
       <p style="color:var(--muted)">
-        The erasures asked for on these pages. Those the app makes by itself when a retention period ends are on the audit trail.
+        {gettext("The erasures asked for on these pages. Those the app makes by itself when a retention period ends are on the audit trail.")}
       </p>
       <table id="privacy-erasures" class="tbl">
         <thead>
           <tr>
-            <th scope="col">Record</th>
-            <th scope="col">Asked for</th>
-            <th scope="col">By</th>
-            <th scope="col">State</th>
+            <th scope="col">{gettext("Record")}</th>
+            <th scope="col">{gettext("Asked for")}</th>
+            <th scope="col">{gettext("By")}</th>
+            <th scope="col">{gettext("State")}</th>
           </tr>
         </thead>
         <tbody>
@@ -66,11 +67,11 @@ defmodule Samen.Web.Settings.PrivacyErasuresLive do
             <td colspan="4"><.error_state body={Guard.message()} retry_event="retry_load" /></td>
           </tr>
           <tr :if={@rows == [] and not @failed}>
-            <td colspan="4" id="privacy-empty" style="color:var(--muted)">No erasure was asked for.</td>
+            <td colspan="4" id="privacy-empty" style="color:var(--muted)">{gettext("No erasure was asked for.")}</td>
           </tr>
         </tbody>
       </table>
-      <p :if={@next} style="margin-top:12px"><a href={link_to(@path <> "/erasures", org: @org_id, before: @next)} class="btn" id="privacy-next">Older</a></p>
+      <p :if={@next} style="margin-top:12px"><a href={link_to(@path <> "/erasures", org: @org_id, before: @next)} class="btn" id="privacy-next">{gettext("Older")}</a></p>
     </.frame>
     """
   end

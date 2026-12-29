@@ -5,15 +5,14 @@
 # TEST_FILES: test/samen/web/sequence_workflow_test.exs
 # MUST_FAIL: names the workflow as it is called now, and says when it is stopped or closed
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index f1c357127..4bf68eb53 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -550,7 +550,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+@@ -555,7 +555,7 @@
    defp name(sequence, workflows), do: with(%{name: name} <- workflows[sequence.workflow_id], do: name, else: (_ -> sequence.name))
  
-   defp door(%{workflow_id: nil}, _workflows, _errors), do: "no workflow; takes no contacts"
--  defp door(%{status: status}, _workflows, _errors) when status != :active, do: "only admins start it"
-+  defp door(%{status: status}, _workflows, _errors) when status == :never, do: "only admins start it"
+   defp door(%{workflow_id: nil}, _workflows, _errors), do: gettext("no workflow; takes no contacts")
+-  defp door(%{status: status}, _workflows, _errors) when status != :active, do: gettext("only admins start it")
++  defp door(%{status: status}, _workflows, _errors) when status == :never, do: gettext("only admins start it")
  
    defp door(%{workflow_id: id}, workflows, errors) do
      case workflows[id] do

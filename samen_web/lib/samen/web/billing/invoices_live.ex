@@ -45,6 +45,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
     sortable: [:status, :due_date, :amount_due_cents],
     filter_fields: [:currency],
     default_sort: {:due_date, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -161,7 +162,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
         {:noreply, socket |> assign(show_new: false) |> load(org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that invoice"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that invoice")))}
 
       {:error, refused} ->
         form = socket.assigns.new_form |> AshPhoenix.Form.validate(with_org(params, socket)) |> AshPhoenix.Form.add_error(refused)
@@ -180,7 +181,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
 
       {:error, _reason} ->
         {:noreply,
-         assign(socket, delete_error: "Could not delete this invoice — it still has linked records.")}
+         assign(socket, delete_error: gettext("Could not delete this invoice — it still has linked records."))}
     end
   end
 
@@ -202,7 +203,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
   end
 
   defp customer_label(%{billing_name: name}) when is_binary(name), do: name
-  defp customer_label(%{id: id}), do: "Customer #{String.slice(id, 0, 8)}"
+  defp customer_label(%{id: id}), do: gettext("Customer %{id}", id: String.slice(id, 0, 8))
 
   defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
 
@@ -219,7 +220,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
           <.billing_sidebar mount={@samen_mount} org_id={@org_id} active={:billing_invoices} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Invoices" crumbs={crumbs(@samen_mount, @org_id, "Invoices")}>
+        <.topbar title={gettext("Invoices")} crumbs={crumbs(@samen_mount, @org_id, gettext("Invoices"))}>
           <:actions>
             <.button :if={@can_admin and not @no_org} variant="primary" phx-click="new_invoice" id="new-invoice">
               <:icon>
@@ -227,7 +228,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New invoice
+              {gettext("New invoice")}
             </.button>
           </:actions>
         </.topbar>
@@ -238,9 +239,9 @@ defmodule Samen.Web.Billing.InvoicesLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Invoices" nothing="there are no invoices to show" />
+          <.actor_refused state={@actor_state} title={gettext("Invoices")} nothing={gettext("there are no invoices to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Billing invoices org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Billing invoices org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -249,28 +250,28 @@ defmodule Samen.Web.Billing.InvoicesLive do
           </div>
 
           <div class="metrics">
-            <.metric label="Total outstanding" value={dollars((@metrics && @metrics.outstanding_cents) || 0)} sub="open invoices" error={:outstanding_cents in @metric_errors}>
+            <.metric label={gettext("Total outstanding")} value={dollars((@metrics && @metrics.outstanding_cents) || 0)} sub={gettext("open invoices")} error={:outstanding_cents in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M9 14l2 2 4-4" /><rect x="3" y="3" width="18" height="18" rx="2" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Invoices" value={(@metrics && @metrics.count) || 0} error={:count in @metric_errors}>
+            <.metric label={gettext("Invoices")} value={(@metrics && @metrics.count) || 0} error={:count in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M9 12h6M9 16h6M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Paid" value={(@metrics && @metrics.paid) || 0} error={:paid in @metric_errors}>
+            <.metric label={gettext("Paid")} value={(@metrics && @metrics.paid) || 0} error={:paid in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M9 12l2 2 4-4" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Overdue" value={(@metrics && @metrics.overdue) || 0} error={:overdue in @metric_errors}>
+            <.metric label={gettext("Overdue")} value={(@metrics && @metrics.overdue) || 0} error={:overdue in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 8v4M12 16h.01" /><circle cx="12" cy="12" r="9" />
@@ -282,37 +283,37 @@ defmodule Samen.Web.Billing.InvoicesLive do
           <div class="wrap">
             <div id="invoices">
               <div class="gtitle">
-                <h3>Invoices</h3>
+                <h3>{gettext("Invoices")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· customer name via PiiResolution · {plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· customer name via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="invoices-list"
                 page={@page}
                 state={@list_state}
                 row_class="invoice-row"
-                filter_placeholder="Filter invoices…"
-                empty_text="No invoices yet."
+                filter_placeholder={gettext("Filter invoices…")}
+                empty_text={gettext("No invoices yet.")}
                 empty_icon="☰"
-                empty_body="Invoices you raise appear here with their status and totals."
+                empty_body={gettext("Invoices you raise appear here with their status and totals.")}
               >
                 <:empty_actions :if={@can_admin}>
-                  <.button variant="primary" phx-click="new_invoice" id="empty-new-invoice">New invoice</.button>
+                  <.button variant="primary" phx-click="new_invoice" id="empty-new-invoice">{gettext("New invoice")}</.button>
                 </:empty_actions>
                 <:head>
-                  <th scope="col" style="width:11%">Number</th>
-                  <th scope="col" style="width:20%">Customer</th>
-                  <.sort_header field={:amount_due_cents} label="Amount" sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:10%">Tax</th>
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="11%" />
-                  <.sort_header field={:due_date} label="Due date" sort={@list_state.sort} width="11%" />
-                  <th scope="col" style="width:10%">Paid</th>
-                  <th :if={writable?(@samen_mount)} scope="col" style="width:15%">Links</th>
-                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
+                  <th scope="col" style="width:11%">{gettext("Number")}</th>
+                  <th scope="col" style="width:20%">{gettext("Customer")}</th>
+                  <.sort_header field={:amount_due_cents} label={gettext("Amount")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:10%">{gettext("Tax")}</th>
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="11%" />
+                  <.sort_header field={:due_date} label={gettext("Due date")} sort={@list_state.sort} width="11%" />
+                  <th scope="col" style="width:10%">{gettext("Paid")}</th>
+                  <th :if={writable?(@samen_mount)} scope="col" style="width:15%">{gettext("Links")}</th>
+                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={inv}>
                   <td class="inv-number" style="font-size:12px;color:var(--muted);font-family:monospace">
-                    INV-{String.slice(inv.id, 0, 8)}
+                    {gettext("INV-%{id}", id: String.slice(inv.id, 0, 8))}
                   </td>
                   <td class="inv-customer" style="font-weight:500;color:#3a3b45">
                     {render_billing_name(inv.__customer__)}
@@ -340,7 +341,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      View invoice
+                      {gettext("View invoice")}
                     </a>
                     <span :if={!inv.hosted_invoice_url} style="color:var(--muted)">—</span>
                     <span :if={inv.hosted_receipt_url}> · </span>
@@ -351,7 +352,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Receipt
+                      {gettext("Receipt")}
                     </a>
                   </td>
                   <td :if={@can_admin} class="inv-actions">
@@ -362,17 +363,17 @@ defmodule Samen.Web.Billing.InvoicesLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-invoice-modal" title="New invoice" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-invoice-modal" title={gettext("New invoice")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-invoice-form" phx-change="validate_new" phx-submit="save_new">
               <.error_state :if={@customers_failed} body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
-              <.form_field field={f[:customer_id]} label="Customer" type="select" prompt="Choose a customer" options={@customer_options} />
-              <p :if={@more_customers} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@customer_options)} newest customers are listed; there are more.</p>
-              <.form_field field={f[:amount_due_cents]} label="Amount due (cents)" type="number" />
-              <.form_field field={f[:status]} label="Status" type="select" options={[{"draft", "draft"}, {"open", "open"}]} />
-              <.form_field field={f[:currency]} label="Currency" />
+              <.form_field field={f[:customer_id]} label={gettext("Customer")} type="select" prompt={gettext("Choose a customer")} options={@customer_options} />
+              <p :if={@more_customers} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The %{count} newest customers are listed; there are more.", count: length(@customer_options))}</p>
+              <.form_field field={f[:amount_due_cents]} label={gettext("Amount due (cents)")} type="number" />
+              <.form_field field={f[:status]} label={gettext("Status")} type="select" options={[{gettext("draft"), "draft"}, {gettext("open"), "open"}]} />
+              <.form_field field={f[:currency]} label={gettext("Currency")} />
               <:actions>
-                <.button variant="primary" type="submit">Save invoice</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save invoice")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -384,10 +385,10 @@ defmodule Samen.Web.Billing.InvoicesLive do
 
   # -- helpers (MASKING INVARIANT) -------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Billing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Billing"), leaf]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   defp render_billing_name(nil), do: "—"
   defp render_billing_name(%{billing_name: %Samen.Masked{} = m}), do: m
@@ -400,7 +401,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
 
   def overdue?(_), do: false
 
-  defp invoice_status_label(inv), do: if(overdue?(inv), do: "overdue", else: to_string(inv.status))
+  defp invoice_status_label(inv), do: if(overdue?(inv), do: gettext("overdue"), else: Samen.UI.Names.name(inv.status))
 
   defp invoice_status_variant(inv) do
     cond do
@@ -412,9 +413,9 @@ defmodule Samen.Web.Billing.InvoicesLive do
   end
 
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 
   # Fail-honest tax display (ADR-014 shape applied to tax; docs/guides/*-tax.md):
   # `nil` means the provider genuinely computed no tax (not configured / not
@@ -426,8 +427,6 @@ defmodule Samen.Web.Billing.InvoicesLive do
   defp tax_display(_), do: "—"
 
   defp format_date(nil), do: "—"
-  defp format_date(%DateTime{} = dt), do: "#{dt.year}-#{pad(dt.month)}-#{pad(dt.day)}"
+  defp format_date(%DateTime{} = dt), do: Samen.Format.date(dt, zone: "Etc/UTC")
   defp format_date(_), do: "—"
-
-  defp pad(n), do: String.pad_leading(to_string(n), 2, "0")
 end

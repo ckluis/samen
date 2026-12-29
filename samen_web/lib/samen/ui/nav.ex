@@ -7,6 +7,7 @@ defmodule Samen.UI.Nav do
   re-exports each via `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.Mount
   alias Samen.Web.SuiteGate
@@ -164,9 +165,9 @@ defmodule Samen.UI.Nav do
     ~H"""
     {render_slot(@extra)}
 
-    <.nav_group :if={surface_mounted?(@surfaces, :inbox)} label="Inbox">
+    <.nav_group :if={surface_mounted?(@surfaces, :inbox)} label={gettext("Inbox")}>
       <.nav_item
-        label="Notifications"
+        label={gettext("Notifications")}
         href={"#{@notifications_path}?org=#{@org_id}"}
         active={@active == :notifications}
         count={@notifications_unread}
@@ -177,97 +178,97 @@ defmodule Samen.UI.Nav do
       </.nav_item>
     </.nav_group>
 
-    <.nav_group :if={shown?(@surfaces, :crm)} label="CRM">
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.CompaniesLive)} label="Companies" href={"#{@crm_path}/companies?org=#{@org_id}"} active={@active == :crm_companies}>
+    <.nav_group :if={shown?(@surfaces, :crm)} label={gettext("CRM")}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.CompaniesLive)} label={gettext("Companies")} href={"#{@crm_path}/companies?org=#{@org_id}"} active={@active == :crm_companies}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.ContactsLive)} label="Contacts" href={"#{@crm_path}/contacts?org=#{@org_id}"} active={@active == :crm_contacts}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.ContactsLive)} label={gettext("Contacts")} href={"#{@crm_path}/contacts?org=#{@org_id}"} active={@active == :crm_contacts}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.2" /><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.PipelineLive)} label="Pipeline" href={"#{@crm_path}/pipeline?org=#{@org_id}"} active={@active == :crm_pipeline}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.PipelineLive)} label={gettext("Pipeline")} href={"#{@crm_path}/pipeline?org=#{@org_id}"} active={@active == :crm_pipeline}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3v18M12 6v15M19 9v12" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.CalendarLive)} label="Calendar" href={"#{@crm_path}/calendar?org=#{@org_id}"} active={@active == :crm_calendar}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.CalendarLive)} label={gettext("Calendar")} href={"#{@crm_path}/calendar?org=#{@org_id}"} active={@active == :crm_calendar}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.DashboardLive)} label="Dashboard" href={"#{@crm_path}/dashboard?org=#{@org_id}"} active={@active == :crm_dashboard}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.DashboardLive)} label={gettext("Dashboard")} href={"#{@crm_path}/dashboard?org=#{@org_id}"} active={@active == :crm_dashboard}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V10M12 19V5M20 19v-7" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.MailboxLive)} label="Mailbox" href={"#{@crm_path}/mailbox?org=#{@org_id}"} active={@active == :crm_mailbox}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.MailboxLive)} label={gettext("Mailbox")} href={"#{@crm_path}/mailbox?org=#{@org_id}"} active={@active == :crm_mailbox}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.SequencesLive)} label="Sequences" href={"#{@crm_path}/sequences?org=#{@org_id}"} active={@active == :crm_sequences}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.CRM.SequencesLive)} label={gettext("Sequences")} href={"#{@crm_path}/sequences?org=#{@org_id}"} active={@active == :crm_sequences}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h13M4 12h13M4 18h9" /><circle cx="20" cy="6" r="1.6" /><circle cx="20" cy="12" r="1.6" /></svg>
         </:icon>
       </.nav_item>
     </.nav_group>
 
-    <.nav_group :if={shown?(@surfaces, :billing)} label="Billing">
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.OverviewLive)} label="Customers" href={"#{@billing_path}?org=#{@org_id}"} active={@active == :billing_overview}>
+    <.nav_group :if={shown?(@surfaces, :billing)} label={gettext("Billing")}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.OverviewLive)} label={gettext("Customers")} href={"#{@billing_path}?org=#{@org_id}"} active={@active == :billing_overview}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.InvoicesLive)} label="Invoices" href={"#{@billing_path}/invoices?org=#{@org_id}"} active={@active == :billing_invoices}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.InvoicesLive)} label={gettext("Invoices")} href={"#{@billing_path}/invoices?org=#{@org_id}"} active={@active == :billing_invoices}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z" /><path d="M9 12h7M9 16h7M9 8h3" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.DunningLive)} label="Dunning" href={"#{@billing_path}/dunning?org=#{@org_id}"} active={@active == :billing_dunning}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.DunningLive)} label={gettext("Dunning")} href={"#{@billing_path}/dunning?org=#{@org_id}"} active={@active == :billing_dunning}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.UsageLive)} label="Usage" href={"#{@billing_path}/usage?org=#{@org_id}"} active={@active == :billing_usage}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.UsageLive)} label={gettext("Usage")} href={"#{@billing_path}/usage?org=#{@org_id}"} active={@active == :billing_usage}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.PlansLive)} label="Plans" href={"#{@billing_path}/plans?org=#{@org_id}"} active={@active == :billing_plans}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Billing.PlansLive)} label={gettext("Plans")} href={"#{@billing_path}/plans?org=#{@org_id}"} active={@active == :billing_plans}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></svg>
         </:icon>
       </.nav_item>
     </.nav_group>
 
-    <.nav_group :if={shown?(@surfaces, :support)} label="Support">
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Support.TicketsLive)} label="Tickets" href={"#{@support_path}?org=#{@org_id}"} active={@active == :support_tickets}>
+    <.nav_group :if={shown?(@surfaces, :support)} label={gettext("Support")}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Support.TicketsLive)} label={gettext("Tickets")} href={"#{@support_path}?org=#{@org_id}"} active={@active == :support_tickets}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Support.KbLive)} label="Knowledge base" href={"#{@support_path}/kb?org=#{@org_id}"} active={@active == :support_kb}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Support.KbLive)} label={gettext("Knowledge base")} href={"#{@support_path}/kb?org=#{@org_id}"} active={@active == :support_kb}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
         </:icon>
       </.nav_item>
     </.nav_group>
 
-    <.nav_group :if={shown?(@surfaces, :marketing)} label="Marketing">
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.CampaignsLive)} label="Campaigns" href={"#{@marketing_path}/campaigns?org=#{@org_id}"} active={@active == :marketing_campaigns}>
+    <.nav_group :if={shown?(@surfaces, :marketing)} label={gettext("Marketing")}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.CampaignsLive)} label={gettext("Campaigns")} href={"#{@marketing_path}/campaigns?org=#{@org_id}"} active={@active == :marketing_campaigns}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l18-8-8 18-2-8-8-2z" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.SegmentsLive)} label="Segments" href={"#{@marketing_path}/segments?org=#{@org_id}"} active={@active == :marketing_segments}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.SegmentsLive)} label={gettext("Segments")} href={"#{@marketing_path}/segments?org=#{@org_id}"} active={@active == :marketing_segments}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="4" /><path d="M14 20a6 6 0 0 0-12 0" /><path d="M15 7h6M18 4v6" /></svg>
         </:icon>
       </.nav_item>
-      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.LeadsLive)} label="Leads" href={"#{@marketing_path}/leads?org=#{@org_id}"} active={@active == :marketing_leads}>
+      <.nav_item :if={SuiteGate.on?(Samen.Web.Marketing.LeadsLive)} label={gettext("Leads")} href={"#{@marketing_path}/leads?org=#{@org_id}"} active={@active == :marketing_leads}>
         <:icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8" /><path d="M17 7h4v4" /></svg>
         </:icon>
@@ -276,11 +277,11 @@ defmodule Samen.UI.Nav do
 
     <.nav_group
       :if={surface_mounted?(@surfaces, :settings) or shown?(@surfaces, :automation)}
-      label="Workspace"
+      label={gettext("Workspace")}
     >
       <.nav_item
         :if={surface_mounted?(@surfaces, :settings)}
-        label="Settings"
+        label={gettext("Settings")}
         href={"#{@settings_path}?org=#{@org_id}"}
         active={@active == :settings}
       >
@@ -290,7 +291,7 @@ defmodule Samen.UI.Nav do
       </.nav_item>
       <.nav_item
         :if={shown?(@surfaces, :automation)}
-        label="Automation"
+        label={gettext("Automation")}
         href={"#{@automation_path}?org=#{@org_id}"}
         active={@active == :automation}
       >
@@ -430,7 +431,7 @@ defmodule Samen.UI.Nav do
     ~H"""
     <form :if={account_signed_in?(@mount) and @action} id={@id} class="sign-out" method="post" action={@action} style="margin:0">
       <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-      <button type="submit" class="btn" style="width:100%">Sign out</button>
+      <button type="submit" class="btn" style="width:100%">{gettext("Sign out")}</button>
     </form>
     """
   end
@@ -462,7 +463,7 @@ defmodule Samen.UI.Nav do
       <div class="av" style={@av_style}>{@account.initials || @initials}</div>
       <div class="m">
         <b id="account-name">{@account.name}</b>
-        <span :if={@account.role} id="account-role">{@account.role}</span>
+        <span :if={@account.role} id="account-role">{Samen.UI.Names.name(@account.role)}</span>
         <span :if={@account.org} id="account-org">{@account.org}</span>
       </div>
       <.sign_out_form mount={@mount} />
@@ -485,7 +486,7 @@ defmodule Samen.UI.Nav do
 
   defp resolved_account(_, _), do: unknown_account()
 
-  defp unknown_account, do: %{signed_in?: true, name: "Signed in", role: nil, org: nil, initials: nil}
+  defp unknown_account, do: %{signed_in?: true, name: gettext("Signed in"), role: nil, org: nil, initials: nil}
 
   @doc false
   # The footer's facts. `signed_in?` is whether a principal is behind the page; the rest are display values (a name
@@ -498,12 +499,12 @@ defmodule Samen.UI.Nav do
   end
 
   def account(_no_mount, _org_id),
-    do: %{signed_in?: false, name: "Signed in", role: nil, org: nil, initials: nil}
+    do: %{signed_in?: false, name: gettext("Signed in"), role: nil, org: nil, initials: nil}
 
   defp chip_account(mount) do
     %{
       signed_in?: false,
-      name: Mount.label(mount, :user_name, "Signed in"),
+      name: Mount.label(mount, :user_name, gettext("Signed in")),
       role: Mount.label(mount, :user_role, "member"),
       org: nil,
       initials: Mount.label(mount, :user_initials, nil)
@@ -523,7 +524,7 @@ defmodule Samen.UI.Nav do
         {nil, nil}
       end
 
-    %{signed_in?: true, name: name || "Signed in", role: actor && actor.role, org: org, initials: initials(name)}
+    %{signed_in?: true, name: name || gettext("Signed in"), role: actor && actor.role, org: org, initials: initials(name)}
   end
 
   defp people?(mount), do: Ash.Resource.Info.resource?(Mount.resource(Samen.Web.CurrentOrg.identity_mount(mount), User))

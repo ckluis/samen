@@ -29,6 +29,7 @@ defmodule Samen.Web.Automation.BuilderLive do
     sortable: [:name, :status, :trigger_kind],
     filter_fields: [:name],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -119,15 +120,15 @@ defmodule Samen.Web.Automation.BuilderLive do
 
     case Reads.get_workflow_result(mount, scope, id) do
       {:error, :not_found} ->
-        {:noreply, assign(socket, run_error: "Workflow not found.", run_ok: nil)}
+        {:noreply, assign(socket, run_error: gettext("Workflow not found."), run_ok: nil)}
 
       {:error, :unavailable} ->
-        {:noreply, assign(socket, run_error: "We couldn't load this workflow right now. Nothing was run — try again.", run_ok: nil)}
+        {:noreply, assign(socket, run_error: gettext("We couldn't load this workflow right now. Nothing was run — try again."), run_ok: nil)}
 
       {:ok, wf} ->
         case Reads.run_now(mount, org_id, wf) do
           {:ok, %{enqueued: true} = result} ->
-            {:noreply, assign(socket, run_ok: "Run enqueued (event #{result.event_id}).", run_error: nil)}
+            {:noreply, assign(socket, run_ok: gettext("Run enqueued (event %{event_id}).", event_id: result.event_id), run_error: nil)}
 
           {:error, reason} ->
             {:noreply, assign(socket, run_error: run_error_copy(reason), run_ok: nil)}
@@ -150,14 +151,14 @@ defmodule Samen.Web.Automation.BuilderLive do
     end
   end
 
-  defp refusal(%Samen.Web.Mount{plane: %{kind: :operator}}), do: "Read-only on this plane."
-  defp refusal(_mount), do: "Changing automations needs an admin role."
+  defp refusal(%Samen.Web.Mount{plane: %{kind: :operator}}), do: gettext("Read-only on this plane.")
+  defp refusal(_mount), do: gettext("Changing automations needs an admin role.")
 
-  defp run_error_copy(:no_automation_module), do: "Automation is not configured on this host."
-  defp run_error_copy(:draft), do: "This workflow is a draft. Activate it first; nothing was run."
-  defp run_error_copy(:paused), do: "This workflow is paused. Resume it first; nothing was run."
-  defp run_error_copy(:operator_stopped), do: "The operator has stopped this workflow. Nothing was run."
-  defp run_error_copy(_other), do: "That run could not be enqueued."
+  defp run_error_copy(:no_automation_module), do: gettext("Automation is not configured on this host.")
+  defp run_error_copy(:draft), do: gettext("This workflow is a draft. Activate it first; nothing was run.")
+  defp run_error_copy(:paused), do: gettext("This workflow is paused. Resume it first; nothing was run.")
+  defp run_error_copy(:operator_stopped), do: gettext("The operator has stopped this workflow. Nothing was run.")
+  defp run_error_copy(_other), do: gettext("That run could not be enqueued.")
 
   # -- render ------------------------------------------------------------------
 
@@ -170,9 +171,9 @@ defmodule Samen.Web.Automation.BuilderLive do
           <.automation_sidebar mount={@samen_mount} org_id={@org_id} active={:automation} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Automation" crumbs={crumbs(@samen_mount, @org_id)}>
+        <.topbar title={gettext("Automation")} crumbs={crumbs(@samen_mount, @org_id)}>
           <:actions>
-            <a :if={@can_admin} href={editor_path(@samen_mount, @org_id, nil)} class="btn primary" id="new-workflow-btn" style="text-decoration:none">New workflow</a>
+            <a :if={@can_admin} href={editor_path(@samen_mount, @org_id, nil)} class="btn primary" id="new-workflow-btn" style="text-decoration:none">{gettext("New workflow")}</a>
           </:actions>
         </.topbar>
 
@@ -182,9 +183,9 @@ defmodule Samen.Web.Automation.BuilderLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Automation" nothing="there are no workflows to show" />
+          <.actor_refused state={@actor_state} title={gettext("Automation")} nothing={gettext("there are no workflows to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Automation org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Automation org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@wf_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="wf-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -205,48 +206,48 @@ defmodule Samen.Web.Automation.BuilderLive do
           <div class="wrap">
             <div id="workflows">
               <div class="gtitle">
-                <h3>Workflows</h3>
+                <h3>{gettext("Workflows")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· what starts them, and the steps they take</span>
+                <span class="lane">{gettext("· what starts them, and the steps they take")}</span>
               </div>
               <.list_view
                 id="workflows-list"
                 page={@page}
                 state={@list_state}
                 row_class="workflow-row"
-                filter_placeholder="Filter workflows…"
-                empty_text="No workflows yet."
+                filter_placeholder={gettext("Filter workflows…")}
+                empty_text={gettext("No workflows yet.")}
                 empty_icon="⚙"
-                empty_body="Make a workflow: say what starts it, and what happens then, step by step."
+                empty_body={gettext("Make a workflow: say what starts it, and what happens then, step by step.")}
               >
                 <:head>
-                  <.sort_header field={:name} label="Workflow" sort={@list_state.sort} width="22%" />
-                  <.sort_header field={:trigger_kind} label="Trigger" sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:24%">Resource</th>
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="10%" />
-                  <th scope="col" style="width:8%">Conditions</th>
-                  <th scope="col" style="width:8%">Steps</th>
+                  <.sort_header field={:name} label={gettext("Workflow")} sort={@list_state.sort} width="22%" />
+                  <.sort_header field={:trigger_kind} label={gettext("Trigger")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:24%">{gettext("Resource")}</th>
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="10%" />
+                  <th scope="col" style="width:8%">{gettext("Conditions")}</th>
+                  <th scope="col" style="width:8%">{gettext("Steps")}</th>
                   <th :if={@can_admin} scope="col" style="width:24%">
-                    <span class="sr-only">Actions</span>
+                    <span class="sr-only">{gettext("Actions")}</span>
                   </th>
                 </:head>
                 <:row :let={wf}>
                   <td class="wf-name">
                     <div style="font-weight:600;color:#3a3b45">{wf.name}</div>
                   </td>
-                  <td class="wf-trigger"><.pill variant="info">{wf.trigger_kind}</.pill></td>
+                  <td class="wf-trigger"><.pill variant="info">{Samen.UI.Names.name(wf.trigger_kind)}</.pill></td>
                   <td class="wf-resource" style="color:var(--muted);font-size:11px">{wf.resource_key || "—"}</td>
                   <td class="wf-status">
-                    <span class={"pill pill-#{wf.status}"}>{wf.status}</span>
+                    <span class={"pill pill-#{wf.status}"}>{Samen.UI.Names.name(wf.status)}</span>
                     <span :if={wf.disabled_by_operator_at} class="pill pill-killed" id={"op-killed-#{wf.id}"}>
-                      {if wf.disabled_reason == :rate_tripped, do: "stopped: too many runs", else: "operator-killed"}
+                      {if wf.disabled_reason == :rate_tripped, do: gettext("stopped: too many runs"), else: "operator-killed"}
                     </span>
                   </td>
                   <td class="wf-conditions-count">{length(wf.conditions || [])}</td>
                   <td class="wf-steps-count">{steps_count(wf)}</td>
                   <td :if={@can_admin} class="wf-row-actions">
                     <div style="display:flex;gap:6px;align-items:center;white-space:nowrap">
-                      <a href={editor_path(@samen_mount, @org_id, wf.id)} class="btn" id={"edit-#{wf.id}"} style="text-decoration:none" aria-label={"Edit #{wf.name}"}>Edit</a>
+                      <a href={editor_path(@samen_mount, @org_id, wf.id)} class="btn" id={"edit-#{wf.id}"} style="text-decoration:none" aria-label={gettext("Edit %{name}", name: wf.name)}>{gettext("Edit")}</a>
                       <.button phx-click="toggle_pause" phx-value-id={wf.id} id={"pause-#{wf.id}"}>
                         {switch_label(wf.status)}
                       </.button>
@@ -256,9 +257,9 @@ defmodule Samen.Web.Automation.BuilderLive do
                         phx-value-id={wf.id}
                         id={"rearm-#{wf.id}"}
                       >
-                        Start again
+                        {gettext("Start again")}
                       </.button>
-                      <.button phx-click="run_now" phx-value-id={wf.id} id={"run-now-#{wf.id}"}>Run now</.button>
+                      <.button phx-click="run_now" phx-value-id={wf.id} id={"run-now-#{wf.id}"}>{gettext("Run now")}</.button>
                     </div>
                   </td>
                 </:row>
@@ -272,11 +273,11 @@ defmodule Samen.Web.Automation.BuilderLive do
     """
   end
 
-  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), "Settings", "Automation"]
+  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), gettext("Settings"), gettext("Automation")]
 
-  defp switch_label(:draft), do: "Activate"
-  defp switch_label(:paused), do: "Resume"
-  defp switch_label(_active), do: "Pause"
+  defp switch_label(:draft), do: gettext("Activate")
+  defp switch_label(:paused), do: gettext("Resume")
+  defp switch_label(_active), do: gettext("Pause")
 
   defp steps_count(%{steps: steps}) when is_list(steps), do: length(steps)
   defp steps_count(_no_steps), do: "—"

@@ -47,6 +47,7 @@ defmodule Samen.Web.CurrentOrg do
   masking line is the plane line (ADR-010 §5), untouched.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
@@ -711,11 +712,11 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec name(Mount.t() | nil, String.t() | nil) :: String.t()
   def name(%Mount{} = mount, org_id) when is_binary(org_id) do
-    viewing_tenant_name(mount, org_id) || Mount.label(mount, :title, "Workspace")
+    viewing_tenant_name(mount, org_id) || Mount.label(mount, :title, gettext("Workspace"))
   end
 
-  def name(%Mount{} = mount, _org_id), do: Mount.label(mount, :title, "Workspace")
-  def name(_, _), do: "Workspace"
+  def name(%Mount{} = mount, _org_id), do: Mount.label(mount, :title, gettext("Workspace"))
+  def name(_, _), do: gettext("Workspace")
 
   # T150 F3 — the tenant DISPLAY name for `org_id` ONLY when it resolves to a real directory
   # row, else `nil` (never the mount-title fallback `name/2` uses). Lets the operator-plane
@@ -786,7 +787,7 @@ defmodule Samen.Web.CurrentOrg do
         <span class="ws-switcher-chevron">⌄</span>
       </summary>
       <div class="ws-switcher-menu" role="menu">
-        <div class="ws-switcher-group">Workspaces</div>
+        <div class="ws-switcher-group">{gettext("Workspaces")}</div>
         <form
           :for={{oid, oname} <- Enum.take(@orgs, listed())}
           method="post"
@@ -807,11 +808,11 @@ defmodule Samen.Web.CurrentOrg do
           </button>
         </form>
         <a :if={length(@orgs) > listed()} class="ws-switcher-item ws-switcher-more" href="/operator/accounts" role="menuitem">
-          The first {listed()} are here. Find another under Accounts
+          {gettext("The first %{listed} are here. Find another under Accounts", listed: listed())}
         </a>
         <div class="ws-switcher-sep"></div>
         <a class="ws-switcher-item ws-switcher-ops" href="/operator/accounts" role="menuitem">
-          ← {@operator_label} (operator)
+          {gettext("← %{operator_label} (operator)", operator_label: @operator_label)}
         </a>
       </div>
     </details>
@@ -969,9 +970,11 @@ defmodule Samen.Web.CurrentOrg do
         <svg class="pb-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z" /><rect x="9" y="11" width="6" height="5" rx="1" /><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11" /></svg>
       </span>
       <span class="acting-as-tx">
-        You are viewing <b>{@org_name}</b> (acting as tenant)
+        <Samen.UI.sentence text={gettext("You are viewing <organization/> (acting as tenant)")}>
+          <:tag name="organization"><b>{@org_name}</b></:tag>
+        </Samen.UI.sentence>
       </span>
-      <a class="acting-as-return" href="/operator/accounts">Return to {@operator_label} →</a>
+      <a class="acting-as-return" href="/operator/accounts">{gettext("Return to %{operator_label} →", operator_label: @operator_label)}</a>
     </div>
 
     <div
@@ -993,7 +996,7 @@ defmodule Samen.Web.CurrentOrg do
       --%>
       <span class="pb-name"><b>{@viewing_tenant || @operator_label}</b></span>
       <span class="pb-pill">
-        <%= if @viewing_tenant do %>Operator plane · viewing tenant · masked<% else %>Operator plane · masked<% end %>
+        <%= if @viewing_tenant do %>{gettext("Operator plane · viewing tenant · masked")}<% else %>{gettext("Operator plane · masked")}<% end %>
       </span>
     </div>
 
@@ -1008,7 +1011,7 @@ defmodule Samen.Web.CurrentOrg do
         <svg class="pb-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="1.5" /><path d="M8 7h3M13 7h3M8 11h3M13 11h3M8 15h3M13 15h3" /></svg>
       </span>
       <span class="pb-name"><b>{@org_name}</b></span>
-      <span class="pb-pill">Tenant plane · in the clear</span>
+      <span class="pb-pill">{gettext("Tenant plane · in the clear")}</span>
     </div>
     """
   end
@@ -1028,8 +1031,8 @@ defmodule Samen.Web.CurrentOrg do
   # return link, acting-as crossing return, no-org card), read from the host's mount label —
   # NEVER a hardcoded vertical brand (P9-F2). Neutral `"Operator"` default so a host that wires
   # nothing still labels its boundary honestly rather than mislabelling it "Driftwood Ops".
-  defp operator_label(%Mount{} = mount), do: Mount.label(mount, :operator_workspace, "Operator")
-  defp operator_label(_), do: "Operator"
+  defp operator_label(%Mount{} = mount), do: Mount.label(mount, :operator_workspace, gettext("Operator"))
+  defp operator_label(_), do: gettext("Operator")
 
   # The host's seed command hint for the no-org card, from the mount label (e.g. driftwood wires
   # "mix driftwood.seed"). `nil` (the default) → a generic, vertical-neutral seed instruction
@@ -1087,21 +1090,21 @@ defmodule Samen.Web.CurrentOrg do
     ~H"""
     <div :if={@signed_in_tenant} class="wrap">
       <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-        <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">You're signed in</div>
-        <p style="margin:0">No workspace is linked to this account yet.</p>
+        <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">{gettext("You're signed in")}</div>
+        <p style="margin:0">{gettext("No workspace is linked to this account yet.")}</p>
       </div>
     </div>
     <div :if={not @signed_in_tenant and @directory_down} class="wrap" id="no-org-unavailable">
-      <Samen.UI.State.error_state title="We couldn't load your workspaces" body={Guard.message()} />
+      <Samen.UI.State.error_state title={gettext("We couldn't load your workspaces")} body={Guard.message()} />
     </div>
     <div :if={not @signed_in_tenant and not @directory_down} class="wrap">
       <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-        <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">No tenant accounts yet</div>
+        <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">{gettext("No tenant accounts yet")}</div>
         <p style="margin:0 0 10px">
-          Seed the demo to populate the workspaces<span :if={@seed_command}> — run <code>{@seed_command}</code></span>.
+          {gettext("Seed the demo to populate the workspaces")}<span :if={@seed_command}> — {gettext("run")} <code>{@seed_command}</code></span>.
         </p>
         <a href="/operator/accounts" style="color:#3B4CCA;text-decoration:none">
-          ← Back to {@operator_label}
+          {gettext("← Back to %{operator_label}", operator_label: @operator_label)}
         </a>
       </div>
     </div>

@@ -4,6 +4,7 @@ defmodule Samen.Web.ObjectRef.Cards.Ticket do
   plus status + priority pills and the SLA-breach flag. Non-PII (the subject is a label);
   renders resolved values only.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.ObjectRef.{Card, FieldValue}
 
@@ -18,16 +19,16 @@ defmodule Samen.Web.ObjectRef.Cards.Ticket do
 
     fields =
       [
-        {"Breached", breached_label(Map.get(ticket, :breached))},
-        {"Tags", tags_label(Map.get(ticket, :tags))}
+        {gettext("Breached"), breached_label(Map.get(ticket, :breached))},
+        {gettext("Tags"), tags_label(Map.get(ticket, :tags))}
       ]
       |> Enum.reject(fn {_l, v} -> v == nil end)
 
     %Card{
       key: key,
       id: ticket.id,
-      title: FieldValue.generic(Map.get(ticket, :subject)) || "Ticket",
-      subtitle: "Support ticket",
+      title: FieldValue.generic(Map.get(ticket, :subject)) || gettext("Ticket"),
+      subtitle: gettext("Support ticket"),
       fields: fields,
       badges: badges,
       icon: "T"
@@ -43,7 +44,7 @@ defmodule Samen.Web.ObjectRef.Cards.Ticket do
   defp priority_variant(:normal), do: "info"
   defp priority_variant(_), do: "mut"
 
-  defp breached_label(true), do: "SLA breached"
+  defp breached_label(true), do: gettext("SLA breached")
   defp breached_label(_), do: nil
 
   defp tags_label([_ | _] = tags), do: Enum.join(tags, ", ")

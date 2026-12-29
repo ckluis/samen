@@ -1,6 +1,6 @@
 # ADR-065 â€” Time zones, dates and numbers: the reader's zone, one helper, and a check on new dates
 
-- **Status:** **ACCEPTED (2026-12-26); the columns, the choice, the helper, the check, and the zones of mails, digests, workflows and calendar files are BUILT.** The dates of the framework's pages follow.
+- **Status:** **ACCEPTED (2026-12-26); the columns, the choice, the helper, the check, the zones of mails, digests, workflows and calendar files, and the dates of the framework's pages are BUILT.**
 - **Date:** 2026-12-26
 - **Governs:** `Samen.TimeZones`, `Samen.Format`, `Samen.Identity.TimeZone`, `Samen.Identity.Reader`, `Samen.Automation.NextFire`, `Samen.Lint.Dates`, `Samen.Schema.V14`, `mix samen.verify.dates`.
 - **Builds on:** ADR-064 (languages), ADR-055 (the schema of the framework).
@@ -44,6 +44,9 @@ that uses another names it in `config :samen_core, Samen.TimeZones, database: â€
 
 **D11. `Samen.Format` writes every date, time, number and amount a person reads**, in the language and zone of the process or in those it is given. English keeps the form that sorts (`2026-12-26 14:05`). A table in the module has the usual
 form of about 20 languages, and an app replaces an entry. Rejected as the default: Localize, which every app has through ex_money, because each language besides English is a download into the build.
+
+**D13. A form asks for a time in the reader's zone where it says so** (`form_field` with `type="datetime-local" in_zone`), and `Samen.UI.Form.params/1` turns what was typed into UTC before the form sees it. Without `in_zone` a field means
+UTC, as before, so a page that does not convert keeps its times.
 
 ## 6. The check
 

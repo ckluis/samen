@@ -9,6 +9,7 @@ defmodule Samen.UI.Overlay do
   `defdelegate`. `Samen.UI` re-exports each via `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   # ---------------------------------------------------------------------------
   # Search — ⌘K command palette + per-list search box (WS-E E4.3; ADR-027)
@@ -33,7 +34,7 @@ defmodule Samen.UI.Overlay do
   """
   attr :action, :string, default: "/search"
   attr :org_id, :string, default: nil
-  attr :placeholder, :string, default: "Search…"
+  attr :placeholder, :string, default: nil
 
   def search_box(assigns) do
     ~H"""
@@ -45,9 +46,9 @@ defmodule Samen.UI.Overlay do
         type="search"
         name="q"
         class="search-input"
-        placeholder={@placeholder}
+        placeholder={@placeholder || gettext("Search…")}
         autocomplete="off"
-        aria-label="Search"
+        aria-label={gettext("Search")}
         data-cmdk
       />
       <span class="kbd">⌘K</span>
@@ -89,7 +90,7 @@ defmodule Samen.UI.Overlay do
   attr :q, :string, default: ""
   attr :results, :list, default: []
   attr :event, :string, default: "search"
-  attr :placeholder, :string, default: "Search everything…"
+  attr :placeholder, :string, default: nil
   attr :href, :any, default: nil, doc: "1-arity fun %Result{} -> same-origin path | nil"
   attr :error, :any, default: nil, doc: "an error message (binary) or `true`: render the error state"
   attr :retry_event, :string, default: nil, doc: "LiveView event the error state's retry button fires"
@@ -104,11 +105,11 @@ defmodule Samen.UI.Overlay do
           name="q"
           class="cmdk-input"
           value={@q}
-          placeholder={@placeholder}
+          placeholder={@placeholder || gettext("Search everything…")}
           autocomplete="off"
           autofocus
           phx-debounce="150"
-          aria-label="Search everything"
+          aria-label={gettext("Search everything")}
         />
       </form>
 
@@ -128,7 +129,7 @@ defmodule Samen.UI.Overlay do
               </a>
           <% end %>
         </li>
-        <li :if={@q not in [nil, ""] and @results == [] and not Samen.UI.State.error?(@error)} class="cmdk-empty">No matches.</li>
+        <li :if={@q not in [nil, ""] and @results == [] and not Samen.UI.State.error?(@error)} class="cmdk-empty">{gettext("No matches.")}</li>
       </ul>
     </div>
     """
@@ -206,7 +207,7 @@ defmodule Samen.UI.Overlay do
             type="button"
             class="modal-close"
             phx-click={@on_cancel}
-            aria-label="Close"
+            aria-label={gettext("Close")}
             style="background:none;border:0;cursor:pointer;font-size:14px;color:var(--muted);margin-left:auto"
           >
             ✕
@@ -232,9 +233,9 @@ defmodule Samen.UI.Overlay do
   Keep `message` to static framework copy — don't interpolate field values into it
   (a `%Masked{}` does not belong in an HTML attribute).
   """
-  attr :message, :string, default: "Delete this record? This cannot be undone."
-  attr :label, :string, default: "Delete"
-  attr :busy_text, :string, default: "Deleting…", doc: "phx-disable-with text while the delete is in flight"
+  attr :message, :string, default: nil
+  attr :label, :string, default: nil
+  attr :busy_text, :string, default: nil, doc: "phx-disable-with text while the delete is in flight"
   attr :rest, :global, include: ~w(disabled form name value)
 
   slot :inner_block
@@ -244,15 +245,15 @@ defmodule Samen.UI.Overlay do
     <button
       type="button"
       class="btn danger"
-      data-confirm={@message}
-      phx-disable-with={@busy_text}
+      data-confirm={@message || gettext("Delete this record? This cannot be undone.")}
+      phx-disable-with={@busy_text || gettext("Deleting…")}
       style="color:var(--bad, #b91c1c);border-color:var(--bad, #b91c1c)"
       {@rest}
     >
       <%= if @inner_block != [] do %>
         {render_slot(@inner_block)}
       <% else %>
-        {@label}
+        {@label || gettext("Delete")}
       <% end %>
     </button>
     """

@@ -24,6 +24,7 @@ defmodule Samen.Web.ObjectRef.DefaultCard do
   This module NEVER reads a column directly, NEVER unwraps a `%Masked{}`, and NEVER produces
   plaintext — it only LAYS OUT already-resolved values.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
 
@@ -77,7 +78,7 @@ defmodule Samen.Web.ObjectRef.DefaultCard do
   end
 
   defp fallback_title(record) do
-    FieldValue.generic(Map.get(record, :display_name)) || "Object"
+    FieldValue.generic(Map.get(record, :display_name)) || gettext("Object")
   end
 
   # -- body fields -------------------------------------------------------------
@@ -87,7 +88,7 @@ defmodule Samen.Web.ObjectRef.DefaultCard do
     |> public_attributes()
     |> Enum.reject(fn attr -> attr.name in @skip_attrs or attr.name == title_attr end)
     |> Enum.reject(fn attr -> attr.name in @badge_attrs end)
-    |> Enum.map(fn attr -> {FieldValue.humanize(attr.name), field_value(record, attr)} end)
+    |> Enum.map(fn attr -> {Samen.UI.Names.words(attr.name), field_value(record, attr)} end)
     |> Enum.reject(fn {_label, value} -> value == nil end)
     # Keep the card compact — the default card is a preview, not a detail page.
     |> Enum.take(6)
@@ -123,8 +124,7 @@ defmodule Samen.Web.ObjectRef.DefaultCard do
 
   # A masked badge value should never happen (bounded enums aren't PII) but stay safe.
   defp badge_label(v) when opaque(v), do: v
-  defp badge_label(v) when is_atom(v), do: v |> Atom.to_string() |> String.replace("_", " ")
-  defp badge_label(v) when is_binary(v), do: String.replace(v, "_", " ")
+  defp badge_label(v) when is_atom(v) or is_binary(v), do: Samen.UI.Names.lower(v)
   defp badge_label(v), do: to_string(v)
 
   # Map a status/priority atom to a pill variant. Bounded, presentational.

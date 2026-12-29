@@ -17,6 +17,7 @@ defmodule Samen.Web.Ics.ExportController do
   # Mount/session posture mirrors `Samen.Web.Csv.ExportController`: mount from
   # `conn.assigns[:samen_mount]`, org via `CurrentOrg.resolve/3`.
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -36,9 +37,9 @@ defmodule Samen.Web.Ics.ExportController do
     do_export(conn, mount, org_id, TenantActor.scope(mount, org_id, TenantActor.conn_ref(mount, params, session)))
   end
 
-  defp do_export(conn, nil, _org_id, _actor), do: conn |> put_status(503) |> text("no mount")
-  defp do_export(conn, _mount, nil, _actor), do: conn |> put_status(404) |> text("no org")
-  defp do_export(conn, _mount, _org_id, :denied), do: conn |> put_status(403) |> text("no access")
+  defp do_export(conn, nil, _org_id, _actor), do: conn |> put_status(503) |> text(gettext("no mount"))
+  defp do_export(conn, _mount, nil, _actor), do: conn |> put_status(404) |> text(gettext("no org"))
+  defp do_export(conn, _mount, _org_id, :denied), do: conn |> put_status(403) |> text(gettext("no access"))
   defp do_export(conn, _mount, _org_id, {:error, :unavailable}), do: conn |> put_status(503) |> text("unavailable")
 
   defp do_export(conn, mount, _org_id, {:ok, scope}) do

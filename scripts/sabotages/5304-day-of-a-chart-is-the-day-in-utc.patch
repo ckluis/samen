@@ -1,0 +1,19 @@
+# SABOTAGE: A day with a name is the one in UTC
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/day_names_test.exs
+# MUST_FAIL: a moment is the day it is for the reader; a date stays
+diff --git a/samen_web/lib/samen/ui/day_names.ex b/samen_web/lib/samen/ui/day_names.ex
+index d824f543f..3f632e9bb 100644
+--- a/samen_web/lib/samen/ui/day_names.ex
++++ b/samen_web/lib/samen/ui/day_names.ex
+@@ -21,7 +21,7 @@ defmodule Samen.UI.DayNames do
+ 
+   defp local(at, zone \\ Samen.TimeZones.current())
+   defp local(%Date{} = day, _zone), do: day
+-  defp local(at, zone), do: Samen.TimeZones.shift(at, zone)
++  defp local(at, _zone), do: at
+ 
+   @doc "The seven short names, from the first day of the week: `:monday` or `:sunday`."
+   def weekdays(:monday), do: Enum.map(1..7, &weekday/1)

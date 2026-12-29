@@ -22,6 +22,7 @@ defmodule Samen.Web.Settings.ProfileLive do
   never invented by the framework.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.Settings.LanguageForms
 
@@ -129,7 +130,7 @@ defmodule Samen.Web.Settings.ProfileLive do
   # No acting scope (nobody was resolved: no org, no user) is a refusal, never a scope rebuilt with a nil role that
   # would fall back to `:member`.
   def handle_event("save", _params, %{assigns: %{acting_scope: nil}} = socket),
-    do: {:noreply, assign(socket, flash_ok: nil, save_error: "This change was refused: nobody is signed in to this workspace.")}
+    do: {:noreply, assign(socket, flash_ok: nil, save_error: gettext("This change was refused: nobody is signed in to this workspace."))}
 
   def handle_event("save", %{"profile" => params}, socket) do
     %{samen_mount: mount, org_id: org_id, user_id: user_id, acting_scope: acting} = socket.assigns
@@ -141,17 +142,17 @@ defmodule Samen.Web.Settings.ProfileLive do
       {:ok, _user} ->
         {:noreply,
          socket
-         |> assign(flash_ok: "Profile saved.")
+         |> assign(flash_ok: gettext("Profile saved."))
          |> load(org_id, user_id)}
 
       {:error, :unavailable} ->
         # The write itself failed (not a refusal): say so, value-free — nothing was saved.
-        {:noreply, assign(socket, flash_ok: nil, save_error: "Couldn't save your profile. Nothing was changed — try again.")}
+        {:noreply, assign(socket, flash_ok: nil, save_error: gettext("Couldn't save your profile. Nothing was changed — try again."))}
 
       {:error, _reason} ->
         # An operator-plane plaintext PII write is refused HERE by WriteGuard (the DB
         # unchanged) — surfaced honestly, never silently swallowed.
-        {:noreply, assign(socket, flash_ok: nil, save_error: "This change was refused on this plane.")}
+        {:noreply, assign(socket, flash_ok: nil, save_error: gettext("This change was refused on this plane."))}
     end
   end
 
@@ -171,7 +172,7 @@ defmodule Samen.Web.Settings.ProfileLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:profile} />
         </:sidebar>
 
-        <.topbar title="Profile" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "Profile"]}>
+        <.topbar title={gettext("Profile")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("Profile")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -182,7 +183,7 @@ defmodule Samen.Web.Settings.ProfileLive do
             <.no_org_card mount={@samen_mount} />
 
           <% @actor_state in [:denied, :unavailable] -> %>
-            <.actor_refused state={@actor_state} title="Profile" nothing="there is no profile to show" />
+            <.actor_refused state={@actor_state} title={gettext("Profile")} nothing={gettext("there is no profile to show")} />
 
           <% @load_error != nil -> %>
             <div class="wrap">
@@ -192,10 +193,9 @@ defmodule Samen.Web.Settings.ProfileLive do
           <% is_nil(@user_id) or is_nil(@user) -> %>
             <div class="wrap">
               <div class="card" id="settings-no-user" style="padding:22px 20px;color:var(--muted)">
-                <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">No user in context</div>
+                <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">{gettext("No user in context")}</div>
                 <p style="margin:0">
-                  The settings surfaces read the current user from your identity provider
-                  (the host wires it); none is set here.
+                  {gettext("The settings surfaces read the current user from your identity provider (the host wires it); none is set here.")}
                 </p>
               </div>
             </div>
@@ -204,7 +204,7 @@ defmodule Samen.Web.Settings.ProfileLive do
             <div class="wrap">
               <div id="settings-profile-panel">
                 <div class="gtitle">
-                  <h3>Your profile</h3>
+                  <h3>{gettext("Your profile")}</h3>
                   <span class="lane">{plane_note(@samen_mount)}</span>
                 </div>
 
@@ -212,19 +212,19 @@ defmodule Samen.Web.Settings.ProfileLive do
                 <p :if={@save_error} id="settings-profile-error" style="color:#B91C1C;margin:8px 0">{@save_error}</p>
 
                 <.simple_form for={@form} id="settings-profile-form" phx-submit="save">
-                  <.form_field field={@form[:handle]} label="Handle" />
+                  <.form_field field={@form[:handle]} label={gettext("Handle")} />
 
                   <%= if operator_plane?(@samen_mount) do %>
-                    <.form_field field={@form[:full_name]} label="Full name" />
-                    <.form_field field={@form[:emails]} label="Email" />
+                    <.form_field field={@form[:full_name]} label={gettext("Full name")} />
+                    <.form_field field={@form[:emails]} label={gettext("Email")} />
                   <% else %>
-                    <.form_field field={@form[:first]} label="First name" />
-                    <.form_field field={@form[:last]} label="Last name" />
-                    <.form_field field={@form[:email]} label="Email" type="email" />
+                    <.form_field field={@form[:first]} label={gettext("First name")} />
+                    <.form_field field={@form[:last]} label={gettext("Last name")} />
+                    <.form_field field={@form[:email]} label={gettext("Email")} type="email" />
                   <% end %>
 
                   <:actions>
-                    <.button type="submit" variant="primary" id="settings-profile-save">Save</.button>
+                    <.button type="submit" variant="primary" id="settings-profile-save">{gettext("Save")}</.button>
                   </:actions>
                 </.simple_form>
               </div>
@@ -311,7 +311,7 @@ defmodule Samen.Web.Settings.ProfileLive do
   defp primary_email(_), do: nil
 
   defp plane_note(%Mount{plane: %{kind: :operator}}),
-    do: "operator plane · vaulted fields masked, plaintext writes refused"
+    do: gettext("operator plane · vaulted fields masked, plaintext writes refused")
 
-  defp plane_note(_), do: "your account · edit your own profile"
+  defp plane_note(_), do: gettext("your account · edit your own profile")
 end

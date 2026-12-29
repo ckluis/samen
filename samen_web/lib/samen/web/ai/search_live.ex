@@ -7,6 +7,7 @@ defmodule Samen.Web.AI.SearchLive do
   # masking-safe by construction (an embedded field is non-PII; the snippet stores only a
   # `vt_`-free excerpt) — the UI renders it verbatim and asserts no `vt_*`/plaintext leak.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -55,15 +56,15 @@ defmodule Samen.Web.AI.SearchLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:search} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · Semantic search" crumbs={["AI", "Semantic search"]} />
+      <.topbar title={gettext("AI · Semantic search")} crumbs={[gettext("AI"), gettext("Semantic search")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:search} base={ai_base(@samen_mount)} />
 
@@ -72,20 +73,20 @@ defmodule Samen.Web.AI.SearchLive do
       <% else %>
         <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <form phx-submit="search" class="card" style="display:flex;gap:8px;padding:16px">
-            <input type="text" name="q" id="ai-search-input" value={@q} placeholder="Search semantically…" style="flex:1" />
-            <.button variant="primary" type="submit">Search</.button>
+            <input type="text" name="q" id="ai-search-input" value={@q} placeholder={gettext("Search semantically…")} style="flex:1" />
+            <.button variant="primary" type="submit">{gettext("Search")}</.button>
           </form>
 
           <div :if={@simulated} id="ai-search-simulated">
-            <.pill variant="warn">SIMULATED ranking — deterministic embedder, not a real model</.pill>
+            <.pill variant="warn">{gettext("SIMULATED ranking — deterministic embedder, not a real model")}</.pill>
           </div>
 
           <div :if={@error} class="card" id="ai-search-error" style="padding:12px">
-            <.pill variant="warn">Search unavailable</.pill>
+            <.pill variant="warn">{gettext("Search unavailable")}</.pill>
           </div>
 
           <div :if={@q != "" and @hits == [] and is_nil(@error)} id="ai-search-empty">
-            <.empty_state title="No matches" body="No embedded rows in this org matched that query." icon="⌕" />
+            <.empty_state title={gettext("No matches")} body={gettext("No embedded rows in this org matched that query.")} icon="⌕" />
           </div>
 
           <ul :if={@hits != []} id="ai-search-hits" class="card" style="list-style:none;margin:0;padding:8px 0">
@@ -96,11 +97,11 @@ defmodule Samen.Web.AI.SearchLive do
               style="padding:10px 16px;border-bottom:1px solid var(--line,#222)"
             >
               <div style="font-size:12px;color:var(--muted)">
-                {short_resource(hit.source_resource)} · {hit.field} · d={fmt_distance(hit.distance)}
+                {short_resource(hit.source_resource)} · {Samen.UI.Names.name(hit.field)} · d={fmt_distance(hit.distance)}
               </div>
               <div :if={hit.snippet} class="ai-hit-snippet">{hit.snippet}</div>
               <div :if={is_nil(hit.snippet)} class="ai-hit-snippet" style="color:var(--muted);font-style:italic">
-                (no snippet)
+                {gettext("(no snippet)")}
               </div>
             </li>
           </ul>
@@ -113,6 +114,6 @@ defmodule Samen.Web.AI.SearchLive do
   defp short_resource(res) when is_binary(res), do: res |> String.split(".") |> List.last()
   defp short_resource(res), do: inspect(res)
 
-  defp fmt_distance(d) when is_float(d), do: :erlang.float_to_binary(d, decimals: 3)
+  defp fmt_distance(d) when is_float(d), do: Samen.Format.number(d, decimals: 3)
   defp fmt_distance(d), do: to_string(d)
 end

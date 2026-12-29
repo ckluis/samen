@@ -25,18 +25,19 @@ defmodule Samen.Web.Operator.DataMapLive do
   # ADR-042 Class B: the whole page, ERD included, renders from `mount`/`handle_params` with
   # JS off — the domain links are plain `<a href>`.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
 
   @base "/operator/data-map"
 
-  @layers [
-    app: {"Your app", "The scope domains this app declares — where tenant data lives."},
-    framework: {"Framework substrate", "Tables samen ships into every app (agent runs, replay)."},
+  defp layers, do: [
+    app: {gettext("Your app"), gettext("The scope domains this app declares — where tenant data lives.")},
+    framework: {gettext("Framework substrate"), gettext("Tables samen ships into every app (agent runs, replay).")},
     aggregate:
-      {"Token-blind aggregate plane",
-       "Cross-tenant rollups. Default-deny, readable only by the aggregate actor; no PII column exists."}
+      {gettext("Token-blind aggregate plane"),
+       gettext("Cross-tenant rollups. Default-deny, readable only by the aggregate actor; no PII column exists.")}
   ]
 
   @impl true
@@ -50,11 +51,11 @@ defmodule Samen.Web.Operator.DataMapLive do
 
     case Map.get(params, "domain") do
       nil ->
-        {:noreply, assign(socket, domain: nil, title: "Data map")}
+        {:noreply, assign(socket, domain: nil, title: gettext("Data map"))}
 
       slug ->
         case Samen.DataMap.domain(map, slug) do
-          nil -> {:noreply, assign(socket, domain: :unknown, slug: slug, title: "Data map")}
+          nil -> {:noreply, assign(socket, domain: :unknown, slug: slug, title: gettext("Data map"))}
           d -> {:noreply, assign(socket, domain: d, title: d.name)}
         end
     end
@@ -62,7 +63,7 @@ defmodule Samen.Web.Operator.DataMapLive do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, layers: @layers, totals: totals(assigns.map))
+    assigns = assign(assigns, layers: layers(), totals: totals(assigns.map))
 
     ~H"""
     <div id="operator-data-map">
@@ -77,29 +78,30 @@ defmodule Samen.Web.Operator.DataMapLive do
           <% @domain == :unknown -> %>
             <div class="wrap">
               <div class="card" id="unknown-domain" style="padding:22px 20px;color:var(--muted)">
-                No domain named <span class="mono">{@slug}</span>. <a href={@base}>Back to the data map</a>
+                <.sentence text={gettext("No domain named <name/>.")}><:tag name="name"><span class="mono">{@slug}</span></:tag></.sentence> <a href={@base}>{gettext("Back to the data map")}</a>
               </div>
             </div>
           <% is_nil(@domain) -> %>
             <div class="metrics">
-              <.metric label="Domains" value={@totals.domains} sub="scope domains + substrate" />
-              <.metric label="Tables" value={@totals.tables} sub="every Ash resource with a table" />
-              <.metric label="Relationships" value={@totals.edges} sub="declared, never inferred" />
-              <.metric label="PII fields" value={@totals.pii} sub="vault-routed, masked off-plane" />
+              <.metric label={gettext("Domains")} value={@totals.domains} sub={gettext("scope domains + substrate")} />
+              <.metric label={gettext("Tables")} value={@totals.tables} sub={gettext("every Ash resource with a table")} />
+              <.metric label={gettext("Relationships")} value={@totals.edges} sub={gettext("declared, never inferred")} />
+              <.metric label={gettext("PII fields")} value={@totals.pii} sub={gettext("vault-routed, masked off-plane")} />
             </div>
             <div class="wrap">
               <p class="dmap-intro" style="font-size:13px;color:var(--muted);margin:0 0 20px;max-width:760px">
-                Generated from the catalog — the same introspection <span class="mono">schema.dict.json</span>
-                and the verifiers read. It changes when the code changes; nobody draws it.
+                <.sentence text={gettext("Generated from the catalog — the same introspection <code>schema.dict.json</code> and the verifiers read. It changes when the code changes; nobody draws it.")}>
+                  <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+                </.sentence>
               </p>
-              <section :for={{layer, {name, blurb}} <- @layers} :if={in_layer(@map, layer) != []} class="dmap-layer" id={"layer-#{layer}"}>
+              <section :for={{layer, {name, blurb}} <- layers()} :if={in_layer(@map, layer) != []} class="dmap-layer" id={"layer-#{layer}"}>
                 <div class="dmap-layer-h">
                   <h2>{name}</h2>
                   <p>{blurb}</p>
                 </div>
                 <div class="dmap-grid">
                   <a :for={d <- in_layer(@map, layer)} href={"#{@base}/#{d.slug}"} class={"dmap-card dmap-l-#{d.layer}"} id={"domain-#{d.slug}"}>
-                    <h3>{d.name} <span>{d.table_count} {if d.table_count == 1, do: "table", else: "tables"}</span></h3>
+                    <h3>{d.name} <span>{ngettext("%{count} table", "%{count} tables", d.table_count)}</span></h3>
                     <div class="mod">{d.module}</div>
                     <div class="dmap-tables">
                       <span :for={r <- d.tables} class={if @map.tables[r].pii_count > 0, do: "pii"}>
@@ -107,14 +109,14 @@ defmodule Samen.Web.Operator.DataMapLive do
                       </span>
                     </div>
                     <div class="dmap-meta">
-                      <span><b>{d.pii_count}</b> PII {if d.pii_count == 1, do: "field", else: "fields"}</span>
-                      <span><b>{internal_edges(@map, d.slug)}</b> internal links</span>
+                      <span><.sentence text={ngettext("<b>%{count}</b> PII field", "<b>%{count}</b> PII fields", d.pii_count)} /></span>
+                      <span><.sentence text={gettext("<b>%{count}</b> internal links", count: internal_edges(@map, d.slug))} /></span>
                     </div>
                     <div :if={d.links_out != []} class="dmap-links">
-                      references {links(@map, d.links_out)}
+                      {gettext("references %{links}", links: links(@map, d.links_out))}
                     </div>
                     <div :if={d.links_in != []} class="dmap-links">
-                      referenced by {links(@map, d.links_in)}
+                      {gettext("referenced by %{links}", links: links(@map, d.links_in))}
                     </div>
                   </a>
                 </div>
@@ -123,11 +125,11 @@ defmodule Samen.Web.Operator.DataMapLive do
           <% true -> %>
             <div class="wrap">
               <div class="dmap-legend">
-                <span><a href={@base}>← All domains</a></span>
+                <span><a href={@base}>{gettext("← All domains")}</a></span>
                 <span><i style="background:var(--brand-wash);border:1px solid var(--line2)"></i>{@domain.module}</span>
-                <span><i style="background:var(--violet-wash)"></i>🔒 PII — vault-routed, masked off-plane</span>
-                <span><i style="background:transparent;border:1px dashed var(--faint)"></i>table in another domain</span>
-                <span>crow's foot = many · bars = one</span>
+                <span><i style="background:var(--violet-wash)"></i>{gettext("🔒 PII — vault-routed, masked off-plane")}</span>
+                <span><i style="background:transparent;border:1px dashed var(--faint)"></i>{gettext("table in another domain")}</span>
+                <span>{gettext("crow's foot = many · bars = one")}</span>
               </div>
               <.erd map={@map} domain={@domain.slug} base_path={@base} />
               <div class="dmap-ref" id="field-reference">
@@ -151,8 +153,8 @@ defmodule Samen.Web.Operator.DataMapLive do
     """
   end
 
-  defp crumbs(%{name: name}), do: ["Operator plane", "Data map", name]
-  defp crumbs(_), do: ["Operator plane", "Data map"]
+  defp crumbs(%{name: name}), do: [gettext("Operator plane"), gettext("Data map"), name]
+  defp crumbs(_), do: [gettext("Operator plane"), gettext("Data map")]
 
   defp in_layer(map, layer), do: Enum.filter(map.domains, &(&1.layer == layer))
 

@@ -15,6 +15,7 @@ defmodule Samen.Web.TenantActor.Components do
   page is refused, which is why this button is not that event.)
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
   import Samen.UI, only: [button: 1]
 
   attr :state, :atom, required: true, values: [:denied, :unavailable, :below_role]
@@ -25,9 +26,9 @@ defmodule Samen.Web.TenantActor.Components do
     ~H"""
     <div class="wrap">
       <div id="actor-denied" class="gtitle">
-        <h3>No access</h3>
-        <span class="lane">Your account holds no active membership in this workspace, so {@nothing}.</span>
-        <.button type="button" phx-click="retry_actor" id="actor-retry">Check again</.button>
+        <h3>{gettext("No access")}</h3>
+        <span class="lane">{gettext("Your account holds no active membership in this workspace, so %{nothing}.", nothing: @nothing)}</span>
+        <.button type="button" phx-click="retry_actor" id="actor-retry">{gettext("Check again")}</.button>
       </div>
     </div>
     """
@@ -37,9 +38,9 @@ defmodule Samen.Web.TenantActor.Components do
     ~H"""
     <div class="wrap">
       <div id="actor-below-role" class="gtitle">
-        <h3>No access</h3>
-        <span class="lane">{@title} needs at least the member role, and yours is below it. An admin of this workspace can change your role.</span>
-        <.button type="button" phx-click="retry_actor" id="actor-retry">Check again</.button>
+        <h3>{gettext("No access")}</h3>
+        <span class="lane">{gettext("%{title} needs at least the member role, and yours is below it. An admin of this workspace can change your role.", title: @title)}</span>
+        <.button type="button" phx-click="retry_actor" id="actor-retry">{gettext("Check again")}</.button>
       </div>
     </div>
     """
@@ -49,9 +50,9 @@ defmodule Samen.Web.TenantActor.Components do
     ~H"""
     <div class="wrap">
       <div id="actor-unavailable" class="gtitle">
-        <h3>{@title} unavailable</h3>
-        <span class="lane">We couldn't check who you are in this workspace. Nothing is shown rather than a wrong list.</span>
-        <.button type="button" phx-click="retry_actor" id="actor-retry">Try again</.button>
+        <h3>{gettext("%{title} unavailable", title: @title)}</h3>
+        <span class="lane">{gettext("We couldn't check who you are in this workspace. Nothing is shown rather than a wrong list.")}</span>
+        <.button type="button" phx-click="retry_actor" id="actor-retry">{gettext("Try again")}</.button>
       </div>
     </div>
     """

@@ -1,3 +1,4 @@
+# text of this file: a message at the start of the server, for the operator
 defmodule Samen.Web.TenantGate do
   @moduledoc """
   The env-aware ARMING resolver + the fail-secure PROD BOOT GUARD for the tenant-auth gate

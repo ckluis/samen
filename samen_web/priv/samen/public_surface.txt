@@ -59,6 +59,7 @@ function Samen.UI.Feedback.pill/1
 function Samen.UI.Feedback.progress/1
 function Samen.UI.Feedback.skeleton/1
 function Samen.UI.Form.form_field/1
+function Samen.UI.Form.params/1
 function Samen.UI.Form.simple_form/1
 function Samen.UI.Gallery.gallery/1
 function Samen.UI.Gantt.bar_geometry/5
@@ -67,6 +68,9 @@ function Samen.UI.Helpers.social_links/1
 function Samen.UI.Helpers.social_networks/0
 function Samen.UI.Helpers.stylesheet_path/0
 function Samen.UI.Map.map/1
+function Samen.UI.Names.lower/1
+function Samen.UI.Names.name/1
+function Samen.UI.Names.words/1
 function Samen.UI.Nav.account_footer/1
 function Samen.UI.Nav.account_signed_in?/1
 function Samen.UI.Nav.host_nav_extra/1
@@ -111,6 +115,7 @@ function Samen.UI.Tree.tree/1
 function Samen.UI.Value.duration/1
 function Samen.UI.Value.input/1
 function Samen.UI.Value.percent/1
+function Samen.UI.Value.pill/2
 function Samen.UI.Value.show/1
 function Samen.UI.Value.title/2
 function Samen.UI.account_footer/1
@@ -151,6 +156,7 @@ function Samen.UI.pill/1
 function Samen.UI.progress/1
 function Samen.UI.read_error/1
 function Samen.UI.search_box/1
+function Samen.UI.sentence/1
 function Samen.UI.sidebar/1
 function Samen.UI.sign_out_form/1
 function Samen.UI.simple_form/1
@@ -809,6 +815,7 @@ module Samen.UI.Gallery
 module Samen.UI.Gantt
 module Samen.UI.Helpers
 module Samen.UI.Map
+module Samen.UI.Names
 module Samen.UI.Nav
 module Samen.UI.Object
 module Samen.UI.Overlay

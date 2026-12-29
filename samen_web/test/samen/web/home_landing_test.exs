@@ -461,7 +461,7 @@ defmodule Samen.Web.HomeLandingTest do
 
       assert html =~ org.org_name
       assert html =~ "A development view of"
-      refute html =~ "You're signed in"
+      refute html =~ "You&#39;re signed in"
       refute html =~ "Signed in as"
     end
 
@@ -471,7 +471,7 @@ defmodule Samen.Web.HomeLandingTest do
 
       assert html =~ "A development view of"
       refute html =~ "Signed in as"
-      refute html =~ "You're signed in"
+      refute html =~ "You&#39;re signed in"
       assert html =~ "Person"
     end
 

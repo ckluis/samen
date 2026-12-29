@@ -107,7 +107,7 @@ defmodule Samen.Web.CRM.ContactLive do
   # policy. `person_id`/`org_id`/`status`/`completed_at` are server-side facts merged
   # here, never client input.
   def handle_event(event, _params, %{assigns: %{activity_form: nil}} = socket) when event in ["validate_activity", "log_activity"],
-    do: {:noreply, put_flash(socket, :error, "Logging activity needs the Work scope, which this app does not mount.")}
+    do: {:noreply, put_flash(socket, :error, gettext("Logging activity needs the Work scope, which this app does not mount."))}
 
   def handle_event("validate_activity", %{"activity" => params}, socket) do
     form = AshPhoenix.Form.validate(socket.assigns.activity_form, params)
@@ -150,7 +150,7 @@ defmodule Samen.Web.CRM.ContactLive do
          )}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that activity"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that activity")))}
 
       {:error, form} ->
         {:noreply, assign(socket, activity_form: form)}
@@ -189,7 +189,7 @@ defmodule Samen.Web.CRM.ContactLive do
         {:noreply, load(socket, socket.assigns.org_id, socket.assigns.contact_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that contact"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that contact")))}
 
       {:error, form} ->
         {:noreply, assign(socket, edit_form: form)}
@@ -211,7 +211,7 @@ defmodule Samen.Web.CRM.ContactLive do
         {:noreply, push_navigate(socket, to: contacts_path(mount, org_id))}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this contact.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this contact."))}
     end
   end
 
@@ -430,15 +430,15 @@ defmodule Samen.Web.CRM.ContactLive do
                   <path d="M19 12H5M12 5l-7 7 7 7" />
                 </svg>
               </span>
-              Back to contacts
+              {gettext("Back to contacts")}
             </a>
             <.button :if={@can_write and @contact != nil} phx-click="edit_contact" id="edit-contact">
-              Edit contact
+              {gettext("Edit contact")}
             </.button>
             <.delete_confirm
               :if={@can_write and @contact != nil}
               id="delete-contact"
-              message="Delete this contact? This cannot be undone."
+              message={gettext("Delete this contact? This cannot be undone.")}
               phx-click="delete_contact"
               phx-value-id={@contact && @contact.id}
             />
@@ -451,9 +451,9 @@ defmodule Samen.Web.CRM.ContactLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Contact" nothing="there is no contact to show" />
+          <.actor_refused state={@actor_state} title={gettext("Contact")} nothing={gettext("there is no contact to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
           <div :if={StartOn.shown?(@start_on, @can_admin)} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
@@ -467,7 +467,7 @@ defmodule Samen.Web.CRM.ContactLive do
               <%= if @load_error do %>
                 <.error_state body={@load_error} retry_event="retry_load" />
               <% else %>
-                <div class="card" style="padding:22px 20px;color:var(--muted)">Contact not found.</div>
+                <div class="card" style="padding:22px 20px;color:var(--muted)">{gettext("Contact not found.")}</div>
               <% end %>
             </div>
           <% else %>
@@ -483,7 +483,7 @@ defmodule Samen.Web.CRM.ContactLive do
                   <div style="font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
                     <span class="c-title">{@contact.job_title || "—"}</span>
                     <span :if={@company_name}>· {@company_name}</span>
-                    <span :if={:company in @section_errors} class="c-company-unavailable">· company unavailable</span>
+                    <span :if={:company in @section_errors} class="c-company-unavailable">{gettext("· company unavailable")}</span>
                     <.lifecycle_pill stage={lifecycle_stage(@contact)} />
                     <.social_links custom={@contact.custom} />
                   </div>
@@ -493,14 +493,14 @@ defmodule Samen.Web.CRM.ContactLive do
                   <span class="c-phone" style="font-size:12px;color:var(--muted)">{render_phone(@contact.phones)}</span>
                 </div>
               </div>
-              <div style="padding:6px 20px 0;font-size:11px;color:var(--muted)">· name / email / phone via PiiResolution · {plane_note(@samen_mount)}</div>
+              <div style="padding:6px 20px 0;font-size:11px;color:var(--muted)">{gettext("· name / email / phone via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</div>
             </div>
 
             <div class="wrap" style="margin-bottom:0;padding-top:8px">
               <.tabs>
-                <.tab label="Overview" href={"?org=#{@org_id}&tab=overview"} active={@active_tab == "overview"} />
-                <.tab label="Activity" href={"?org=#{@org_id}&tab=activity"} active={@active_tab == "activity"} />
-                <.tab label="Deals" href={"?org=#{@org_id}&tab=deals"} active={@active_tab == "deals"} />
+                <.tab label={gettext("Overview")} href={"?org=#{@org_id}&tab=overview"} active={@active_tab == "overview"} />
+                <.tab label={gettext("Activity")} href={"?org=#{@org_id}&tab=activity"} active={@active_tab == "activity"} />
+                <.tab label={gettext("Deals")} href={"?org=#{@org_id}&tab=deals"} active={@active_tab == "deals"} />
               </.tabs>
             </div>
 
@@ -511,7 +511,7 @@ defmodule Samen.Web.CRM.ContactLive do
                 </div>
                 <div :if={:activity not in @section_errors} class="wrap" id="activity-pane">
                   <p :if={:mail_closed in @section_errors} id="mail-needs-member" class="lane" style="margin:0 0 8px">
-                    Emails of a connected mailbox are not shown: reading them needs at least the member role.
+                    {gettext("Emails of a connected mailbox are not shown: reading them needs at least the member role.")}
                   </p>
                   <p :if={@same_address != []} id="same-address" class="lane" style="margin:0 0 8px">
                     {gettext("Another contact has the same email address, so the emails from it are shown with neither:")}
@@ -522,7 +522,7 @@ defmodule Samen.Web.CRM.ContactLive do
                   <div class="card" style="padding:8px 4px 12px">
                     <.timeline
                       entries={merge_timeline(timeline_entries(@activities), mail_timeline_entries(@mail))}
-                      empty="No activity yet — log the first call or note below."
+                      empty={gettext("No activity yet — log the first call or note below.")}
                     >
                       <:composer :if={composer?(@samen_mount) and not is_nil(@activity_form)}>
                         {activity_composer(assigns)}
@@ -539,21 +539,21 @@ defmodule Samen.Web.CRM.ContactLive do
                       <.empty_state
                         class="deals-empty"
                         icon="◇"
-                        title="No deals yet."
-                        body="Deals linked to this contact's company appear here — start one from the Pipeline."
+                        title={gettext("No deals yet.")}
+                        body={gettext("Deals linked to this contact's company appear here — start one from the Pipeline.")}
                       />
                     <% true -> %>
                     <.data_table>
                       <:head>
-                        <th style="width:50%">Deal</th>
-                        <th style="width:22%">Stage</th>
-                        <th style="width:14%">Status</th>
-                        <th style="width:14%">Value</th>
+                        <th style="width:50%">{gettext("Deal")}</th>
+                        <th style="width:22%">{gettext("Stage")}</th>
+                        <th style="width:14%">{gettext("Status")}</th>
+                        <th style="width:14%">{gettext("Value")}</th>
                       </:head>
                       <tr :for={opp <- @deals} class="deal-row" id={"deal-#{opp.id}"}>
                         <td style="font-weight:500;color:#3a3b45">{opp.name}</td>
                         <td style="color:var(--muted)">{stage_label(opp)}</td>
-                        <td><.pill variant={opp_status_variant(opp.status)}>{opp.status}</.pill></td>
+                        <td><.pill variant={opp_status_variant(opp.status)}>{Samen.UI.Names.name(opp.status)}</.pill></td>
                         <td style="color:var(--muted)">{dollars(opp.value)}</td>
                       </tr>
                     </.data_table>
@@ -562,34 +562,34 @@ defmodule Samen.Web.CRM.ContactLive do
               <% _ -> %>
                 <div class="wrap" id="overview-pane">
                   <div class="card" style="padding:20px">
-                    <div class="gtitle" style="margin-bottom:16px"><h3>Contact details</h3></div>
+                    <div class="gtitle" style="margin-bottom:16px"><h3>{gettext("Contact details")}</h3></div>
                     <table style="width:100%;font-size:13px;border-collapse:collapse">
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted);width:160px">Name (🔒 PII)</td>
+                        <td style="padding:10px 0;color:var(--muted);width:160px">{gettext("Name (🔒 PII)")}</td>
                         <td style="padding:10px 0" class="ov-name">{render_full_name(@contact.full_name, @contact.display_name)}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Email (🔒 PII)</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Email (🔒 PII)")}</td>
                         <td style="padding:10px 0" class="ov-email">{render_email(@contact.emails)}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Phone (🔒 PII)</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Phone (🔒 PII)")}</td>
                         <td style="padding:10px 0" class="ov-phone">{render_phone(@contact.phones)}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Title</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Title")}</td>
                         <td style="padding:10px 0">{@contact.job_title || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Company</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Company")}</td>
                         <td style="padding:10px 0">{@company_name || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Lifecycle stage</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Lifecycle stage")}</td>
                         <td style="padding:10px 0"><.lifecycle_pill stage={lifecycle_stage(@contact)} /> {if lifecycle_stage(@contact) == nil, do: "—", else: ""}</td>
                       </tr>
                       <tr>
-                        <td style="padding:10px 0;color:var(--muted)">Social</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Social")}</td>
                         <td style="padding:10px 0"><.social_links custom={@contact.custom} /></td>
                       </tr>
                     </table>
@@ -603,18 +603,18 @@ defmodule Samen.Web.CRM.ContactLive do
                  placeholder with NO name attribute — masking is by construction of the
                  value, never a plane branch here. Non-vaulted fields stay editable; the
                  kernel (OrgScope + Samen.Pii.WriteGuard) enforces the write rules. --%>
-            <.modal :if={@show_edit and @edit_form != nil} id="edit-contact-modal" title="Edit contact" on_cancel="cancel_edit">
+            <.modal :if={@show_edit and @edit_form != nil} id="edit-contact-modal" title={gettext("Edit contact")} on_cancel="cancel_edit">
               <.simple_form :let={f} for={@edit_form} id="edit-contact-form" phx-change="validate_edit" phx-submit="save_edit">
                 <%!-- display_name is deliberately NOT on this form: it is a non-vaulted
                      attribute that duplicates the person's name, and echoing it into an
                      editable input would leak the name on the operator plane (the A2
                      ContactEditLive fixture set this posture). --%>
-                <.full_name_field field={f[:full_name]} label="Full name (🔒 PII)" />
-                <.form_field field={f[:job_title]} label="Job title" />
+                <.full_name_field field={f[:full_name]} label={gettext("Full name (🔒 PII)")} />
+                <.form_field field={f[:job_title]} label={gettext("Job title")} />
                 <OperatorFields.inputs resource={Mount.resource(@samen_mount, Person)} form={f} />
                 <:actions>
-                  <.button variant="primary" type="submit">Save contact</.button>
-                  <.button type="button" phx-click="cancel_edit">Cancel</.button>
+                  <.button variant="primary" type="submit">{gettext("Save contact")}</.button>
+                  <.button type="button" phx-click="cancel_edit">{gettext("Cancel")}</.button>
                 </:actions>
               </.simple_form>
             </.modal>
@@ -634,14 +634,14 @@ defmodule Samen.Web.CRM.ContactLive do
       <.simple_form :let={f} for={@activity_form} id="log-activity-form" phx-change="validate_activity" phx-submit="log_activity">
         <.form_field
           field={f[:kind]}
-          label="Type"
+          label={gettext("Type")}
           type="select"
-          options={[{"Note", "note"}, {"Call", "call"}, {"Email", "email"}, {"Meeting", "meeting"}, {"Task", "task"}]}
+          options={[{gettext("Note"), "note"}, {gettext("Call"), "call"}, {gettext("Email"), "email"}, {gettext("Meeting"), "meeting"}, {gettext("Task"), "task"}]}
         />
-        <.form_field field={f[:title]} label="Subject" placeholder="Subject (e.g. Check call — ETA confirmed)" />
-        <.form_field field={f[:body]} label="Details" type="textarea" rows="2" placeholder="Details…" />
+        <.form_field field={f[:title]} label={gettext("Subject")} placeholder={gettext("Subject (e.g. Check call — ETA confirmed)")} />
+        <.form_field field={f[:body]} label={gettext("Details")} type="textarea" rows="2" placeholder={gettext("Details…")} />
         <:actions>
-          <.button variant="primary" type="submit">Log activity</.button>
+          <.button variant="primary" type="submit">{gettext("Log activity")}</.button>
         </:actions>
       </.simple_form>
     </div>
@@ -650,15 +650,15 @@ defmodule Samen.Web.CRM.ContactLive do
 
   # -- helpers (MASKING INVARIANT) -------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", "Contacts", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), gettext("Contacts"), leaf]
 
   # The composer is tenant-plane only (ADR-011 §6.3): an operator never authors into a
   # tenant's timeline. Hidden on the operator plane; the plane note already signals it.
   defp composer?(%Mount{plane: %{kind: :operator}}), do: false
   defp composer?(_), do: true
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   defp contacts_path(mount, org_id), do: "#{crm_path(mount)}/contacts?org=#{org_id}"
   defp crm_path(mount), do: Mount.label(mount, :crm_path, "/crm")
@@ -666,15 +666,15 @@ defmodule Samen.Web.CRM.ContactLive do
   defp lifecycle_stage(%{custom: custom}) when is_map(custom), do: Map.get(custom, "lifecycle_stage")
   defp lifecycle_stage(_), do: nil
 
-  defp contact_name(nil), do: "Contact"
+  defp contact_name(nil), do: gettext("Contact")
   defp contact_name(%{full_name: full_name, display_name: display_name}),
     do: render_full_name(full_name, display_name)
 
   # The topbar title is a plain string; a masked name collapses to a neutral label there
   # (the header H1 carries the real masked sentinel).
-  defp to_title(%Samen.Masked{}), do: "Contact"
+  defp to_title(%Samen.Masked{}), do: gettext("Contact")
   defp to_title(str) when is_binary(str), do: str
-  defp to_title(_), do: "Contact"
+  defp to_title(_), do: gettext("Contact")
 
   # Project the migrated/created Work Task onto the EXISTING timeline entry keys
   # (ADR-041 §6.1): task.kind → :type (drives the glyph via object.ex:206), task.title →
@@ -708,11 +708,11 @@ defmodule Samen.Web.CRM.ContactLive do
   defp opp_status_variant(_), do: "mut"
 
   # ADR-036 §4.5(3): opp.value is now the Money composite (dollars(opp.value)).
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 
   # PII renderers — copied in posture from ContactsLive (render %Masked{} as-is).
 

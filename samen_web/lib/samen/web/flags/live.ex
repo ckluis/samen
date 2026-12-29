@@ -20,6 +20,7 @@ defmodule Samen.Web.Flags.Live do
   # An impersonation (`plane: :operator`) mount is read-only UI on either surface;
   # enforcement stays in the kernel Ash policy, never here.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -49,7 +50,7 @@ defmodule Samen.Web.Flags.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Settings"
+      subtitle={gettext("Settings")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#3B4CCA,#5B6EE8)")}
     >
@@ -57,8 +58,8 @@ defmodule Samen.Web.Flags.Live do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
 
-      <.nav_group label="Settings">
-        <.nav_item label="Feature flags" href={Mount.label(@mount, :flags_path, "/flags")} active={@active == :flags}>
+      <.nav_group label={gettext("Settings")}>
+        <.nav_item label={gettext("Feature flags")} href={Mount.label(@mount, :flags_path, "/flags")} active={@active == :flags}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M4 21V4" /><path d="M4 4h12l-2 4 2 4H4" />
@@ -85,9 +86,9 @@ defmodule Samen.Web.Flags.Live do
     ~H"""
     <span class="flag-decision" style="display:inline-flex;align-items:center;gap:6px">
       <.pill variant={if @decision.on, do: "ok", else: "mut"}>
-        {if @decision.on, do: "on", else: "off"}
+        {if @decision.on, do: gettext("on"), else: gettext("off")}
       </.pill>
-      <span class="flag-reason" style="font-size:11px;color:var(--muted)">{@decision.reason}</span>
+      <span class="flag-reason" style="font-size:11px;color:var(--muted)">{Samen.UI.Names.name(@decision.reason)}</span>
     </span>
     """
   end
@@ -107,21 +108,21 @@ defmodule Samen.Web.Flags.Live do
     <table :if={@rules != []} class="tbl" id="flag-rules">
       <thead>
         <tr>
-          <th scope="col" style="width:26%">Attribute</th>
-          <th scope="col" style="width:16%">Op</th>
-          <th scope="col" style="width:32%">Values</th>
-          <th scope="col" style="width:14%">Then</th>
-          <th :if={@writable} scope="col" style="width:12%"><span class="sr-only">Remove</span></th>
+          <th scope="col" style="width:26%">{gettext("Attribute")}</th>
+          <th scope="col" style="width:16%">{gettext("Op")}</th>
+          <th scope="col" style="width:32%">{gettext("Values")}</th>
+          <th scope="col" style="width:14%">{gettext("Then")}</th>
+          <th :if={@writable} scope="col" style="width:12%"><span class="sr-only">{gettext("Remove")}</span></th>
         </tr>
       </thead>
       <tbody>
         <tr :for={{rule, idx} <- Enum.with_index(@rules)} class="rule-row" id={"rule-#{idx}"}>
           <td class="rule-attribute" style="font-weight:500">{rule_field(rule, :attribute)}</td>
-          <td class="rule-op" style="color:var(--muted)">{rule_field(rule, :op)}</td>
+          <td class="rule-op" style="color:var(--muted)">{Samen.UI.Names.name(rule_field(rule, :op))}</td>
           <td class="rule-values">{rule_values(rule)}</td>
-          <td class="rule-then">{rule_field(rule, :then)}</td>
+          <td class="rule-then">{Samen.UI.Names.name(rule_field(rule, :then))}</td>
           <td :if={@writable}>
-            <.button phx-click={@remove_event} phx-value-index={idx}>Remove</.button>
+            <.button phx-click={@remove_event} phx-value-index={idx}>{gettext("Remove")}</.button>
           </td>
         </tr>
       </tbody>

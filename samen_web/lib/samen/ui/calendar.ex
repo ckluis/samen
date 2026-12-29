@@ -34,12 +34,10 @@ defmodule Samen.UI.Calendar do
   exact `count`), not a JS-only affordance.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.UI.State
 
-  @weekdays_sun ~w(Sun Mon Tue Wed Thu Fri Sat)
-  @weekdays_mon ~w(Mon Tue Wed Thu Fri Sat Sun)
-  @month_names ~w(January February March April May June July August September October November December)
 
   @doc """
   Render a `%Samen.Web.Board{}` (day-keyed) as a month grid.
@@ -77,7 +75,7 @@ defmodule Samen.UI.Calendar do
   end
 
   defp calendar_body(assigns) do
-    today = assigns.today || Date.utc_today()
+    today = assigns.today || Samen.TimeZones.today()
     month = first_of_month(assigns.month || today)
 
     assigns =
@@ -92,9 +90,9 @@ defmodule Samen.UI.Calendar do
     ~H"""
     <div id={@id} class="cal" role="grid" aria-label={@month_label}>
       <header class="cal-h">
-        <.nav_arrow href={@prev_href} label="Previous month" glyph="‹" id={"#{@id}-prev"} />
+        <.nav_arrow href={@prev_href} label={gettext("Previous month")} glyph="‹" id={"#{@id}-prev"} />
         <h2 class="cal-title" id={"#{@id}-title"}>{@month_label}</h2>
-        <.nav_arrow href={@next_href} label="Next month" glyph="›" id={"#{@id}-next"} />
+        <.nav_arrow href={@next_href} label={gettext("Next month")} glyph="›" id={"#{@id}-next"} />
       </header>
 
       <div class="cal-wd" role="row">
@@ -125,7 +123,7 @@ defmodule Samen.UI.Calendar do
                   {@empty_cell_text}
                 </p>
 
-                <span :if={overflow(group) > 0} class="cal-more">+{overflow(group)} more</span>
+                <span :if={overflow(group) > 0} class="cal-more">{gettext("+%{overflow} more", overflow: overflow(group))}</span>
               </div>
             </div>
           <% end %>
@@ -182,7 +180,7 @@ defmodule Samen.UI.Calendar do
   end
 
   @doc "A human month label, e.g. `\"July 2026\"`."
-  def month_label(%Date{month: m, year: y}), do: "#{Enum.at(@month_names, m - 1)} #{y}"
+  def month_label(%Date{} = month), do: Samen.UI.DayNames.month(month)
 
   # -- grid / bucket helpers ---------------------------------------------------
 
@@ -193,8 +191,7 @@ defmodule Samen.UI.Calendar do
     end
   end
 
-  defp weekday_labels(:monday), do: @weekdays_mon
-  defp weekday_labels(_), do: @weekdays_sun
+  defp weekday_labels(first), do: Samen.UI.DayNames.weekdays(first)
 
   # The 0-based column offset of `date`'s weekday given the week-start.
   defp weekday_offset(%Date{} = date, :monday), do: Date.day_of_week(date, :monday) - 1

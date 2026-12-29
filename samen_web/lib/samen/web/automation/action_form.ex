@@ -1,5 +1,6 @@
 defmodule Samen.Web.Automation.ActionForm do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The workflow editor's form for one action (ADR-039 §5.2): which settings each action kind has, how the form's text
   # becomes the stored configuration, and how a stored action is shown and changed.
   #
@@ -24,62 +25,62 @@ defmodule Samen.Web.Automation.ActionForm do
           hint: String.t() | nil
         }
 
-  @recipient_hint "owner, org or a member's id"
-  @lines_hint "one name=value on each line"
+  defp recipient_hint, do: gettext("owner, org or a member's id")
+  defp lines_hint, do: gettext("one name=value on each line")
 
-  @fields %{
+  defp fields, do: %{
     "notify" => [
-      {"recipient", "Recipient", :text, "owner", @recipient_hint},
-      {"channel", "How it is sent", {:choice, ["in_app", "email"]}, "in_app", nil},
-      {"event_type", "Event type", :text, "workflow.fired", nil},
-      {"template_key", "Template key", :text, "workflow_notify", nil}
+      {"recipient", gettext("Recipient"), :text, "owner", recipient_hint()},
+      {"channel", gettext("How it is sent"), {:choice, ["in_app", "email"]}, "in_app", nil},
+      {"event_type", gettext("Event type"), :text, "workflow.fired", nil},
+      {"template_key", gettext("Template key"), :text, "workflow_notify", nil}
     ],
     "send_email" => [
-      {"to", "Recipient", :text, "owner", @recipient_hint},
-      {"template_key", "Template key", :text, "", "For example welcome"}
+      {"to", gettext("Recipient"), :text, "owner", recipient_hint()},
+      {"template_key", gettext("Template key"), :text, "", gettext("For example welcome")}
     ],
     "webhook" => [
-      {"url", "Address", :text, "", "For example https://hooks.example.com/incoming"},
-      {"include", "Fields to send (comma-separated)", :list, "", "For example status, stage"}
+      {"url", gettext("Address"), :text, "", gettext("For example https://hooks.example.com/incoming")},
+      {"include", gettext("Fields to send (comma-separated)"), :list, "", gettext("For example status, stage")}
     ],
-    "add_tag" => [{"tag", "Tag", :text, "", "For example follow-up"}],
+    "add_tag" => [{"tag", gettext("Tag"), :text, "", gettext("For example follow-up")}],
     "assign_owner" => [
-      {"user_id", "New owner", :text, "", "owner or a member's id"},
-      {"attribute", "Owner field", :text, "owner_id", nil}
+      {"user_id", gettext("New owner"), :text, "", gettext("owner or a member's id")},
+      {"attribute", gettext("Owner field"), :text, "owner_id", nil}
     ],
     "enqueue_reminder" => [
-      {"recipient", "Recipient", :text, "owner", @recipient_hint},
-      {"offset_minutes", "Minutes from now", :integer, "", "For example 60"},
-      {"at_attribute", "Or at the time in this field", :text, "", "For example due_at"},
-      {"note", "Note", :text, "", nil}
+      {"recipient", gettext("Recipient"), :text, "owner", recipient_hint()},
+      {"offset_minutes", gettext("Minutes from now"), :integer, "", gettext("For example 60")},
+      {"at_attribute", gettext("Or at the time in this field"), :text, "", gettext("For example due_at")},
+      {"note", gettext("Note"), :text, "", nil}
     ],
-    "escalate" => [{"deadline_minutes", "Minutes until it escalates", :integer, "", "For example 120"}],
+    "escalate" => [{"deadline_minutes", gettext("Minutes until it escalates"), :integer, "", gettext("For example 120")}],
     "mutate_record" => [
-      {"mode", "What to do", {:choice, ["update", "create"]}, "update", nil},
-      {"resource_key", "Resource (when creating)", :text, "", "For example MyApp.Work.Task"},
-      {"attrs", "Values", :map, "", @lines_hint}
+      {"mode", gettext("What to do"), {:choice, ["update", "create"]}, "update", nil},
+      {"resource_key", gettext("Resource (when creating)"), :text, "", gettext("For example MyApp.Work.Task")},
+      {"attrs", gettext("Values"), :map, "", lines_hint()}
     ],
     "search_records" => [
-      {"query", "Search for", :text, "", nil},
-      {"limit", "Results at most", :integer, "", "For example 5"}
+      {"query", gettext("Search for"), :text, "", nil},
+      {"limit", gettext("Results at most"), :integer, "", gettext("For example 5")}
     ],
     "fetch_record" => [
-      {"resource", "Resource", :text, "", "For example MyApp.Crm.Company"},
-      {"id", "Record id", :text, "", nil}
+      {"resource", gettext("Resource"), :text, "", gettext("For example MyApp.Crm.Company")},
+      {"id", gettext("Record id"), :text, "", nil}
     ],
     "assign_record_owner" => [
-      {"resource", "Resource", :text, "", "For example MyApp.Crm.Company"},
-      {"id", "Record id", :text, "", nil},
-      {"user_id", "New owner (a member's id)", :text, "", nil}
+      {"resource", gettext("Resource"), :text, "", gettext("For example MyApp.Crm.Company")},
+      {"id", gettext("Record id"), :text, "", nil},
+      {"user_id", gettext("New owner (a member's id)"), :text, "", nil}
     ]
   }
 
-  @host_fields [{"settings", "Settings", :map, "", @lines_hint}]
+  defp host_fields, do: [{"settings", gettext("Settings"), :map, "", lines_hint()}]
 
   @doc "The settings of an action kind, in the order the form shows them."
   @spec fields(String.t()) :: [field()]
   def fields(kind) do
-    for {name, label, as, default, hint} <- Map.get(@fields, kind, @host_fields),
+    for {name, label, as, default, hint} <- Map.get(fields(), kind, host_fields()),
         do: %{name: name, label: label, as: as, default: default, hint: hint}
   end
 
@@ -119,7 +120,7 @@ defmodule Samen.Web.Automation.ActionForm do
     |> Map.drop(["kind" | names])
     |> Enum.sort()
     |> Enum.map(fn
-      {"url", url} when is_binary(url) -> {:host, URI.parse(url).host || "an address"}
+      {"url", url} when is_binary(url) -> {:host, URI.parse(url).host || gettext("an address")}
       {name, _value} -> to_string(name)
     end)
   end

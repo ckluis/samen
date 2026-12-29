@@ -43,10 +43,11 @@ defmodule Samen.Web.Operator.RecordsLive do
     sortable: [:inserted_at],
     default_sort: {:inserted_at, :desc},
     page_size: 25
+  use Gettext, backend: Samen.Web.Gettext
 
   @list_events ~w(sort filter paginate toggle_archived list_retry)
   @clear_recheck_ms 10_000
-  @read_only "This view is read-only. Nothing was changed."
+  defp read_only, do: gettext("This view is read-only. Nothing was changed.")
 
   @impl true
   def mount(params, session, socket) do
@@ -237,7 +238,7 @@ defmodule Samen.Web.Operator.RecordsLive do
 
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
   def handle_event(event, params, socket) when event in @list_events, do: {:noreply, list_event(event, params, socket)}
-  def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, @read_only)}
+  def handle_event(_event, _params, socket), do: {:noreply, put_flash(socket, :error, read_only())}
 
   defp list_event(event, params, %{assigns: %{resource_ok?: true}} = socket) do
     {:noreply, socket} = ListLive.handle_list_event(event, params, assign(socket, :list_error, :unread))
@@ -262,15 +263,15 @@ defmodule Samen.Web.Operator.RecordsLive do
           <.operator_sidebar mount={@samen_mount} active={:accounts} />
         </:sidebar>
 
-        <.topbar title="Records" crumbs={["Operator plane", "Records", @org_id || "—"]}>
+        <.topbar title={gettext("Records")} crumbs={[gettext("Operator plane"), gettext("Records"), @org_id || "—"]}>
           <:actions>
-            <a href={"#{Mount.label(@samen_mount, :operator_path, "/operator")}/accounts"} id="back-to-accounts" style="font-size:12px;color:#3B4CCA">← Accounts</a>
+            <a href={"#{Mount.label(@samen_mount, :operator_path, "/operator")}/accounts"} id="back-to-accounts" style="font-size:12px;color:#3B4CCA">{gettext("← Accounts")}</a>
           </:actions>
         </.topbar>
 
         <%= cond do %>
           <% not @resource_ok? -> %>
-            <div class="wrap"><div class="gtitle"><h3>Records unavailable</h3><span class="lane">This screen has no record type mounted.</span></div></div>
+            <div class="wrap"><div class="gtitle"><h3>{gettext("Records unavailable")}</h3><span class="lane">{gettext("This screen has no record type mounted.")}</span></div></div>
           <% @impersonation == :unavailable -> %>
             <div class="wrap" id="gate-unavailable">
               <.error_state class="gate-unavailable" body={Guard.message()} retry_event="retry_load" />
@@ -278,10 +279,9 @@ defmodule Samen.Web.Operator.RecordsLive do
           <% @impersonation == :out_of_scope -> %>
             <div class="wrap">
               <div class="card" id="out-of-scope" style="padding:22px 20px">
-                <div style="color:var(--red);font-weight:600" id="not-in-scope">This account is not in your scope.</div>
+                <div style="color:var(--red);font-weight:600" id="not-in-scope">{gettext("This account is not in your scope.")}</div>
                 <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
-                  Your operator assignment does not cover this tenant, so its records are not
-                  available to you and no impersonation session can be opened for it.
+                  {gettext("Your operator assignment does not cover this tenant, so its records are not available to you and no impersonation session can be opened for it.")}
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-top:8px">{@open_error}</div>
               </div>
@@ -290,20 +290,19 @@ defmodule Samen.Web.Operator.RecordsLive do
             <div class="wrap">
               <div class="card" id="impersonation-required" style="padding:22px 20px">
                 <div style="color:var(--red);font-weight:600" id="no-session">
-                  Access denied — no active impersonation session for this tenant.
+                  {gettext("Access denied — no active impersonation session for this tenant.")}
                 </div>
                 <p style="color:var(--muted);margin:10px 0 14px;font-size:13px">
-                  Reading one tenant's records needs a short impersonation session, opened with a
-                  reason and recorded in the tenant's ledger. Protected fields stay masked.
+                  {gettext("Reading one tenant's records needs a short impersonation session, opened with a reason and recorded in the tenant's ledger. Protected fields stay masked.")}
                 </p>
                 <div :if={@open_error} id="open-error" style="color:#B42318;font-size:12px;margin-bottom:8px">{@open_error}</div>
                 <form method="post" action={RecordsController.session_path(@samen_mount, @org_id)} phx-submit="open_session" id="open-session-form" style="display:flex;gap:8px;align-items:flex-start">
                   <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(RecordsController.session_path(@samen_mount, @org_id))} />
-                  <input type="text" name="reason" id="session-reason-input" aria-label="Reason for access"
-                    placeholder="Reason (e.g. ticket #1234)"
+                  <input type="text" name="reason" id="session-reason-input" aria-label={gettext("Reason for access")}
+                    placeholder={gettext("Reason (e.g. ticket #1234)")}
                     style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px" />
                   <button type="submit" id="start-session-btn" style="padding:8px 14px;border-radius:8px;background:#3B4CCA;color:#fff;font-size:13px">
-                    Start session
+                    {gettext("Start session")}
                   </button>
                 </form>
               </div>
@@ -311,49 +310,44 @@ defmodule Samen.Web.Operator.RecordsLive do
           <% true -> %>
             <div class="wrap">
               <div :if={@session_info} id="session-accountability" class="card" style="padding:10px 14px;margin-bottom:12px;font-size:12px;color:var(--muted)">
-                <b style="color:inherit">Masked impersonation session.</b>
-                operator <span class="mono">{@session_info.operator_id}</span>
-                · reason: <span id="session-reason">{@session_info.reason}</span>
-                · expires <span id="session-expiry">{at(@session_info.expires_at)}</span>
-                — recorded in this tenant's audit ledger. Read-only.
+                <Samen.Web.Operator.SessionLine.session_line info={@session_info} text={gettext("<b>Masked impersonation session.</b> operator <operator/> · reason: <reason/> · expires <expires/> — recorded in this tenant's audit ledger. Read-only.")} />
               </div>
 
               <div :if={@windows != []} id="reveal-windows" class="card" role="status" style="padding:10px 14px;margin-bottom:12px;font-size:12px">
-                <b>Shown in clear on this page:</b> all protected fields of these records, until the window ends.
+                <.sentence text={gettext("<b>Shown in clear on this page:</b> all protected fields of these records, until the window ends.")} />
                 <p :for={w <- @windows} class="mono" style="margin:6px 0 0;font-size:11px">
-                  record {w.subject_id} · approved by {w.granted_by} · until {at(w.expires_at)}
+                  {gettext("record %{subject_id} · approved by %{granted_by} · until %{expires_at}", subject_id: w.subject_id, granted_by: w.granted_by, expires_at: at(w.expires_at))}
                 </p>
               </div>
 
               <div class="gtitle">
-                <h3>Records</h3>
+                <h3>{gettext("Records")}</h3>
                 <span class="n">{length(@page.items)}</span>
                 <.button :if={@archivable?} type="button" phx-click="toggle_archived" id="toggle-archived">
-                  {if @list_state.show_archived, do: "Show current", else: "Show archived"}
+                  {if @list_state.show_archived, do: gettext("Show current"), else: gettext("Show archived")}
                 </.button>
               </div>
               <p :if={@asks?} id="reveal-note" style="font-size:12px;color:var(--muted);margin:0 0 10px">
-                A request asks an owner or admin of this account to show you all protected fields of one record for a short
-                time. It is recorded in their audit ledger.
+                {gettext("A request asks an owner or admin of this account to show you all protected fields of one record for a short time. It is recorded in their audit ledger.")}
               </p>
               <.list_view
                 id="operator-records-list"
                 page={@page}
                 state={@list_state}
                 row_class="record-row"
-                filter_placeholder="Filter records…"
-                empty_text="No records."
+                filter_placeholder={gettext("Filter records…")}
+                empty_text={gettext("No records.")}
                 empty_icon="□"
-                empty_body="This tenant has no records to show here."
+                empty_body={gettext("This tenant has no records to show here.")}
               >
                 <:head>
                   <th :for={c <- @columns} scope="col">{c.label}</th>
-                  <th :if={@asks?} scope="col">Reveal</th>
+                  <th :if={@asks?} scope="col">{gettext("Reveal")}</th>
                 </:head>
                 <:row :let={record}>
                   <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(c, record)}</td>
                   <td :if={@asks?} class="record-reveal">
-                    <span :if={record.id in @pending} class="reveal-pending">Requested</span>
+                    <span :if={record.id in @pending} class="reveal-pending">{gettext("Requested")}</span>
                     <.request_form
                       :if={record.id in @masked and record.id not in @pending}
                       to={RecordsController.reveal_path(@samen_mount, @org_id)}
@@ -379,11 +373,11 @@ defmodule Samen.Web.Operator.RecordsLive do
     <form id={"request-reveal-#{@record_id}"} method="post" action={@to} phx-submit="request_reveal" style="display:flex;gap:6px">
       <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@to)} />
       <input type="hidden" name="record_id" value={@record_id} />
-      <input type="text" name="reason" value={@reason} aria-label="Reason for the reveal request" required style="padding:4px 8px;border:1px solid #D0D5DD;border-radius:6px;font-size:12px" />
-      <button type="submit" class="btn">Request reveal</button>
+      <input type="text" name="reason" value={@reason} aria-label={gettext("Reason for the reveal request")} required style="padding:4px 8px;border:1px solid #D0D5DD;border-radius:6px;font-size:12px" />
+      <button type="submit" class="btn">{gettext("Request reveal")}</button>
     </form>
     """
   end
 
-  defp at(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M") <> " UTC"
+  defp at(%DateTime{} = at), do: Samen.Format.datetime(at, zone_name: true)
 end

@@ -12,12 +12,12 @@
 diff --git a/samen_web/lib/samen/web/operator/fleet_detail_live.ex b/samen_web/lib/samen/web/operator/fleet_detail_live.ex
 --- a/samen_web/lib/samen/web/operator/fleet_detail_live.ex
 +++ b/samen_web/lib/samen/web/operator/fleet_detail_live.ex
-@@ -204,7 +204,7 @@ defmodule Samen.Web.Operator.FleetDetailLive do
+@@ -204,7 +204,7 @@
                <tbody>
                  <%= for {row, idx} <- Enum.with_index(rows) do %>
                    <%= if row.masked? do %>
 -                    <tr id={"cohort-#{kind}-row-#{idx}-masked"} class="cohort-row cohort-row-masked">
 +                    <tr id={"cohort-#{kind}-row-#{idx}-masked"} class="cohort-row cohort-row-masked" data-handle={row.handle}>
                        <td class="cohort-name-masked">
-                         <span class="masked-affordance">{if @name_seam_reachable?, do: "not in your scope", else: "name unavailable"}</span>
+                         <span class="masked-affordance">{if @name_seam_reachable?, do: gettext("not in your scope"), else: gettext("name unavailable")}</span>
                        </td>

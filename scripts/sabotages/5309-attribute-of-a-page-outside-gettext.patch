@@ -1,0 +1,19 @@
+# SABOTAGE: A placeholder is English in every language
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_of_pages_test.exs
+# MUST_FAIL: of the texts and the attributes a person reads, every word is in brackets or comes from a record
+diff --git a/samen_web/lib/samen/web/ai/verbs_live.ex b/samen_web/lib/samen/web/ai/verbs_live.ex
+index 57e590f16..cee1e5849 100644
+--- a/samen_web/lib/samen/web/ai/verbs_live.ex
++++ b/samen_web/lib/samen/web/ai/verbs_live.ex
+@@ -90,7 +90,7 @@ defmodule Samen.Web.AI.VerbsLive do
+             </select>
+ 
+             <label style="font-size:13px;font-weight:600">{gettext("Record content / input")}</label>
+-            <textarea name="input" id="ai-verb-input" rows="6" placeholder={gettext("Paste the record's content…")}>{@input}</textarea>
++            <textarea name="input" id="ai-verb-input" rows="6" placeholder="Paste the record's content…">{@input}</textarea>
+ 
+             <label style="font-size:13px;font-weight:600">{gettext("Classify labels (optional, comma-separated)")}</label>
+             <input type="text" name="labels" id="ai-verb-labels" value={@labels} placeholder={gettext("billing, sales, bug")} />

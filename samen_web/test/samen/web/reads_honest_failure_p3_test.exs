@@ -738,7 +738,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       socket = failing(fn -> deliverability(org_id) end)
       assert socket.assigns.detail.failed == [:unfinished_addresses]
       rendered = html(DeliverabilityLive, socket)
-      assert rendered =~ "Whether every address of these people is stopped couldn't be read."
+      assert rendered =~ "Whether every address of these people is stopped couldn&#39;t be read."
       refute rendered =~ "Not finished"
       refute rendered =~ "error-state"
     end
@@ -763,7 +763,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
 
       assert log =~ "operator_deliverability_recipient"
       assert rendered =~ "recipient-unavailable"
-      assert rendered =~ "couldn't load recipient"
+      assert rendered =~ "couldn&#39;t load recipient"
       refute rendered =~ "· unknown"
     end
 

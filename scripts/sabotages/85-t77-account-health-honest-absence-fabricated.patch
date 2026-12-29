@@ -13,8 +13,8 @@
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
-@@ -122,8 +122,8 @@ defmodule Samen.Web.AccountHealth do
-     support = support_snapshot(sibling_mount(mount, :support, ["Support", "SupportScope"], Ticket), scope)
+@@ -242,8 +242,8 @@
+     support = support_snapshot(sibling_mount(mount, :support, ~w(Support SupportScope), Ticket), scope)
  
      %{
 -      billing_available?: billing != nil,

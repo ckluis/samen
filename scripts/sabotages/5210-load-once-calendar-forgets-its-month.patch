@@ -5,13 +5,12 @@
 # TEST_FILES: test/samen/web/load_once_test.exs
 # MUST_FAIL: another question in the address of the first `handle_params/3` is loaded
 diff --git a/samen_web/lib/samen/web/crm/calendar_live.ex b/samen_web/lib/samen/web/crm/calendar_live.ex
-index af142b827..43923ba21 100644
 --- a/samen_web/lib/samen/web/crm/calendar_live.ex
 +++ b/samen_web/lib/samen/web/crm/calendar_live.ex
-@@ -54,14 +54,14 @@ defmodule Samen.Web.CRM.CalendarLive do
+@@ -55,14 +55,14 @@
      socket = assign_mount(socket, session)
      org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-     month = Calendar.parse_month(Map.get(params, "month"), Date.utc_today())
+     month = Calendar.parse_month(Map.get(params, "month"), Samen.TimeZones.today())
 -    {:ok, socket |> assign(org_id: org_id, month: month) |> LoadOnce.mounted(session, {org_id, month}, &load(&1, org_id))}
 +    {:ok, socket |> assign(org_id: org_id, month: month) |> LoadOnce.mounted(session, org_id, &load(&1, org_id))}
    end
@@ -19,7 +18,7 @@ index af142b827..43923ba21 100644
    @impl true
    def handle_params(params, uri, socket) do
      org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
-     month = Calendar.parse_month(Map.get(params, "month"), socket.assigns[:month] || Date.utc_today())
+     month = Calendar.parse_month(Map.get(params, "month"), socket.assigns[:month] || Samen.TimeZones.today())
 -    {:noreply, socket |> assign(org_id: org_id, month: month, return_to: return_path(uri)) |> LoadOnce.params({org_id, month}, &load(&1, org_id))}
 +    {:noreply, socket |> assign(org_id: org_id, month: month, return_to: return_path(uri)) |> LoadOnce.params(org_id, &load(&1, org_id))}
    end

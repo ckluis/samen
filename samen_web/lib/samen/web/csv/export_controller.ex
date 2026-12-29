@@ -31,6 +31,7 @@ defmodule Samen.Web.Csv.ExportController do
        `Csv.max_export_rows/0` rows: 413, never a truncated file.
   """
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -52,12 +53,12 @@ defmodule Samen.Web.Csv.ExportController do
     do_export(conn, mount, org_id, Map.get(params, "resource"), actor, ref)
   end
 
-  defp do_export(conn, nil, _org_id, _name, _actor, _ref), do: conn |> put_status(503) |> text("no mount")
-  defp do_export(conn, _mount, nil, _name, _actor, _ref), do: conn |> put_status(404) |> text("no org")
+  defp do_export(conn, nil, _org_id, _name, _actor, _ref), do: conn |> put_status(503) |> text(gettext("no mount"))
+  defp do_export(conn, _mount, nil, _name, _actor, _ref), do: conn |> put_status(404) |> text(gettext("no org"))
 
   defp do_export(conn, mount, org_id, name, :denied, ref) do
     audit_refusal(mount, org_id, name, ref_id(ref), :denied)
-    conn |> put_status(403) |> text("no access")
+    conn |> put_status(403) |> text(gettext("no access"))
   end
 
   defp do_export(conn, _mount, _org_id, _name, {:error, :unavailable}, _ref), do: conn |> put_status(503) |> text("unavailable")
@@ -65,7 +66,7 @@ defmodule Samen.Web.Csv.ExportController do
   defp do_export(conn, mount, org_id, name, {:ok, scope}, _ref) do
     case Csv.resolve_resource(mount, name) do
       {:error, :unknown_resource} ->
-        conn |> put_status(404) |> text("unknown resource")
+        conn |> put_status(404) |> text(gettext("unknown resource"))
 
       {:ok, resource} ->
         case Csv.export_counted(resource, scope, repo: mount.repo) do
@@ -94,11 +95,11 @@ defmodule Samen.Web.Csv.ExportController do
           # Fixed, value-free copy: the reason is for the log, never the body.
           {:error, {:too_many_rows, max}} ->
             audit_refusal(mount, org_id, name, scope.actor.id, :too_large, limit: max)
-            conn |> put_status(413) |> text("export too large")
+            conn |> put_status(413) |> text(gettext("export too large"))
 
           {:error, _reason} ->
             audit_refusal(mount, org_id, name, scope.actor.id, :failed)
-            conn |> put_status(422) |> text("export failed")
+            conn |> put_status(422) |> text(gettext("export failed"))
         end
     end
   end

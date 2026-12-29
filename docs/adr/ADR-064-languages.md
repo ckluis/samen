@@ -1,6 +1,6 @@
 # ADR-064 — Languages: Gettext in the framework, and a check on new text
 
-- **Status:** **ACCEPTED (2026-12-26); the plumbing, the check, the choice of a language, the mails and notices, and the files of an app are BUILT.** The pages of the framework follow.
+- **Status:** **ACCEPTED (2026-12-26); the plumbing, the check, the choice of a language, the mails and notices, the files of an app, and the pages of the framework are BUILT.**
 - **Date:** 2026-12-26
 - **Governs:** `Samen.Languages`, `Samen.Languages.Backend`, `Samen.Gettext`, `Samen.Web.Gettext`, `Samen.Identity.Language`, `Samen.Web.Language`, `Samen.Lint.Text` and the modules under it, `Samen.Languages.Files`, `mix samen.verify.text`, `mix samen.text.{wrap,language,merge,status}`.
 - **Builds on:** ADR-016 (the kit and its templates), ADR-062 (Samen as a dependency).
@@ -54,7 +54,7 @@ calls it in the language of the recipient. Older notices keep their language.
 its first day, and the texts that exist wait for their translation. Writing the baseline never raises the total, and a test compares the total with the one of the merge base.
 
 **D7. It reads templates as a tree and code by names**: a flash, the parts of a mail, a message, a label, and a function or variable that is named after a text. It cannot see a sentence that a
-function returns under another name; the pseudo-language shows it on the page. A line that must stay as it is says why (`# text: <why>`).
+function returns under another name; the pseudo-language shows it on the page. A line that must stay as it is says why (`# text: <why>`), and so does a file that writes no text for people at all (`# text of this file: <why>`).
 
 **D8. It is the one place that calls LiveView's private parser**, because LiveView has no public one for templates. When that parser changes, the check stops with an error, and no page of an app does.
 
@@ -64,6 +64,14 @@ function returns under another name; the pseudo-language shows it on the page. A
 
 **D10. A script changes what needs no judgement and names the rest** (`mix samen.text.wrap`): a text beside a value or an inline tag is part of a sentence, and a sentence is one text. The
 sabotages are carried over it by `scripts/sabotage_rewrap.py`, which refuses a file that somebody also changed by hand.
+
+**D19. samen_web is checked with `--every`**: each string that looks like words goes through Gettext or has a reason, whatever its name is. An app may choose it too. What is left to the pseudo-language is a single
+word in lower case; a test opens the pages in it and finds every word that stands outside the brackets and comes from no record.
+
+**D20. The value of a closed list is translated where it is shown, not where it is stored** (`Samen.UI.Names`, domain `names`). "past_due" stays the stored value, the parameter of an address and the class of a pill. A test
+compares the list with the resources, so a new value cannot be forgotten. What a form says under a field is the domain `errors` (`Samen.UI.Errors`): the validations keep their English, which is the key.
+
+**D21. A sentence with a link or a value in bold is one text with tags** (`Samen.UI.sentence/1`). The page says what each tag is; of a tag the page does not know only the words are shown, and every word is escaped.
 
 ## 6. The files of an app
 

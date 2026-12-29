@@ -12,6 +12,7 @@ defmodule Samen.Web.Automation.StartOn do
   # no admin any more is refused. The record is the one the page showed, not a value of the form; the workflow is looked up again
   # among those offered, and `Samen.Automation.trigger_manual/2` reads the record as that person before anything is started.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -58,9 +59,9 @@ defmodule Samen.Web.Automation.StartOn do
   def answer("start_workflow", params, %{assigns: %{start_on: %{resource: resource, id: id} = start_on}} = socket) do
     said =
       cond do
-        not TenantActor.admin?(socket) -> {:error, "Only an admin can start a workflow. Nothing was started."}
+        not TenantActor.admin?(socket) -> {:error, gettext("Only an admin can start a workflow. Nothing was started.")}
         workflow = Enum.find(offered(socket, resource, id), &(&1.id == params["workflow"])) -> start(socket, workflow, id)
-        true -> {:error, "Choose a workflow that is active. Nothing was started."}
+        true -> {:error, gettext("Choose a workflow that is active. Nothing was started.")}
       end
 
     {:halt, assign(socket, start_on: %{start_on | said: said, workflows: offered(socket, resource, id), runs: runs(socket, params["workflow"], said)})}
@@ -74,9 +75,9 @@ defmodule Samen.Web.Automation.StartOn do
 
     case Automation.trigger_manual(attrs, scope: TenantActor.write_scope(mount, org_id, acting)) do
       # The engine decides whether a run begins: a workflow that can wait has one open run for a record.
-      {:ok, _queued} -> {:ok, [workflow.name, " is starting. If a run of it is still open for this record, no second one begins."]}
-      {:error, :record_not_found} -> {:error, "This record is not there any more. Nothing was started."}
-      {:error, _reason} -> {:error, "The workflow could not be started. Try again."}
+      {:ok, _queued} -> {:ok, Samen.UI.Sentence.fill(gettext("<workflow/> is starting. If a run of it is still open for this record, no second one begins."), workflow: workflow.name)}
+      {:error, :record_not_found} -> {:error, gettext("This record is not there any more. Nothing was started.")}
+      {:error, _reason} -> {:error, gettext("The workflow could not be started. Try again.")}
     end
   end
 
@@ -96,17 +97,17 @@ defmodule Samen.Web.Automation.StartOn do
   @doc "The form, and what became of the last click."
   def start_on(assigns) do
     ~H"""
-    <section :if={shown?(@start_on, @admin)} id="start-on" class="card" style="padding:12px 16px;margin-bottom:14px" aria-label="Start a workflow">
+    <section :if={shown?(@start_on, @admin)} id="start-on" class="card" style="padding:12px 16px;margin-bottom:14px" aria-label={gettext("Start a workflow")}>
       <form :if={@admin and @start_on.workflows != []} id="start-on-form" phx-submit="start_workflow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-        <label for="start-on-workflow" style="font-size:12px;font-weight:600">Start a workflow</label>
+        <label for="start-on-workflow" style="font-size:12px;font-weight:600">{gettext("Start a workflow")}</label>
         <select id="start-on-workflow" name="workflow" style="max-width:100%">
           <option :for={workflow <- @start_on.workflows} value={workflow.id}>{workflow.name}</option>
         </select>
-        <Samen.UI.button type="submit" busy_text="Starting…">Start</Samen.UI.button>
+        <Samen.UI.button type="submit" busy_text={gettext("Starting…")}>{gettext("Start")}</Samen.UI.button>
       </form>
       <p id="start-on-said" role={if match?({:error, _}, @start_on.said), do: "alert", else: "status"} style={["font-size:12px;margin:", if(@start_on.said, do: "8px 0 0", else: "0")]}>
         <span :if={@start_on.said}><%= for part <- List.wrap(elem(@start_on.said, 1)) do %>{part}<% end %></span>
-        <a :if={@start_on.runs} href={@start_on.runs}>Show its runs</a>
+        <a :if={@start_on.runs} href={@start_on.runs}>{gettext("Show its runs")}</a>
       </p>
     </section>
     """

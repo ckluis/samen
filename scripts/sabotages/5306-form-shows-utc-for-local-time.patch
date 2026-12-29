@@ -1,0 +1,19 @@
+# SABOTAGE: A field in the zone of the reader shows UTC
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/form_components_test.exs
+# MUST_FAIL: is shown on their clock, and what the form sends is the moment in UTC
+diff --git a/samen_web/lib/samen/ui/form.ex b/samen_web/lib/samen/ui/form.ex
+index 75b6cc0cb..17793980f 100644
+--- a/samen_web/lib/samen/ui/form.ex
++++ b/samen_web/lib/samen/ui/form.ex
+@@ -118,7 +118,7 @@ defmodule Samen.UI.Form do
+     assigns =
+       assigns
+       |> assign(:errors, errors)
+-      |> assign(:field, %{field | value: if(assigns[:in_zone], do: local(field.value), else: Samen.UI.Value.input(field.value))})
++      |> assign(:field, %{field | value: if(assigns[:in_zone] == :never, do: local(field.value), else: Samen.UI.Value.input(field.value))})
+       |> assign(:error_id, if(errors != [], do: "#{field.id}-errors"))
+ 
+     ~H"""

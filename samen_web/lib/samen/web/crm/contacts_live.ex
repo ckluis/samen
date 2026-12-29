@@ -63,6 +63,7 @@ defmodule Samen.Web.CRM.ContactsLive do
     sortable: [:display_name, :job_title],
     filter_fields: [:display_name, :job_title],
     default_sort: {:display_name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -183,7 +184,7 @@ defmodule Samen.Web.CRM.ContactsLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that contact"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that contact")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -204,10 +205,10 @@ defmodule Samen.Web.CRM.ContactsLive do
         {:noreply, load(assign(socket, sample_error: nil), org_id)}
 
       {:error, :forbidden} ->
-        {:noreply, assign(socket, sample_error: "Loading sample data needs an admin role.")}
+        {:noreply, assign(socket, sample_error: gettext("Loading sample data needs an admin role."))}
 
       _refused ->
-        {:noreply, assign(socket, sample_error: "Sample data is not available here.")}
+        {:noreply, assign(socket, sample_error: gettext("Sample data is not available here."))}
     end
   end
 
@@ -226,7 +227,7 @@ defmodule Samen.Web.CRM.ContactsLive do
         {:noreply, load(assign(socket, delete_error: nil), org_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this contact.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this contact."))}
     end
   end
 
@@ -263,10 +264,10 @@ defmodule Samen.Web.CRM.ContactsLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_contacts} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Contacts" crumbs={crumbs(@samen_mount, @org_id, "Contacts")}>
+        <.topbar title={gettext("Contacts")} crumbs={crumbs(@samen_mount, @org_id, gettext("Contacts"))}>
           <:actions>
             <.button :if={not @no_org} phx-click="toggle_archived" id="toggle-archived-contacts">
-              {if @list_state.show_archived, do: "Hide archived", else: "Show archived"}
+              {if @list_state.show_archived, do: gettext("Hide archived"), else: gettext("Show archived")}
             </.button>
             <.button :if={@can_write and not @no_org} variant="primary" phx-click="new_contact" id="new-contact">
               <:icon>
@@ -274,7 +275,7 @@ defmodule Samen.Web.CRM.ContactsLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New contact
+              {gettext("New contact")}
             </.button>
           </:actions>
         </.topbar>
@@ -285,9 +286,9 @@ defmodule Samen.Web.CRM.ContactsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Contacts" nothing="there are no contacts to show" />
+          <.actor_refused state={@actor_state} title={gettext("Contacts")} nothing={gettext("there are no contacts to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -304,7 +305,7 @@ defmodule Samen.Web.CRM.ContactsLive do
           <div :if={@first_run and @can_write} class="wrap" style="margin-bottom:0">
             <.first_run_card
               create_event="new_contact"
-              create_label="Add your first contact"
+              create_label={gettext("Add your first contact")}
               sample?={SampleData.offer?(@samen_mount) and @can_admin}
             />
           </div>
@@ -312,9 +313,9 @@ defmodule Samen.Web.CRM.ContactsLive do
           <div class="wrap">
             <div id="contacts-panel">
               <div class="gtitle">
-                <h3>Contacts</h3>
+                <h3>{gettext("Contacts")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· name / email / phone via PiiResolution · {plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· name / email / phone via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="contacts"
@@ -323,24 +324,24 @@ defmodule Samen.Web.CRM.ContactsLive do
                 error={@list_error}
                 retry_event="list_retry"
                 row_class="contact-row"
-                filter_placeholder="Filter contacts…"
-                empty_text="No contacts yet."
+                filter_placeholder={gettext("Filter contacts…")}
+                empty_text={gettext("No contacts yet.")}
                 empty_icon="◉"
-                empty_body="Contacts are your people book — names, emails, and phones, all vault-protected."
+                empty_body={gettext("Contacts are your people book — names, emails, and phones, all vault-protected.")}
               >
                 <:empty_actions :if={@can_write}>
-                  <.button variant="primary" phx-click="new_contact" id="empty-new-contact">New contact</.button>
+                  <.button variant="primary" phx-click="new_contact" id="empty-new-contact">{gettext("New contact")}</.button>
                 </:empty_actions>
                 <:empty_sample :if={@can_admin and SampleData.offer?(@samen_mount)}>
-                  <.button phx-click="load_sample_data" id="load-sample-data">Load sample data</.button>
+                  <.button phx-click="load_sample_data" id="load-sample-data">{gettext("Load sample data")}</.button>
                 </:empty_sample>
                 <:head>
-                  <.sort_header field={:display_name} label="Name" sort={@list_state.sort} width="24%" />
-                  <th scope="col" style="width:20%">Email</th>
-                  <th scope="col" style="width:14%">Phone</th>
-                  <th scope="col" style="width:20%">Company</th>
-                  <.sort_header field={:job_title} label="Title" sort={@list_state.sort} width="14%" />
-                  <th :if={@can_write} scope="col" style="width:8%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:display_name} label={gettext("Name")} sort={@list_state.sort} width="24%" />
+                  <th scope="col" style="width:20%">{gettext("Email")}</th>
+                  <th scope="col" style="width:14%">{gettext("Phone")}</th>
+                  <th scope="col" style="width:20%">{gettext("Company")}</th>
+                  <.sort_header field={:job_title} label={gettext("Title")} sort={@list_state.sort} width="14%" />
+                  <th :if={@can_write} scope="col" style="width:8%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={p}>
                   <td class="p-name">
@@ -363,8 +364,8 @@ defmodule Samen.Web.CRM.ContactsLive do
                   <td class="p-title" style="color:var(--muted);font-size:12px">{p.job_title || "—"}</td>
                   <td :if={@can_write} class="p-actions">
                     <%= if Map.get(p, :archived_at) do %>
-                      <.pill variant="mut">archived</.pill>
-                      <.button phx-click="restore" phx-value-id={p.id} class="restore-contact">Restore</.button>
+                      <.pill variant="mut">{gettext("archived")}</.pill>
+                      <.button phx-click="restore" phx-value-id={p.id} class="restore-contact">{gettext("Restore")}</.button>
                     <% else %>
                       <.delete_confirm phx-click="delete" phx-value-id={p.id} />
                     <% end %>
@@ -374,23 +375,23 @@ defmodule Samen.Web.CRM.ContactsLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-contact-modal" title="New contact" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-contact-modal" title={gettext("New contact")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-contact-form" phx-change="validate_new" phx-submit="save_new">
-              <.full_name_field field={f[:full_name]} label="Full name (🔒 PII)" />
-              <.form_field field={f[:display_name]} label="Display name" />
-              <.form_field field={f[:job_title]} label="Job title" />
+              <.full_name_field field={f[:full_name]} label={gettext("Full name (🔒 PII)")} />
+              <.form_field field={f[:display_name]} label={gettext("Display name")} />
+              <.form_field field={f[:job_title]} label={gettext("Job title")} />
               <.form_field
                 field={f[:company_id]}
-                label="Company"
+                label={gettext("Company")}
                 type="select"
-                prompt="No company"
+                prompt={gettext("No company")}
                 options={@company_options}
               />
-              <p :if={@more_companies} class="list-cut" style="font-size:12px;color:var(--muted)">The first {length(@company_options)} companies by name are listed; there are more.</p>
+              <p :if={@more_companies} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The first %{count} companies by name are listed; there are more.", count: length(@company_options))}</p>
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Person)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save contact</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save contact")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -406,13 +407,13 @@ defmodule Samen.Web.CRM.ContactsLive do
   # %Masked{} or call the vault. A %Masked{} is returned AS-IS so it renders •••• through
   # Phoenix.HTML.Safe. Only a plaintext string is reshaped.
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), leaf]
 
   defp contact_path(mount, org_id, id),
     do: "#{Mount.label(mount, :crm_path, "/crm")}/contacts/#{id}?org=#{org_id}"
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   # Vault-routed cells delegate to the ONE masking-aware formatter, `FieldValue`: a
   # %Masked{} (operator plane) or a replay %Placeholder{} (ADR-052 player) passes through

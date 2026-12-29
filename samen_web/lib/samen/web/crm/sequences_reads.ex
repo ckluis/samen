@@ -45,6 +45,7 @@ defmodule Samen.Web.CRM.SequencesReads do
   can say, honestly and up front, when no sender is wired — the SAME fail-honest posture the
   Mailbox settings surface uses for its "not configured" state.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Suite.Names
   alias Samen.Web.Mount
@@ -62,17 +63,20 @@ defmodule Samen.Web.CRM.SequencesReads do
 
   @doc "Derive the host's `Outreach.Sequence` module from a CRM `mount`, or `nil` when unmounted."
   @spec sequence_resource(Mount.t()) :: module() | nil
+  # text: the name of a module
   def sequence_resource(mount), do: outreach_resource(mount, "Sequence")
 
   @doc "Derive the host's `Outreach.Enrollment` module from a CRM `mount`, or `nil` when unmounted."
   @spec enrollment_resource(Mount.t()) :: module() | nil
+  # text: the name of a module
   def enrollment_resource(mount), do: outreach_resource(mount, "Enrollment")
 
   @doc "Derive the host's `Outreach.StepSend` module from a CRM `mount`, or `nil` when unmounted."
   @spec step_send_resource(Mount.t()) :: module() | nil
+  # text: the name of a module
   def step_send_resource(mount), do: outreach_resource(mount, "StepSend")
 
-  defp outreach_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ["Outreach", "OutreachScope"], name)
+  defp outreach_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ~w(Outreach OutreachScope), name)
 
   defp outreach_resource(_mount, _name), do: nil
 

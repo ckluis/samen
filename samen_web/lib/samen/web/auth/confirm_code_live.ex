@@ -18,6 +18,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
   #
   # "Use a different email" goes back to the sign-up page.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -60,19 +61,19 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
   end
 
   defp apply_status(socket, %{"error" => "capped"}),
-    do: assign(socket, notice: nil, error: "Too many tries. Use the link in the mail we sent you, or ask for a new code.")
+    do: assign(socket, notice: nil, error: gettext("Too many tries. Use the link in the mail we sent you, or ask for a new code."))
 
   defp apply_status(socket, %{"error" => _}),
-    do: assign(socket, notice: nil, error: "That code is not right. Check the latest mail, or send a new code.")
+    do: assign(socket, notice: nil, error: gettext("That code is not right. Check the latest mail, or send a new code."))
 
   defp apply_status(socket, %{"sent" => "1"}),
-    do: assign(socket, error: nil, notice: "If that address can be confirmed, a new code is on its way.")
+    do: assign(socket, error: nil, notice: gettext("If that address can be confirmed, a new code is on its way."))
 
   defp apply_status(socket, %{"throttled" => "1"}),
     do:
       assign(socket,
         error: nil,
-        notice: "Too many requests for that address. Use the code in the latest mail, or wait a few minutes."
+        notice: gettext("Too many requests for that address. Use the code in the latest mail, or wait a few minutes.")
       )
 
   defp apply_status(socket, _params), do: socket
@@ -87,9 +88,11 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
     ~H"""
     <div id="auth-confirm-code" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Check your email</h2>
+        <h2 style="margin:0 0 4px">{gettext("Check your email")}</h2>
         <p id="confirm-code-sent-to" style="margin:0 0 18px;color:var(--muted)">
-          We sent a code to <strong>{@email}</strong>
+          <.sentence text={gettext("We sent a code to <email/>")}>
+            <:tag name="email"><strong>{@email}</strong></:tag>
+          </.sentence>
         </p>
 
         <p :if={@notice} id="confirm-code-notice" style="color:#15803D;margin:8px 0">{@notice}</p>
@@ -97,7 +100,7 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
 
         <form id="confirm-code-form" action={code_action(@samen_mount)} method="post">
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-          <label for="confirm-code" style="display:block;margin-bottom:6px">6-digit code</label>
+          <label for="confirm-code" style="display:block;margin-bottom:6px">{gettext("6-digit code")}</label>
           <input
             id="confirm-code"
             type="text"
@@ -110,17 +113,17 @@ defmodule Samen.Web.Auth.ConfirmCodeLive do
             autofocus
             style="width:100%;margin-bottom:10px"
           />
-          <.button type="submit" variant="primary" id="confirm-code-submit">Confirm</.button>
+          <.button type="submit" variant="primary" id="confirm-code-submit">{gettext("Confirm")}</.button>
         </form>
 
         <form :if={not MailDeclaredNone.declared?()} id="confirm-code-resend-form" action={resend_action(@samen_mount)} method="post" style="margin-top:18px">
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-          <.button type="submit" id="confirm-code-resend">Send a new code</.button>
+          <.button type="submit" id="confirm-code-resend">{gettext("Send a new code")}</.button>
         </form>
 
         <p style="margin:18px 0 0">
-          <a id="confirm-code-different-email" href={signup_action(@samen_mount)}>Use a different email</a>
-          · <a id="confirm-code-sign-in" href={login_action(@samen_mount)}>Sign in</a>
+          <a id="confirm-code-different-email" href={signup_action(@samen_mount)}>{gettext("Use a different email")}</a>
+          · <a id="confirm-code-sign-in" href={login_action(@samen_mount)}>{gettext("Sign in")}</a>
         </p>
       </div>
     </div>

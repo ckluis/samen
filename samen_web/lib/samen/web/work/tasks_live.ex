@@ -38,6 +38,7 @@ defmodule Samen.Web.Work.TasksLive do
     sortable: [:title, :status, :priority, :due_at],
     filter_fields: [:title],
     default_sort: {:title, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -130,7 +131,7 @@ defmodule Samen.Web.Work.TasksLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that task"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that task")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -145,7 +146,7 @@ defmodule Samen.Web.Work.TasksLive do
         {:noreply, load(assign(socket, delete_error: nil), org_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not archive this task.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not archive this task."))}
     end
   end
 
@@ -178,7 +179,7 @@ defmodule Samen.Web.Work.TasksLive do
           <.work_sidebar mount={@samen_mount} org_id={@org_id} active={:work_tasks} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Work" crumbs={crumbs(@samen_mount, @org_id, "Tasks")}>
+        <.topbar title={gettext("Work")} crumbs={crumbs(@samen_mount, @org_id, gettext("Tasks"))}>
           <:actions>
             <.button :if={@can_write and not @no_org} variant="primary" phx-click="new_task" id="new-task">
               <:icon>
@@ -186,7 +187,7 @@ defmodule Samen.Web.Work.TasksLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New task
+              {gettext("New task")}
             </.button>
           </:actions>
         </.topbar>
@@ -197,9 +198,9 @@ defmodule Samen.Web.Work.TasksLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Tasks" nothing="there are no tasks to show" />
+          <.actor_refused state={@actor_state} title={gettext("Tasks")} nothing={gettext("there are no tasks to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Work org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Work org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -210,7 +211,7 @@ defmodule Samen.Web.Work.TasksLive do
           <div class="wrap">
             <div id="tasks">
               <div class="gtitle">
-                <h3>Task Inbox</h3>
+                <h3>{gettext("Task Inbox")}</h3>
                 <span class="n">{length(@page.items)}</span>
               </div>
               <.list_view
@@ -218,20 +219,20 @@ defmodule Samen.Web.Work.TasksLive do
                 page={@page}
                 state={@list_state}
                 row_class="task-row"
-                filter_placeholder="Filter tasks…"
-                empty_text="No tasks yet."
+                filter_placeholder={gettext("Filter tasks…")}
+                empty_text={gettext("No tasks yet.")}
                 empty_icon="✓"
-                empty_body="Tasks land here with status, priority, and due date."
+                empty_body={gettext("Tasks land here with status, priority, and due date.")}
               >
                 <:empty_actions :if={@can_write}>
-                  <.button variant="primary" phx-click="new_task" id="empty-new-task">New task</.button>
+                  <.button variant="primary" phx-click="new_task" id="empty-new-task">{gettext("New task")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:title} label="Title" sort={@list_state.sort} width="34%" />
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="16%" />
-                  <.sort_header field={:priority} label="Priority" sort={@list_state.sort} width="16%" />
-                  <.sort_header field={:due_at} label="Due" sort={@list_state.sort} width="20%" />
-                  <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:title} label={gettext("Title")} sort={@list_state.sort} width="34%" />
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="16%" />
+                  <.sort_header field={:priority} label={gettext("Priority")} sort={@list_state.sort} width="16%" />
+                  <.sort_header field={:due_at} label={gettext("Due")} sort={@list_state.sort} width="20%" />
+                  <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={task}>
                   <td class="wk-title">
@@ -256,19 +257,19 @@ defmodule Samen.Web.Work.TasksLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-task-modal" title="New task" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-task-modal" title={gettext("New task")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-task-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:title]} label="Title" />
+              <.form_field field={f[:title]} label={gettext("Title")} />
               <.form_field
                 field={f[:priority]}
-                label="Priority"
+                label={gettext("Priority")}
                 type="select"
-                options={[{"low", "low"}, {"normal", "normal"}, {"high", "high"}, {"urgent", "urgent"}]}
+                options={[{gettext("low"), "low"}, {gettext("normal"), "normal"}, {gettext("high"), "high"}, {gettext("urgent"), "urgent"}]}
               />
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Task)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save task</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save task")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -280,7 +281,7 @@ defmodule Samen.Web.Work.TasksLive do
 
   # -- helpers ------------------------------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Work", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Work"), leaf]
 
   defp status_variant(:pending), do: "warn"
   defp status_variant(:in_progress), do: "info"
@@ -288,11 +289,11 @@ defmodule Samen.Web.Work.TasksLive do
   defp status_variant(:cancelled), do: "mut"
   defp status_variant(_), do: "mut"
 
-  defp status_label(:pending), do: "pending"
-  defp status_label(:in_progress), do: "in progress"
-  defp status_label(:completed), do: "completed"
-  defp status_label(:cancelled), do: "cancelled"
-  defp status_label(other), do: to_string(other)
+  defp status_label(:pending), do: gettext("pending")
+  defp status_label(:in_progress), do: gettext("in progress")
+  defp status_label(:completed), do: gettext("completed")
+  defp status_label(:cancelled), do: gettext("cancelled")
+  defp status_label(other), do: Samen.UI.Names.name(other)
 
   defp priority_variant(:low), do: "mut"
   defp priority_variant(:normal), do: "info"
@@ -300,17 +301,17 @@ defmodule Samen.Web.Work.TasksLive do
   defp priority_variant(:urgent), do: "bad"
   defp priority_variant(_), do: "mut"
 
-  defp priority_label(:low), do: "low"
-  defp priority_label(:normal), do: "normal"
-  defp priority_label(:high), do: "high"
-  defp priority_label(:urgent), do: "urgent"
-  defp priority_label(other), do: to_string(other)
+  defp priority_label(:low), do: gettext("low")
+  defp priority_label(:normal), do: gettext("normal")
+  defp priority_label(:high), do: gettext("high")
+  defp priority_label(:urgent), do: gettext("urgent")
+  defp priority_label(other), do: Samen.UI.Names.name(other)
 
   defp due_cell(%{due_at: %DateTime{} = dt, status: status}) when status not in [:completed, :cancelled] do
     case DateTime.diff(dt, DateTime.utc_now(), :second) do
-      secs when secs < 0 -> Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>overdue</span>))
-      secs when secs < 86_400 -> "#{div(secs, 3600)}h left"
-      secs -> "#{div(secs, 86_400)}d left"
+      secs when secs < 0 -> Samen.UI.Value.pill("bad", gettext("overdue"))
+      secs when secs < 86_400 -> gettext("%{count}h left", count: div(secs, 3600))
+      secs -> gettext("%{count}d left", count: div(secs, 86_400))
     end
   end
 

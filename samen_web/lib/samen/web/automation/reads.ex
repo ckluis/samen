@@ -1,5 +1,6 @@
 defmodule Samen.Web.Automation.Reads do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The framework AUTOMATION (workflow) read/write layer for the tenant-plane builder
   # (ADR-039 §12 done-criterion 4; T118). Rides T39's engine substrate verbatim — this
   # module adds NO policy, NO evaluator, NO classification of its own.
@@ -58,7 +59,7 @@ defmodule Samen.Web.Automation.Reads do
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Members
 
-  @unavailable_copy "We couldn't load this workflow right now. Nothing was changed — try again."
+  defp unavailable_copy, do: gettext("We couldn't load this workflow right now. Nothing was changed — try again.")
 
   @doc """
   Read ONE keyset page of the org's workflows — the `ListLive` reads contract
@@ -128,8 +129,8 @@ defmodule Samen.Web.Automation.Reads do
   defp with_workflow(mount, scope, id, fun) do
     case get_workflow_result(mount, scope, id) do
       {:ok, workflow} -> fun.(workflow)
-      {:error, :not_found} -> {:error, "Workflow not found."}
-      {:error, :unavailable} -> {:error, @unavailable_copy}
+      {:error, :not_found} -> {:error, gettext("Workflow not found.")}
+      {:error, :unavailable} -> {:error, unavailable_copy()}
     end
   end
 
@@ -216,7 +217,7 @@ defmodule Samen.Web.Automation.Reads do
         {:error, :not_found}
 
       {:error, :unavailable} ->
-        {:error, @unavailable_copy}
+        {:error, unavailable_copy()}
     end
   end
 
@@ -305,8 +306,8 @@ defmodule Samen.Web.Automation.Reads do
   def pickers(mount, scope) do
     {people, hint} =
       case Members.page_result(CurrentOrg.identity_mount(mount), scope) do
-        {:ok, %{rows: rows, next: next}} -> {people(rows), if(next, do: "The list has the first #{length(rows)} members.")}
-        {:error, _reason} -> {[], "The members could not be loaded right now. A role can be chosen."}
+        {:ok, %{rows: rows, next: next}} -> {people(rows), if(next, do: gettext("The list has the first %{count} members.", count: length(rows)))}
+        {:error, _reason} -> {[], gettext("The members could not be loaded right now. A role can be chosen.")}
       end
 
     %{kinds: action_kinds(), resources: event_resources(), two_persons?: Samen.Approvals.configured?(), people: people, people_hint: hint}
@@ -314,7 +315,7 @@ defmodule Samen.Web.Automation.Reads do
 
   # As pairs for a list to choose from. A name that is masked is shown as the mask.
   defp people(rows) do
-    for %{membership: %{status: "active"}, user: %{id: id} = user} <- rows, do: {RunReads.person(%{id => user}, id) || "Somebody without a name", "user:#{id}"}
+    for %{membership: %{status: "active"}, user: %{id: id} = user} <- rows, do: {RunReads.person(%{id => user}, id) || gettext("Somebody without a name"), "user:#{id}"}
   end
 
   @doc "`pickers/2` with the fields a workflow about `resource_key` may use, and those of them that hold a date."
@@ -361,7 +362,7 @@ defmodule Samen.Web.Automation.Reads do
         %{message: msg} when is_binary(msg) and msg != "" -> interpolate(msg, Map.get(e, :vars) || [])
         _ -> nil
       end
-    end) || "Could not save this workflow change."
+    end) || gettext("Could not save this workflow change.")
   end
 
   defp flatten_errors(%{errors: errors}) when is_list(errors), do: Enum.flat_map(errors, &flatten_errors/1)

@@ -5,15 +5,14 @@
 # TEST_FILES: test/samen/web/crm_sequences_test.exs
 # MUST_FAIL: the form offers active sequences with a workflow only, and a page still open is answered with the sentence of the refusal
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index f1c357127..e27826ed8 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -231,7 +231,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+@@ -238,7 +238,7 @@
      else
-       nil -> assign(socket, enroll_notice: {:error, "Not enrolled: this sequence takes no contacts."})
-       {:error, nil} -> assign(socket, enroll_notice: {:error, "The contact could not be enrolled. Nothing was started."})
--      {:error, message} -> assign(socket, enroll_notice: {:error, "Not enrolled: " <> message <> "."})
-+      {:error, message} -> assign(socket, enroll_notice: {:error, (is_nil(message) && "") || "The contact could not be enrolled."})
+       nil -> assign(socket, enroll_notice: {:error, gettext("Not enrolled: this sequence takes no contacts.")})
+       {:error, nil} -> assign(socket, enroll_notice: {:error, gettext("The contact could not be enrolled. Nothing was started.")})
+-      {:error, message} -> assign(socket, enroll_notice: {:error, gettext("Not enrolled: %{reason}.", reason: message)})
++      {:error, message} -> assign(socket, enroll_notice: {:error, (is_nil(message) && "") || gettext("The contact could not be enrolled.")})
      end
    end
  

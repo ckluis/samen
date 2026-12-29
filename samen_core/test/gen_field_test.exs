@@ -148,6 +148,19 @@ defmodule Samen.Gen.FieldTest do
     assert read(dir, @index) =~ "records: read_records(scope, show_archived)"
   end
 
+  test "a time is asked for in the reader's zone; a screen that does not convert what its form sent asks for it in UTC", %{dir: dir} do
+    resource!(dir, "Invoice", "ivo", ["number:string"])
+    converts = "params |> Samen.UI.Form.params() |> "
+    older = read(dir, @form) |> String.replace(converts, "params |> ") |> String.replace("Samen.UI.Form.params(params)", "params")
+    assert older != read(dir, @form)
+    File.write!(Path.join(dir, @form), older)
+
+    field!(dir, "sent_at:datetime")
+    parse_all!(dir)
+    assert read(dir, @index) =~ ~s(type="datetime-local" in_zone />)
+    assert read(dir, @form) =~ ~s(type="datetime-local" />)
+  end
+
   test "the migration adds an empty column and catalogs it, and can go back", %{dir: dir} do
     resource!(dir, "Invoice", "ivo", ["number:string"])
     field!(dir, "paid_on:date")

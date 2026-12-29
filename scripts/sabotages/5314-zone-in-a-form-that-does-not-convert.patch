@@ -1,0 +1,19 @@
+# SABOTAGE: A generated field asks for local time in a form that reads UTC
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: a time is asked for in the reader's zone; a screen that does not convert what its form sent asks for it in UTC
+diff --git a/samen_core/lib/samen/gen/field_edit.ex b/samen_core/lib/samen/gen/field_edit.ex
+index 0d03a298e..8fc702b11 100644
+--- a/samen_core/lib/samen/gen/field_edit.ex
++++ b/samen_core/lib/samen/gen/field_edit.ex
+@@ -294,7 +294,7 @@ defmodule Samen.Gen.FieldEdit do
+       "duration" -> " placeholder=" <> attribute(source, "Seconds, or PT1H30M")
+       "money" -> " placeholder=" <> attribute(source, "USD 12.34")
+       # a screen of an older scaffold reads what the form sent as UTC, and shows it so
+-      "datetime" -> ~s( type="datetime-local") <> if(source =~ "Samen.UI.Form.params(", do: " in_zone", else: "")
++      "datetime" -> ~s( type="datetime-local") <> if(source =~ "", do: " in_zone", else: "")
+       "boolean" -> choice(source, "[{#{word(source, "Yes")}, \"true\"}, {#{word(source, "No")}, \"false\"}]")
+       "enum" -> choice(source, options(source, f.values))
+       "priority" -> choice(source, options(source, Enum.map(Samen.Type.Priority.values(), &to_string/1)))

@@ -14,6 +14,7 @@ defmodule Samen.Web.SavedViews.Picker do
   records) renders through the normal masked WS-G components.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   @doc """
   Render the saved-views picker.
@@ -29,7 +30,7 @@ defmodule Samen.Web.SavedViews.Picker do
     * `:surface` / `:view_type` — carried as hidden fields on the save form.
   """
   attr :id, :string, default: "saved-views"
-  attr :label, :string, default: "Saved views"
+  attr :label, :string, default: nil
   attr :views, :list, required: true
   attr :apply_href, :any, required: true, doc: "1-arity fun (saved_view) -> url"
   attr :active_id, :string, default: nil
@@ -40,8 +41,8 @@ defmodule Samen.Web.SavedViews.Picker do
 
   def saved_views(assigns) do
     ~H"""
-    <nav id={@id} class="samen-saved-views" aria-label={@label}>
-      <h3 class="samen-saved-views__label">{@label}</h3>
+    <nav id={@id} class="samen-saved-views" aria-label={@label || gettext("Saved views")}>
+      <h3 class="samen-saved-views__label">{@label || gettext("Saved views")}</h3>
 
       <ul :if={@views != []} class="samen-saved-views__list">
         <li :for={sv <- @views} class="samen-saved-views__item">
@@ -58,14 +59,14 @@ defmodule Samen.Web.SavedViews.Picker do
             class="samen-saved-views__delete"
             phx-click={@delete_event}
             phx-value-id={sv.id}
-            aria-label={"Delete saved view #{sv.name}"}
+            aria-label={gettext("Delete saved view %{name}", name: sv.name)}
           >
             &times;
           </button>
         </li>
       </ul>
 
-      <p :if={@views == []} class="samen-saved-views__empty">No saved views yet.</p>
+      <p :if={@views == []} class="samen-saved-views__empty">{gettext("No saved views yet.")}</p>
 
       <form :if={@save_event} class="samen-saved-views__save" phx-submit={@save_event}>
         <input type="hidden" name="surface" value={@surface} />
@@ -74,10 +75,10 @@ defmodule Samen.Web.SavedViews.Picker do
           type="text"
           name="name"
           class="samen-saved-views__name"
-          placeholder="Name this view"
+          placeholder={gettext("Name this view")}
           required
         />
-        <button type="submit" class="samen-saved-views__submit">Save current view</button>
+        <button type="submit" class="samen-saved-views__submit">{gettext("Save current view")}</button>
       </form>
     </nav>
     """

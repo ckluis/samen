@@ -66,6 +66,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
     sortable: [:name],
     filter_fields: [:name, :description],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -183,7 +184,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that segment"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that segment")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -202,7 +203,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
       {:error, _reason} ->
         {:noreply,
          assign(socket,
-           delete_error: "Could not delete this segment — it still has linked records."
+           delete_error: gettext("Could not delete this segment — it still has linked records.")
          )}
     end
   end
@@ -232,16 +233,16 @@ defmodule Samen.Web.Marketing.SegmentsLive do
           <.marketing_sidebar mount={@samen_mount} org_id={@org_id} active={:marketing_segments} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Segments" crumbs={crumbs(@samen_mount, @org_id, "Segments")}>
+        <.topbar title={gettext("Segments")} crumbs={crumbs(@samen_mount, @org_id, gettext("Segments"))}>
           <:actions>
-            <a href={leads_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">Leads</a>
+            <a href={leads_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">{gettext("Leads")}</a>
             <.button :if={@can_admin and not @no_org} variant="primary" phx-click="new_segment" id="new-segment">
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New segment
+              {gettext("New segment")}
             </.button>
           </:actions>
         </.topbar>
@@ -252,9 +253,9 @@ defmodule Samen.Web.Marketing.SegmentsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Segments" nothing="there are no segments to show" />
+          <.actor_refused state={@actor_state} title={gettext("Segments")} nothing={gettext("there are no segments to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Marketing org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Marketing org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -265,7 +266,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
           <div class="wrap">
             <div id="segments">
               <div class="gtitle">
-                <h3>Audience segments</h3>
+                <h3>{gettext("Audience segments")}</h3>
                 <span class="n">{length(@page.items)}</span>
               </div>
               <.list_view
@@ -273,19 +274,19 @@ defmodule Samen.Web.Marketing.SegmentsLive do
                 page={@page}
                 state={@list_state}
                 row_class="segment-row"
-                filter_placeholder="Filter segments…"
-                empty_text="No segments yet."
+                filter_placeholder={gettext("Filter segments…")}
+                empty_text={gettext("No segments yet.")}
                 empty_icon="◔"
-                empty_body="Segments are the audiences your campaigns send to."
+                empty_body={gettext("Segments are the audiences your campaigns send to.")}
               >
                 <:empty_actions :if={@can_admin}>
-                  <.button variant="primary" phx-click="new_segment" id="empty-new-segment">New segment</.button>
+                  <.button variant="primary" phx-click="new_segment" id="empty-new-segment">{gettext("New segment")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:name} label="Segment" sort={@list_state.sort} width="30%" />
-                  <th scope="col" style="width:18%">Subscribers</th>
-                  <th scope="col" style="width:42%">Filter</th>
-                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:name} label={gettext("Segment")} sort={@list_state.sort} width="30%" />
+                  <th scope="col" style="width:18%">{gettext("Subscribers")}</th>
+                  <th scope="col" style="width:42%">{gettext("Filter")}</th>
+                  <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={s}>
                   <td style="font-weight:500">{s.name}
@@ -304,56 +305,56 @@ defmodule Samen.Web.Marketing.SegmentsLive do
           <div class="wrap">
             <div id="subscribers">
               <div class="gtitle">
-                <h3>Subscribers</h3>
+                <h3>{gettext("Subscribers")}</h3>
                 <span class="n">{length(@sub_page.items)}</span>
-                <span class="lane">· email via PiiResolution · {marketing_plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· email via PiiResolution · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
               <%= if @subscribers_failed do %>
                 <.error_state class="subscribers-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
               <% else %>
-              <.error_state :if={@suppressions_failed} class="suppressions-error" title="Suppression flags unavailable" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
+              <.error_state :if={@suppressions_failed} class="suppressions-error" title={gettext("Suppression flags unavailable")} body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
               <%= if @sub_page.items == [] do %>
                 <.empty_state
                   class="subscribers-empty"
                   icon="◔"
-                  title="No subscribers yet."
-                  body="Subscribers you add to this segment appear here with status and source."
+                  title={gettext("No subscribers yet.")}
+                  body={gettext("Subscribers you add to this segment appear here with status and source.")}
                 />
               <% else %>
                 <.data_table>
                   <:head>
-                    <th scope="col" style="width:44%">Email</th>
-                    <th scope="col" style="width:20%">Status</th>
-                    <th scope="col" style="width:20%">Consent</th>
-                    <th scope="col" style="width:16%">Suppressed</th>
+                    <th scope="col" style="width:44%">{gettext("Email")}</th>
+                    <th scope="col" style="width:20%">{gettext("Status")}</th>
+                    <th scope="col" style="width:20%">{gettext("Consent")}</th>
+                    <th scope="col" style="width:16%">{gettext("Suppressed")}</th>
                   </:head>
                   <tr :for={s <- @sub_page.items} class="subscriber-row" id={"subscriber-#{s.id}"}>
                     <td class="subscriber-email" style="font-size:12px;color:var(--muted)">{s.email}</td>
-                    <td><.pill variant={sub_status_variant(s.status)}>{s.status}</.pill></td>
-                    <td style="font-size:12px;color:var(--muted)">{if s.consent_at, do: "opted-in", else: "—"}</td>
+                    <td><.pill variant={sub_status_variant(s.status)}>{Samen.UI.Names.name(s.status)}</.pill></td>
+                    <td style="font-size:12px;color:var(--muted)">{if s.consent_at, do: gettext("opted-in"), else: "—"}</td>
                     <td>
-                      <span :if={MapSet.member?(@suppressed_ids, s.id)} class="suppressed-flag"><.pill variant="bad">suppressed</.pill></span>
+                      <span :if={MapSet.member?(@suppressed_ids, s.id)} class="suppressed-flag"><.pill variant="bad">{gettext("suppressed")}</.pill></span>
                       <span :if={!MapSet.member?(@suppressed_ids, s.id) and not @suppressions_failed} style="color:var(--muted);font-size:12px">—</span>
-                      <span :if={@suppressions_failed} class="suppressed-unknown" style="color:var(--muted);font-size:12px">unknown</span>
+                      <span :if={@suppressions_failed} class="suppressed-unknown" style="color:var(--muted);font-size:12px">{gettext("unknown")}</span>
                     </td>
                   </tr>
                 </.data_table>
                 <div :if={@sub_page.has_more} class="subscribers-bounded-note" style="color:var(--muted);font-size:12px;margin-top:8px">
-                  Showing the first {@sub_page.page_size} subscribers — the audience is larger.
+                  {gettext("Showing the first %{page_size} subscribers — the audience is larger.", page_size: @sub_page.page_size)}
                 </div>
               <% end %>
               <% end %>
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-segment-modal" title="New segment" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_admin} id="new-segment-modal" title={gettext("New segment")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-segment-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Name" />
-              <.form_field field={f[:description]} label="Description" type="textarea" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
+              <.form_field field={f[:description]} label={gettext("Description")} type="textarea" />
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Segment)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save segment</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save segment")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -363,17 +364,17 @@ defmodule Samen.Web.Marketing.SegmentsLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Marketing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Marketing"), leaf]
 
   defp leads_path(mount, org_id), do: "#{marketing_path(mount)}/leads?org=#{org_id}"
 
   defp filter_summary(criteria) when is_map(criteria) and map_size(criteria) > 0 do
     criteria
-    |> Enum.map(fn {k, v} -> "#{k}: #{inspect(v)}" end)
+    |> Enum.map(fn {k, v} -> "#{Samen.UI.Names.name(k)}: #{inspect(Samen.UI.Names.name(v))}" end)
     |> Enum.join(", ")
   end
 
-  defp filter_summary(_), do: "all active subscribers"
+  defp filter_summary(_), do: gettext("all active subscribers")
 
   defp sub_status_variant(:active), do: "ok"
   defp sub_status_variant(:unsubscribed), do: "bad"

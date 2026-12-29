@@ -24,6 +24,7 @@ defmodule Samen.Web.Operator.AggregateLive do
   un-suppresses.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -76,8 +77,8 @@ defmodule Samen.Web.Operator.AggregateLive do
   @impl true
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket)}
 
-  defp title(%Mount{} = mount), do: Mount.label(mount, :operator_title, "Portfolio")
-  defp title(_), do: "Portfolio"
+  defp title(%Mount{} = mount), do: Mount.label(mount, :operator_title, gettext("Portfolio"))
+  defp title(_), do: gettext("Portfolio")
 
   @impl true
   def render(assigns) do
@@ -85,19 +86,19 @@ defmodule Samen.Web.Operator.AggregateLive do
     <div id="operator-aggregate">
       <.app_shell>
         <:sidebar>
-          <.sidebar title={sidebar_title(@samen_mount)} subtitle="Operator control plane">
+          <.sidebar title={sidebar_title(@samen_mount)} subtitle={gettext("Operator control plane")}>
             <:search>
               <div class="search">
                 <svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
                 </svg>
-                Search tenants…
+                {gettext("Search tenants…")}
                 <span class="kbd">⌘K</span>
               </div>
             </:search>
 
-            <.nav_group label="Operator plane">
-              <.nav_item label="Aggregate · portfolio" href="#" active>
+            <.nav_group label={gettext("Operator plane")}>
+              <.nav_item label={gettext("Aggregate · portfolio")} href="#" active>
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m6 10V5m6 14v-7" /></svg>
                 </:icon>
@@ -106,20 +107,19 @@ defmodule Samen.Web.Operator.AggregateLive do
 
             <:footer>
               <div class="foot">
-                <div class="av">OP</div>
-                <div class="m"><b>Operator</b><span>admin role</span></div>
+                <div class="av">{gettext("OP")}</div>
+                <div class="m"><b>{gettext("Operator")}</b><span>{gettext("admin role")}</span></div>
               </div>
             </:footer>
           </.sidebar>
         </:sidebar>
 
-        <.topbar title={@title} crumbs={["Operator plane", "Aggregate", @title]} />
+        <.topbar title={@title} crumbs={[gettext("Operator plane"), gettext("Aggregate"), @title]} />
 
-        <.token_blind_bar chip="no reveal path · k-anon suppressed">
-          <b>Token-blind aggregate plane.</b>
-          This actor has <b>no pii_ column</b> in its domain by construction — it reads a
-          vault-excluded projection over tenant orgs. Cohorts below the k-anonymity floor
-          are suppressed (<span class="mono">⊘</span>).
+        <.token_blind_bar chip={gettext("no reveal path · k-anon suppressed")}>
+          <.sentence text={gettext("<b>Token-blind aggregate plane.</b> This actor has <b>no pii_ column</b> in its domain by construction — it reads a vault-excluded projection over tenant orgs. Cohorts below the k-anonymity floor are suppressed (<code>⊘</code>).")}>
+            <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+          </.sentence>
         </.token_blind_bar>
 
         <div :if={@metrics != []} class="metrics">
@@ -130,7 +130,7 @@ defmodule Samen.Web.Operator.AggregateLive do
           <div :for={group <- @groups} id={"agg-#{group.id}"}>
             <div class="gtitle">
               <h3>{group.title}</h3><span class="n">{length(group.rows)}</span>
-              <span class="lane">· org-level aggregates only — no personal data</span>
+              <span class="lane">{gettext("· org-level aggregates only — no personal data")}</span>
             </div>
             <.data_table>
               <:head>
@@ -143,7 +143,7 @@ defmodule Samen.Web.Operator.AggregateLive do
                 <td colspan={length(group.columns)}>
                   <div class="supp">
                     <svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                    {@suppressed_count} cohorts below the k-anonymity floor — suppressed to prevent re-identification.
+                    {gettext("%{suppressed_count} cohorts below the k-anonymity floor — suppressed to prevent re-identification.", suppressed_count: @suppressed_count)}
                   </div>
                 </td>
               </tr>
@@ -156,15 +156,15 @@ defmodule Samen.Web.Operator.AggregateLive do
             :if={@groups == [] and not @load_error and @wired}
             class="aggregate-empty-wired"
             icon="⊘"
-            title="No aggregate groups yet."
-            body="The host's aggregate projection is wired and returned no groups."
+            title={gettext("No aggregate groups yet.")}
+            body={gettext("The host's aggregate projection is wired and returned no groups.")}
           />
           <.empty_state
             :if={@groups == [] and not @load_error and not @wired}
             class="aggregate-empty"
             icon="⊘"
-            title="No aggregate projection wired."
-            body="A host supplies its token-blind projection via aggregate_loader: on the mount labels; the framework owns the token-blind chrome (banner + suppression)."
+            title={gettext("No aggregate projection wired.")}
+            body={gettext("A host supplies its token-blind projection via aggregate_loader: on the mount labels; the framework owns the token-blind chrome (banner + suppression).")}
           />
         </div>
       </.app_shell>
@@ -174,14 +174,14 @@ defmodule Samen.Web.Operator.AggregateLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp sidebar_title(%Mount{} = mount), do: Mount.label(mount, :operator_workspace, "Operator")
-  defp sidebar_title(_), do: "Operator"
+  defp sidebar_title(%Mount{} = mount), do: Mount.label(mount, :operator_workspace, gettext("Operator"))
+  defp sidebar_title(_), do: gettext("Operator")
 
   # Token-blind cell rendering: a suppressed cohort or nil renders ⊘; the framework never
   # un-suppresses. Money is rendered as dollars when tagged `{:money, cents}`.
   defp cell(%Samen.Aggregate.Suppressed{}), do: "⊘"
   defp cell(nil), do: "⊘"
-  defp cell({:money, cents}) when is_integer(cents), do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+  defp cell({:money, cents}) when is_integer(cents), do: Samen.Format.cents(cents)
   defp cell(n) when is_integer(n), do: Integer.to_string(n)
   defp cell(other), do: to_string(other)
 end

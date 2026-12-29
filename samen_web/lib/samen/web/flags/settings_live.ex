@@ -45,6 +45,7 @@ defmodule Samen.Web.Flags.SettingsLive do
     sortable: [:name, :enabled, :rollout_pct, :stage],
     filter_fields: [:name, :description],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -163,7 +164,7 @@ defmodule Samen.Web.Flags.SettingsLive do
         {:noreply, mutate(socket, &Reads.set_rollout(&1, &2, socket.assigns.edit_flag.id, pct))}
 
       :error ->
-        {:noreply, assign(socket, flag_error: "Rollout must be a whole percentage (0–100).")}
+        {:noreply, assign(socket, flag_error: gettext("Rollout must be a whole percentage (0–100)."))}
     end
   end
 
@@ -208,8 +209,8 @@ defmodule Samen.Web.Flags.SettingsLive do
     end
   end
 
-  defp refusal(%Samen.Web.Mount{plane: %{kind: :operator}}), do: "Read-only on this plane."
-  defp refusal(_mount), do: "Changing feature flags needs an admin role."
+  defp refusal(%Samen.Web.Mount{plane: %{kind: :operator}}), do: gettext("Read-only on this plane.")
+  defp refusal(_mount), do: gettext("Changing feature flags needs an admin role.")
 
   defp mutate(socket, fun) do
     case guarded_write(socket, fun) do
@@ -248,7 +249,7 @@ defmodule Samen.Web.Flags.SettingsLive do
           <.flags_sidebar mount={@samen_mount} org_id={@org_id} active={:flags} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Feature flags" crumbs={crumbs(@samen_mount, @org_id)} />
+        <.topbar title={gettext("Feature flags")} crumbs={crumbs(@samen_mount, @org_id)} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -256,9 +257,9 @@ defmodule Samen.Web.Flags.SettingsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Feature flags" nothing="there are no feature flags to show" />
+          <.actor_refused state={@actor_state} title={gettext("Feature flags")} nothing={gettext("there are no feature flags to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Feature flags org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Feature flags org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@flag_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="flag-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -269,29 +270,29 @@ defmodule Samen.Web.Flags.SettingsLive do
           <div class="wrap">
             <div id="flags">
               <div class="gtitle">
-                <h3>Feature flags</h3>
+                <h3>{gettext("Feature flags")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· Tier-0 config rows · admin-gated writes · non-PII targeting by construction</span>
+                <span class="lane">{gettext("· Tier-0 config rows · admin-gated writes · non-PII targeting by construction")}</span>
               </div>
               <.list_view
                 id="flags-list"
                 page={@page}
                 state={@list_state}
                 row_class="flag-row"
-                filter_placeholder="Filter flags…"
-                empty_text="No feature flags yet."
+                filter_placeholder={gettext("Filter flags…")}
+                empty_text={gettext("No feature flags yet.")}
                 empty_icon="⚑"
-                empty_body="Feature flags gate features per org — toggle, ramp by percentage, or target by plan/tier without forking the product."
+                empty_body={gettext("Feature flags gate features per org — toggle, ramp by percentage, or target by plan/tier without forking the product.")}
               >
                 <:head>
-                  <.sort_header field={:name} label="Flag" sort={@list_state.sort} width="26%" />
-                  <.sort_header field={:stage} label="Stage" sort={@list_state.sort} width="10%" />
-                  <.sort_header field={:enabled} label="Status" sort={@list_state.sort} width="12%" />
-                  <.sort_header field={:rollout_pct} label="Rollout" sort={@list_state.sort} width="10%" />
-                  <th scope="col" style="width:8%">Rules</th>
-                  <th scope="col" style="width:16%">Evaluated for this org</th>
+                  <.sort_header field={:name} label={gettext("Flag")} sort={@list_state.sort} width="26%" />
+                  <.sort_header field={:stage} label={gettext("Stage")} sort={@list_state.sort} width="10%" />
+                  <.sort_header field={:enabled} label={gettext("Status")} sort={@list_state.sort} width="12%" />
+                  <.sort_header field={:rollout_pct} label={gettext("Rollout")} sort={@list_state.sort} width="10%" />
+                  <th scope="col" style="width:8%">{gettext("Rules")}</th>
+                  <th scope="col" style="width:16%">{gettext("Evaluated for this org")}</th>
                   <th :if={@can_admin} scope="col" style="width:18%">
-                    <span class="sr-only">Actions</span>
+                    <span class="sr-only">{gettext("Actions")}</span>
                   </th>
                 </:head>
                 <:row :let={flag}>
@@ -299,10 +300,10 @@ defmodule Samen.Web.Flags.SettingsLive do
                     <div style="font-weight:600;color:#3a3b45">{flag.name}</div>
                     <div style="font-size:11px;color:var(--muted)">{flag.description}</div>
                   </td>
-                  <td class="flag-stage"><.pill variant="info">{flag.stage}</.pill></td>
+                  <td class="flag-stage"><.pill variant="info">{Samen.UI.Names.name(flag.stage)}</.pill></td>
                   <td class="flag-status">
                     <.pill variant={if flag.enabled, do: "ok", else: "mut"}>
-                      {if flag.enabled, do: "enabled", else: "disabled"}
+                      {if flag.enabled, do: gettext("enabled"), else: gettext("disabled")}
                     </.pill>
                   </td>
                   <td class="flag-rollout" style="font-weight:500">{flag.rollout_pct}%</td>
@@ -313,9 +314,9 @@ defmodule Samen.Web.Flags.SettingsLive do
                   <td :if={@can_admin} class="flag-actions">
                     <div style="display:flex;gap:6px;align-items:center">
                       <.button phx-click="toggle_flag" phx-value-id={flag.id}>
-                        {if flag.enabled, do: "Disable", else: "Enable"}
+                        {if flag.enabled, do: gettext("Disable"), else: gettext("Enable")}
                       </.button>
-                      <.button phx-click="edit_flag" phx-value-id={flag.id}>Ramp &amp; rules</.button>
+                      <.button phx-click="edit_flag" phx-value-id={flag.id}>{gettext("Ramp & rules")}</.button>
                     </div>
                   </td>
                 </:row>
@@ -332,24 +333,24 @@ defmodule Samen.Web.Flags.SettingsLive do
             <.simple_form :let={f} for={@ramp_form} id="ramp-form" phx-submit="save_ramp">
               <.form_field
                 field={f[:rollout_pct]}
-                label="Rollout percentage (0–100)"
+                label={gettext("Rollout percentage (0–100)")}
                 type="number"
                 min="0"
                 max="100"
                 step="1"
               />
               <:actions>
-                <.button variant="primary" type="submit">Save ramp</.button>
+                <.button variant="primary" type="submit">{gettext("Save ramp")}</.button>
               </:actions>
             </.simple_form>
             <p style="margin:6px 0 14px;font-size:11px;color:var(--muted)">
-              Bucketing is deterministic per (flag, org) — raising the ramp only ever ADDS orgs, never reshuffles.
+              {gettext("Bucketing is deterministic per (flag, org) — raising the ramp only ever ADDS orgs, never reshuffles.")}
             </p>
 
             <div class="gtitle" style="margin-top:4px">
-              <h3>Targeting rules</h3>
+              <h3>{gettext("Targeting rules")}</h3>
               <span class="n">{length(@edit_flag.target_rules || [])}</span>
-              <span class="lane">· first match wins · non-PII attributes only (org_id, plan, tier, stage, role, region)</span>
+              <span class="lane">{gettext("· first match wins · non-PII attributes only (org_id, plan, tier, stage, role, region)")}</span>
             </div>
 
             <.rules_table rules={@edit_flag.target_rules || []} writable={@can_admin} />
@@ -359,23 +360,23 @@ defmodule Samen.Web.Flags.SettingsLive do
             </div>
 
             <.simple_form :let={f} for={@rule_form} id="rule-form" phx-submit="add_rule">
-              <.form_field field={f[:attribute]} label="Attribute" placeholder="plan" />
+              <.form_field field={f[:attribute]} label={gettext("Attribute")} placeholder={gettext("plan")} />
               <.form_field
                 field={f[:op]}
-                label="Operator"
+                label={gettext("Operator")}
                 type="select"
-                options={[{"equals", "eq"}, {"not equals", "neq"}, {"in", "in"}, {"not in", "not_in"}]}
+                options={[{gettext("equals"), "eq"}, {gettext("not equals"), "neq"}, {gettext("in"), "in"}, {gettext("not in"), "not_in"}]}
               />
-              <.form_field field={f[:values]} label="Values (comma-separated)" placeholder="pro, enterprise" />
+              <.form_field field={f[:values]} label={gettext("Values (comma-separated)")} placeholder={gettext("pro, enterprise")} />
               <.form_field
                 field={f[:then]}
-                label="Then"
+                label={gettext("Then")}
                 type="select"
-                options={[{"on", "on"}, {"off", "off"}, {"allow", "allow"}, {"deny", "deny"}]}
+                options={[{gettext("on"), "on"}, {gettext("off"), "off"}, {gettext("allow"), "allow"}, {gettext("deny"), "deny"}]}
               />
               <:actions>
-                <.button variant="primary" type="submit">Add rule</.button>
-                <.button type="button" phx-click="close_edit">Done</.button>
+                <.button variant="primary" type="submit">{gettext("Add rule")}</.button>
+                <.button type="button" phx-click="close_edit">{gettext("Done")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -385,5 +386,5 @@ defmodule Samen.Web.Flags.SettingsLive do
     """
   end
 
-  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), "Settings", "Feature flags"]
+  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), gettext("Settings"), gettext("Feature flags")]
 end

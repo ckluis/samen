@@ -1,5 +1,6 @@
 defmodule Samen.Web.Replay.Recorder do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The `Samen.Replay` recorder (ADR-052 §2.2, P2): lifecycle hooks on a CONNECTED tenant
   # LiveView that write sanitized frames into the capture buffer.
   #

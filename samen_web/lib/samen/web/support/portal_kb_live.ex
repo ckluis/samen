@@ -37,6 +37,7 @@ defmodule Samen.Web.Support.PortalKbLive do
   shown", never a persisted "deflection rate" — no invented denominator.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -125,46 +126,48 @@ defmodule Samen.Web.Support.PortalKbLive do
     ~H"""
     <div id="portal-kb" class="wrap" style="max-width:760px;margin:0 auto;padding:32px 20px">
       <div class="gtitle" style="margin-bottom:20px">
-        <h1 style="font-size:22px;margin:0">Help center</h1>
+        <h1 style="font-size:22px;margin:0">{gettext("Help center")}</h1>
       </div>
 
       <%= cond do %>
         <% @org_id == nil -> %>
-          <.empty_state icon="🔎" title="No organization specified." body="This help center link is missing its organization." />
+          <.empty_state icon="🔎" title={gettext("No organization specified.")} body={gettext("This help center link is missing its organization.")} />
         <% @kb_mount == nil -> %>
           <.empty_state
             class="kb-portal-not-adopted"
             icon="📚"
-            title="Knowledge base not set up."
-            body="This organization has not enabled the self-serve help center yet."
+            title={gettext("Knowledge base not set up.")}
+            body={gettext("This organization has not enabled the self-serve help center yet.")}
           />
         <% true -> %>
           <div class="card" id="deflection-panel" style="padding:20px;margin-bottom:24px">
-            <div class="gtitle" style="margin-bottom:12px"><h3>Need help? Describe your issue</h3></div>
+            <div class="gtitle" style="margin-bottom:12px"><h3>{gettext("Need help? Describe your issue")}</h3></div>
             <p style="font-size:12px;color:var(--muted);margin:0 0 12px">
-              We'll show matching help articles as you type — no need to wait for a reply if one already answers your question.
+              {gettext("We'll show matching help articles as you type — no need to wait for a reply if one already answers your question.")}
             </p>
             <.simple_form :let={f} for={@deflect_form} id="deflect-form" phx-change="deflect">
-              <.form_field field={f[:subject]} label="Subject" placeholder="What's the issue?" />
-              <.form_field field={f[:description]} label="Description" type="textarea" rows="3" placeholder="Tell us more…" />
+              <.form_field field={f[:subject]} label={gettext("Subject")} placeholder={gettext("What's the issue?")} />
+              <.form_field field={f[:description]} label={gettext("Description")} type="textarea" rows="3" placeholder={gettext("Tell us more…")} />
             </.simple_form>
 
             {render_suggestion(@suggestion)}
 
             <p style="font-size:12px;color:var(--muted);margin-top:14px">
-              Still need help? <a href={login_href(@samen_mount)} id="portal-sign-in-link">Sign in</a> to open a support ticket.
+              <.sentence text={gettext("Still need help? <link>Sign in</link> to open a support ticket.")}>
+                <:tag :let={words} name="link"><a href={login_href(@samen_mount)} id="portal-sign-in-link">{words}</a></:tag>
+              </.sentence>
             </p>
           </div>
 
           <div id="portal-articles">
             <div class="gtitle" style="margin-bottom:12px">
-              <h3>Browse help articles</h3>
+              <h3>{gettext("Browse help articles")}</h3>
               <span class="n">{length(@articles)}</span>
             </div>
 
             <.error_state :if={@articles_error} class="kb-portal-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
             <%= if @articles == [] and not @articles_error do %>
-              <.empty_state class="kb-portal-empty" icon="📚" title="No help articles published yet." body="Check back soon." />
+              <.empty_state class="kb-portal-empty" icon="📚" title={gettext("No help articles published yet.")} body={gettext("Check back soon.")} />
             <% else %>
               <div :for={a <- @articles} class="card portal-article" id={"portal-article-#{a.id}"} style="padding:16px 18px;margin-bottom:10px">
                 <div style="font-weight:600;font-size:14px;color:#2a2b35">{a.title}</div>
@@ -187,8 +190,8 @@ defmodule Samen.Web.Support.PortalKbLive do
     ~H"""
     <div id="deflect-suggestions" class="card" style="padding:12px 14px;margin-top:12px;background:var(--surface-2, #F9FAFB)">
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
-        Related articles
-        <span :if={@simulated} id="deflect-simulated-badge" class="pill mut" style="margin-left:6px">SIMULATED ranking (keyless test embedder)</span>
+        {gettext("Related articles")}
+        <span :if={@simulated} id="deflect-simulated-badge" class="pill mut" style="margin-left:6px">{gettext("SIMULATED ranking (keyless test embedder)")}</span>
       </div>
       <div :for={hit <- @hits} class="deflect-hit" id={"deflect-hit-#{hit.article.id}"} style="padding:8px 0;border-top:1px solid var(--border)">
         <div style="font-weight:500;font-size:13px">{hit.article.title}</div>
@@ -203,7 +206,7 @@ defmodule Samen.Web.Support.PortalKbLive do
 
     ~H"""
     <div id="deflect-suggestions" class="card" style="padding:10px 14px;margin-top:12px;color:var(--muted);font-size:12px">
-      No matching help articles found — you may still want to open a ticket.
+      {gettext("No matching help articles found — you may still want to open a ticket.")}
     </div>
     """
   end
@@ -213,7 +216,7 @@ defmodule Samen.Web.Support.PortalKbLive do
 
     ~H"""
     <div id="deflect-suggestions" class="card" style="padding:10px 14px;margin-top:12px;color:var(--muted);font-size:12px">
-      <div id="deflect-not-configured">Article suggestions are not configured for this help center.</div>
+      <div id="deflect-not-configured">{gettext("Article suggestions are not configured for this help center.")}</div>
       <div style="margin-top:4px;font-size:11px">{@hint}</div>
     </div>
     """
@@ -224,7 +227,7 @@ defmodule Samen.Web.Support.PortalKbLive do
 
     ~H"""
     <div id="deflect-suggestions" class="card" style="padding:10px 14px;margin-top:12px;color:var(--muted);font-size:12px">
-      Article suggestions are unavailable right now.
+      {gettext("Article suggestions are unavailable right now.")}
     </div>
     """
   end
