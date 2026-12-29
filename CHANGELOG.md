@@ -40,6 +40,7 @@ Follow [the upgrade guide from v0.9.0](docs/upgrade/from-v0.9.0.md). `mix samen.
 5. If your code decides itself who may work in an organization, leave the suspended ones out (step D104).
 6. In an app with Stripe: add `invoice.payment_failed`, `invoice.voided` and `invoice.marked_uncollectible` to the events of the webhook endpoint in Stripe (step D104).
 7. If your app has a usage mirror or a payment provider of its own: the mirror names `customer_ref` in place of `provider_ref`, and the provider gets `:total` in place of `:quantity` (step D104).
+8. Add the line that runs the checks of the start before the app serves (step D105).
 
 **What was not tested with a real account**
 
@@ -60,6 +61,13 @@ Files kept in S3, email over SMTP, the audit log's copy in S3 and the export to 
 **Versions.** Schema version 15. Tested with Ash 3.43.0, AshPostgres 2.16.1, Spark 2.7.12, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
 
 The entries that follow say it in detail, the newest first.
+
+### Changed: the checks of a start run before the app serves
+
+- `{Samen.Schema.Status, <App>.Repo}` in the children of an application, right after the repo, runs the checks of the start there: the schema, the suites, the binding of the key store and what the key store says of this
+  database. A start that is refused has run no job and answered no request. `Samen.Schema.Status.checked/3` at the end of `start/2` raises the refusal with the same message as before, and still runs the checks in an app without the line.
+- Generated apps and the three apps of this repository have the line. The drill of a packaged release proves that a refused app never listened.
+- **Upgrade:** step D105 of `docs/upgrade/from-v0.9.0.md`, one line.
 
 ### Added: every page of the framework can be translated, and shows times in the reader's zone
 

@@ -31,6 +31,9 @@ defmodule Samen.Schema.Status do
   alias Samen.Schema.{Adopt, Component, Ctx, Diff, Introspect, Version}
   alias Samen.Suite.Names
 
+  # what a start is refused with
+  @refusals [Samen.Suites.Refused, Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused]
+
   @guide "docs/upgrade/from-v0.1.0.md step C11"
   @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99, and docs/upgrade/from-v0.9.0.md step D59, step D100, step D101, step D102 and step D104"
 
@@ -126,31 +129,69 @@ defmodule Samen.Schema.Status do
   end
 
   @doc """
+  The child that runs the checks of a start before anything behind it starts: `{Samen.Schema.Status, Repo}` in the children of the
+  application, right after the repo and before Oban, the endpoint and whatever else reads or serves. A refused start then answers
+  no request and runs no job. `checked/3`, the pipe at the end of `start/2`, raises the refusal with its message.
+
+  The child leaves no process. `{Samen.Schema.Status, {Repo, opts}}` passes the options of `checked/4`.
+  """
+  @spec child_spec(module() | {module(), keyword()}) :: Supervisor.child_spec()
+  def child_spec({repo, opts}), do: %{id: __MODULE__, start: {__MODULE__, :start_checks, [repo, opts]}, restart: :temporary}
+  def child_spec(repo), do: child_spec({repo, []})
+
+  @doc false
+  @spec start_checks(module(), keyword()) :: :ignore
+  def start_checks(repo, opts) do
+    :ok = checks!(repo, opts)
+    :persistent_term.put(passed(repo), true)
+    :ignore
+  end
+
+  defp passed(repo), do: {__MODULE__, :passed, repo}
+
+  @doc """
   The pipe an application's `start/2` ends with: `Supervisor.start_link(children, opts) |> Samen.Schema.Status.checked(Repo,
   repo_started?)`. With the repo running (`repo_started?`), the database must be at the needed version (`boot_check!/2`):
   when it is not, the supervisor just started is stopped and the app does not boot, the error naming the fix.
+
+  With `{Samen.Schema.Status, Repo}` among the children (`child_spec/1`) the checks have run before the others started, and are not
+  run again here.
   """
   @spec checked(term(), module(), boolean(), keyword()) :: term()
   def checked(started, repo, repo_started? \\ true, opts \\ [])
 
   def checked({:ok, supervisor} = started, repo, true, opts) do
+    # what the child found holds for this start only
+    unless :persistent_term.erase(passed(repo)), do: checks!(repo, opts)
+    log_append_only_limitation(repo)
+    log_recorded_lost_keys(repo)
+    log_suites_off(repo)
+    started
+  rescue
+    e in @refusals ->
+      Supervisor.stop(supervisor)
+      reraise e, __STACKTRACE__
+  end
+
+  # the child refused: the supervisor has ended, and the caller gets the refusal itself
+  def checked({:error, {:shutdown, {:failed_to_start_child, __MODULE__, {:EXIT, {%refusal{} = e, stacktrace}}}}}, _repo, true, _opts)
+      when refusal in @refusals,
+      do: reraise(e, stacktrace)
+
+  def checked(started, repo, _repo_started?, _opts) do
+    # another child failed: what the checks found was for that start
+    :persistent_term.erase(passed(repo))
+    started
+  end
+
+  defp checks!(repo, opts) do
     Samen.Suites.boot_check!()
     boot_check!(repo)
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
     # a key store kept in the database says here whether its keys can be opened (`Samen.Kms.start_check!/1`)
     Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
-    log_append_only_limitation(repo)
-    log_recorded_lost_keys(repo)
-    log_suites_off(repo)
-    started
-  rescue
-    e in [Samen.Suites.Refused, Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
-      Supervisor.stop(supervisor)
-      reraise e, __STACKTRACE__
   end
-
-  def checked(started, _repo, _repo_started?, _opts), do: started
 
   # once per boot: what of the app does not work with the suites that are off (`Samen.Suites`). Names only.
   defp log_suites_off(repo) do

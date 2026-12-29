@@ -121,7 +121,7 @@ rule is on them; no publication, no catalog row and no Ash resource names them.
 ## 5. Starting an app, and a copy of its database
 
 **The start check** (`c:Samen.Kms.start_check/1`, asked by `Samen.Kms.start_check!/1`). What is wrong with this store is in the
-database, so it is asked when the database is up: by the server (`Samen.Schema.Status.checked/4`) and by every server command except
+database, so it is asked when the database is up: by the server (`Samen.Schema.Status`, a child right after the repo, so before a job runs or a request is answered) and by every server command except
 the key store commands (`Samen.Identity.AccountBoot.start!/3`), which are the way out. It refuses in every environment, makes no key
 and changes none:
 

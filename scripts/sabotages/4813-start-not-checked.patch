@@ -5,13 +5,13 @@
 # TEST_FILES: test/suites/suites_test.exs
 # MUST_FAIL: by the start of the app and by the building of the schedules
 diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
-index 9d1700404..257e1496e 100644
+index 19c6272..4873845 100644
 --- a/samen_core/lib/samen/schema/status.ex
 +++ b/samen_core/lib/samen/schema/status.ex
-@@ -133,7 +133,7 @@ defmodule Samen.Schema.Status do
-   def checked(started, repo, repo_started? \\ true, opts \\ [])
+@@ -185,7 +185,7 @@ defmodule Samen.Schema.Status do
+   end
  
-   def checked({:ok, supervisor} = started, repo, true, opts) do
+   defp checks!(repo, opts) do
 -    Samen.Suites.boot_check!()
 +    Samen.Suites.off()
      boot_check!(repo)

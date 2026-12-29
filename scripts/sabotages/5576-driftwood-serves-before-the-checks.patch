@@ -1,0 +1,18 @@
+# SABOTAGE: an app of this repository starts without the child that checks first
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/start_order_test.exs
+# MUST_FAIL: the checks of the start come before the jobs and the endpoint
+diff --git a/driftwood/lib/driftwood/application.ex b/driftwood/lib/driftwood/application.ex
+index 632102f25..d7ac87a9c 100644
+--- a/driftwood/lib/driftwood/application.ex
++++ b/driftwood/lib/driftwood/application.ex
+@@ -33,7 +33,6 @@ defmodule Driftwood.Application do
+           [
+             Driftwood.Repo,
+             # The checks of the start: a database this app cannot run on is refused here, before a job runs or a request is answered.
+-            {Samen.Schema.Status, Driftwood.Repo},
+             # T128 + B-OBAN: install the canonical Samen queue taxonomy
+             # (default_queue_config/0) AND cron (default_crontab/0) at boot — modules are
+             # loaded here, unlike in config.exs. So every queue any shipped worker or

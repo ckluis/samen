@@ -1,0 +1,30 @@
+# SABOTAGE: a generated app runs jobs before the checks of its start
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: every generated application refuses to boot against a database without the kernel schema (ADR-055)
+diff --git a/samen_core/priv/templates/application_ex_web.eex b/samen_core/priv/templates/application_ex_web.eex
+index d845b2d4b..b614852e1 100644
+--- a/samen_core/priv/templates/application_ex_web.eex
++++ b/samen_core/priv/templates/application_ex_web.eex
+@@ -43,8 +43,6 @@ defmodule <%= module %>.Application do
+         Samen.Observability.child_specs(:<%= otp_app %>) ++
+           [
+             <%= module %>.Repo,
+-            # The checks of the start: a database this app cannot run on is refused here, before a job runs or a request is answered.
+-            {Samen.Schema.Status, <%= module %>.Repo},
+             # T128 + B-OBAN: install the canonical Samen queue taxonomy
+             # (default_queue_config/0) AND cron (default_crontab/0) at boot — modules are
+             # loaded here (unlike in config.exs), so every queue a shipped worker or AshOban
+@@ -52,7 +50,9 @@ defmodule <%= module %>.Application do
+             # the rest of the periodic schedule run with no host action. A queue that is
+             # enqueued-to but unconfigured never drains and never errors — this seam is what
+             # makes that unrepresentable. No-op under test (plugins: false).
+-            {Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))}
++            {Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))},
++            # The checks of the start: a database this app cannot run on is refused here, before a job runs or a request is answered.
++            {Samen.Schema.Status, <%= module %>.Repo}
+           ]
+       else
+         []
