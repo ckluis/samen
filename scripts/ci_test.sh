@@ -70,6 +70,8 @@
 #          never written; a probe that writes it anyway is repaired and FAILS), a finishing probe sweeps only its
 #          OWN scratch dirs, the HTTP port ranges are disjoint, and the manifest has flagship/post/deploy
 #          non-serial but gen_agent (which writes into samen_core/lib + test) still serial.
+#   GENDB    a gen probe's databases are dropped however it ended: those it recorded and made, and no other; a drop that fails is a
+#          warning, and GEN_PROBE_KEEP_DATABASES=1 keeps them.
 #   NARROW   (P5) a step may exclude `<app>/test/*_test.exs` from its key only where it never runs ExUnit on that
 #          app: the narrowing removes exactly the `_test.exs` files and nothing Mix compiles or a probe copies;
 #          editing an excluded file keeps the key and the quick selection, editing an included one changes both.
@@ -1312,7 +1314,7 @@ case_C7DB() {
   scratch="$(grep -rnE '(@[a-z_]*db|database:) +"samen_core_[a-z_0-9]+"' "$ROOT/samen_core/test" "$ROOT/samen_core/config/test.exs" | grep -v '/support/' || true)"
   nfound="$(printf '%s\n' "$scratch" | grep -c . || true)"
   unsuffixed="$(printf '%s\n' "$scratch" | grep -v 'SAMEN_TEST_DB_SUFFIX' | grep . || true)"
-  eq "$nfound" 6 "C7: positive control — the samen_core test DB names were found (main, multinode, backup src + scratch, opmigration, pitr)"
+  eq "$nfound" 8 "C7: positive control — the samen_core test DB names were found (main, multinode, backup src + scratch + primary + branch, opmigration, pitr)"
   eq "${unsuffixed:-none}" none "C7: every samen_core scratch database name appends SAMEN_TEST_DB_SUFFIX (two lanes can never collide)"
   # ... and so do the PITR drill databases of demo and driftwood: both drills drop and create them, so a fixed name is a
   # database two checkouts in that step at once would drop under each other
@@ -2066,12 +2068,90 @@ STUB
   # 7. the driver strips the probe seam from every step: inherited, it would arm the generator's dependency cache everywhere
   mkrepo gpenv
   { echo "$APPS"
-    printf '[step seams]\ncmd = echo "helper=${SAMEN_GEN_DEPS_CACHE_HELPER:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
+    printf '[step seams]\ncmd = echo "helper=${SAMEN_GEN_DEPS_CACHE_HELPER:-unset} record=${SAMEN_TEST_DB_RECORD:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
   } > "$SAMEN_CI_MANIFEST"
-  SAMEN_GEN_DEPS_CACHE_HELPER=/stray/helper.py SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
+  SAMEN_GEN_DEPS_CACHE_HELPER=/stray/helper.py SAMEN_TEST_DB_RECORD=/stray/record SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
   eq "$RC" 0 "GENPROBE: the seam-stripping run passes"
-  eq "$(cat "$CI_TEST_RUNS")" "helper=unset control=kept" \
-    "GENPROBE: no step inherits the probe seam (positive control: another SAMEN_ variable still passes through)"
+  eq "$(cat "$CI_TEST_RUNS")" "helper=unset record=unset control=kept" \
+    "GENPROBE: no step inherits a probe seam (positive control: another SAMEN_ variable still passes through)"
+}
+
+# GENDB: run_gen_probe drops the databases the probe recorded (`Samen.TestDb.record!/1`), however the probe ended, and no other.
+# The server is a directory with a file per database that holds its oid; `psql` is a stub that reads and removes them.
+case_GENDB() {
+  local F="$T/gd" B="$T/gdbin" S="$T/gdserver"
+  rm -rf "$F" "$B"; mkdir -p "$F/samen_core/priv" "$B" "$T/gd.tmp"
+  printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
+  cat > "$B/mix" <<'STUB'
+#!/usr/bin/env bash
+# make <name> <oid>: a database, recorded first, as `Samen.TestDb.reset!/1` does. put: one nobody recorded.
+put() { echo "$2" > "$GD_SERVER/$1"; }
+make() { printf '%s\t%s\n' "$1" "$(cat "$GD_SERVER/$1" 2>/dev/null || echo -)" >> "$SAMEN_TEST_DB_RECORD"; put "$1" "$2"; }
+[[ "$1" == run ]] || exit 0
+echo "record=${SAMEN_TEST_DB_RECORD:-none}" > "$GD_SERVER/../gd.env"
+case "$GD_MODE" in
+  made) make genpostfp_ab_test 101; make genpostfp_ab_test 102; make genpostfp_ab_test_downcheck_00ff00ff 103 ;;
+  flag) make genflaga_ab_test_scratch_flagdev_12 104; make genflaga_ab_test_scratch_flagprod_13 105 ;;
+  keys) make genkeys_cifp_ab_test 113; make genkeys_cifp_cd_test 114 ;;
+  others) put genpostfp_zz_test 106; make genflag_ab_test 107; make samen_core_test 108
+          printf 'genpost_kept_test\t%s\n' "$(cat "$GD_SERVER/genpost_kept_test")" >> "$SAMEN_TEST_DB_RECORD"; make genpost_again_test 109 ;;
+  straggler) make genpost_ab_test 110; ( sleep 1.5; put genpost_ab_test 111 ) >/dev/null 2>&1 & ;;
+  writer) d="$(mktemp -d "$REPO_ROOT/_gen_post_scratch.XXXXXX")"
+    ( end=$((SECONDS + 5)); while [[ $SECONDS -lt $end ]]; do mkdir -p "$d/app"; echo x >> "$d/app/f"; sleep 0.1; done ) >/dev/null 2>&1 &
+    make genpost_ab_test 115 ;;
+  killed) make genpost_ab_test 112; kill -s "$GD_SIGNAL" "$GD_GUARD_PID"; sleep 0.3 ;;
+esac
+exit "${GD_RC:-0}"
+STUB
+  cat > "$B/psql" <<'STUB'
+#!/usr/bin/env bash
+sql="${@: -1}"
+case "$sql" in
+  "SELECT oid FROM pg_database WHERE datname = '"*) n="${sql#*= \'}"; cat "$GD_SERVER/${n%\'}" 2>/dev/null; exit 0 ;;
+  'DROP DATABASE IF EXISTS "'*) n="${sql#*\"}"; n="${n%\"}"
+    if [[ "$n" == "${GD_BUSY:-}" ]]; then echo "ERROR: database is being accessed by other users"; exit 1; fi
+    echo "$n" >> "$GD_SERVER/../gd.dropped"; rm -f "$GD_SERVER/$n"; exit 0 ;;
+esac
+echo "unexpected: $*" >> "$GD_SERVER/../gd.dropped"; exit 1
+STUB
+  chmod +x "$B/mix" "$B/psql"
+  gd() { # gd <probe> <mode> [env…]
+    local probe="$1" mode="$2"; shift 2
+    rm -rf "$S" "$T/gd.dropped"; mkdir -p "$S"; : > "$T/gd.dropped"
+    echo 7 > "$S/genpost_kept_test"; echo 8 > "$S/genpost_again_test"; echo 9 > "$S/genpostfp_old_test"
+    env PATH="$B:$PATH" REPO_ROOT="$F" GD_SERVER="$S" GD_MODE="$mode" TMPDIR="$T/gd.tmp" "$@" \
+      bash -c 'export GD_GUARD_PID=$$; source "'"$ROOT"'/scripts/gen_probe_guard.sh"; run_gen_probe "$0" "stub probe"' "$probe" > "$T/gd.out" 2>&1
+    RC=$?; LEFT="$(cd "$S" && ls | tr '\n' ' ')"
+  }
+  local old="genpost_again_test genpost_kept_test genpostfp_old_test "
+  gd priv/gen_post_probe.exs made
+  eq "$RC,$LEFT" "0,$old" "GENDB: a probe that passes leaves no database it made"
+  has "$T/gd.env" '^record=/.*samen_ci_probe_tmp\..*/databases$' "GENDB: ... the record lies in its private directory"
+  gd priv/gen_post_probe.exs made GD_RC=3
+  eq "$RC,$LEFT" "3,$old" "GENDB: ... and neither does one that fails, whose exit code is kept"
+  gd priv/gen_app_flagship_probe.exs flag; eq "$RC,$LEFT" "0,$old" "GENDB: the development and production databases of the flagship probe go too"
+  gd priv/gen_app_key_store_probe.exs keys GEN_KEY_STORE_PART=ci; eq "$RC,$LEFT" "0,$old" "GENDB: ... and the two of the key store probe, whose part is in the name"
+  local sig
+  for sig in INT TERM; do
+    gd priv/gen_post_probe.exs killed GD_SIGNAL="$sig"; eq "$LEFT" "$old" "GENDB: SIG$sig: the database is dropped"
+  done
+  # what the probe did not make: one it did not record, another probe's, one that is no probe's, and one it recorded but never replaced
+  gd priv/gen_post_probe.exs others
+  eq "$RC,$LEFT" "0,genflag_ab_test genpost_kept_test genpostfp_old_test genpostfp_zz_test samen_core_test " "GENDB: only names of this probe that it recorded and made are dropped"
+  eq "$(cat "$T/gd.dropped")" genpost_again_test "GENDB: ... among them one that was there before and that the probe made anew"
+  has "$T/gd.out" 'warn: "samen_core_test" is no database name of this probe; not dropped' "GENDB: ... and a foreign name is reported"
+  gd priv/gen_post_probe.exs straggler; eq "$LEFT" "$old" "GENDB: a database that a process of the probe makes after it ended is dropped as well"
+  gd priv/gen_post_probe.exs writer; eq "$LEFT$(cd "$F" && ls -d _gen_* 2>/dev/null)" "$old" "GENDB: ... and an app that such a process still writes to is removed"
+  gd priv/gen_post_probe.exs made GD_BUSY=genpostfp_ab_test
+  eq "$RC,$LEFT" "0,${old/genpostfp_old/genpostfp_ab_test genpostfp_old}" "GENDB: a database in use stays, and the probe passes"
+  has "$T/gd.out" '^genpostfp_ab_test: ERROR: database is being accessed by other users' "GENDB: ... with a warning that names it"
+  gd priv/gen_post_probe.exs made GEN_PROBE_KEEP_DATABASES=1
+  eq "$(cat "$T/gd.dropped" | wc -l | tr -d ' ')" 0 "GENDB: GEN_PROBE_KEEP_DATABASES=1 drops nothing"
+  has "$T/gd.out" 'kept database genpostfp_ab_test ' "GENDB: ... and names what it kept"
+  gd priv/gen_agent_probe.exs none SAMEN_TEST_DB_RECORD=/stray; has "$T/gd.env" '^record=none$' "GENDB: a probe that makes no database of its own keeps no record"
+  eq "$(ls "$T/gd.tmp" | wc -l | tr -d ' ')" 0 "GENDB: nothing is left in the temporary directory"
+  # a drop by pattern would take the databases of another run
+  eq "$(grep -lE 'datname (~|LIKE)' "$ROOT"/samen_core/priv/gen_*_probe.exs "$ROOT/scripts/gen_probe_guard.sh" | wc -l | tr -d ' ')" 0 "GENDB: no probe looks databases up by a pattern"
 }
 
 # GENHEX: `mix deps.get` in a freshly generated app (no mix.lock) makes Hex resolve against the registry and persist its
@@ -4575,7 +4655,7 @@ PY
   has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENDB GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

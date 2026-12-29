@@ -1,0 +1,18 @@
+# SABOTAGE: the manifest of the primary depends on the time zone of its server
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: the manifest of the primary covers every table, and the branch matches it
+diff --git a/samen_core/lib/samen/backup/verification.ex b/samen_core/lib/samen/backup/verification.ex
+index 6852967ac..0b9d70cee 100644
+--- a/samen_core/lib/samen/backup/verification.ex
++++ b/samen_core/lib/samen/backup/verification.ex
+@@ -94,7 +94,6 @@ defmodule Samen.Backup.Verification do
+       repo.transaction(
+         fn ->
+           repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+-          repo.query!("SET LOCAL TIME ZONE 'UTC'")
+ 
+           %{rows: rows} =
+             repo.query!("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY 1")

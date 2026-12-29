@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/load_once_test.exs
 # MUST_FAIL: a membership is read again for the connection
 diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
-index 2c457874e..00e80f7f0 100644
+index 81a1a548b..7b61815fe 100644
 --- a/samen_web/lib/samen/web/load_once.ex
 +++ b/samen_web/lib/samen/web/load_once.ex
-@@ -45,7 +45,7 @@ defmodule Samen.Web.LoadOnce do
-   alias Samen.Web.LoadOnce.Kept
+@@ -49,7 +49,7 @@ defmodule Samen.Web.LoadOnce do
+   alias Samen.Web.Mount
  
    # who may do what is asked again for the connection, never answered from the request
 -  @never_kept [:settings_current_membership, :current_org_spine_authorized_orgs]

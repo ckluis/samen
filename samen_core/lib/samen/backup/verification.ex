@@ -9,16 +9,17 @@ defmodule Samen.Backup.Verification do
   full, matching round-trip is a FAILED verification, surfaced (never swallowed)
   and raised to the operator plane.
 
-  ## The four honest outcomes
+  ## The outcomes
 
     * unconfigured target → `{:error, :not_configured}` (fail-honest; NEVER `{:ok}`)
     * restore step failed (corrupt/truncated/missing artifact) →
       `{:error, {:restore_failed, reason}}`
+    * no table to compare → `{:error, :no_expected_manifest}`, before anything is restored
     * restored data does not match the expected manifest (missing table, wrong
       row count, checksum drift) → `{:error, {:verification_failed, diffs}}`
     * full matching round-trip → `{:ok, report}`
 
-  The three error outcomes each emit `[:samen, :backup, :verification, :failed]`
+  The error outcomes each emit `[:samen, :backup, :verification, :failed]`
   telemetry (the operator-plane alert, done-criteria #2). The success outcome emits
   `[:samen, :backup, :verification, :ok]`. All emitted metadata is TOKEN-BLIND
   (INV-2): table names, integer counts, and md5 CONTENT CHECKSUMS only — never a
@@ -28,8 +29,8 @@ defmodule Samen.Backup.Verification do
 
   A manifest is `%{table_name => %{count: non_neg_integer, checksum: hex_string}}`.
   `manifest/2` computes one from a live restored handle; `compare/2` is the pure
-  gate. `expected` is supplied by the operator (captured from the live primary at
-  backup time — see `docs/runbooks/backup-cadence.md`).
+  gate. `expected` is what `capture/2` answers for the primary at backup time (see
+  `docs/runbooks/backup-cadence.md`).
   """
 
   require Logger
@@ -52,21 +53,58 @@ defmodule Samen.Backup.Verification do
     * `:expected_manifest` — the manifest the restore MUST reproduce.
   """
   @spec verify(keyword()) ::
-          {:ok, map()} | {:error, :not_configured | {:restore_failed, term()} | {:verification_failed, list()}}
+          {:ok, map()} | {:error, :not_configured | :no_expected_manifest | {:restore_failed, term()} | {:verification_failed, list()}}
   def verify(opts) do
     adapter = Keyword.get(opts, :adapter, Samen.Backup.Restore.NotConfigured)
     config = Keyword.get(opts, :config, %{})
     scratch = Keyword.get(opts, :scratch, %{})
     expected = Keyword.get(opts, :expected_manifest, %{})
 
-    if adapter.configured?(config) do
-      run(adapter, config, scratch, expected)
-    else
-      # Fail-honest: an unwired restore target proves NOTHING. It is emphatically
-      # NOT a passing verification — surface it, never return {:ok}.
-      emit_failure(:not_configured, %{reason: "not_configured"})
-      {:error, :not_configured}
+    cond do
+      not adapter.configured?(config) ->
+        # Fail-honest: an unwired restore target proves NOTHING. It is emphatically
+        # NOT a passing verification — surface it, never return {:ok}.
+        emit_failure(:not_configured, %{reason: "not_configured"})
+        {:error, :not_configured}
+
+      expected == %{} ->
+        # nothing to compare is nothing verified
+        emit_failure(:no_expected_manifest, %{reason: "no_expected_manifest"})
+        {:error, :no_expected_manifest}
+
+      true ->
+        run(adapter, config, scratch, expected)
     end
+  end
+
+  @doc """
+  The manifest of a running database: every ordinary table of the schema `public`, read in one snapshot. Run it on the primary
+  and give the answer to `verify/1` as `:expected_manifest`. What is written between this call and the point the database is
+  restored to is a difference `verify/1` reports.
+
+  `except:` leaves tables out, for example `["oban_jobs", "oban_peers"]`, which change all the time. `timeout:` is that of the
+  whole reading (one hour when left out). It raises when the database cannot be read.
+  """
+  @spec capture(module(), keyword()) :: manifest()
+  def capture(repo, opts \\ []) do
+    timeout = Keyword.get(opts, :timeout, :timer.hours(1))
+    query = fn sql, params -> repo.query(sql, params, timeout: timeout) end
+
+    {:ok, manifest} =
+      repo.transaction(
+        fn ->
+          repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+          repo.query!("SET LOCAL TIME ZONE 'UTC'")
+
+          %{rows: rows} =
+            repo.query!("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY 1")
+
+          manifest(%{query: query}, List.flatten(rows) -- Keyword.get(opts, :except, []))
+        end,
+        timeout: timeout
+      )
+
+    manifest
   end
 
   defp run(adapter, config, scratch, expected) do
@@ -107,9 +145,10 @@ defmodule Samen.Backup.Verification do
   Compute a token-blind manifest for `tables` from a live restored `handle`.
   Each entry is `%{count: n, checksum: md5_hex}` where the checksum is over the
   ORDER-INDEPENDENT set of row texts, so it detects content drift (a partial or
-  corrupt restore) regardless of physical row order.
+  corrupt restore) regardless of physical row order. The text of a timestamp depends on the time zone of the
+  connection: `capture/2` and the restore targets of samen use UTC.
   """
-  @spec manifest(Samen.Backup.Restore.handle(), [String.t()]) :: manifest()
+  @spec manifest(%{required(:query) => (String.t(), [term()] -> {:ok, map()} | {:error, term()}), optional(atom()) => term()}, [String.t()]) :: manifest()
   def manifest(handle, tables) do
     query = Map.fetch!(handle, :query)
 

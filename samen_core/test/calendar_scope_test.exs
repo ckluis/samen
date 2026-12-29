@@ -237,6 +237,19 @@ defmodule Samen.CalendarScopeTest do
       assert days == [last, ~U[2026-02-27 16:00:00.000000Z], ~U[2026-03-30 16:00:00.000000Z]]
     end
 
+    test "the first occurrence is the start of the event, also in the second of two equal hours" do
+      # 2:30 in Amsterdam for the second time that night
+      start = ~U[2026-10-25 01:30:00.000000Z]
+      starts = fn opts -> Recurrence.expand(start, %{freq: :daily, count: 3}, start, DateTime.add(start, 5, :day), opts) end
+      expected = [start, ~U[2026-10-26 01:30:00.000000Z], ~U[2026-10-27 01:30:00.000000Z]]
+      assert starts.(time_zone: "Europe/Amsterdam") == expected
+      # CONTROL: on a clock that does not change
+      assert starts.([]) == expected
+      # and the first of the two hours is the first
+      first = ~U[2026-10-25 00:30:00.000000Z]
+      assert [^first, ~U[2026-10-26 01:30:00.000000Z]] = Recurrence.expand(first, %{freq: :daily, count: 2}, first, DateTime.add(first, 5, :day), time_zone: "Europe/Amsterdam")
+    end
+
     test "a :count-bounded rule stops at exactly count occurrences regardless of window" do
       s = ~U[2026-01-01 09:00:00.000000Z]
       {:ok, rule} = Recurrence.cast_rule(%{freq: :daily, count: 3})

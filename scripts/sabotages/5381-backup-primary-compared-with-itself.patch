@@ -1,0 +1,19 @@
+# SABOTAGE: the primary is accepted as its own restore
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/backup_verification_test.exs
+# MUST_FAIL: the primary itself is refused as its own restore
+diff --git a/samen_core/lib/samen/backup/restore/restored_database.ex b/samen_core/lib/samen/backup/restore/restored_database.ex
+index 709ccde77..2e9d89cdc 100644
+--- a/samen_core/lib/samen/backup/restore/restored_database.ex
++++ b/samen_core/lib/samen/backup/restore/restored_database.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Backup.Restore.RestoredDatabase do
+   defp not_the_primary(_target, nil), do: {:error, :primary_unknown}
+ 
+   defp not_the_primary(target, primary) do
+-    if place(target) == place(primary.config()), do: {:error, :same_as_primary}, else: :ok
++    if place(target) == place(primary.config()), do: :ok, else: :ok
+   end
+ 
+   defp place(opts) do

@@ -29,12 +29,9 @@ defmodule Samen.Billing.UsageMirror do
       `FakeCheckoutMirror`). Proves `Samen.Billing.UsageReporter`'s
       batching/idempotency/no-data-loss properties hermetically — no DB, no
       vendor credentials.
-    * The REAL, Ash-backed impl (querying the host's generated `Usage` resource,
-      `reported_at IS NULL`, joined to `Subscription` for the provider ref) is a
-      documented GAP (T25-G1, same shape as T21-G1/T24-G1's mirror GAPs) — it is
-      explicitly OUT OF SCOPE for T25 (scope discipline: "production mirror is
-      T106"). No host currently wires `:billing_usage_mirror`; until one does,
-      `Samen.Billing.UsageReportWorker` is an honest, safe `:ok` no-op.
+    * samen ships none that reads the `Usage` resource of an app. An app that reports usage writes its own: the rows whose
+      `reported_at` is empty, each with the reference its provider gave the item of the subscription, which samen does not store.
+      Without `:billing_usage_mirror`, `Samen.Billing.UsageReportWorker` does nothing.
   """
 
   @type ref :: term()

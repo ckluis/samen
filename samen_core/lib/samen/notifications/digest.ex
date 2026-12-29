@@ -141,7 +141,7 @@ defmodule Samen.Notifications.Digest do
   end
 
   # `Etc/UTC` is what the column holds for everybody who never chose.
-  defp timezone(%{digest_timezone: chosen}, _reader) when chosen not in [nil, "Etc/UTC"], do: chosen
+  defp timezone(%{digest_timezone: chosen}, reader) when chosen not in [nil, "Etc/UTC"], do: if(TimeZones.known?(chosen), do: chosen, else: reader.time_zone)
   defp timezone(_pref, reader), do: reader.time_zone
 
   defp pref_field(nil, :digest_cadence, default), do: default

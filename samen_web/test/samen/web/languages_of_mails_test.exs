@@ -115,6 +115,25 @@ defmodule Samen.Web.LanguagesOfMailsTest do
     assert "Your digest: 2 updates" in subjects
   end
 
+  test "a digest whose own zone is no zone any more comes at eight on the clock of the person", ctx do
+    # 9:30 in Tokyo, half past midnight in UTC
+    now = ~U[2027-01-04 00:30:00Z]
+    Identity.User |> Ash.get!(ctx.member_id, authorize?: false) |> Ash.Changeset.for_update(:update, %{time_zone: "Asia/Tokyo"}) |> Ash.update!(authorize?: false)
+    loader = fn _org_id, id -> {:ok, %{struct: Ash.get!(Identity.User, id, load: [:emails, :handle], authorize?: false), resource: Identity.User}} end
+
+    for {person, zone} <- [{ctx.member_id, "Mars/Base"}, {ctx.viewer_id, "Mars/Base"}] do
+      notice(ctx.org_id, person)
+      Samen.Scopes.Primitives.NotificationPreference
+      |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, recipient_id: person, event_type: "__digest__", digest_timezone: zone})
+      |> Ash.create!(authorize?: false)
+    end
+
+    done = Digest.run(now, recipient_loader: loader, render_opts: [repo: Repo, name_field: :handle], fallback_adapter: LocalSink, env: :test)
+    assert {:sent, ctx.org_id, ctx.member_id, 1} in done
+    # CONTROL: a colleague without a zone, for whom it is still night
+    assert {:skipped, ctx.org_id, ctx.viewer_id, :not_due} in done
+  end
+
   test "the survey and the line to unsubscribe are in the default of the organization that writes", ctx do
     speaks(Identity.Org, ctx.org_id, "en_XA")
     ticket = Support.Ticket |> Ash.Changeset.for_create(:create, %{subject: "s", status: :open, priority: :normal, org_id: ctx.org_id}) |> Ash.create!(authorize?: false)

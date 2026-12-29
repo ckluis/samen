@@ -16,9 +16,9 @@ defmodule Samen.SurfaceTest do
   describe "what the list holds" do
     test "a documented function with every arity a default gives, and none that is hidden or has no documentation", %{now: now} do
       assert "module Samen.Files" in now
-      assert "function Samen.AbbrevRegistry.validate_host/4" in now
-      assert "function Samen.AbbrevRegistry.validate_host/5" in now
-      refute "function Samen.AbbrevRegistry.validate_host/3" in now
+      assert "function Samen.Vault.store_field/5" in now
+      assert "function Samen.Vault.store_field/6" in now
+      refute "function Samen.Vault.store_field/4" in now
 
       # a module with `@moduledoc false` is not there at all, whatever its functions say
       refute Enum.any?(now, &(&1 =~ "Samen.Surface"))
@@ -52,6 +52,60 @@ defmodule Samen.SurfaceTest do
       for key <- [":host_domains", ":secret_vaults", "Samen.Approvals", "Samen.SingleNode", "Samen.Delivery.Chokepoint"], do: assert("config samen_core #{key}" in now, key)
       assert "config <app> :operator_org_id" in now
       refute "config samen_core :impersonation_audit_fault" in now
+    end
+
+    test "the repo of each part is in the list, and what the code only refuses or compiles with is not", %{now: now} do
+      parts = "lib/samen/repo.ex" |> Path.expand(@root) |> File.read!() |> then(&Regex.run(~r/@part_keys @app_wide \+\+\s+~w\((.+?)\)a/s, &1, capture: :all_but_first)) |> hd() |> String.split()
+      assert length(parts) > 15
+      for key <- [:vault_repo, :verify_repo, :reveal_grant_repo, :non_pii_repo | parts], do: assert("config samen_core :#{key}" in now, "#{key}")
+      refute "config samen_core :ash_domains" in now
+      refute "config <app> :samen_core" in now
+    end
+
+    test "a documented module that is internal is not in the list, and the page names each one", %{now: now} do
+      page = File.read!(Path.expand("../docs/compatibility.md", @root))
+      {below, single} = Enum.split_with(Surface.internal(), &String.ends_with?(&1, "."))
+
+      {patterns, single} = Enum.split_with(single, &String.contains?(&1, "*"))
+      for name <- patterns, do: assert(page =~ "`#{name}`", "the page does not name #{name}")
+
+      for name <- below, do: refute(Enum.any?(now, &(&1 =~ ~r/^(module|function|macro) #{Regex.escape(name)}/)), name)
+      for name <- single, do: refute("module #{name}" in now, name)
+      for name <- below, do: assert(page =~ "`#{name}*`", "the page does not name #{name}*")
+      for name <- single -- Enum.map(below, &String.trim_trailing(&1, ".")), do: assert(page =~ "`#{name}`", "the page does not name #{name}")
+
+      assert "module Samen.Kms.KeyDir" in now
+      assert Surface.internal?(Samen.Gen.App)
+      refute Surface.internal?(Samen.Gen)
+    end
+
+    test "pages, what they read, what is not built yet and the commands for an earlier release are internal; what holds parts of pages is not" do
+      for name <- ~w(Samen.Web.UIKitLive Samen.Web.Operator.AggregateLive Samen.Web.UnsubscribeController Samen.Web.Auth.AccountController Samen.Web.Billing.Reads Samen.Web.Support.KbReads
+                     Samen.Files.Storage.S3 Mix.Tasks.Samen.Gen.RevealRequests),
+          do: assert(Surface.internal?(Module.concat([name])), name)
+
+      for name <- ~w(Samen.Web.Live Samen.Web.ListLive Samen.Web.CRM.Live Samen.Web.Reads Samen.Web.Reads.Guard Samen.Web.Router Samen.Files.Storage Samen.Files.Storage.Local Mix.Tasks.Samen.Gen.App),
+          do: refute(Surface.internal?(Module.concat([name])), name)
+    end
+
+    test "the modules a migration calls, and the names of the audit trail, are in the list", %{now: now} do
+      for name <- ["Samen.Schema", "Samen.AI.Migration", "Samen.Webhook.EventMigration", "Samen.Revenue.RollupMigration"], do: assert("module #{name}" in now, name)
+      for name <- Samen.AuditChain.Events.all(), do: assert("event #{name}" in now, name)
+      refute "task samen.gen.reveal_requests" in now
+      refute Enum.any?(now, &String.starts_with?(&1, "flag samen.gen.api_key_scopes "))
+    end
+
+    test "every function that a generated app calls is in the list", %{now: now} do
+      files = Path.wildcard(Path.join(@root, "test/fixtures/templates_golden*/**/*.golden"), match_dot: true)
+      assert length(files) > 100
+      called = files |> Enum.flat_map(&Regex.scan(~r/\b(Samen(?:\.[A-Z]\w*)+)\.([a-z]\w*[!?]?)[(\/]/, File.read!(&1), capture: :all_but_first)) |> Enum.uniq()
+      # samen_web compares its own; the last two are for tests: of an Oban worker, and of samen itself
+      outside = for [module, name] <- called, not String.starts_with?(module, ["Samen.Web", "Samen.UI"]), do: "#{module}.#{name}"
+      outside = outside -- ["Samen.Webhook.IngestWorker.perform", "Samen.AI.Mcp.Call.run_ash_alone_for_test"]
+      listed = for entry <- now, [kind, name] <- [String.split(entry, " ", parts: 2)], kind in ["function", "macro"], into: MapSet.new(), do: String.replace(name, ~r/\/\d+$/, "")
+
+      assert "Samen.Delivery.ProdGuard.assert_prod_ready!" in outside
+      assert [] == Enum.reject(outside, &(&1 in listed))
     end
 
     test "the resource DSL, the framework's tables with their columns, its suites and its abbrevs", %{now: now} do
@@ -135,7 +189,7 @@ defmodule Samen.SurfaceTest do
   test "docs/compatibility.md explains each kind of entry", %{now: now} do
     page = File.read!(Path.expand("../docs/compatibility.md", @root))
     kinds = now |> Enum.map(&hd(String.split(&1, " "))) |> Enum.uniq()
-    assert length(kinds) == 13
+    assert length(kinds) == 14
     for kind <- kinds, do: assert(page =~ "`#{kind}`", "the page does not say what `#{kind}` means")
   end
 end

@@ -1,0 +1,18 @@
+# SABOTAGE: A database is made without a line in the record, so the run that made it cannot drop it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/test_db_record_test.exs
+# MUST_FAIL: each database reset! and copy! make is in the record, with the oid of the one that had the name before
+diff --git a/samen_core/lib/samen/test_db.ex b/samen_core/lib/samen/test_db.ex
+index 2df281387..d8f0c8a47 100644
+--- a/samen_core/lib/samen/test_db.ex
++++ b/samen_core/lib/samen/test_db.ex
+@@ -93,7 +93,6 @@ defmodule Samen.TestDb do
+   @doc "Drop (if present) and create the database of `config`. Raises with the real error on any failure."
+   @spec reset!(keyword()) :: :ok
+   def reset!(config) do
+-    record!(config)
+     drop!(config)
+ 
+     case Ecto.Adapters.Postgres.storage_up(config) do

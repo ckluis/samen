@@ -39,6 +39,8 @@ Rules.
   production, running `Samen.Pii.Lookup.backfill()` there after the release before has stopped, and `Samen.Mailbox.match_again()` are mine: list them in that order.
 - The time zones (guide step D102): the migration, the calls that changed and the list of repeating events and digests with a zone of their own are yours. Applying the migration to production is mine. Never choose a time zone
   for a person, an organization or a workflow, and write no `config :samen_core, Samen.TimeZones` line unless I name the zone.
+- Modules that 1.x does not promise (guide step D103): name each place of my code that uses one, with what you would use in its place. Change it only when the promised one does the same;
+  nothing breaks on 1.0.0 when it stays.
 - Never loosen a policy, a test, a verifier, a baseline or a gate to get green. Do not add `authorize?: false` to make a call succeed, widen a role, edit
   `schema.dict.json` by hand, or add an allow-list entry. Never edit `abbrev_registry.json` by hand; use `mix samen.abbrev.extract` and
   `mix samen.abbrev.reserve`.

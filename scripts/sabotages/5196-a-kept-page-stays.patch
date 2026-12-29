@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/load_once_test.exs
 # MUST_FAIL: are forgotten after a while, and never without the process that keeps them
 diff --git a/samen_web/lib/samen/web/load_once/kept.ex b/samen_web/lib/samen/web/load_once/kept.ex
-index 7bd41e5ed..0f44ce255 100644
+index 53e938e58..1f1420882 100644
 --- a/samen_web/lib/samen/web/load_once/kept.ex
 +++ b/samen_web/lib/samen/web/load_once/kept.ex
-@@ -54,7 +54,7 @@ defmodule Samen.Web.LoadOnce.Kept do
+@@ -69,7 +69,7 @@ defmodule Samen.Web.LoadOnce.Kept do
  
    @impl true
    def handle_info({:forget, key, timer}, state) do
--    if match?({^timer, _reads}, state.kept[key]), do: {:noreply, %{state | kept: Map.delete(state.kept, key)}, :hibernate}, else: {:noreply, state}
-+    if match?({^timer, []}, state.kept[key]), do: {:noreply, %{state | kept: Map.delete(state.kept, key)}, :hibernate}, else: {:noreply, state}
+-    if match?({^timer, _bytes, _reads}, state.kept[key]), do: {:noreply, %{state | kept: Map.delete(state.kept, key)}, :hibernate}, else: {:noreply, state}
++    if match?({^timer, _bytes, []}, state.kept[key]), do: {:noreply, %{state | kept: Map.delete(state.kept, key)}, :hibernate}, else: {:noreply, state}
    end
  
    # after the reply, so that the connection does not wait for it

@@ -35,7 +35,8 @@ defmodule Samen.VaultDekCallSiteScanTest do
     "__vault_deks" => [@pii],
     "__vault_rows" => [@pii],
     "__prefetched" => [@pii],
-    "DekMemo" => [@vault, @memo, @pii]
+    # the list of modules that no app calls names it, as a text
+    "DekMemo" => [@vault, @memo, @pii, "samen_core/lib/samen/surface.ex"]
   }
 
   @machinery ["__vault_deks", "__vault_rows", "__prefetched", "unwrap_subjects", "PiiResolution.prefetch", "DekMemo"]

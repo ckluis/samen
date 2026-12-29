@@ -107,6 +107,11 @@ cleanup() {
 
 fail() { echo "DRILL FAILED: $*" >&2; cleanup; exit 1; }
 
+# an interrupted drill leaves no database and no key either
+on_interrupt() { echo "DRILL INTERRUPTED: caught $1" >&2; trap - INT TERM; cleanup; exit "$2"; }
+trap 'on_interrupt SIGINT 130' INT
+trap 'on_interrupt SIGTERM 143' TERM
+
 # --------------------------------------------------------------------------
 # Preflight
 # --------------------------------------------------------------------------

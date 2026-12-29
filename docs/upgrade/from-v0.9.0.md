@@ -87,6 +87,7 @@ back to 0.9.0 for it.
 
 1. In the app: `mix samen.upgrade --to v1.0.0`, and with `--apply` it writes the tag into `mix.exs`. An app that names a checkout by path moves the
    checkout to the tag. Then `mix deps.get`. An app that merged 0.9.0 into a changed copy of Samen merges the tag `v1.0.0` the same way, without the graft (step A3 of [from-v0.1.0.md](from-v0.1.0.md#an-app-that-holds-a-changed-copy-of-samen)).
+   An app that uses an adapter package (`samen_postmark`, `samen_ses`, `samen_resend`, `samen_stripe`, `samen_anthropic` or `samen_kms_aws`) runs `mix deps.unlock mint` before `mix deps.get`: they ask for `mint` 1.12.2 or later (EEF-CVE-2026-155482).
 2. `mix samen.upgrade --from v0.9.0` lists the steps of this guide for your app.
 
 ### B2. The app's registry of abbrevs is its own
@@ -358,7 +359,8 @@ reads no email in an organization that had contacts before.
 An app whose people are mostly in one zone may name it: `config :samen_core, Samen.TimeZones, default: "Europe/Amsterdam"`. It moves the times on pages and of digests for whoever chose none, and no workflow.
 
 A workflow from before has no zone and runs at the same times in UTC. One that is made after the upgrade gets the zone of its organization; the editor shows it and changes it. To go back in an app that did not need D59,
-start the release before: it reads every schedule in UTC. `mix ecto.rollback` from the new one removes the three columns, and with them the zones people chose.
+start the release before: it reads every schedule in UTC. It does so too while it still runs beside the new one: choose the zone of a workflow when it has stopped. A workflow that has a zone, and was run by the release
+before, starts one more time at the hour in UTC, and at its own hour from then on. `mix ecto.rollback` from the new one removes the three columns, and with them the zones people chose.
 
 Find it: `rg -n 'offset_minutes\(|ScheduleArm|Calendar.strftime|Date.utc_today|use Samen.Scopes.(Identity|Automation)' lib config`
 
@@ -366,6 +368,33 @@ Find it: `rg -n 'offset_minutes\(|ScheduleArm|Calendar.strftime|Date.utc_today|u
 
 Why: a person reads times on their own clock, and "every Monday at 9:00" is 9:00 where the work is, in summer too. If skipped: the app does not start.
 (CHANGELOG: "Added: a person has a time zone, and an organization its default")
+
+### D103. Code that calls the machinery of samen
+
+<!-- applies: `Samen\.(Gen|Lint|Verifiers|Transformers|PiiReads|CatalogMeaning|PiiClassify|PiiReasonScan|AbbrevRegistry|Verifier)\b|Samen\.Pii\.Verifiers|Samen\.Kms\.(Binding|Crypto|AfterRestore|Export|Import|Rotation)\b|Samen\.Automation\.(Definition|RunRecord|StepWorker|DispatchWorker|NonPiiPredicates)\b|Samen\.Web\.[A-Za-z.]*[A-Za-z](Live|Controller|Reads)\b|Samen\.Web\.[A-Za-z]+\.Reads\b|Samen\.Backup` in lib test config priv -->
+
+**When this applies.** Your own code or tests name one of these modules. Nothing has to change for the app to run.
+
+1. [compatibility.md](../compatibility.md) lists, under "Not promised", the documented modules that a later 1.x may change or remove: what is behind the Mix tasks, the build
+   and the key store, the pages, and what is not built yet. Use what is promised in their place:
+
+   | instead of | use |
+   |---|---|
+   | `Samen.Verifiers.*`, `Samen.PiiClassify` and the other checks | the task: `mix samen.verify.<name>` |
+   | `Samen.Kms.Rotation`, `Samen.Kms.Export`, `Samen.Kms.Import`, `Samen.Kms.AfterRestore` | `mix <app>.kms.*`, or `Samen.Kms.Reconcile.command/4` |
+   | `Samen.Automation.RunRecord` | `Samen.Automation.Runs` and the `Run` resource |
+
+   | a page or a controller of `Samen.Web` in a route of your own, such as `Samen.Web.Operator.AggregateLive` | the route macro: `samen_operator_routes(…, include_aggregate: true)`, with `:aggregate_loader` in `labels:` |
+   | `Samen.Web.*.Reads` | your own query, or the JSON API |
+
+   Code that stays with one of them works on 1.0.0. Keep a test that fails when it is gone.
+2. `Samen.Backup.Verification.verify/1` without tables to compare answers `{:error, :no_expected_manifest}`, and the scheduled check fails with it. Give it an
+   `expected_manifest:`; `Samen.Backup.Verification.capture/2` makes one.
+
+Find it: `rg -n 'Samen\.Web\.[A-Za-z.]*[A-Za-z](Live|Controller|Reads)\b|Samen\.Web\.[A-Za-z]+\.Reads\b' lib test`, and `rg -n 'Samen\.(Gen|Lint|Verifiers?|Transformers|PiiReads|PiiClassify|PiiReasonScan|AbbrevRegistry|CatalogMeaning|Backup|Kms\.(Binding|Crypto|AfterRestore|Export|Import|Rotation))\b' lib test config priv`
+
+Why: what is on the list keeps working within 1.x, and these are not on it. If skipped: nothing changes now; a later 1.x may stop such code from compiling.
+(CHANGELOG: "Added: a check of a restored database, and what 1.x promises")
 
 ## G. Verify
 
@@ -396,3 +425,6 @@ the command, that the same email is read after it, and what `match_again` does. 
 
 For step D102 `samen_core/test/schema/suites_v14_test.exs` runs the migration up and down on a database of its own and on tables the app made before, and the four apps of this repository took it. The rehearsal applies it to the
 old app with the site up and goes back and forward again; the workflows of that app are in a module of its own.
+
+For step D103 `samen_core/test/surface_test.exs` shows that none of those modules is on the list, that the page names each, and that every function a newly generated app calls is on the
+list. `samen_core/test/backup_verification_test.exs` checks a database against its copy. No app was searched for the names but the four of this repository.

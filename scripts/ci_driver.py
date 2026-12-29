@@ -539,7 +539,7 @@ ENV_KEYED = re.compile(r"^(SAMEN_|MIX_|ELIXIR_|ERL_|HEX_|REBAR|PG|DATABASE_URL$|
 
 # Set by scripts/gen_probe_guard.sh for ONE probe's `mix run`, never by a caller: inherited, it would arm the generator's
 # dependency cache in every step that generates an app.
-PROBE_SEAMS = ("SAMEN_GEN_DEPS_CACHE_HELPER",)
+PROBE_SEAMS = ("SAMEN_GEN_DEPS_CACHE_HELPER", "SAMEN_TEST_DB_RECORD")
 
 
 def step_base_env():

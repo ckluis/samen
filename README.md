@@ -162,14 +162,8 @@ fail is treated as a bug.
   routes, and drives sabotages against the generated gate to prove it is non-vacuous.
 - **AC-mapped gate reports.** Every workstream's adversarial gate is written up in `docs/`
   (`gate-ws-*.md`, `gate-*.md`): each acceptance criterion mapped to a named covering test,
-  suite counts reproduced, sabotages re-flipped. The newest is the full F1–F7 burn-down gate
-  [docs/gate-burndown.md](docs/gate-burndown.md) (see also [docs/gate-ws-e.md](docs/gate-ws-e.md)).
-
-Suite totals grow with every phase — the table below is reproduced against the current tree
-(`./ci-fast.sh` for `samen_core`/`samen_web`; the F1–F7 burn-down gate for the rest, not
-re-run this pass), `--warnings-as-errors` clean; treat exact counts as directional and rerun
-`mix test` for the live number:
-
+  suite counts reproduced, sabotages re-flipped. They are dated records of the first months, up to the F1–F7 burn-down gate
+  [docs/gate-burndown.md](docs/gate-burndown.md); since then the checks of each pull request are the record.
 - **Mutation gate — the converse question.** A sabotage corpus proves the guarantees the repo
   *claims* are still guarded, but every sabotage is a claim someone thought to make, so it can
   never report what it is missing. `scripts/mutate.sh` (ADR-049) closes that: it enumerates
@@ -267,7 +261,7 @@ command in this README and that tutorial is verified against the CI probes' exec
 
 - [Docs index](docs/README.md) — the front door to everything under `docs/`, grouped
 - [Getting started — zero to first feature](docs/guides/getting-started.md)
-- [Upgrading an app built on samen](docs/upgrade/README.md) — how upgrading works today, the guide from `v0.1.0`, and a prompt for your AI agent
+- [Upgrading an app built on samen](docs/upgrade/README.md) — how upgrading works today, the guides from `v0.1.0` and `v0.9.0`, and a prompt for your AI agent
 - [Cookbook](docs/guides/cookbook.md) — task recipes
 - [Gate-failure index](docs/guides/gate-failures.md) — what each gate step means when it goes red
 - [Generators](docs/guides/generators.md) · [Scope authoring](docs/guides/scope-authoring.md)
@@ -283,11 +277,11 @@ command in this README and that tutorial is verified against the CI probes' exec
 Read this before assuming anything about production-readiness.
 
 - **This is an internal foundry, built by one builder working with AI agents.** It is not a
-  hosted product and not a package on Hex: an app takes a release by its git tag. Until 1.0 it carries **no stability
-  promises** ([what 1.x will promise](docs/compatibility.md)), and it comes without support. The releases are in the [changelog](CHANGELOG.md).
-- **Some infrastructure is locally simulated.** Real Neon PITR drills, real AWS KMS /
-  DynamoDB / S3 Object-Lock, ClickHouse ClickPipes, live Stripe keys, and Fly deploys are
-  **operator TODOs**, tracked honestly as carries in the gate reports — not claimed as done.
+  hosted product and not a package on Hex: an app takes a release by its git tag. From 1.0 on, what an app builds on
+  [keeps working within 1.x](docs/compatibility.md); an earlier release promises nothing. It comes without support. The releases are in the [changelog](CHANGELOG.md).
+- **Some infrastructure is locally simulated.** Neon PITR drills, AWS KMS, S3 Object Lock, ClickHouse ClickPipes, live Stripe keys, Fly deploys
+  and an agent run with a real model are **operator TODOs**: they were never run here. The commands for most of them are in
+  [real-accounts.md](docs/runbooks/real-accounts.md).
   The local runs (the two key stores on a local Postgres, a local PITR harness) exercise the same load-bearing
   invariants, and the numbers they produce (RTO/RPO targets, detection latency) are labeled
   as sims/proxies where they appear.

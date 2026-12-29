@@ -1,0 +1,19 @@
+# SABOTAGE: A generator probe drops a database that was there before the run and that it never made anew
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: GENDB a gen probe leaves no database it made, and drops no other
+diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
+index 0d7cdbd60..62bd4eb23 100755
+--- a/scripts/gen_probe_guard.sh
++++ b/scripts/gen_probe_guard.sh
+@@ -99,7 +99,7 @@ gen_probe_drop_databases() {
+         continue
+       fi
+       # gone already, or the very database that was there before the run
+-      if [[ -z "$now" || "$now" == "$before" ]]; then continue; fi
++      if [[ -z "$now" ]]; then continue; fi
+       if said="$(gen_probe_sql "DROP DATABASE IF EXISTS \"$name\"")"; then
+         echo "==> dropped database $name"
+       else

@@ -27,8 +27,11 @@ defmodule Samen.Web.LoadOnce do
       ago, in the same browser session, for the same page, question and acting person, and in the same order. From the first read that differs
       on, all of them ask the database.
 
-  What the request read is kept in the memory of this node only (`Samen.Web.LoadOnce.Kept`). A connection to another node, or a later one
-  after a lost connection, reads as if nothing was kept.
+  What the request read is kept in the memory of this node only (`Samen.Web.LoadOnce.Kept`), up to one megabyte for a page and 64 for all of them. A connection to
+  another node, or a later one after a lost connection, reads as if nothing was kept.
+
+  Nothing is kept of a page on the operator plane. What an operator reads there depends on the impersonation session and on reveal grants, which can end
+  between the two, so its connection asks for them again with everything else.
 
   A page that subscribes to messages does so before it loads, and says `reuse: false`: its connection reads for itself, because a message sent
   between the request and the connection reached nobody. It still loads once for each of the two.
@@ -43,6 +46,7 @@ defmodule Samen.Web.LoadOnce do
   import Phoenix.LiveView, only: [connected?: 1, put_private: 3]
 
   alias Samen.Web.LoadOnce.Kept
+  alias Samen.Web.Mount
 
   # who may do what is asked again for the connection, never answered from the request
   @never_kept [:settings_current_membership, :current_org_spine_authorized_orgs]
@@ -60,7 +64,7 @@ defmodule Samen.Web.LoadOnce do
 
     socket =
       cond do
-        not Keyword.get(opts, :reuse, true) ->
+        not Keyword.get(opts, :reuse, true) or operator?(socket.assigns[:samen_mount]) ->
           load.(socket)
 
         connected?(socket) ->
@@ -95,6 +99,8 @@ defmodule Samen.Web.LoadOnce do
   def read(name, _scope, fun) when name in @never_kept, do: fun.()
 
   def read(name, scope, fun) do
+    if operator?(scope), do: failed()
+
     case Process.get(__MODULE__) do
       nil ->
         fun.()
@@ -119,12 +125,17 @@ defmodule Samen.Web.LoadOnce do
     end
   end
 
-  @doc "A read of this load failed and something was shown in its place: nothing of the load is kept, and the connection reads again."
+  @doc "A read of this load failed and something was shown in its place, or its answer may not outlast it: nothing of the load is kept, and the connection reads again."
   @spec failed() :: :ok
   def failed do
     if Process.get(__MODULE__), do: Process.put(__MODULE__, :failed)
     :ok
   end
+
+  # the plane of the page, or of who reads: a page of an app may not have the mount of the framework
+  defp operator?(%Mount{plane: %{kind: kind}}), do: kind == :operator
+  defp operator?(%Samen.Scope{actor: %{plane: plane}}), do: plane == :operator
+  defp operator?(_scope), do: false
 
   defp with_reads(reads, fun) do
     Process.put(__MODULE__, reads)

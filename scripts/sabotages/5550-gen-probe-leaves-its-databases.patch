@@ -1,0 +1,18 @@
+# SABOTAGE: A generator probe ends and its databases stay on the server
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: GENDB a gen probe leaves no database it made, and drops no other
+diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
+index ae0a673ea..deb1f31ea 100755
+--- a/scripts/gen_probe_guard.sh
++++ b/scripts/gen_probe_guard.sh
+@@ -164,7 +164,6 @@ gen_probe_restore() {
+ 
+   # The databases first: `scripts/ci` gives a stopped step 20 seconds, and a large app takes a while to remove. Before the private
+   # directory, which holds the record. In a condition, so that no failure in it ends the trap.
+-  if ! gen_probe_drop_databases; then echo "==> warn: the databases of this probe were not looked at" >&2; fi
+ 
+   if ! gen_probe_sweep_scratch; then echo "==> warn: could not remove $REPO_ROOT/$GEN_PROBE_SCRATCH.* (left behind)" >&2; fi
+ 

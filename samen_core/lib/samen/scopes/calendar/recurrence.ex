@@ -9,7 +9,7 @@ defmodule Samen.Scopes.Calendar.Recurrence do
   An event that repeats stays at the same time on the clock of its zone (`time_zone:`, the event's `timezone`): 9:00 in New York is 9:00 there
   in January and in July, and another moment in UTC. The calendar date steps forward (day, week, month or year, per `:freq`) on the clock of that zone.
   A time that does not exist in the night the clock goes forward is the first moment after the gap, and of a time that exists twice it is the first
-  (`Samen.TimeZones.to_utc/2`). What comes back is UTC, as an event stores it.
+  (`Samen.TimeZones.to_utc/2`). The first occurrence is `starts_at` itself, whichever of the two that is. What comes back is UTC, as an event stores it.
 
   Without `time_zone:`, and for `"Etc/UTC"`, the default of an event, or a name that is no zone, the clock is that of UTC.
 
@@ -172,7 +172,10 @@ defmodule Samen.Scopes.Calendar.Recurrence do
     0
     |> Stream.iterate(&(&1 + 1))
     |> Stream.take(max)
-    |> Stream.map(fn n -> step_date.(date0, n) |> NaiveDateTime.new!(time) |> TimeZones.to_utc(zone) end)
+    |> Stream.map(fn
+      0 -> starts_at
+      n -> step_date.(date0, n) |> NaiveDateTime.new!(time) |> TimeZones.to_utc(zone)
+    end)
     |> Stream.take_while(fn dt -> not past_bound?(dt, window_to, until) end)
     |> Enum.take(count_limit || max)
     |> Enum.filter(&in_window?(&1, window_from, window_to))

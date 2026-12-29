@@ -343,6 +343,14 @@ defmodule Samen.Meta.CiDriverGuardTest.GenProbeIsolation do
   end
 end
 
+defmodule Samen.Meta.CiDriverGuardTest.GenDatabases do
+  use Samen.Meta.CiDriverGuard
+
+  test "GENDB a gen probe leaves no database it made, and drops no other" do
+    Samen.Meta.CiDriverGuard.run_case!("GENDB")
+  end
+end
+
 defmodule Samen.Meta.CiDriverGuardTest.GenHexIsolation do
   use Samen.Meta.CiDriverGuard
 

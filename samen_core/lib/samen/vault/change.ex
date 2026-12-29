@@ -131,7 +131,7 @@ defmodule Samen.Vault.Change do
       cleared = for field <- fields, match?({:ok, nil}, Ash.Changeset.fetch_change(changeset, field.name)), into: %{}, do: {field.name, :cleared}
       set = for {field, value} <- casted, into: %{}, do: {field.name, {:plaintext, dump_plaintext(value)}}
 
-      case Samen.Pii.Lookup.prepare(changeset.resource, changeset.action_type, org_of(changeset), again |> Map.merge(cleared) |> Map.merge(set)) do
+      case Samen.Pii.Lookup.prepare(changeset.resource, changeset.action_type, subject_id, org_of(changeset), again |> Map.merge(cleared) |> Map.merge(set)) do
         {:ok, written} -> guard_written_row(changeset, fields, subject_id, bound?, written)
         # text: an outage of the key store, as the messages below
         {:error, reason} -> Ash.Changeset.add_error(changeset, field: :vault, message: "the fingerprints a record is found by could not be made: #{inspect(reason)}")

@@ -1,0 +1,19 @@
+# SABOTAGE: A digest whose own zone is no zone is due on the clock of the person.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: a digest whose own zone is no zone any more comes at eight on the clock of the person
+diff --git a/samen_core/lib/samen/notifications/digest.ex b/samen_core/lib/samen/notifications/digest.ex
+index d80401748..92dd0ab16 100644
+--- a/samen_core/lib/samen/notifications/digest.ex
++++ b/samen_core/lib/samen/notifications/digest.ex
+@@ -141,7 +141,7 @@ defmodule Samen.Notifications.Digest do
+   end
+ 
+   # `Etc/UTC` is what the column holds for everybody who never chose.
+-  defp timezone(%{digest_timezone: chosen}, reader) when chosen not in [nil, "Etc/UTC"], do: if(TimeZones.known?(chosen), do: chosen, else: reader.time_zone)
++  defp timezone(%{digest_timezone: chosen}, reader) when chosen not in [nil, "Etc/UTC"], do: if(reader, do: chosen)
+   defp timezone(_pref, reader), do: reader.time_zone
+ 
+   defp pref_field(nil, :digest_cadence, default), do: default

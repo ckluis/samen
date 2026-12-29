@@ -381,37 +381,6 @@ defmodule DriftwoodWeb.Router do
     # (masked cross-plane threads) and must be role-gated, not merely authenticated.
   end
 
-  # ADR-009 §5.3(2) — the framework OPERATOR aggregate plane, mounted over Driftwood's
-  # token-blind aggregate projection. The aggregate PROJECTION is vertical-shaped (freight
-  # lanes / tiers), so — unlike CRM/Billing/Support — the host supplies its data via an
-  # `aggregate_loader:` MFA on the mount labels; the framework owns the token-blind chrome
-  # (banner + `⊘` suppression). This is a plain `live` under a `live_session` carrying the
-  # operator-plane mount (the aggregate has no `:crm/:billing/:support` route table).
-  # The session-safe mount for the operator aggregate plane. `namespace` points at
-  # Driftwood's aggregate domain; the token-blind projection is supplied by the
-  # `aggregate_loader:` MFA (Driftwood.OperatorAggregate.load/0) — mapping
-  # Driftwood.OperatorDashboard's MRR / load-volume into the framework's generic
-  # `%{metrics:, groups:}` shape. Labels carry the operator branding (data, not code).
-  # Built here (referencing only compiled external modules) so it is a plain session value.
-  @aggregate_mount Samen.Web.Mount.to_session(
-                     Samen.Web.Mount.new(
-                       :aggregate,
-                       Driftwood.Aggregate,
-                       Driftwood.Repo,
-                       plane: Samen.Web.Plane.operator("driftwood-operator", nil),
-                       labels: %{
-                         operator_title: "Portfolio",
-                         operator_workspace: "Driftwood Ops",
-                         # T146 — the operator-ROLE authority seam, so the aggregate is gated by
-                         # the `Samen.Web.Operator.Authz` on_mount (below) IN ADDITION TO the
-                         # conn-level AuthGate pipeline — defense-in-depth for the real leak
-                         # (operator-confidential cross-tenant MRR / load-volume aggregates).
-                         operator_authority: {Driftwood.Auth, :operator_role, [:driftwood]},
-                         aggregate_loader: {Driftwood.OperatorAggregate, :load, []}
-                       }
-                     )
-                   )
-
   # T146 (round 3) — the session-safe mount for the operator IMPERSONATION live_session. Its
   # ONLY load-bearing job is to carry the `:operator_authority` seam so the
   # `Samen.Web.Operator.Authz` `:require_operator` on_mount can resolve operator authority on the
@@ -430,33 +399,20 @@ defmodule DriftwoodWeb.Router do
                        )
                      )
 
-  # BARE `scope "/"` (see the CRM/Billing/Support note above): the aggregate LiveView is
-  # the framework's fully-qualified module.
-  scope "/" do
-    pipe_through([:browser, :require_authenticated_operator])
-
-    live_session :driftwood_operator_aggregate,
-      layout: {Samen.Web.Layouts, :app},
-      on_mount: [{Samen.Web.Operator.Authz, :require_operator}],
-      session: %{"samen_mount" => @aggregate_mount} do
-      live("/operator/aggregate", Samen.Web.Operator.AggregateLive)
-    end
-  end
-
   # ADR-010 — the OPERATOR / SaaS-company workspace, mounted from samen_web in ONE line over
   # Driftwood's operator namespace (`Driftwood.Operator` — its FIRST Identity mount; accounts
   # ARE tenant orgs). Accounts · Platform billing · Desk. The operator seat reads the operator
   # org over its OWN book of business on the TENANT plane (the SaaS's own customers — the
   # tenant-admins — CLEAR); drilling into a tenant ("Open account") is the existing masked
-  # impersonation path. `:include_aggregate false` — the token-blind aggregate is already
-  # mounted above with Driftwood's freight-shaped loader.
+  # impersonation path. `:include_aggregate` adds `/operator/aggregate`, the token-blind
+  # aggregate over Driftwood's freight-shaped loader (`:aggregate_loader` below).
   scope "/" do
     pipe_through([:browser, :require_authenticated_operator])
 
     samen_operator_routes(Driftwood.Operator,
       repo: Driftwood.Repo,
       operator_org_id: "0f000000-0000-4000-8000-0000000000aa",
-      include_aggregate: false,
+      include_aggregate: true,
       # ADR-013 §5.2 — the operator Accounts "Open account →" two-grade drill-in:
       #   :tenant_landing   — where act-as (clear) lands (the freight console),
       #   :impersonate_path — the existing masked operator-plane impersonation surface.
@@ -465,6 +421,7 @@ defmodule DriftwoodWeb.Router do
         operator_glyph: "D",
         tenant_landing: "/broker",
         impersonate_path: "/operator/impersonate",
+        aggregate_loader: {Driftwood.OperatorAggregate, :load, []},
         # T146 — the operator-ROLE authority seam. The `Samen.Web.Operator.Authz` on_mount
         # derives operator authority from the AUTHENTICATED SESSION PRINCIPAL via this MFA
         # (the principal id is appended) and FAILS CLOSED for any non-operator, so a plain

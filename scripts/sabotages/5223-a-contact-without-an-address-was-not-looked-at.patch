@@ -5,11 +5,11 @@
 # TEST_FILES: test/pii_lookup_test.exs
 # MUST_FAIL: after a bulk create, and one without an address holds none
 diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
-index 729d37a01..3dc7099bd 100644
+index 48f2c5873..6310e9fdf 100644
 --- a/samen_core/lib/samen/pii/lookup.ex
 +++ b/samen_core/lib/samen/pii/lookup.ex
-@@ -168,7 +168,7 @@ defmodule Samen.Pii.Lookup do
-   def prepare(resource, type, org_id, values) do
+@@ -189,7 +189,7 @@ defmodule Samen.Pii.Lookup do
+   defp made(resource, type, org_id, values) do
      Enum.reduce_while(Info.lookups(resource), {:ok, {org_id, []}}, fn %{name: name, by: by}, {:ok, {_org_id, acc}} ->
        made =
 -        case Map.get(values, name, if(type == :create, do: :cleared)) do

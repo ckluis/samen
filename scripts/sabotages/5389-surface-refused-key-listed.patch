@@ -1,0 +1,19 @@
+# SABOTAGE: a config key that the code only refuses is on the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: the repo of each part is in the list, and what the code only refuses or compiles with is not
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index eaad78b42..218d329d3 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -286,7 +286,7 @@ defmodule Samen.Surface do
+   ]
+ 
+   # read to refuse it by name: `Samen.HostDomains`
+-  @refused {:samen_core, :ash_domains}
++  @refused {:samen_core, :none}
+ 
+   @readers [:get_env, :fetch_env, :fetch_env!, :compile_env, :compile_env!]
+ 

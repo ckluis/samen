@@ -50,6 +50,57 @@ defmodule Samen.Automation.NextFireTest do
     assert starts("15 2 * * *", "Australia/Lord_Howe", ~U[2026-10-03 12:00:00Z], 1) == [~U[2026-10-03 15:30:00Z]]
   end
 
+  # Against the plainest possible reading: look at every minute of the days around a change and ask what the clock shows.
+  test "no start is missed and none is made twice, on any night a clock changes" do
+    for {zone, from} <- [
+          {@amsterdam, ~U[2026-03-27 00:00:00Z]},
+          {@amsterdam, ~U[2026-10-23 00:00:00Z]},
+          {@new_york, ~U[2026-03-06 00:00:00Z]},
+          {@new_york, ~U[2026-10-30 00:00:00Z]},
+          {"Australia/Lord_Howe", ~U[2026-04-03 00:00:00Z]},
+          {"Australia/Lord_Howe", ~U[2026-10-02 00:00:00Z]},
+          # midnight does not exist, or exists twice
+          {"America/Santiago", ~U[2026-09-04 00:00:00Z]},
+          {"America/Santiago", ~U[2026-04-03 00:00:00Z]},
+          {"Asia/Beirut", ~U[2026-03-27 00:00:00Z]},
+          {"Asia/Beirut", ~U[2026-10-23 00:00:00Z]},
+          {"Africa/Casablanca", ~U[2026-02-13 00:00:00Z]},
+          {"Africa/Casablanca", ~U[2026-03-20 00:00:00Z]}
+        ],
+        cron <- ["0 * * * *", "*/20 * * * *", "45 * * * *", "30 * * * 0", "0 0 * * *", "15 0 * * 0", "30 1 * * *", "*/20 2 * * *", "0 2,3 * * *", "59 23 * * *", "0 0-22 * * *"] do
+      to = DateTime.add(from, 4, :day)
+      {:ok, expression} = Oban.Cron.Expression.parse(cron)
+      minutes = for n <- 1..(4 * 24 * 60), do: DateTime.add(from, n, :minute)
+
+      expected =
+        if MapSet.size(expression.hours) == 24,
+          do: Enum.filter(minutes, &shows?(expression, Samen.TimeZones.shift(&1, zone))),
+          else: named(expression, zone, from, to)
+
+      made = from |> Stream.iterate(&NextFire.at(cron, zone, &1)) |> Stream.drop(1) |> Enum.take_while(&(DateTime.compare(&1, to) != :gt))
+      assert {zone, cron, made} == {zone, cron, expected}
+
+      # wherever between two starts the question is asked, the answer is the next one
+      for at <- Enum.take_every(minutes, 97), next = Enum.find(expected, &(DateTime.compare(&1, at) == :gt)), do: assert({zone, cron, at, NextFire.at(cron, zone, at)} == {zone, cron, at, next})
+    end
+  end
+
+  defp shows?(expression, at), do: Oban.Cron.Expression.now?(expression, at |> DateTime.to_naive() |> DateTime.from_naive!("Etc/UTC"))
+
+  # each time the clock is asked to show, at its first moment
+  defp named(expression, zone, from, to) do
+    first = from |> Samen.TimeZones.shift(zone) |> DateTime.to_date()
+
+    for day <- Date.range(first, Date.add(first, 5)),
+        minute <- 0..(24 * 60 - 1),
+        wall = NaiveDateTime.add(NaiveDateTime.new!(day, ~T[00:00:00]), minute, :minute),
+        shows?(expression, DateTime.from_naive!(wall, "Etc/UTC")),
+        at = Samen.TimeZones.to_utc(wall, zone),
+        DateTime.compare(at, from) == :gt and DateTime.compare(at, to) != :gt,
+        uniq: true,
+        do: at
+  end
+
   test "an expression that cannot be read or never matches has no next time" do
     for cron <- ["nightly", "", nil, "0 25 * * *", "@reboot"], zone <- ["Etc/UTC", @amsterdam], do: assert(NextFire.at(cron, zone, ~U[2026-01-01 00:00:00Z]) == nil)
     # POSITIVE CONTROL

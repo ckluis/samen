@@ -1,0 +1,19 @@
+# SABOTAGE: A calendar file gives the length of an event that ends in an hour that exists twice.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ics_time_zone_test.exs
+# MUST_FAIL: an event that ends in the second of two equal hours says how long it lasts
+diff --git a/samen_web/lib/samen/web/ics.ex b/samen_web/lib/samen/web/ics.ex
+index 6dc99a25a..4bfc218ce 100644
+--- a/samen_web/lib/samen/web/ics.ex
++++ b/samen_web/lib/samen/web/ics.ex
+@@ -166,7 +166,7 @@ defmodule Samen.Web.Ics do
+ 
+   # Of a time that exists twice a calendar takes the first. Where that is not when the event starts or ends, the file says how long it lasts.
+   defp end_line(%{starts_at: starts_at, ends_at: ends_at}, zone) do
+-    if is_nil(ends_at) or (read_back?(starts_at, zone) and read_back?(ends_at, zone)),
++    if is_nil(ends_at) or (read_back?(starts_at, zone) or read_back?(ends_at, zone)),
+       do: time_line("DTEND", ends_at, zone),
+       else: "DURATION:PT#{max(DateTime.diff(ends_at, starts_at), 0)}S\r\n"
+   end

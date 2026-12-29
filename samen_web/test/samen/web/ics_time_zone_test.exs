@@ -44,6 +44,15 @@ defmodule Samen.Web.IcsTimeZoneTest do
     Enum.slice(zone, at - 1, 6)
   end
 
+  test "an event that ends in the second of two equal hours says how long it lasts", ctx do
+    # from 2:45 to 2:15, half an hour later
+    event!(ctx, %{recurrence: @weekly, timezone: "Europe/Amsterdam", starts_at: ~U[2026-10-25 00:45:00.000000Z], ends_at: ~U[2026-10-25 01:15:00.000000Z]})
+    lines = lines(ctx)
+    assert "DTSTART;TZID=Europe/Amsterdam:20261025T024500" in lines
+    assert "DURATION:PT1800S" in lines
+    refute Enum.any?(lines, &String.starts_with?(&1, "DTEND"))
+  end
+
   test "an event that happens once is in UTC, and so is one without a zone or with an unknown one", ctx do
     event!(ctx, %{timezone: "Europe/Amsterdam"})
     event!(ctx, %{recurrence: @weekly})
@@ -52,6 +61,16 @@ defmodule Samen.Web.IcsTimeZoneTest do
 
     assert Enum.count(lines, &(&1 == "DTSTART:20261020T070000Z")) == 3
     refute Enum.any?(lines, &(&1 =~ "TZID"))
+  end
+
+  test "an event in a mistyped year is in the file with the others, and its zone is described from 1970 at the earliest", ctx do
+    for {start, zone} <- [{~U[0026-10-20 07:00:00.000000Z], "Europe/Amsterdam"}, {~U[9999-10-20 07:00:00.000000Z], "Asia/Tokyo"}],
+        do: event!(ctx, %{recurrence: @weekly, timezone: zone, starts_at: start, ends_at: nil})
+
+    lines = lines(ctx)
+    assert Enum.count(lines, &(&1 == "BEGIN:VEVENT")) == 2
+    assert Enum.any?(lines, &(&1 =~ "DTSTART;TZID=Asia/Tokyo:99991020T"))
+    assert lines |> Enum.filter(&String.starts_with?(&1, "DTSTART:")) |> Enum.min() == "DTSTART:19691231T010000"
   end
 
   test "two events of one zone share its description", ctx do

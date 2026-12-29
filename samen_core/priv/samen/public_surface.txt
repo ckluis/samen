@@ -1549,14 +1549,14 @@ config <app> :fleet_wire_catalogs
 config <app> :index_unmounted
 config <app> :opentelemetry_ecto
 config <app> :operator_org_id
-config <app> :samen_core
 config <app> :vault_declared_parity_allow_list
 config <app> Samen.Observability
 config samen_core :abbrev_registry
 config samen_core :anchor_adapter
 config samen_core :anchor_local_worm_path
 config samen_core :anchor_s3_enabled
-config samen_core :ash_domains
+config samen_core :aud_event_repo
+config samen_core :audit_chain_repo
 config samen_core :audit_future_skew_seconds
 config samen_core :auth_hasher
 config samen_core :automation_env
@@ -1591,6 +1591,7 @@ config samen_core :file_erasure_specs
 config samen_core :fleet_local_credential
 config samen_core :host_domains
 config samen_core :impersonation_default_window_minutes
+config samen_core :impersonation_repo
 config samen_core :k_anonymity_min_cohort
 config samen_core :kms_adapter
 config samen_core :kms_erasure_list_export
@@ -1600,10 +1601,13 @@ config samen_core :kms_wrapper
 config samen_core :l_diversity_min_distinct
 config samen_core :mail_declared_none
 config samen_core :mailbox_provider
+config samen_core :marketing_repo
+config samen_core :non_pii_repo
 config samen_core :non_pii_type_clearances
 config samen_core :opentelemetry_ecto
 config samen_core :operator_fields
 config samen_core :operator_plane
+config samen_core :operator_suspension_repo
 config samen_core :partition_bounds_ttl_ms
 config samen_core :partition_move_lock_timeout_ms
 config samen_core :partition_move_max_default_rows
@@ -1613,6 +1617,7 @@ config samen_core :public_routes
 config samen_core :query_budget_enabled
 config samen_core :query_budget_enforce
 config samen_core :query_budget_global
+config samen_core :query_budget_ledger_repo
 config samen_core :query_budget_per_cohort
 config samen_core :query_budget_warn_threshold
 config samen_core :query_budget_window_seconds
@@ -1624,25 +1629,36 @@ config samen_core :retention_specs
 config samen_core :reveal_chain_sweep_window_days
 config samen_core :reveal_grant
 config samen_core :reveal_grant_default_window_minutes
+config samen_core :reveal_grant_repo
 config samen_core :rollups
 config samen_core :route_gates
+config samen_core :samen_ai_agent_fold_source_repo
+config samen_core :samen_ai_agent_kill_repo
 config samen_core :samen_ai_agent_run_repo
+config samen_core :samen_ai_agent_turn_repo
+config samen_core :samen_ai_eval_dataset_repo
 config samen_core :samen_ai_model_call_repo
+config samen_core :samen_ai_prompt_repo
+config samen_core :samen_ai_support_reply_draft_repo
 config samen_core :samen_replay_repo
 config samen_core :schema_extras
 config samen_core :schema_index_row_limit
 config samen_core :secret_vaults
 config samen_core :support_sla_batch
+config samen_core :support_sla_breach_repo
 config samen_core :support_sla_ticket_abbrev
 config samen_core :tags_scope_resources
 config samen_core :tenant_policy_checks
+config samen_core :tnt_record_repo
 config samen_core :uncatalogued_tables
 config samen_core :ungoverned_resources
 config samen_core :vault_module
 config samen_core :vault_repo
+config samen_core :verify_repo
 config samen_core :webhook_dispatch
 config samen_core :webhook_endpoint_module
 config samen_core :webhook_http_adapter
+config samen_core :webhook_repo
 config samen_core :wide_event_file
 config samen_core :wide_event_otlp
 config samen_core :wide_event_retention
@@ -1742,6 +1758,77 @@ dsl Samen.Pii pii reveal name:
 dsl Samen.Pii pii vault
 dsl Samen.Pii pii vault label:
 dsl Samen.Pii pii vault name:
+event approval_approved
+event approval_cancelled
+event approval_rejected
+event approval_requested
+event approval_self_decide_refused
+event auth.account_connected
+event auth.account_created
+event auth.account_opened
+event auth.address_proof_retired
+event auth.email_verified
+event auth.invite_accepted
+event auth.invite_revoked
+event auth.invite_send_failed
+event auth.invite_sent
+event auth.login
+event auth.login_failed
+event auth.logout
+event auth.member_added
+event auth.member_removed
+event auth.membership_deleted
+event auth.membership_status
+event auth.password_change_failed
+event auth.password_changed
+event auth.password_reset
+event auth.password_reset_requested
+event auth.recovery_code_used
+event auth.recovery_codes_regenerated
+event auth.session_revoked
+event auth.sessions_revoked_all
+event auth.signup
+event auth.sso_linked
+event auth.totp_disabled
+event auth.totp_enrolled
+event auth.two_factor_change_failed
+event billing_manual_entry
+event billing_platform_row
+event break_glass
+event csv_export
+event denied
+event dsar_export
+event erased
+event erasure
+event erasure_refused
+event erasure_requested
+event erasures_reapplied
+event expired
+event file_download
+event grant_lifecycle
+event granted
+event impersonation
+event impersonation_write
+event key_import_closed
+event key_store_bound
+event keys_exported
+event keys_imported
+event keys_recorded_lost
+event keys_reshredded
+event master_key_copy_destroyed
+event master_key_copy_shown
+event master_key_retired
+event master_key_rotated
+event operator_suspended
+event operator_suspension
+event operator_unsuspended
+event policy_denial
+event record_archived
+event record_restored
+event replay.viewed
+event requested
+event revoked
+event system
 flag samen.abbrev.extract --app-dir
 flag samen.abbrev.extract --from
 flag samen.abbrev.extract --leave-out
@@ -1785,14 +1872,6 @@ flag samen.gen.agent --goal
 flag samen.gen.agent --name
 flag samen.gen.agent --scope
 flag samen.gen.agent --tools
-flag samen.gen.api_key_digest_unique --domain
-flag samen.gen.api_key_digest_unique --key
-flag samen.gen.api_key_digest_unique --out
-flag samen.gen.api_key_digest_unique --timestamp
-flag samen.gen.api_key_scopes --domain
-flag samen.gen.api_key_scopes --key
-flag samen.gen.api_key_scopes --out
-flag samen.gen.api_key_scopes --timestamp
 flag samen.gen.app --abbrev
 flag samen.gen.app --api
 flag samen.gen.app --billing
@@ -1812,10 +1891,6 @@ flag samen.gen.app --repo
 flag samen.gen.app --tag
 flag samen.gen.app --target
 flag samen.gen.app --web
-flag samen.gen.csat_token_digest_unique --domain
-flag samen.gen.csat_token_digest_unique --key
-flag samen.gen.csat_token_digest_unique --out
-flag samen.gen.csat_token_digest_unique --timestamp
 flag samen.gen.field --app-dir
 flag samen.gen.field --description
 flag samen.gen.field --no-live
@@ -1835,9 +1910,6 @@ flag samen.gen.resource --no-reserve-abbrevs
 flag samen.gen.resource --resource
 flag samen.gen.resource --scope
 flag samen.gen.resource --web
-flag samen.gen.reveal_requests --approvals-prefix
-flag samen.gen.reveal_requests --out
-flag samen.gen.reveal_requests --timestamp
 flag samen.gen.scope --app-dir
 flag samen.gen.scope --scope
 flag samen.gen.scope --workflows
@@ -1936,22 +2008,10 @@ function Mix.Tasks.Samen.Catalog.Dump.build_dict/1
 function Mix.Tasks.Samen.Doctor.not_checked_note/0
 function Mix.Tasks.Samen.Doctor.report/0
 function Mix.Tasks.Samen.Doctor.report/1
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.discover/1
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.discover/2
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/4
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/5
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/3
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/4
-function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.write_discovered/5
-function Mix.Tasks.Samen.Gen.ApiKeyScopes.discover/1
-function Mix.Tasks.Samen.Gen.ApiKeyScopes.generate/4
-function Mix.Tasks.Samen.Gen.ApiKeyScopes.render/3
 function Mix.Tasks.Samen.Gen.Indexes.render/3
 function Mix.Tasks.Samen.Gen.Indexes.render/4
 function Mix.Tasks.Samen.Gen.OperatorFields.generate/4
 function Mix.Tasks.Samen.Gen.OperatorFields.render/3
-function Mix.Tasks.Samen.Gen.RevealRequests.render/3
-function Mix.Tasks.Samen.Gen.RevealRequests.render/4
 function Mix.Tasks.Samen.Names.ClearCopies.format/2
 function Mix.Tasks.Samen.Verify.AgentCoverage.agent_declared_tools/1
 function Mix.Tasks.Samen.Verify.AgentCoverage.agent_tools_subset_violations/1
@@ -2361,26 +2421,6 @@ function Samen.AI.native_tools?/0
 function Samen.AI.native_tools?/1
 function Samen.AI.provider_for/2
 function Samen.AI.scope_org_id/1
-function Samen.AbbrevRegistry.abbrev_for!/1
-function Samen.AbbrevRegistry.app_path/0
-function Samen.AbbrevRegistry.authorize/2
-function Samen.AbbrevRegistry.config_line/0
-function Samen.AbbrevRegistry.flatten_conflicts/1
-function Samen.AbbrevRegistry.load/0
-function Samen.AbbrevRegistry.load/1
-function Samen.AbbrevRegistry.load_namespaced/0
-function Samen.AbbrevRegistry.owner/1
-function Samen.AbbrevRegistry.owner/2
-function Samen.AbbrevRegistry.path/0
-function Samen.AbbrevRegistry.path_for/1
-function Samen.AbbrevRegistry.pattern/0
-function Samen.AbbrevRegistry.shared_path/0
-function Samen.AbbrevRegistry.valid_shape?/1
-function Samen.AbbrevRegistry.validate/3
-function Samen.AbbrevRegistry.validate_host/4
-function Samen.AbbrevRegistry.validate_host/5
-function Samen.AbbrevRegistry.without_own_file/1
-function Samen.AbbrevRegistry.without_own_file/2
 function Samen.AdapterConformanceCase.assert_capture_no_leak!/1
 function Samen.AdapterConformanceCase.assert_capture_no_leak!/2
 function Samen.AdapterConformanceCase.assert_masked_payload_only!/2
@@ -2543,6 +2583,7 @@ function Samen.Archival.archive/2
 function Samen.Archival.archived_query/1
 function Samen.Archival.restore/1
 function Samen.Archival.restore/2
+function Samen.AuditChain.Events.all/0
 function Samen.AuditChain.TenantView.for_org/1
 function Samen.AuditChain.TenantView.for_org/2
 function Samen.AuditChain.Writer.write/2
@@ -2652,9 +2693,6 @@ function Samen.Automation.Action.registry/0
 function Samen.Automation.Action.suite_of/1
 function Samen.Automation.Action.tool_kinds/0
 function Samen.Automation.Action.tool_schema_for/1
-function Samen.Automation.Actions.WebhookHttpAdapter.Test.calls/0
-function Samen.Automation.Actions.WebhookHttpAdapter.Test.child_spec/1
-function Samen.Automation.Actions.WebhookHttpAdapter.Test.set_response/1
 function Samen.Automation.Advance.cancel/2
 function Samen.Automation.Advance.cancel/3
 function Samen.Automation.Advance.causes/0
@@ -2667,17 +2705,6 @@ function Samen.Automation.Decide.decide/5
 function Samen.Automation.Decide.kind/0
 function Samen.Automation.Decide.on_approve/2
 function Samen.Automation.Decide.question/2
-function Samen.Automation.Definition.conditions/1
-function Samen.Automation.Definition.digest/1
-function Samen.Automation.Definition.digest_key/0
-function Samen.Automation.Definition.pin_key/0
-function Samen.Automation.Definition.put_pin/2
-function Samen.Automation.Definition.resolve/2
-function Samen.Automation.Definition.resource_key/1
-function Samen.Automation.Definition.snapshot/1
-function Samen.Automation.Definition.version/1
-function Samen.Automation.Definition.webhook_addresses/1
-function Samen.Automation.Definition.with_steps/1
 function Samen.Automation.Escalate.configured?/0
 function Samen.Automation.Escalate.open/1
 function Samen.Automation.Escalate.open/2
@@ -2708,23 +2735,12 @@ function Samen.Automation.Migration.remove_decision_note/1
 function Samen.Automation.Migration.remove_run_states/2
 function Samen.Automation.Migration.remove_schedule_time_zone/1
 function Samen.Automation.Migration.remove_steps/1
-function Samen.Automation.NonPiiPredicates.check/3
-function Samen.Automation.NonPiiPredicates.check_steps/2
-function Samen.Automation.NonPiiPredicates.eligible_names/1
 function Samen.Automation.Remind.cancel/2
 function Samen.Automation.Remind.cancel/3
 function Samen.Automation.Remind.schedule/1
 function Samen.Automation.Remind.schedule/2
 function Samen.Automation.Remind.snooze/3
 function Samen.Automation.Remind.snooze/4
-function Samen.Automation.RunRecord.begin_step/2
-function Samen.Automation.RunRecord.dispatch_key/2
-function Samen.Automation.RunRecord.fail!/3
-function Samen.Automation.RunRecord.fetch/2
-function Samen.Automation.RunRecord.open!/2
-function Samen.Automation.RunRecord.open!/3
-function Samen.Automation.RunRecord.safe_error_kind/1
-function Samen.Automation.RunRecord.skip!/2
 function Samen.Automation.Runs.cancel/2
 function Samen.Automation.Runs.cancel/3
 function Samen.Automation.Runs.cancel_all/2
@@ -2759,6 +2775,8 @@ function Samen.Automation.trigger_manual/1
 function Samen.Automation.trigger_manual/2
 function Samen.Automation.workflow_module/0
 function Samen.Automation.workflow_module/1
+function Samen.Backup.Verification.capture/1
+function Samen.Backup.Verification.capture/2
 function Samen.Backup.Verification.compare/2
 function Samen.Backup.Verification.manifest/2
 function Samen.Backup.Verification.verify/1
@@ -2883,17 +2901,6 @@ function Samen.Catalog.relationships/1
 function Samen.Catalog.resource_modules/1
 function Samen.Catalog.table/1
 function Samen.Catalog.table_name/1
-function Samen.CatalogMeaning.Baseline.file_name/0
-function Samen.CatalogMeaning.Baseline.growth/2
-function Samen.CatalogMeaning.Baseline.parse/1
-function Samen.CatalogMeaning.Baseline.ratchet/3
-function Samen.CatalogMeaning.Baseline.render/1
-function Samen.CatalogMeaning.Baseline.shrink/2
-function Samen.CatalogMeaning.Baseline.unguarded/2
-function Samen.CatalogMeaning.check/3
-function Samen.CatalogMeaning.description_problems/2
-function Samen.CatalogMeaning.introspect/1
-function Samen.CatalogMeaning.undescribed/1
 function Samen.Cdc.Config.adapter/0
 function Samen.Cdc.Config.config/0
 function Samen.Cdc.Config.enabled?/0
@@ -2901,11 +2908,6 @@ function Samen.Cdc.Config.legacy_mirror_configured?/0
 function Samen.Cdc.Config.repo/0
 function Samen.Cdc.Config.schema/0
 function Samen.Cdc.LocalPostgres.dangling_tokens/1
-function Samen.Cdc.NeverReadCurrent.cdc_repo/0
-function Samen.Cdc.NeverReadCurrent.scan_dir/1
-function Samen.Cdc.NeverReadCurrent.scan_dir/2
-function Samen.Cdc.NeverReadCurrent.scan_sources/1
-function Samen.Cdc.NeverReadCurrent.scan_sources/2
 function Samen.Cdc.Projection.assert_no_plaintext!/1
 function Samen.Cdc.Projection.assert_no_plaintext!/2
 function Samen.Cdc.Projection.assert_no_plaintext!/3
@@ -3016,6 +3018,8 @@ function Samen.Delivery.LocalSink.message/1
 function Samen.Delivery.LocalSink.messages/0
 function Samen.Delivery.MarketingReceiptLookup.build/1
 function Samen.Delivery.Message.from_args/1
+function Samen.Delivery.ProdGuard.assert_prod_ready!/0
+function Samen.Delivery.ProdGuard.assert_prod_ready!/1
 function Samen.Delivery.ProdGuard.sink_configured?/0
 function Samen.Delivery.ProdGuard.sink_findings/0
 function Samen.Delivery.ProviderConformanceCase.assert_deliver_no_leak!/2
@@ -3266,134 +3270,6 @@ function Samen.Format.parse_input/1
 function Samen.Format.parse_input/2
 function Samen.Format.time/1
 function Samen.Format.time/2
-function Samen.Gen.Agent.agent_module_template/0
-function Samen.Gen.Agent.agent_test_template/0
-function Samen.Gen.Agent.build_spec/1
-function Samen.Gen.Agent.refuse_overwrite!/1
-function Samen.Gen.Agent.validate!/1
-function Samen.Gen.Agent.write!/1
-function Samen.Gen.AgentInstall.apply!/1
-function Samen.Gen.AgentInstall.plan!/1
-function Samen.Gen.App.build_spec/1
-function Samen.Gen.App.check_tag/1
-function Samen.Gen.App.check_tag/2
-function Samen.Gen.App.compile_and_dump!/1
-function Samen.Gen.App.compile_and_dump!/2
-function Samen.Gen.App.default_target/0
-function Samen.Gen.App.dump_steps/1
-function Samen.Gen.App.known_modules/0
-function Samen.Gen.App.mountable_modules/0
-function Samen.Gen.App.registry_path/1
-function Samen.Gen.App.reserve_abbrevs!/1
-function Samen.Gen.App.reserved_pairs/1
-function Samen.Gen.App.samen_core_rel_path/1
-function Samen.Gen.App.samen_web_rel_path/1
-function Samen.Gen.App.validate!/1
-function Samen.Gen.App.validate_against!/2
-function Samen.Gen.App.validate_against!/3
-function Samen.Gen.App.write_app!/1
-function Samen.Gen.AppSource.identity/2
-function Samen.Gen.AppSource.resource!/3
-function Samen.Gen.AppSource.resource!/4
-function Samen.Gen.Args.parse!/3
-function Samen.Gen.Args.parse!/4
-function Samen.Gen.DocCommands.extract/2
-function Samen.Gen.DocCommands.rules/0
-function Samen.Gen.DocCommands.verify/2
-function Samen.Gen.Field.plan!/4
-function Samen.Gen.Field.write!/2
-function Samen.Gen.FieldEdit.before!/4
-function Samen.Gen.FieldEdit.before_end!/3
-function Samen.Gen.FieldEdit.before_end!/4
-function Samen.Gen.FieldEdit.column/3
-function Samen.Gen.FieldEdit.drop_block!/2
-function Samen.Gen.FieldEdit.form/2
-function Samen.Gen.FieldEdit.index/2
-function Samen.Gen.FieldEdit.new_form/2
-function Samen.Gen.FieldEdit.replace!/3
-function Samen.Gen.FieldEdit.replace_lines!/4
-function Samen.Gen.FieldEdit.resource/3
-function Samen.Gen.FieldEdit.show/2
-function Samen.Gen.FieldEdit.text/2
-function Samen.Gen.FieldFiles.field_test/3
-function Samen.Gen.FieldFiles.fill/3
-function Samen.Gen.FieldFiles.resolve_refs!/4
-function Samen.Gen.FieldFiles.title/1
-function Samen.Gen.FieldSpec.ash_type/1
-function Samen.Gen.FieldSpec.attribute/1
-function Samen.Gen.FieldSpec.changed_value/1
-function Samen.Gen.FieldSpec.clear_text_note/1
-function Samen.Gen.FieldSpec.column/2
-function Samen.Gen.FieldSpec.column_type/1
-function Samen.Gen.FieldSpec.default_source/2
-function Samen.Gen.FieldSpec.defaultable/0
-function Samen.Gen.FieldSpec.describe!/2
-function Samen.Gen.FieldSpec.description/1
-function Samen.Gen.FieldSpec.description_problems/1
-function Samen.Gen.FieldSpec.label/1
-function Samen.Gen.FieldSpec.parse!/1
-function Samen.Gen.FieldSpec.parse_all!/1
-function Samen.Gen.FieldSpec.sample/1
-function Samen.Gen.FieldSpec.types/0
-function Samen.Gen.FieldTypeMenu.ash_type/1
-function Samen.Gen.FieldTypeMenu.composite?/1
-function Samen.Gen.FieldTypeMenu.dynamic_sample/2
-function Samen.Gen.FieldTypeMenu.menu/0
-function Samen.Gen.FieldTypeMenu.valid?/1
-function Samen.Gen.FieldTypeMenu.vault_column/2
-function Samen.Gen.FieldTypeMenu.vault_plaintext/2
-function Samen.Gen.FieldTypeMenu.vault_sample/2
-function Samen.Gen.Post.build_resource_spec/1
-function Samen.Gen.Post.build_scope_spec/1
-function Samen.Gen.Post.description_problems/3
-function Samen.Gen.Post.read_app_identity!/1
-function Samen.Gen.Post.reserve_abbrevs!/1
-function Samen.Gen.Post.reserve_abbrevs!/2
-function Samen.Gen.Post.reserved_pairs/1
-function Samen.Gen.Post.scope_router_guidance/1
-function Samen.Gen.Post.test_stem/1
-function Samen.Gen.Post.validate_resource!/1
-function Samen.Gen.Post.validate_scope!/1
-function Samen.Gen.Post.write_resource!/1
-function Samen.Gen.Post.write_resource_live!/2
-function Samen.Gen.Post.write_scope!/1
-function Samen.Gen.PostTemplates.anti_tautology_probe/0
-function Samen.Gen.PostTemplates.catalog_parity_red_path_test/0
-function Samen.Gen.PostTemplates.policy_matrix_test/0
-function Samen.Gen.PostTemplates.rbac_red_path_test/0
-function Samen.Gen.PostTemplates.resource_form_live/0
-function Samen.Gen.PostTemplates.resource_index_live/0
-function Samen.Gen.PostTemplates.resource_live_smoke_test/0
-function Samen.Gen.PostTemplates.resource_migration/0
-function Samen.Gen.PostTemplates.resource_module/0
-function Samen.Gen.PostTemplates.resource_show_live/0
-function Samen.Gen.PostTemplates.scope_module/0
-function Samen.Gen.PostTemplates.tenant_authn_coverage_test/0
-function Samen.Gen.PostTemplates.vault_routing_test/0
-function Samen.Gen.ProbeAbbrev.app_identity/4
-function Samen.Gen.ProbeAbbrev.app_identity/5
-function Samen.Gen.ProbeAbbrev.free_port/3
-function Samen.Gen.ProbeAbbrev.free_port/4
-function Samen.Gen.ProbeAbbrev.next_clear_abbrev/2
-function Samen.Gen.ProbeAbbrev.probe_base/1
-function Samen.Gen.ProbeAbbrev.probe_base/2
-function Samen.Gen.Templates.domain_files/1
-function Samen.Gen.Templates.files/0
-function Samen.Gen.Templates.files/1
-function Samen.Gen.Templates.files/2
-function Samen.Gen.Templates.files/3
-function Samen.Gen.Templates.files/4
-function Samen.Gen.Templates.files/5
-function Samen.Gen.Templates.gettext_ex/0
-function Samen.Gen.Templates.mounted_domains/0
-function Samen.Gen.Templates.payment_files/1
-function Samen.Gen.Templates.payment_parts/1
-function Samen.Gen.Templates.payment_providers/0
-function Samen.Gen.Workflows.apply!/1
-function Samen.Gen.Workflows.plan!/1
-function Samen.Gen.Workflows.plan!/2
-function Samen.Gen.Workflows.reserve_abbrevs!/1
-function Samen.Gen.Workflows.reserve_abbrevs!/2
 function Samen.HostDomains.registry/0
 function Samen.Identity.AccountBoot.applications/0
 function Samen.Identity.AccountBoot.run_command!/3
@@ -3578,13 +3454,6 @@ function Samen.Jobs.Overdue.held/2
 function Samen.Jobs.Overdue.release/2
 function Samen.Jobs.Overdue.report/0
 function Samen.Jobs.Overdue.report/1
-function Samen.Jobs.QueueParity.check/0
-function Samen.Jobs.QueueParity.check/1
-function Samen.Jobs.QueueParity.configured_queues/0
-function Samen.Jobs.QueueParity.configured_queues/1
-function Samen.Jobs.QueueParity.discover/0
-function Samen.Jobs.QueueParity.discover/1
-function Samen.Jobs.QueueParity.samen_apps/0
 function Samen.Jobs.Triggers.crontab/0
 function Samen.Jobs.Triggers.crontab/1
 function Samen.Jobs.Triggers.install/1
@@ -3604,58 +3473,12 @@ function Samen.Jobs.install_defaults/1
 function Samen.Jobs.rescue_after/0
 function Samen.Jobs.worker_defaults/0
 function Samen.Jobs.worker_defaults/1
-function Samen.Kms.AfterRestore.unrecorded_count/1
-function Samen.Kms.Binding.assert_matches!/1
-function Samen.Kms.Binding.assert_matches!/2
-function Samen.Kms.Binding.await_idle/0
-function Samen.Kms.Binding.bind/1
-function Samen.Kms.Binding.bind/2
-function Samen.Kms.Binding.boot_check!/1
-function Samen.Kms.Binding.boot_check!/2
-function Samen.Kms.Binding.cached_mismatch?/1
-function Samen.Kms.Binding.cached_mismatch_configured?/0
-function Samen.Kms.Binding.child_spec/1
-function Samen.Kms.Binding.depends_on/2
-function Samen.Kms.Binding.describe/1
-function Samen.Kms.Binding.dev_remedy/0
-function Samen.Kms.Binding.guard_configured/0
-function Samen.Kms.Binding.guard_configured/1
-function Samen.Kms.Binding.guard_key_creation/1
-function Samen.Kms.Binding.guard_key_creation/2
-function Samen.Kms.Binding.read/1
-function Samen.Kms.Binding.rebind/3
-function Samen.Kms.Binding.recorded/1
-function Samen.Kms.Binding.refresh/1
-function Samen.Kms.Binding.refresh/2
-function Samen.Kms.Binding.refresh_async/1
-function Samen.Kms.Binding.refresh_async/2
-function Samen.Kms.Binding.refresh_due?/1
-function Samen.Kms.Binding.remedy/0
-function Samen.Kms.Binding.reset/1
-function Samen.Kms.Binding.short/1
-function Samen.Kms.Binding.state/1
-function Samen.Kms.Binding.state/2
-function Samen.Kms.Binding.table/0
-function Samen.Kms.Binding.ttl_ms/0
-function Samen.Kms.Crypto.bound?/1
-function Samen.Kms.Crypto.decrypt/2
-function Samen.Kms.Crypto.encrypt/2
-function Samen.Kms.Crypto.generate_dek/0
-function Samen.Kms.Crypto.pseudonym/2
-function Samen.Kms.Crypto.pseudonym_key/1
-function Samen.Kms.Crypto.unwrap/2
-function Samen.Kms.Crypto.unwrap_bound/4
-function Samen.Kms.Crypto.wrap/2
-function Samen.Kms.Crypto.wrap_bound/4
 function Samen.Kms.DatabaseBacked.prod_readiness/0
 function Samen.Kms.DatabaseBacked.prod_readiness/1
 function Samen.Kms.DatabaseBacked.start_check/1
 function Samen.Kms.DatabaseBacked.store_id/1
 function Samen.Kms.DatabaseBacked.store_status/0
 function Samen.Kms.ErasureList.ExportWorker.crontab/0
-function Samen.Kms.Export.plan/2
-function Samen.Kms.Export.run!/3
-function Samen.Kms.Export.run!/4
 function Samen.Kms.FileBacked.attest/2
 function Samen.Kms.FileBacked.backups_disabled?/1
 function Samen.Kms.FileBacked.configured_key_dir/0
@@ -3681,11 +3504,6 @@ function Samen.Kms.FileBacked.store_status/1
 function Samen.Kms.FileBacked.sweep_stale_temps/0
 function Samen.Kms.FileBacked.sweep_stale_temps/1
 function Samen.Kms.FileBacked.unwrap/2
-function Samen.Kms.Import.close!/1
-function Samen.Kms.Import.plan/2
-function Samen.Kms.Import.plan/3
-function Samen.Kms.Import.run!/3
-function Samen.Kms.Import.run!/4
 function Samen.Kms.InMemory.child_spec/1
 function Samen.Kms.InMemory.prod_readiness/0
 function Samen.Kms.InMemory.prod_readiness/1
@@ -3713,18 +3531,9 @@ function Samen.Kms.Keyring.parse/1
 function Samen.Kms.Keyring.parse/2
 function Samen.Kms.Keyring.variable/0
 function Samen.Kms.Keyring.versions/1
-function Samen.Kms.Rotation.confirm!/4
-function Samen.Kms.Rotation.confirm!/5
-function Samen.Kms.Rotation.current/0
-function Samen.Kms.Rotation.obstacles/2
-function Samen.Kms.Rotation.obstacles/3
-function Samen.Kms.Rotation.retire!/2
-function Samen.Kms.Rotation.retire!/3
-function Samen.Kms.Rotation.rewrap!/2
-function Samen.Kms.Rotation.rewrap!/3
-function Samen.Kms.Rotation.verify/1
-function Samen.Kms.Rotation.verify/2
-function Samen.Kms.Rotation.versions/1
+function Samen.Kms.Reconcile.command/3
+function Samen.Kms.Reconcile.command/4
+function Samen.Kms.Reconcile.stdio/0
 function Samen.Kms.StoreSchema.current_version/0
 function Samen.Kms.StoreSchema.down/1
 function Samen.Kms.StoreSchema.down/2
@@ -3747,6 +3556,8 @@ function Samen.Kms.assert_prod_adapter_ready!/1
 function Samen.Kms.assert_prod_adapter_ready!/2
 function Samen.Kms.check_subject/1
 function Samen.Kms.describe_store_status/1
+function Samen.Kms.prod?/0
+function Samen.Kms.prod?/1
 function Samen.Kms.reserved_subject?/1
 function Samen.Kms.shred/1
 function Samen.Kms.start_check!/0
@@ -3776,58 +3587,6 @@ function Samen.Languages.resolve/1
 function Samen.Languages.tag/1
 function Samen.Languages.with_language/2
 function Samen.Languages.words/0
-function Samen.Lint.Dates.files/1
-function Samen.Lint.Dates.scan/1
-function Samen.Lint.Dates.scan_source/1
-function Samen.Lint.Dates.scan_source/2
-function Samen.Lint.KernelSwallow.check/0
-function Samen.Lint.KernelSwallow.check/1
-function Samen.Lint.KernelSwallow.check/2
-function Samen.Lint.KernelSwallow.check_ceilings/0
-function Samen.Lint.KernelSwallow.check_error_arms/0
-function Samen.Lint.KernelSwallow.check_error_arms/1
-function Samen.Lint.KernelSwallow.check_error_arms/2
-function Samen.Lint.KernelSwallow.files/0
-function Samen.Lint.KernelSwallow.repo_root/0
-function Samen.Lint.KernelSwallow.reviewed_problems/0
-function Samen.Lint.KernelSwallow.reviewed_problems/1
-function Samen.Lint.KernelSwallow.scan/0
-function Samen.Lint.KernelSwallow.scan/1
-function Samen.Lint.KernelSwallow.scan_error_arms/0
-function Samen.Lint.KernelSwallow.scan_error_arms/1
-function Samen.Lint.Swallow.check/2
-function Samen.Lint.Swallow.check/3
-function Samen.Lint.Swallow.check_ceiling/3
-function Samen.Lint.Swallow.files/2
-function Samen.Lint.Swallow.reviewed_hash/4
-function Samen.Lint.Swallow.reviewed_hash/5
-function Samen.Lint.Swallow.reviewed_problems/3
-function Samen.Lint.Swallow.reviewed_problems/4
-function Samen.Lint.Swallow.scan/2
-function Samen.Lint.Swallow.scan/3
-function Samen.Lint.Swallow.scan/4
-function Samen.Lint.Swallow.scan_source/1
-function Samen.Lint.Swallow.scan_source/2
-function Samen.Lint.Swallow.scan_source/3
-function Samen.Lint.Text.Baseline.check/2
-function Samen.Lint.Text.Baseline.check/3
-function Samen.Lint.Text.Baseline.file_name/0
-function Samen.Lint.Text.Baseline.file_name/1
-function Samen.Lint.Text.Baseline.read/1
-function Samen.Lint.Text.Baseline.read/2
-function Samen.Lint.Text.Baseline.render/1
-function Samen.Lint.Text.Baseline.render/2
-function Samen.Lint.Text.Baseline.write/2
-function Samen.Lint.Text.Baseline.write/3
-function Samen.Lint.Text.Template.findings/2
-function Samen.Lint.Text.Template.tokens/2
-function Samen.Lint.Text.Wrap.wrap/3
-function Samen.Lint.Text.files/1
-function Samen.Lint.Text.scan/1
-function Samen.Lint.Text.scan/2
-function Samen.Lint.Text.scan_source/1
-function Samen.Lint.Text.scan_source/2
-function Samen.Lint.Text.scan_source/3
 function Samen.Mailbox.Config.configured?/1
 function Samen.Mailbox.Config.new/1
 function Samen.Mailbox.FakeProvider.calls/0
@@ -3899,11 +3658,6 @@ function Samen.Metrics.definitions/0
 function Samen.Metrics.exemplar_trace_id/0
 function Samen.Metrics.forbidden_tag_keys/0
 function Samen.Metrics.hash_tenant_tier/2
-function Samen.Migration.DownCheck.expand_migrations/1
-function Samen.Migration.DownCheck.phase_of_file/1
-function Samen.Migration.DownCheck.run/2
-function Samen.Migration.DownCheck.run/3
-function Samen.Migration.ExpandContract.__timeout_sql__/0
 function Samen.Migration.ExpandContract.add_nullable_column/3
 function Samen.Migration.ExpandContract.add_nullable_column/4
 function Samen.Migration.ExpandContract.chunked_backfill/3
@@ -4050,33 +3804,6 @@ function Samen.Pii.Lookup.shared/3
 function Samen.Pii.Lookup.sharing/5
 function Samen.Pii.Plaintext.unwrap/1
 function Samen.Pii.Plaintext.wrap/1
-function Samen.PiiClassify.format_flag/1
-function Samen.PiiClassify.identifier_name?/1
-function Samen.PiiClassify.load_baseline/0
-function Samen.PiiClassify.load_baseline/1
-function Samen.PiiClassify.pii_name?/1
-function Samen.PiiClassify.pii_shaped_value?/1
-function Samen.PiiClassify.scan_resource/1
-function Samen.PiiClassify.scan_resource/2
-function Samen.PiiClassify.scan_resource/3
-function Samen.PiiClassify.scan_resources/1
-function Samen.PiiClassify.scan_resources/2
-function Samen.PiiClassify.scan_resources/3
-function Samen.PiiReads.Harness.check_dirs/1
-function Samen.PiiReads.Harness.check_dirs/2
-function Samen.PiiReads.Harness.check_sources/1
-function Samen.PiiReads.Harness.check_sources/2
-function Samen.PiiReads.Harness.exit_code/1
-function Samen.PiiReads.Harness.failing/1
-function Samen.PiiReads.Harness.format/1
-function Samen.PiiReads.Registry.build/0
-function Samen.PiiReads.Registry.build/1
-function Samen.PiiReads.Registry.pii_attribute?/2
-function Samen.PiiReads.Registry.reveal_action?/3
-function Samen.PiiReasonScan.check/1
-function Samen.PiiReasonScan.check/2
-function Samen.PiiReasonScan.check_composed/2
-function Samen.PiiReasonScan.scan/1
 function Samen.Policy.Rights.blocks/1
 function Samen.Policy.Rights.floor/2
 function Samen.Policy.Rights.listed/0
@@ -4552,6 +4279,7 @@ function Samen.Support.Inbound.Ingest.ingest_raw/5
 function Samen.Support.Inbound.Sanitize.plain_text/1
 function Samen.TestDb.copy!/2
 function Samen.TestDb.drop!/1
+function Samen.TestDb.record!/1
 function Samen.TestDb.reset!/1
 function Samen.TestDb.test_database?/1
 function Samen.TestSandbox.auto!/1
@@ -4647,9 +4375,6 @@ function Samen.VaultTokenAssert.leaks/2
 function Samen.VaultTokenAssert.refute_vault_token/1
 function Samen.VaultTokenAssert.refute_vault_token/2
 function Samen.VaultTokenAssert.refute_vault_token/3
-function Samen.Verifier.halt_if_violations/2
-function Samen.Verifiers.NoPanColumns.pan_shaped?/1
-function Samen.Verifiers.NoPanColumns.violations/2
 function Samen.Webhook.Dispatch.module/0
 function Samen.Webhook.Dispatch.run/1
 function Samen.Webhook.Dispatch.run/2
@@ -4671,10 +4396,6 @@ function Samen.Webhook.Event.reset_for_replay/2
 function Samen.Webhook.Event.statuses/0
 function Samen.Webhook.EventMigration.down/0
 function Samen.Webhook.EventMigration.up/0
-function Samen.Webhook.HttpAdapter.Test.calls/1
-function Samen.Webhook.HttpAdapter.Test.child_spec/1
-function Samen.Webhook.HttpAdapter.Test.register/1
-function Samen.Webhook.HttpAdapter.Test.set_response/2
 function Samen.Webhook.IngestWorker.enqueue/1
 function Samen.Webhook.IngestWorker.enqueue/2
 function Samen.Webhook.IngestWorker.job/1
@@ -4786,15 +4507,11 @@ module Mix.Tasks.Samen.Billing.PlatformRows
 module Mix.Tasks.Samen.Catalog.Dump
 module Mix.Tasks.Samen.Doctor
 module Mix.Tasks.Samen.Gen.Agent
-module Mix.Tasks.Samen.Gen.ApiKeyDigestUnique
-module Mix.Tasks.Samen.Gen.ApiKeyScopes
 module Mix.Tasks.Samen.Gen.App
-module Mix.Tasks.Samen.Gen.CsatTokenDigestUnique
 module Mix.Tasks.Samen.Gen.Field
 module Mix.Tasks.Samen.Gen.Indexes
 module Mix.Tasks.Samen.Gen.OperatorFields
 module Mix.Tasks.Samen.Gen.Resource
-module Mix.Tasks.Samen.Gen.RevealRequests
 module Mix.Tasks.Samen.Gen.Scope
 module Mix.Tasks.Samen.Jobs.Overdue
 module Mix.Tasks.Samen.Kms.CreateMasterKey
@@ -4912,7 +4629,6 @@ module Samen.AI.Verbs.Generate
 module Samen.AI.Verbs.Recommend
 module Samen.AI.Verbs.Summarize
 module Samen.AI.VtSentinel
-module Samen.AbbrevRegistry
 module Samen.AdapterConformanceCase
 module Samen.AdapterConformanceCase.AdapterNotLoadedError
 module Samen.AgentCase
@@ -4934,7 +4650,6 @@ module Samen.Analytics.ProductEventRollupMigration
 module Samen.Analytics.Sources
 module Samen.Anchor
 module Samen.Anchor.LocalWorm
-module Samen.Anchor.S3ObjectLock
 module Samen.Api.CursorGuard
 module Samen.Api.Help
 module Samen.Api.Help.Endpoint
@@ -4959,6 +4674,7 @@ module Samen.Archival
 module Samen.Archival.Signals
 module Samen.AuditChain
 module Samen.AuditChain.Entry
+module Samen.AuditChain.Events
 module Samen.AuditChain.TenantView
 module Samen.AuditChain.VerifyWorker
 module Samen.AuditChain.Writer
@@ -4985,30 +4701,24 @@ module Samen.Automation.Actions.AssignRecordOwner
 module Samen.Automation.Actions.FetchRecord
 module Samen.Automation.Actions.Webhook.Resolver
 module Samen.Automation.Actions.Webhook.Resolver.Inet
-module Samen.Automation.Actions.Webhook.Resolver.Test
 module Samen.Automation.Actions.WebhookHttpAdapter.Httpc
-module Samen.Automation.Actions.WebhookHttpAdapter.Test
 module Samen.Automation.Advance
 module Samen.Automation.Context
 module Samen.Automation.Decide
-module Samen.Automation.Definition
-module Samen.Automation.DispatchWorker
 module Samen.Automation.Escalate
 module Samen.Automation.EventCapture
 module Samen.Automation.EventSources
 module Samen.Automation.Health
 module Samen.Automation.Migration
-module Samen.Automation.NonPiiPredicates
 module Samen.Automation.Remind
-module Samen.Automation.RunRecord
 module Samen.Automation.RunRecoveryWorker
 module Samen.Automation.Runs
 module Samen.Automation.SavedCheck
-module Samen.Automation.StepWorker
 module Samen.Automation.Steps
 module Samen.Backup.Restore
 module Samen.Backup.Restore.LocalPgDump
 module Samen.Backup.Restore.NotConfigured
+module Samen.Backup.Restore.RestoredDatabase
 module Samen.Backup.Verification
 module Samen.Backup.VerificationWorker
 module Samen.Billing.AshCheckoutMirror
@@ -5055,15 +4765,10 @@ module Samen.CRM.AccountLink.Config
 module Samen.Catalog
 module Samen.Catalog.Meaning
 module Samen.Catalog.Synonyms
-module Samen.CatalogMeaning
-module Samen.CatalogMeaning.Baseline
 module Samen.Cdc
 module Samen.Cdc.Analytics
-module Samen.Cdc.ClickHouse
 module Samen.Cdc.Config
 module Samen.Cdc.LocalPostgres
-module Samen.Cdc.NeverReadCurrent
-module Samen.Cdc.NeverReadCurrent.Violation
 module Samen.Cdc.Projection
 module Samen.Cdc.Projection.PlaintextInProjectionError
 module Samen.Changes.StampStatus
@@ -5081,7 +4786,6 @@ module Samen.CustomObjects.Domain
 module Samen.CustomObjects.ObjectRow
 module Samen.CustomObjects.Record
 module Samen.DataMap
-module Samen.Delivery.Api
 module Samen.Delivery.AuthMailer
 module Samen.Delivery.Chokepoint
 module Samen.Delivery.Deliverability
@@ -5102,7 +4806,6 @@ module Samen.Delivery.ProviderSelection
 module Samen.Delivery.RenderedEmail
 module Samen.Delivery.Rendering
 module Samen.Delivery.Senders
-module Samen.Delivery.Smtp
 module Samen.Delivery.StoppedAddress
 module Samen.Delivery.Suppression
 module Samen.Delivery.SuppressionCheck
@@ -5114,7 +4817,6 @@ module Samen.Dsar
 module Samen.Egress.Guard
 module Samen.Egress.Guard.Resolver
 module Samen.Egress.Guard.Resolver.Inet
-module Samen.Egress.Guard.Resolver.Test
 module Samen.Egress.UrlValidation
 module Samen.Enrichment
 module Samen.Enrichment.FakeProvider
@@ -5137,7 +4839,6 @@ module Samen.Files.Scanner.Noop
 module Samen.Files.Scanner.Reject
 module Samen.Files.Storage
 module Samen.Files.Storage.Local
-module Samen.Files.Storage.S3
 module Samen.Fleet
 module Samen.Fleet.Assignment
 module Samen.Fleet.Assignment.Blueprint
@@ -5160,23 +4861,6 @@ module Samen.Fleet.Transport
 module Samen.Fleet.Transport.Embedded
 module Samen.Format
 module Samen.Fragments.CorePerson
-module Samen.Gen.Agent
-module Samen.Gen.AgentInstall
-module Samen.Gen.App
-module Samen.Gen.AppSource
-module Samen.Gen.Args
-module Samen.Gen.DocCommands
-module Samen.Gen.Field
-module Samen.Gen.FieldEdit
-module Samen.Gen.FieldEdit.Refused
-module Samen.Gen.FieldFiles
-module Samen.Gen.FieldSpec
-module Samen.Gen.FieldTypeMenu
-module Samen.Gen.Post
-module Samen.Gen.PostTemplates
-module Samen.Gen.ProbeAbbrev
-module Samen.Gen.Templates
-module Samen.Gen.Workflows
 module Samen.Gettext
 module Samen.HostDomains
 module Samen.Identity.AccountBoot
@@ -5210,24 +4894,16 @@ module Samen.Info
 module Samen.Jobs
 module Samen.Jobs.BootRun
 module Samen.Jobs.Overdue
-module Samen.Jobs.QueueParity
 module Samen.Jobs.RollupRefreshWorker
 module Samen.Jobs.Triggers
 module Samen.Kms
-module Samen.Kms.AfterRestore
-module Samen.Kms.Binding
-module Samen.Kms.Binding.Refused
-module Samen.Kms.Crypto
 module Samen.Kms.DatabaseBacked
 module Samen.Kms.ErasureList.ExportWorker
-module Samen.Kms.Export
 module Samen.Kms.FileBacked
-module Samen.Kms.Import
 module Samen.Kms.InMemory
 module Samen.Kms.KeyDir
 module Samen.Kms.Keyring
 module Samen.Kms.Reconcile
-module Samen.Kms.Rotation
 module Samen.Kms.StartRefused
 module Samen.Kms.StoreSchema
 module Samen.Kms.Wrapper
@@ -5237,13 +4913,6 @@ module Samen.Kms.WrapperCase
 module Samen.Languages
 module Samen.Languages.Backend
 module Samen.Languages.Files
-module Samen.Lint.Dates
-module Samen.Lint.KernelSwallow
-module Samen.Lint.Swallow
-module Samen.Lint.Text
-module Samen.Lint.Text.Baseline
-module Samen.Lint.Text.Template
-module Samen.Lint.Text.Wrap
 module Samen.Mailbox
 module Samen.Mailbox.Account
 module Samen.Mailbox.Config
@@ -5261,20 +4930,12 @@ module Samen.MaskingCase
 module Samen.Metrics
 module Samen.Metrics.ContentionHandlers
 module Samen.Migration
-module Samen.Migration.DownCheck
 module Samen.Migration.ExpandContract
 module Samen.Migration.Meta
 module Samen.NoPlaintextPii
 module Samen.NoPlaintextPii.Context
 module Samen.NoPlaintextPii.Finding
 module Samen.NoPlaintextPii.Tier
-module Samen.NoPlaintextPii.Tiers.AuditChain
-module Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr
-module Samen.NoPlaintextPii.Tiers.PostShred.DbContent
-module Samen.NoPlaintextPii.Tiers.PostShred.KmsAttestation
-module Samen.NoPlaintextPii.Tiers.PostShred.Replay
-module Samen.NoPlaintextPii.Tiers.Rollup
-module Samen.NoPlaintextPii.Tiers.VaultDeclarations
 module Samen.NonPii
 module Samen.NonPii.Entry
 module Samen.NonPii.TypeClearance
@@ -5303,13 +4964,7 @@ module Samen.Pii.Info
 module Samen.Pii.Info.Field
 module Samen.Pii.Lookup
 module Samen.Pii.Plaintext
-module Samen.Pii.Verifiers.RevealActionExists
-module Samen.Pii.Verifiers.VaultDeclared
 module Samen.Pii.WriteGuard
-module Samen.PiiClassify
-module Samen.PiiReads.Harness
-module Samen.PiiReads.Registry
-module Samen.PiiReasonScan
 module Samen.Policy.AggregateActorOnly
 module Samen.Policy.ApiKeyScope
 module Samen.Policy.FilesUnderActorOrg
@@ -5528,15 +5183,6 @@ module Samen.TestDb
 module Samen.TestSandbox
 module Samen.TimeZones
 module Samen.Tracer
-module Samen.Transformers.AbbrevStorage
-module Samen.Transformers.ApiKeyScopePolicy
-module Samen.Transformers.CoreAttributes
-module Samen.Transformers.MaterializePii
-module Samen.Transformers.NoPanColumns
-module Samen.Transformers.OrgIdPinned
-module Samen.Transformers.RevealActions
-module Samen.Transformers.SuiteWriteRights
-module Samen.Transformers.VaultDerivedUnsortable
 module Samen.Type.Address
 module Samen.Type.Duration
 module Samen.Type.EmailAddress
@@ -5552,15 +5198,9 @@ module Samen.Type.URL
 module Samen.Type.VaultField
 module Samen.Vault
 module Samen.Vault.Change
-module Samen.Vault.DekMemo
 module Samen.Vault.VaultRow
 module Samen.VaultDerived
 module Samen.VaultTokenAssert
-module Samen.Verifier
-module Samen.Verifiers.AbbrevRegistry
-module Samen.Verifiers.NoPanColumns
-module Samen.Verifiers.TntBoundary
-module Samen.Verifiers.VaultDerivedUnsortable
 module Samen.Webhook
 module Samen.Webhook.Dispatch
 module Samen.Webhook.Dispatch.Default
@@ -5568,7 +5208,6 @@ module Samen.Webhook.Event
 module Samen.Webhook.EventMigration
 module Samen.Webhook.HttpAdapter
 module Samen.Webhook.HttpAdapter.Httpc
-module Samen.Webhook.HttpAdapter.Test
 module Samen.Webhook.IngestWorker
 module Samen.Webhook.Payload
 module Samen.Webhook.Signer
@@ -5741,15 +5380,11 @@ task samen.billing.platform_rows
 task samen.catalog.dump
 task samen.doctor
 task samen.gen.agent
-task samen.gen.api_key_digest_unique
-task samen.gen.api_key_scopes
 task samen.gen.app
-task samen.gen.csat_token_digest_unique
 task samen.gen.field
 task samen.gen.indexes
 task samen.gen.operator_fields
 task samen.gen.resource
-task samen.gen.reveal_requests
 task samen.gen.scope
 task samen.jobs.overdue
 task samen.kms.create_master_key

@@ -129,6 +129,23 @@ defmodule Samen.Web.LoadOnceTest do
       end
     end
 
+    # what a grant or an impersonation session lets an operator read is asked again
+    test "reads for itself on the operator plane, and nothing of that page is kept", %{org: org, contact: contact} do
+      params = %{"org" => org, "id" => contact.id}
+      operator = mount_session(build_mount(:crm, plane: :operator, target_org_id: org))
+      kept = fn -> :sys.get_state(Kept).kept |> Map.keys() |> MapSet.new() end
+      before = kept.()
+      {_socket, first} = request(CRM.ContactLive, operator, params)
+      assert MapSet.subset?(kept.(), before)
+      {_socket, second} = connection(CRM.ContactLive, operator, params)
+      assert {length(first) > 4, length(second)} == {true, length(first)}
+      # CONTROL: the same page for the organization itself
+      {_socket, first} = request(CRM.ContactLive, session(:crm), params)
+      refute MapSet.subset?(kept.(), before)
+      {_socket, second} = connection(CRM.ContactLive, session(:crm), params)
+      assert length(second) < length(first)
+    end
+
     test "a navigation on the connected page asks the database", %{org: org} do
       request(CRM.DashboardLive, session(:crm), %{"org" => org})
       {socket, _} = connection(CRM.DashboardLive, session(:crm), %{"org" => org})
@@ -338,6 +355,26 @@ defmodule Samen.Web.LoadOnceTest do
       end
     end
 
+    test "are none when one of them is asked by an operator, whatever the page is mounted on" do
+      operator = %Samen.Scope{actor: %{id: "operator:1", org_id: "org", plane: :operator}}
+      tenant = %Samen.Scope{actor: %{id: "1", org_id: "org", plane: :tenant}}
+
+      for {scope, expected} <- [{operator, [:new, :new]}, {tenant, [1, 2]}] do
+        answers(false, [says(:a, 1), says(:b, 2, scope)])
+        assert answers(true, [says(:a, :new), says(:b, :new, scope)]) == Enum.map(expected, &{:ok, &1})
+      end
+    end
+
+    test "are none on a page that is mounted for an operator, whoever its reads name" do
+      reads = fn value -> [says(:a, value)] end
+      on = fn connected?, plane -> page(connected?) |> Phoenix.Component.assign(:samen_mount, build_mount(:crm, plane: plane, target_org_id: "org")) end
+
+      for {plane, expected} <- [operator: 2, tenant: 1] do
+        LoadOnce.mounted(on.(false, plane), %{}, :question, load(reads.(1)))
+        assert LoadOnce.mounted(on.(true, plane), %{}, :question, load(reads.(2))).assigns.answers == [{:ok, expected}]
+      end
+    end
+
     test "a membership is read again for the connection" do
       membership = :settings_current_membership
       answers(false, [says(:a, 1), says(membership, :owner), says(:b, 2)])
@@ -386,21 +423,42 @@ defmodule Samen.Web.LoadOnceTest do
     end
 
     test "leave the memory of the process when they are taken or forgotten" do
-      page = fn -> [Enum.map(1..200_000, &{&1, &1})] end
+      page = fn -> [Enum.map(1..15_000, &{&1, &1})] end
       memory = fn server -> server |> Process.info(:memory) |> elem(1) end
 
       server = start_supervised!({Kept, name: :kept_and_gone, for_ms: 60_000})
-      Kept.put("key", page.(), server)
-      # CONTROL: it is there
+      for n <- 1..12, do: Kept.put("key#{n}", page.(), server)
+      # CONTROL: they are there
       _ = :sys.get_state(server)
       assert memory.(server) > 5_000_000
-      assert [[_ | _]] = Kept.take("key", server)
+      for n <- 1..12, do: assert([[_ | _]] = Kept.take("key#{n}", server))
       wait_until(fn -> memory.(server) < 1_000_000 end, 100)
 
       forgets = start_supervised!({Kept, name: :kept_and_forgotten, for_ms: 100}, id: :forgets)
       Kept.put("key", page.(), forgets)
       wait_until(fn -> :sys.get_state(forgets).kept == %{} end)
       wait_until(fn -> memory.(forgets) < 1_000_000 end, 100)
+    end
+
+    test "are at most a megabyte for one page, texts outside of a process included, and at most so much for all" do
+      server = start_supervised!({Kept, name: :kept_by_size, for_ms: 60_000})
+      text = fn bytes -> String.duplicate("a", bytes) end
+      large = [Enum.map(1..30_000, &{&1, &1})]
+
+      for {reads, kept?} <- [{[text.(1_100_000)], false}, {large, false}, {[text.(900_000)], true}] do
+        Kept.put("key", reads, server)
+        assert Kept.take("key", server) == if(kept?, do: reads, else: [])
+      end
+
+      server = start_supervised!({Kept, name: :kept_by_size_together, for_ms: 60_000, all_bytes: 1_000_000}, id: :together)
+      for key <- ["one", "two", "three"], do: Kept.put(key, [text.(400_000)], server)
+      # a page that is asked for again counts once
+      Kept.put("one", [text.(450_000)], server)
+      assert Kept.take("three", server) == []
+      assert {[_], [_]} = {Kept.take("one", server), Kept.take("two", server)}
+      # and there is room again
+      Kept.put("three", [text.(400_000)], server)
+      assert [_] = Kept.take("three", server)
     end
 
     test "are at most five hundred pages, and in no report of the process" do

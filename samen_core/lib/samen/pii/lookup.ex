@@ -25,7 +25,8 @@ defmodule Samen.Pii.Lookup do
 
   With the vault: `Samen.Vault.Change` writes the row in the transaction that writes the record, whichever action does it. When the key cannot
   be read, the write fails, as it does when the vault cannot be written. An erasure empties the row (ADR-046 §4.8), and deleting a
-  record for good deletes it.
+  record for good deletes it. An update that writes a row and an erasure of the same record run one after the other: the update holds the
+  record's rows in the vault, which the erasure seals first, until it commits. An update that comes second leaves the row empty.
 
   Records written before the table existed have no row until `backfill/0` ran.
   """
@@ -165,8 +166,27 @@ defmodule Samen.Pii.Lookup do
   @doc false
   # What a write that sets `values` (`%{field => {:plaintext, binary} | :cleared | :masked}`) leaves in the row of each field. A field a create
   # does not set holds no address; one an update does not set keeps its row. The organization may be known only once the record is written.
-  @spec prepare(module(), :create | :update, String.t() | nil, %{atom() => {:plaintext, binary()} | :cleared | :masked}) :: {:ok, prepared()} | {:error, :unavailable}
-  def prepare(resource, type, org_id, values) do
+  # An update calls it before the record is written: an erasure takes the vault first and the record after it, and so does this.
+  @spec prepare(module(), :create | :update, String.t(), String.t() | nil, %{atom() => {:plaintext, binary()} | :cleared | :masked}) :: {:ok, prepared()} | {:error, :unavailable}
+  def prepare(resource, type, subject_id, org_id, values) do
+    case made(resource, type, org_id, values) do
+      {:ok, {org_id, written}} = made when type == :update ->
+        if Enum.any?(written, fn {_name, value} -> value != [] end) and erased?(repo!(resource), subject_id),
+          do: {:ok, {org_id, for({name, _value} <- written, do: {name, []})}},
+          else: made
+
+      made ->
+        made
+    end
+  end
+
+  # Holds the rows until the transaction ends, so that an erasure begins before this answers or after that.
+  defp erased?(repo, subject_id) do
+    held = from(v in Samen.Vault.VaultRow, where: v.subject_id == ^subject_id, order_by: v.token, lock: "FOR SHARE", select: v.state)
+    "shredded" in repo.all(held)
+  end
+
+  defp made(resource, type, org_id, values) do
     Enum.reduce_while(Info.lookups(resource), {:ok, {org_id, []}}, fn %{name: name, by: by}, {:ok, {_org_id, acc}} ->
       made =
         case Map.get(values, name, if(type == :create, do: :cleared)) do

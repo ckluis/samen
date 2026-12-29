@@ -1,0 +1,19 @@
+# SABOTAGE: Nothing of a page on the operator plane is handed on to its connection.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: are none on a page that is mounted for an operator, whoever its reads name
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 81a1a548b..4d7593f8a 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Web.LoadOnce do
+   end
+ 
+   # the plane of the page, or of who reads: a page of an app may not have the mount of the framework
+-  defp operator?(%Mount{plane: %{kind: kind}}), do: kind == :operator
++  defp operator?(%Mount{plane: %{kind: kind}}), do: kind == :none
+   defp operator?(%Samen.Scope{actor: %{plane: plane}}), do: plane == :operator
+   defp operator?(_scope), do: false
+ 

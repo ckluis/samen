@@ -36,21 +36,21 @@ defmodule Driftwood.OperatorCrossProductScopeTest do
   defp restore(key, nil), do: Application.delete_env(:driftwood, key)
   defp restore(key, val), do: Application.put_env(:driftwood, key, val)
 
-  describe "§6.3a #4 checklist — all FIVE :operator_authority sites carry the [:driftwood] carrier" do
-    test "the four router mounts + the conn-level app-env twin are ALL product-scoped" do
+  describe "§6.3a #4 checklist — all :operator_authority sites carry the [:driftwood] carrier" do
+    test "the three router mounts + the conn-level app-env twin are ALL product-scoped" do
       router = File.read!(@router_path)
       config = File.read!(@config_path)
 
       scoped = "{Driftwood.Auth, :operator_role, [:driftwood]}"
       unscoped = "{Driftwood.Auth, :operator_role, []}"
 
-      # Four scoped wirings in the router (the operator scope, chat mount, impersonate mount,
-      # live-nav session) + one in config.exs — five in total, ZERO left unscoped.
+      # Three scoped wirings in the router (the operator scope with the aggregate, the chat mount, the impersonate
+      # mount) + one in config.exs — four in total, ZERO left unscoped.
       router_hits = count(router, scoped)
       config_hits = count(config, scoped)
 
-      assert router_hits == 4,
-             "expected 4 scoped :operator_authority wirings in router.ex, found #{router_hits}"
+      assert router_hits == 3,
+             "expected 3 scoped :operator_authority wirings in router.ex, found #{router_hits}"
 
       assert config_hits == 1,
              "expected 1 scoped :operator_authority wiring in config.exs, found #{config_hits}"

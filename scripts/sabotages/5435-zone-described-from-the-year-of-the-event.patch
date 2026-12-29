@@ -1,0 +1,19 @@
+# SABOTAGE: A calendar file describes a zone from 1970 at the earliest.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ics_time_zone_test.exs
+# MUST_FAIL: an event in a mistyped year is in the file with the others, and its zone is described from 1970 at the earliest
+diff --git a/samen_web/lib/samen/web/ics.ex b/samen_web/lib/samen/web/ics.ex
+index 6dc99a25a..c2fc07a10 100644
+--- a/samen_web/lib/samen/web/ics.ex
++++ b/samen_web/lib/samen/web/ics.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Web.Ics do
+   defp vtimezone(zone, from) do
+     now = DateTime.utc_now()
+     # an event in a mistyped year, such as 0026, does not make a long file
+-    from = Enum.max([from, @described_from], DateTime)
++    from = Enum.min([from, now], DateTime)
+     until = DateTime.add(Enum.max([from, now], DateTime), @years * 366, :day)
+     "BEGIN:VTIMEZONE\r\nTZID:#{zone}\r\n" <> (zone |> TimeZones.periods(DateTime.add(from, -1, :day), until) |> Enum.map_join("", &observance/1)) <> "END:VTIMEZONE\r\n"
+   end

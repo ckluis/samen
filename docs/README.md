@@ -12,7 +12,7 @@ record, not as instructions.
 
 - [Getting started](guides/getting-started.md) — zero to first feature: generate an app,
   tour it, add a scope + resource, bend the API contract and watch the gate flip.
-- [Upgrading an app built on samen](upgrade/README.md) — how upgrading works today, the guide from `v0.1.0`, and a prompt to give your AI
+- [Upgrading an app built on samen](upgrade/README.md) — how upgrading works today, the guides from `v0.1.0` and `v0.9.0`, and a prompt to give your AI
   coding agent.
 - [What a version of Samen promises](compatibility.md) — what keeps working within 1.x, what does not, and the list that holds it.
 - [Two-plane + masking concepts](concepts/two-plane-masking.md) — the tenant/operator plane
@@ -41,7 +41,7 @@ record, not as instructions.
 | [mailbox-seam.md](guides/mailbox-seam.md) | Wiring a real two-way CRM email sync: what `samen_core` owns and what you bring (no IMAP/Gmail connector ships). |
 | [sso-saml-seam.md](guides/sso-saml-seam.md) | SSO: OIDC is built; SAML is a documented extension seam with a fixed boundary. |
 | [stripe-tax.md](guides/stripe-tax.md) | Enabling Stripe Tax and what Samen mirrors from the provider's invoice (Samen never computes tax). |
-| [byo-esp.md](guides/byo-esp.md) | Wiring real outbound email delivery through the fail-honest `Samen.Delivery.Adapter` boundary — or taking one of the adapter packages for Postmark, Resend and Amazon SES. |
+| [byo-esp.md](guides/byo-esp.md) | Wiring real outbound email delivery through the fail-honest `Samen.Delivery.Provider` boundary — or taking one of the adapter packages for Postmark, Resend and Amazon SES. |
 
 ## Concepts (`docs/concepts/`)
 
@@ -70,6 +70,7 @@ Operational procedures for a deployed Samen app.
 | [pitr-gameday.md](runbooks/pitr-gameday.md) | The quarterly PITR / reverse-migration game-day drill script, plus the local-simulation evidence actually run in this environment. |
 | [beam-introspection.md](runbooks/beam-introspection.md) | The wedged-process runbook: guarded remote console, `Process.info` + stacktrace, Oban/Ecto pool checkout handlers, the on-call decision tree. |
 | [backup-cadence.md](runbooks/backup-cadence.md) | Proving a backup is restorable, not merely taken: the operator cadence + game-day drill around `Samen.Backup.Verification`. |
+| [real-accounts.md](runbooks/real-accounts.md) | The checks that need a real account (Neon, AWS S3 and KMS, Fly.io, Anthropic): the commands, and what counts as done. Not run here. |
 | [multinode-oban-proof.md](runbooks/multinode-oban-proof.md) | Showing the Oban substrate is safe on multiple nodes (no double execution, uniqueness, failover) on two local BEAM nodes. |
 | [session-replay.md](runbooks/session-replay.md) | Turning session replay on for one tenant org, watching a replay, what the viewer sees, and retention (ADR-052). |
 | [alerts.md](runbooks/alerts.md) | The alert catalog for a deployed app, with event-based fallbacks for the metrics-off default posture. |

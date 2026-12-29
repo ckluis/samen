@@ -682,12 +682,11 @@ defmodule Samen.Migration.ExpandContract do
     :ok
   end
 
-  @doc """
-  The two SQL statements the DDL timeout posture emits: `{lock_timeout_sql,
-  statement_timeout_sql}`. Single source of truth for the doc-mandated values
-  (§runs 2b: lock 5s, statement 15s). Exposed so tests can assert the values
-  without a migration context.
-  """
+  # The two SQL statements the DDL timeout posture emits: `{lock_timeout_sql,
+  # statement_timeout_sql}`. Single source of truth for the doc-mandated values
+  # (§runs 2b: lock 5s, statement 15s). Exposed so tests can assert the values
+  # without a migration context.
+  @doc false
   def __timeout_sql__ do
     {"SET LOCAL lock_timeout = '#{@lock_timeout}'",
      "SET LOCAL statement_timeout = '#{@statement_timeout}'"}

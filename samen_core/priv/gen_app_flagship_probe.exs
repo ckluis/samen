@@ -1561,56 +1561,16 @@ try do
   db = #{inspect(dev_db)}
   cfg = Keyword.put(#{module}.Repo.config(), :database, db)
 
-  case System.get_env("FLAGSHIP_DEV_DB_ACTION", "drop") do
-    "drop" ->
-      :ok = Samen.TestDb.drop!(cfg)
-      IO.puts("FLAGDEV-DB dropped: " <> db)
-
-    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
-    # (`<app>_test_scratch_flagdev_<digits>`, anchored); one another run is using is refused by `Samen.TestDb.drop!/1`
-    # without ending any session, and the line says it was left.
-    "sweep" ->
-      {:ok, _} = Application.ensure_all_started(:postgrex)
-
-      maintenance =
-        cfg
-        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
-        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
-
-      {:ok, conn} = Postgrex.start_link(maintenance)
-      pattern = "^#{otp_app}_test_scratch_flagdev_[0-9]+$"
-      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
-
-      for [name] <- rows do
-        try do
-          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
-          IO.puts("FLAGDEV-DB swept: " <> name)
-        rescue
-          e in RuntimeError -> IO.puts("FLAGDEV-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\\n") |> hd()) <> ")")
-        end
-      end
-  end
+  :ok = Samen.TestDb.drop!(cfg)
+  IO.puts("FLAGDEV-DB dropped: " <> db)
   """)
-
-  {sweep_out, sweep_code} =
-    System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"],
-      cd: app_dir,
-      env: [{"MIX_ENV", "test"}, {"FLAGSHIP_DEV_DB_ACTION", "sweep"}],
-      stderr_to_stdout: true
-    )
-
-  if sweep_code != 0 do
-    IO.puts(sweep_out)
-    halt.(1, "FAIL (mix setup): the sweep of this probe's own leftover development databases failed.")
-  end
-
-  sweep_out |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGDEV-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   :persistent_term.put({:flagship_probe, :drop_dev_db}, fn ->
     System.cmd("mix", ["run", "--no-start", "_flagship_dev_db.exs"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
   end)
 
   dev_env = [{"MIX_ENV", "dev"}]
+  :ok = Samen.TestDb.record!([hostname: "localhost", username: System.get_env("USER") || "postgres", password: "", database: dev_db])
   {setup_out, setup_code} = System.cmd("mix", ["setup"], cd: app_dir, env: dev_env, stderr_to_stdout: true)
 
   line_value = fn out, prefix ->
@@ -1958,29 +1918,6 @@ try do
     "drop" ->
       :ok = Samen.TestDb.drop!(cfg)
       IO.puts("FLAGPROD-DB dropped: " <> db)
-
-    # Databases a probe run that was killed left behind. ONLY names this probe generates for this generated app
-    # (`<app>_test_scratch_flagprod_<digits>`, the pattern below is anchored); one that another run is using is in
-    # use, `Samen.TestDb.drop!/1` refuses it without ending any session, and the line says it was left.
-    "sweep" ->
-      {:ok, _} = Application.ensure_all_started(:postgrex)
-      maintenance =
-        cfg
-        |> Keyword.take([:hostname, :port, :username, :password, :socket_dir, :socket, :ssl])
-        |> Keyword.put(:database, Keyword.get(cfg, :maintenance_database, "postgres"))
-
-      {:ok, conn} = Postgrex.start_link(maintenance)
-      pattern = "^#{otp_app}_test_scratch_flagprod_[0-9]+$"
-      %{rows: rows} = Postgrex.query!(conn, "SELECT datname FROM pg_database WHERE datname ~ $1 AND datname <> $2", [pattern, db])
-
-      for [name] <- rows do
-        try do
-          :ok = Samen.TestDb.drop!(Keyword.put(cfg, :database, name))
-          IO.puts("FLAGPROD-DB swept: " <> name)
-        rescue
-          e in RuntimeError -> IO.puts("FLAGPROD-DB left, not dropped: " <> name <> " (" <> (e.message |> String.split("\n") |> hd()) <> ")")
-        end
-      end
   end
   """)
 
@@ -2000,15 +1937,6 @@ try do
   :persistent_term.put({:flagship_probe, :drop_prod_db}, fn ->
     if File.exists?(prod_db_path), do: prod_db_run.("drop"), else: :ok
   end)
-
-  {out_sw, code_sw} = prod_db_run.("sweep")
-
-  if code_sw != 0 do
-    IO.puts(out_sw)
-    halt.(1, "FAIL (prod): the sweep of this probe's own leftover production-phase databases failed.")
-  end
-
-  out_sw |> String.split("\n") |> Enum.filter(&(&1 =~ "FLAGPROD-DB")) |> Enum.each(&IO.puts("FLAGSHIP: " <> &1))
 
   {out_db, code_db} = prod_db_run.("create")
 

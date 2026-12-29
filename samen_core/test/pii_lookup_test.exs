@@ -283,6 +283,66 @@ defmodule Samen.Pii.LookupTest do
     end
   end
 
+  describe "a contact that is erased while it is changed" do
+    # `fun` runs when the new address is in the vault and the contact is not written yet; answers the statements of the change
+    defp update_during(ada, address, fun) do
+      test = self()
+      Process.delete(:raced)
+
+      :telemetry.attach(
+        "lookup-update",
+        [:samen_core, :test_repo, :query],
+        fn _event, _time, %{query: query}, _config ->
+          if self() == test, do: send(test, {:query, query})
+
+          if self() == test and query =~ ~s(INSERT INTO "pii_vault") and Process.get(:raced) == nil do
+            Process.put(:raced, true)
+            fun.()
+          end
+        end,
+        nil
+      )
+
+      # with its organization, so that the fingerprints are made before the contact is written
+      Person |> Repo.get!(ada.id) |> update!(%{emails: emails([address])})
+      :telemetry.detach("lookup-update")
+      assert Process.get(:raced)
+      Stream.repeatedly(fn -> receive(do: ({:query, query} -> query), after: (0 -> nil)) end) |> Enum.take_while(& &1)
+    end
+
+    test "is found by no address the change wrote, and the organization is ready", %{org: org} do
+      ada = contact!(org, ["ada@example.test"])
+
+      # CONTROL: the same moment without an erasure
+      update_during(ada, "new@example.test", fn -> :ok end)
+      assert find(org, "new@example.test") == {:ok, [ada.id]}
+
+      update_during(ada, "newer@example.test", fn -> Repo.update_all(from(v in Samen.Vault.VaultRow, where: v.subject_id == ^ada.id), set: [state: "shredded"]) end)
+      assert {find(org, "new@example.test"), find(org, "newer@example.test")} == {{:ok, []}, {:ok, []}}
+      assert %{fingerprints: nil} = row(ada)
+      assert Lookup.ready?(Person, :emails, org)
+    end
+
+    test "is held in the vault before the contact is written, as an erasure takes them", %{org: org} do
+      statements = org |> contact!(["ada@example.test"]) |> update_during("new@example.test", fn -> :ok end)
+      held = Enum.find_index(statements, &(&1 =~ ~s(FROM "pii_vault") and &1 =~ "FOR SHARE"))
+      written = Enum.find_index(statements, &(&1 =~ ~r/^UPDATE "scp_person"/))
+      assert is_integer(held) and is_integer(written) and held < written, inspect(statements)
+    end
+
+    test "is not held for a change of something else, nor when it is made", %{org: org} do
+      test = self()
+      :telemetry.attach("lookup-held", [:samen_core, :test_repo, :query], fn _e, _t, %{query: query}, _c -> if(self() == test and query =~ "FOR SHARE", do: send(test, :held)) end, nil)
+      on_exit(fn -> :telemetry.detach("lookup-held") end)
+      ada = contact!(org, ["ada@example.test"])
+      ada = update!(ada, %{job_title: "Captain"})
+      refute_received :held
+      # CONTROL
+      update!(ada, %{emails: emails(["new@example.test"])})
+      assert_received :held
+    end
+  end
+
   test "it asks one statement whether everybody was looked at, and one for the address, however many contacts there are", %{org: org} do
     for n <- 1..30, do: contact!(org, ["c#{n}@example.test"])
     test = self()

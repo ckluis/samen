@@ -6,6 +6,17 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added: a check of a restored database, and what 1.x promises
+
+- `Samen.Backup.Restore.RestoredDatabase` checks a database that is restored already, such as a Neon branch at a point in time, against the primary: every table, by its number of rows and a
+  checksum. It reads only, and refuses the primary itself. `Samen.Backup.Verification.capture/2` makes the manifest of the primary, for all tables in one snapshot.
+- `Samen.Backup.Verification.verify/1` answers `{:error, :no_expected_manifest}` when it gets no table to compare. `Samen.Backup.Restore.LocalPgDump` reads in UTC, as `capture/2` does.
+- `docs/runbooks/real-accounts.md` has the commands of the checks that need an account at Neon, AWS, Fly.io or Anthropic, and what counts as done. None was run for this repository.
+- The list of what 1.x promises has the options of the route macros, the names of the audit trail (`Samen.AuditChain.Events`), the addresses that mails and other services hold, the functions of `Samen.UI`, the config key of each part's repo, and every function a generated app calls. It has no page or controller, nothing that is not built yet, and not the machinery behind the Mix
+  tasks, the build and the key store, which `docs/compatibility.md` names. That page also says that environment variables, the telemetry events of the alert page and the exit status of a task are promised.
+- **Upgrade:** step D103 of `docs/upgrade/from-v0.9.0.md`, for an app whose own code names such a module or checks its backups.
+- `Samen.Kms.prod?/1` is documented, for an adapter of a key store.
+
 ### Security: mint 1.12.2
 
 - `mint` moves from 1.12.0 to 1.12.2 in the six adapter packages that lock it (EEF-CVE-2026-155482), and their floor is `mint >= 1.12.2`. An app takes it with `mix deps.update mint`.
@@ -16,8 +27,9 @@ All notable changes to Samen are recorded here. The format follows
   `Samen.TimeZones` answers whose zone it is, and gates and plugs of the framework set it with the language.
 - `Samen.Format` writes a date, a time, a number or an amount in the reader's language and time zone. English keeps its form, `2026-12-26 14:05`. The pages of the framework still show UTC.
 - A schedule of a workflow has a time zone: "every Monday at 9:00" is 9:00 there in summer and in winter. A new one gets the zone of its organization, and the editor changes it. A workflow from before stays in UTC.
-- A digest is due in the zone of who gets it, for every zone and with summer time.
+- A digest is due in the zone of who gets it, for every zone and with summer time. A zone of the digest itself that is no zone counts as not set.
 - An event that repeats stays at its hour on the clock of its own zone, on the calendar and in the calendar file, which describes the zone. Every other time in that file is in UTC, as before.
+  The first occurrence is the start of the event, also in an hour that exists twice, and the file then gives the length of the event instead of its end.
 - `mix samen.verify.dates` names a date that a page or a mail writes by hand. A generated app runs it in `ci.sh`.
 - The rules of the zones come with the package `tz`, which needs no network. `Samen.Notifications.Digest.offset_minutes/1` is gone, and `Samen.Automation.ScheduleArm.next_fire/3` takes the zone.
 - Version 14 of the schema adds the columns.
@@ -51,6 +63,8 @@ All notable changes to Samen are recorded here. The format follows
 - `ci/actions_timeouts.tsv` has a row for each leg of the upgrade rehearsal: 65 and 35 minutes, twice the slowest nightly run.
 - `scripts/sabotage reauthor <n>` proves a patch whose change was written again by hand: its header is the committed one byte for byte, it applies, and its named test fails under it.
 - A generator probe asks Hex again, up to three times, when it could not be reached. An answer of Hex is judged once.
+- A generator probe drops the databases it made when it ends, also after a failure or a signal, and no other database. `GEN_PROBE_KEEP_DATABASES=1` keeps them. The restore test, the multi-node test
+  and an interrupted point-in-time recovery drill drop theirs too.
 - The flagship generator probe also opens an organisation's landing page (`/home`). `gen_app_web_probe.exs`, whose other checks it already made, is gone.
 
 ### Changed: the pages of the framework read once to be opened
@@ -58,6 +72,7 @@ All notable changes to Samen are recorded here. The format follows
 - LiveView renders a page for the request and mounts it again for the connection, and calls `handle_params/3` after `mount/3` each time.
   `Samen.Web.LoadOnce` skips the load of `handle_params/3` when it asks the same, and hands what `Samen.Web.Reads.Guard` read for the request to the connection that follows it: once,
   within ten seconds, in the same browser session, for the same page, question and acting person, and out of the memory of the node only. Who acts, and a person's membership, is resolved again each time. A navigation reads as before.
+  A page on the operator plane is read again by its connection, and so is one that is larger than a megabyte.
 - Every page of `samen_web` that loads in both callbacks uses it. The inbox of notifications subscribes first and says `reuse: false`: its connection reads for itself, once. A conversation still loads twice;
   the documentation of the module says why, and a test names a new page that loads twice. An app's own page can use it: `LoadOnce.mounted/5` in `mount/3`, `LoadOnce.params/3` in `handle_params/3`.
 - A chart (`Samen.Web.Reads.aggregate_by!/3`) reads its slices and its total in one statement, a chart over months its months in one. A sum of money
@@ -89,7 +104,7 @@ All notable changes to Samen are recorded here. The format follows
   `Samen.Mailbox.Match.person_for_address/2` answers `:ambiguous` for one. A company whose domain several billing customers have says so.
 - While a contact from before the upgrade has no fingerprint yet, no email of that organisation is read or sent, and the mailbox page says so. `Samen.Pii.Lookup.backfill/0` makes them with the site up; the sync then goes on where it was.
 - `Samen.Mailbox.match_again/1` looks once more at the stored emails that are on no record, and leaves one that somebody puts on a record meanwhile.
-- `lookup :field, by: :address | :domain` in a resource's `pii` section gives a field of the app's own the same. An erasure takes the fingerprints away, also while a backfill runs.
+- `lookup :field, by: :address | :domain` in a resource's `pii` section gives a field of the app's own the same. An erasure takes the fingerprints away, also while a backfill runs or the contact is changed.
 - `max_match_candidates` is no longer an option of `Samen.Mailbox.Config` and `Samen.CRM.AccountLink.Config`.
 - Version 13 of the schema adds the table `pii_lookup`.
 - **Upgrade:** step D101 of `docs/upgrade/from-v0.9.0.md`. An app with contacts or billing customers does not start before its migration ran, and a person runs one command after it.

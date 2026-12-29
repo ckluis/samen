@@ -22,7 +22,8 @@ OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 DONE = "A6 D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85 D99".split()
 # the same for the guide from 0.9.0, and the steps this app has nothing for
 FROM_NINE = "A1 B1 D59".split() + newest.STEPS
-NOT_HERE = {"B2": "the app has a registry of its own since D85", "B3": "the app has the present names since D12 and D30", "D1": "the app calls none of what is gone"}
+NOT_HERE = {"B2": "the app has a registry of its own since D85", "B3": "the app has the present names since D12 and D30", "D1": "the app calls none of what is gone",
+            "D103": "the app names no such module, and checks no backup"}
 
 ENGINES_END = """defmodule Loadbook.Repo.Migrations.EarlierEnginesEnd do
   use Samen.Migration, phase: :contract

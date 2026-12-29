@@ -76,6 +76,11 @@ defmodule Samen.TestDb do
     * any call when `Mix` is not loaded. Every legitimate caller (test helpers, CI bootstrap scripts, `mix
       samen.verify.migrations`, `mix samen_web.test_setup`) runs under Mix; a release does not have Mix, so a stray
       `bin/app eval` can never drop a database through this module.
+
+  ## A run that removes its databases
+
+  A script that starts many processes and wants to drop afterwards what they made sets `SAMEN_TEST_DB_RECORD` to an existing file.
+  `reset!/1` and `copy!/2` then write the name there before they touch the database (see `record!/1`).
   """
 
   @maintenance_default "postgres"
@@ -83,10 +88,12 @@ defmodule Samen.TestDb do
   @in_use "55006"
   @autovacuum_wait_ms 30_000
   @poll_ms 100
+  @record "SAMEN_TEST_DB_RECORD"
 
   @doc "Drop (if present) and create the database of `config`. Raises with the real error on any failure."
   @spec reset!(keyword()) :: :ok
   def reset!(config) do
+    record!(config)
     drop!(config)
 
     case Ecto.Adapters.Postgres.storage_up(config) do
@@ -105,11 +112,40 @@ defmodule Samen.TestDb do
   @spec copy!(keyword(), String.t()) :: :ok
   def copy!(config, from) do
     guard!(from)
+    record!(config)
     drop!(config)
 
     case run(config, "CREATE DATABASE #{quote_ident(db!(config))} TEMPLATE #{quote_ident(from)}", :infinity) do
       {:ok, _} -> :ok
       {:error, reason} -> raise "Samen.TestDb: could not copy database #{inspect(from)} to #{inspect(db!(config))}: #{format(reason)}"
+    end
+  end
+
+  @doc """
+  Write the database of `config`, which is about to be made, into the file that `SAMEN_TEST_DB_RECORD` names: a line with the name,
+  a tab, and the oid of the database that has the name now, or `-`. `reset!/1` and `copy!/2` do this themselves; call it before a
+  database is made another way (`mix ecto.create`). Does nothing when the variable is not set. Raises when the file is not there:
+  the run that keeps the record is over, and nobody would drop the database.
+  """
+  @spec record!(keyword()) :: :ok
+  def record!(config) do
+    case System.get_env(@record) do
+      none when none in [nil, ""] -> :ok
+      file -> record!(config, file)
+    end
+  end
+
+  defp record!(config, file) do
+    db = db!(config)
+    guard!(db)
+
+    unless File.regular?(file) do
+      raise "Samen.TestDb: #{@record} names no file: the run that keeps the record is over, so database #{inspect(db)} is not made"
+    end
+
+    case run(config, "SELECT oid FROM pg_database WHERE datname = '#{String.replace(db, "'", "''")}'", 15_000) do
+      {:ok, %{rows: rows}} -> File.write!(file, "#{db}\t#{if rows == [], do: "-", else: hd(hd(rows))}\n", [:append])
+      {:error, error} -> raise "Samen.TestDb: could not look up database #{inspect(db)}: #{format(error)}"
     end
   end
 

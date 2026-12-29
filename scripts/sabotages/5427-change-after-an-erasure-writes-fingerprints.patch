@@ -1,0 +1,19 @@
+# SABOTAGE: A change that comes after an erasure leaves the row of the contact empty.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: is found by no address the change wrote, and the organization is ready
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 48f2c5873..c7873d9d9 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Pii.Lookup do
+   # Holds the rows until the transaction ends, so that an erasure begins before this answers or after that.
+   defp erased?(repo, subject_id) do
+     held = from(v in Samen.Vault.VaultRow, where: v.subject_id == ^subject_id, order_by: v.token, lock: "FOR SHARE", select: v.state)
+-    "shredded" in repo.all(held)
++    repo.all(held) == ["shredded"]
+   end
+ 
+   defp made(resource, type, org_id, values) do
