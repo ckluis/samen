@@ -50,6 +50,16 @@ defmodule Samen.Suite do
   #
   # An app that lists the first has to list the second too: `Samen.Suite.Names.check/2` and the schema step refuse it otherwise.
   #
+  # ## `added:`
+  #
+  # A role a later schema step brings to a suite that apps have already:
+  #
+  #     use Samen.Suite, blueprint: Samen.Scopes.Example.Blueprint, resources: [ticket: "msp"], added: [account_note: "qar"]
+  #
+  # It is a resource of the suite like the others. The step that made or took over the suite does not know it, and no module of the app had
+  # its rows, so a map with `adopted_from:` may leave it out: the resource then has its declared abbrev. The step that makes its table
+  # records its name on its own (`Samen.Suite.Names.record_added_sql/3`), and the record of the suite stays as the release before wrote it.
+  #
   # ## `mount/0` of a blueprint
   #
   # A job or a link carries the name of a domain and finds the resources by it (`Samen.Marketing.Mount`, `Samen.Sequences.Mount`). A
@@ -62,14 +72,16 @@ defmodule Samen.Suite do
 
   defmacro __using__(opts) do
     defaults = Keyword.fetch!(opts, :resources)
-    entry = Samen.Suite.Names.compile!(__CALLER__, __CALLER__.module, defaults)
+    added = Keyword.get(opts, :added, [])
+    entry = Samen.Suite.Names.compile!(__CALLER__, __CALLER__.module, defaults, added)
+    entry = if added == [], do: entry, else: Map.put(entry, :added_defaults, added)
     blueprint = Macro.expand(opts[:blueprint], __CALLER__)
     # names only: the suite does not depend on the other one at compile time
     linked = for {name, suite} <- opts[:linked] || [], do: {name, Macro.expand(suite, %{__CALLER__ | function: {:__samen_suite__, 0}})}
     json_api? = json_api!(__CALLER__, blueprint)
 
     quote do
-      unquote(define(blueprint, __CALLER__.module, Keyword.keys(defaults), entry.prefixes, linked, json_api?))
+      unquote(define(blueprint, __CALLER__.module, Keyword.keys(defaults ++ added), Map.merge(entry.prefixes, Map.get(entry, :added, %{})), linked, json_api?))
       unquote(mount(blueprint, __CALLER__.module, linked))
       unquote(family(entry.adopted_from))
       unquote(if json_api?, do: no_domain_routes())

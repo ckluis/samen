@@ -1,0 +1,19 @@
+# SABOTAGE: The event of an uncollectible invoice is not known
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/dunning_test.exs
+# MUST_FAIL: a voided invoice and one that is given up are events of their own
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 2633220d1..df6a28afc 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -74,7 +74,7 @@ defmodule SamenStripe.Provider do
+     "invoice.paid" => :invoice_paid,
+     "invoice.payment_failed" => :invoice_payment_failed,
+     "invoice.voided" => :invoice_voided,
+-    "invoice.marked_uncollectible" => :invoice_uncollectible,
++    "invoice.marked_uncollectible" => :unhandled,
+     "payment_method.attached" => :payment_method_attached,
+     "payment_method.detached" => :payment_method_detached
+   }

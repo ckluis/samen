@@ -12,7 +12,7 @@ defmodule Samen.Delivery.Message do
   ## Fields
 
     * `:send_id`          — opaque UUID of the send row (canonical identity)
-    * `:org_id`           — opaque UUID of the owning org (scoping)
+    * `:org_id`           — opaque UUID of the owning org (scoping), `nil` for a mail of no organization
     * `:to_subscriber_id` — opaque UUID of the recipient subscriber (the email is
                              revealed from the vault at delivery time, never here)
     * `:template_id`      — opaque UUID of the template to render (nilable)
@@ -26,7 +26,7 @@ defmodule Samen.Delivery.Message do
 
   @type t :: %__MODULE__{
           send_id: String.t(),
-          org_id: String.t(),
+          org_id: String.t() | nil,
           to_subscriber_id: String.t(),
           template_id: String.t() | nil
         }

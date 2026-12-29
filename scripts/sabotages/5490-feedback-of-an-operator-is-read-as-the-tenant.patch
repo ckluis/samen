@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's page of feedback resolves the texts as the organization's own page does
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: the operator reads every organization's, masked, with what it is about; a grant opens the text
+diff --git a/samen_web/lib/samen/web/feedback.ex b/samen_web/lib/samen/web/feedback.ex
+index 230120400..e0cf36a5d 100644
+--- a/samen_web/lib/samen/web/feedback.ex
++++ b/samen_web/lib/samen/web/feedback.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Web.Feedback do
+       open = for %{org_id: org_id} <- writers, in_scope?(mount, operator_id, org_id), do: org_id
+       # authz-scope: the operator plane reads what the organizations in the operator's scope wrote to it; the mask comes right after
+       rows = Feedback |> of_status(status) |> Ash.Query.filter(org_id in ^open) |> newest() |> Ash.read!(authorize?: false)
+-      rows = PiiResolution.resolve(rows, Feedback, operator(operator_id), repo: mount.repo)
++      rows = Enum.flat_map(rows, &PiiResolution.resolve([&1], Feedback, %{id: "x", org_id: &1.org_id, role: :owner, kind: :tenant, plane: :tenant}, repo: mount.repo))
+       names = names(mount, rows |> Enum.map(& &1.org_id) |> Enum.uniq())
+       for row <- rows, do: %{feedback: row, organization: names[row.org_id]}
+     end)

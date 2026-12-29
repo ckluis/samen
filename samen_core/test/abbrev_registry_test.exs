@@ -441,6 +441,9 @@ defmodule Samen.AbbrevRegistryTest do
                  "qan" => "Samen.Scopes.Mailbox.MailMessage",
                  "qao" => "Samen.Scopes.Cms.Page.Version",
                  "qap" => "Samen.Scopes.Cms.Post.Version",
+                 "qar" => "Samen.Scopes.Support.AccountNote",
+                 "qas" => "Samen.Scopes.Support.Feedback",
+                 "qat" => "Samen.Scopes.Billing.DunningCase",
                  "qaq" => "Samen.Scopes.Cms.Block.Version",
                  "cth" => "Samen.Scopes.Chat.ChatThread",
                  "chp" => "Samen.Scopes.Chat.ChatParticipant",
@@ -647,7 +650,9 @@ defmodule Samen.AbbrevRegistryTest do
       # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
       # +7 ADR-058: samen_core host's `qah` to `qan`, the defaults of the suites SalesOps, Outreach and Mailbox, allocator-reserved = 479.
       # +7 ADR-058: samen_core host's `qao` to `qaq` and `cth`/`chp`/`cmg`/`cds`, the histories of the suite Cms and the resources of the suite Chat, allocator-reserved = 486.
-      assert map_size(Reg.load()) == 486
+      # +1: samen_core host's `qar` (Samen.Scopes.Support.AccountNote, step V15), allocator-reserved = 487.
+      # +2: samen_core host's `qas` (Samen.Scopes.Support.Feedback) and `qat` (Samen.Scopes.Billing.DunningCase), step V15, allocator-reserved = 489.
+      assert map_size(Reg.load()) == 489
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

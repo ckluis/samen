@@ -1,0 +1,19 @@
+# SABOTAGE: An uncollectible invoice gives the features back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: a voided invoice closes its case and gives the features back; one that is given up closes it and does not
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..5276d8921 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -418,7 +418,7 @@ defmodule Samen.Billing.Dunning do
+   end
+ 
+   # An invoice that is given up was not paid: the features end when they would have.
+-  defp give_back(:uncollectible, _invoice_id, _subscription_id, _opts), do: :ok
++  defp give_back(:never, _invoice_id, _subscription_id, _opts), do: :ok
+ 
+   defp give_back(status, invoice_id, subscription_id, opts) do
+     with {:ok, others} <- owed(subscription_id, invoice_id, opts) do

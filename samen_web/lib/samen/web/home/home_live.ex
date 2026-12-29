@@ -264,6 +264,7 @@ defmodule Samen.Web.Home.HomeLive do
     <div id="home-no-workspace" class="card" style="padding:28px 24px">
       <h1 :if={@signed_in?} style="margin:0 0 6px;font-size:22px">{gettext("You're signed in")}</h1>
       <p style="margin:0 0 14px;color:var(--muted)">{gettext("No workspace is linked to this account yet.")}</p>
+      <Samen.Web.SuspendedHint.suspended_hint />
       <.sign_out_form mount={@mount} />
     </div>
     """

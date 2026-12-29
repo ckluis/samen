@@ -290,7 +290,31 @@ holds the provider's price id and `mix <app>.plans.sync` ran. The generated `REA
 
 A completed checkout and every later event of the subscription arrive signed at `POST /webhooks/stripe` and are written by
 `Samen.Billing.PlatformMirror`. Ask for a feature with `<App>.Plans.entitled?(org_id, :api_access)`: it is `false` for an
-organisation that has no subscription, does not pay, or whose paid period ended.
+organisation that has no subscription, does not pay, or whose paid period ended. An invoice that could not be collected is kept as a
+`Samen.Scopes.Billing.DunningCase`, with the day Stripe tries again.
+
+An unpaid invoice leaves the features for 14 days from the first failure, and never less than what is paid. Another number of days is
+`config :samen_core, :billing_grace_days, 7`, and 0 is at once. The features end sooner when Stripe says that the subscription is unpaid or
+cancelled, and they come back when no invoice of it is owed. An invoice that is marked uncollectible in Stripe closes the case without giving
+them back; the next one that is paid does.
+
+Metered usage (`Samen.Billing.Meter.record/3`) goes to Stripe as meter events. This is **experimental**: it follows Stripe's documentation and was not
+tried against a real account. Try it in a sandbox of Stripe first, and compare the first invoice with your own totals.
+
+1. In Stripe make a meter per metric (Billing, Meters). The event name is the metric, such as `api_calls`. The aggregation is **Last**, not Sum: what is sent
+   is the total of the billing period so far, so an event that arrives twice changes nothing. Leave the event ingestion on Raw and the keys `stripe_customer_id`
+   and `value` as they are. A meter cannot be changed later, only its name.
+2. Make the metered price with that meter, and give the price the metadata `samen_metric` with the name of the metric. A checkout of samen has the one price of the
+   plan, so add the metered price to the subscription in Stripe. A customer has it in one subscription at a time.
+3. Make the totals for the billing period of the subscription, in a job of yours that runs before the next one:
+   `Samen.Billing.UsageTally.rebuild(operator_org_id, subscription.id, subscription.current_period_start, subscription.current_period_end, usage: …, usage_event: …)`.
+   After a new period began, make the one of the period before once more.
+4. Put `Samen.Billing.UsageReportWorker` in the crontab of `config :<app>, Oban`, every quarter of an hour. Stripe makes an invoice final an hour after the period
+   ended, and what arrives later is on no invoice. The invoice settings of Stripe have a delay of up to three days.
+5. Stripe looks at an event after it answered. Have it tell you of `v1.billing.meter.error_report_triggered` and `v1.billing.meter.no_meter_found`.
+
+A total that cannot be reported stays, and the log says how many and why: no price of the subscription names the metric, the period is not the billing period, or
+another subscription of the customer counts the same metric.
 
 ## The abbrev registry
 

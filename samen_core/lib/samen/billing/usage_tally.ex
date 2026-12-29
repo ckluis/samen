@@ -18,14 +18,15 @@ defmodule Samen.Billing.UsageTally do
   Events captured with no `subscription_id` are not tallied (a tally belongs to a
   subscription). They stay in the ledger, where a quota read can still count them.
 
-  ## Reporting is by delta
+  ## Reporting is by total
 
-  The tally also carries `reported_quantity`, the part of `quantity` the provider
-  has already been sent. A rebuild never touches it. `Samen.Billing.UsageReporter`
-  reports only `quantity - reported_quantity`, because the provider's metered-usage
-  call increments (the reference adapter posts an increment action). `:mark_reported`
-  then moves `reported_quantity` forward to exactly the value that was sent, never
-  past `quantity` and never backwards (`Samen.Billing.UsageTally.ForwardOnly`).
+  The tally also carries `reported_quantity`, the total the provider was sent last. A
+  rebuild never touches it. `Samen.Billing.UsageReporter` sends the total again once it has
+  grown, whole, because the provider bills the last total of a period. For that the period
+  must be the provider's billing period: rebuild the operator's totals for the
+  `current_period_start` and `current_period_end` of the subscription. `:mark_reported` moves
+  `reported_quantity` forward to exactly the total that was sent, never past `quantity` and
+  never backwards (`Samen.Billing.UsageTally.ForwardOnly`).
   """
 
   require Ash.Query

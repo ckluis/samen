@@ -67,7 +67,7 @@ defmodule Samen.Notifications.Digest do
 
   alias Samen.Delivery.{Chokepoint, Message, Rendering}
   alias Samen.Delivery.RenderedEmail
-  alias Samen.Identity.Reader
+  alias Samen.Identity.{Reader, Suspended}
   alias Samen.TimeZones
 
   @send_local_hour 8
@@ -95,7 +95,7 @@ defmodule Samen.Notifications.Digest do
   @doc """
   Run one digest pass at `now`. Returns a list of per-recipient outcomes:
   `{:sent, org_id, recipient_id, unread_count}` | `{:skipped, org_id,
-  recipient_id, :not_due | :no_unread}` | `{:error, org_id, recipient_id, reason}`.
+  recipient_id, :not_due | :no_unread | :suspended}` | `{:error, org_id, recipient_id, reason}`.
   """
   @spec run(DateTime.t(), keyword()) :: [tuple()]
   def run(%DateTime{} = now, opts \\ []) do
@@ -121,6 +121,10 @@ defmodule Samen.Notifications.Digest do
     cond do
       is_nil(reader) or not due?(cadence, timezone(pref, reader), last_sent_at, now) ->
         {:skipped, org_id, recipient_id, :not_due}
+
+      # nobody of a suspended organization can open what the digest names; the watermark stays, so the first one after it has everything
+      (closed = Suspended.closed(org_id)) != {:ok, false} ->
+        if closed == {:ok, true}, do: {:skipped, org_id, recipient_id, :suspended}, else: {:error, org_id, recipient_id, :suspension_unread}
 
       true ->
         unread = unread_notifications(notification_mod, org_id, recipient_id)

@@ -122,7 +122,7 @@ defmodule SamenStripe.ProviderTest do
       # per-record validation refusal — never the unconfigured error, never
       # :not_implemented, never a fake {:ok, _} (real HTTP + batching/idempotency
       # live in usage_test.exs).
-      assert {:error, :missing_provider_ref} = Provider.report_usage([%{}], @configured)
+      assert {:error, :missing_customer_ref} = Provider.report_usage([%{}], @configured)
       # An empty batch is a true, honest no-op (nothing to report) — never an error.
       assert {:ok, %{reported: 0}} = Provider.report_usage([], @configured)
     end

@@ -214,6 +214,7 @@ defmodule Samen.Web.Router do
         live("#{path}/accounts", Samen.Web.Operator.AccountsLive)
         # The B4 health drill-down (ADR-019 / AC-G17-4) — inherited at 0 vertical LOC.
         live("#{path}/accounts/:id", Samen.Web.Operator.AccountDetailLive)
+        live("#{path}/accounts/:id/actions", Samen.Web.Operator.AccountActionsLive)
         live("#{path}/billing", Samen.Web.Operator.PlatformBillingLive)
         live("#{path}/revenue", Samen.Web.Operator.RevenueLive)
         # The B6 platform flag admin (ADR-020 / AC-G6-7) — kill switch + ramp +
@@ -296,6 +297,7 @@ defmodule Samen.Web.Router do
         # (`Samen.DataMap`). Metadata only — no row is read for any org, so there is nothing
         # to mask. Rides this SAME live_session (`:require_operator`). Inherited at 0 vertical LOC.
         live("#{path}/data-map", Samen.Web.Operator.DataMapLive)
+        live("#{path}/feedback", Samen.Web.Operator.FeedbackLive)
         live("#{path}/data-map/:domain", Samen.Web.Operator.DataMapLive)
 
         if include_aggregate do
@@ -318,6 +320,9 @@ defmodule Samen.Web.Router do
       # from the session by the action itself. See `Samen.Web.Operator.AccountController`.
       post("#{path}/accounts", Samen.Web.Operator.AccountController, :create, private: %{samen_mount: mount})
       post("#{path}/accounts/:id/owner", Samen.Web.Operator.AccountController, :invite_owner, private: %{samen_mount: mount})
+      post("#{path}/feedback/:id", Samen.Web.Operator.FeedbackController, :status, private: %{samen_mount: mount})
+      post("#{path}/feedback/:id/ask", Samen.Web.Operator.FeedbackController, :ask, private: %{samen_mount: mount})
+      post("#{path}/accounts/:id/actions/:what", Samen.Web.Operator.AccountActionsController, :run, private: %{samen_mount: mount})
 
       # The no-JavaScript doors of the record screen (ADR-056 D4): open an audited session with a reason, and ask for one
       # record's protected fields. Declared with the screen. See `Samen.Web.Operator.RecordsController`.
@@ -1348,7 +1353,9 @@ defmodule Samen.Web.Router do
     * `GET /<path>/members`     → `Samen.Web.Settings.MembersLive`, and `POST /<path>/members/:id/role` /
       `.../remove` → `Samen.Web.Settings.MembersController`
     * `GET /<path>/privacy`, `/privacy/:id` and `/privacy/erasures` → `Samen.Web.Settings.PrivacyLive` and its two siblings, and
+      `/privacy/data-map` → `Samen.Web.Settings.DataMapLive`, what the app stores, for the organization's admins; and
       `POST /<path>/privacy/:id/export` / `.../erase` → `Samen.Web.Settings.PrivacyController`
+    * `GET /<path>/feedback` → `Samen.Web.Settings.FeedbackLive`, and `POST /<path>/feedback` → `Samen.Web.Settings.FeedbackController`
     * `GET /<path>/invitations` → `Samen.Web.Settings.InvitationsLive` (ADR-035 §5 A5)
     * `GET /<path>/reveal-approvals` → `Samen.Web.Settings.RevealApprovalsLive`, and
       `POST /<path>/reveal-approvals/:request_id/approve` / `.../deny` → `Samen.Web.Settings.RevealApprovalsController`
@@ -1469,9 +1476,21 @@ defmodule Samen.Web.Router do
           on_mount: [{Samen.Web.Auth, :ensure_authenticated}],
           session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
           live("#{path}/security/password", Samen.Web.Settings.PasswordLive)
+          live("#{path}/security/email", Samen.Web.Settings.EmailLive)
+          live("#{path}/security/delete-account", Samen.Web.Settings.DeleteAccountLive)
+        end
+
+        # after the account is gone: nobody is signed in
+        live_session :"#{session_name}_account_deleted",
+          layout: {Samen.Web.Layouts, :app},
+          on_mount: [{Samen.Web.Language, :page}],
+          session: {Samen.Web.Language, :page_session, [%{"samen_mount" => Samen.Web.Mount.to_session(mount)}]} do
+          live("#{path}/account-deleted", Samen.Web.Settings.AccountDeletedLive)
         end
 
         post("#{path}/security/password", Samen.Web.Settings.PasswordController, :update, private: %{samen_mount: mount})
+        post("#{path}/security/email", Samen.Web.Settings.EmailController, :update, private: %{samen_mount: mount})
+        post("#{path}/security/delete-account", Samen.Web.Settings.DeleteAccountController, :delete, private: %{samen_mount: mount})
       end
 
       # The language and the time zone of the person and of the organization, chosen on the profile (`Samen.Web.Settings.LanguageForms`).
@@ -1503,6 +1522,8 @@ defmodule Samen.Web.Router do
       post("#{path}/reveal-approvals/:request_id/deny", Samen.Web.Settings.RevealApprovalsController, :deny,
         assigns: %{samen_mount: mount}
       )
+
+      post("#{path}/feedback", Samen.Web.Settings.FeedbackController, :create, assigns: %{samen_mount: mount})
 
       # The members page's two writes, plain POSTs with and without JavaScript.
       post("#{path}/members/:id/role", Samen.Web.Settings.MembersController, :role, assigns: %{samen_mount: mount})
@@ -1605,9 +1626,9 @@ defmodule Samen.Web.Router do
   mount (the SAME namespace `use Samen.Scopes.Identity, namespace: ...`
   materialized `Org`/`Credential`/`User`/`Membership`/`AuthToken`/`Session`/
   `Invitation` into); `:repo` is required. `:signup_path`/`:verify_path`/
-  `:reset_path`/`:login_path`/`:logout_path`/`:invite_path`/`:totp_path`
+  `:reset_path`/`:login_path`/`:logout_path`/`:invite_path`/`:email_change_path`/`:totp_path`
   override the defaults (`/signup`, `/verify`, `/reset`, `/login`, `/logout`,
-  `/invite`, `/2fa`) independently; `:path` (legacy, T02) is still honored as
+  `/invite`, `/email`, `/2fa`) independently; `:path` (legacy, T02) is still honored as
   the signup path override alone. `:labels` — OPTIONAL host label overrides merged onto
   this mount (PP-7, Batch 3 NAV-REACHABILITY) — e.g. `tenant_landing:` (see
   `Samen.Web.Auth.SessionController`'s `finish_login/5` moduledoc). The framework's own
@@ -1620,6 +1641,7 @@ defmodule Samen.Web.Router do
     login_path = Keyword.get(opts, :login_path, "/login")
     logout_path = Keyword.get(opts, :logout_path, "/logout")
     invite_path = Keyword.get(opts, :invite_path, "/invite")
+    email_change_path = Keyword.get(opts, :email_change_path, "/email")
     # ADR-035 §5 A7 — the 2FA interstitial, mounted UNCONDITIONALLY like
     # `/login` (never opt-in): a host with no credential ever enrolling 2FA
     # simply never reaches it (`SessionController.create/2` only redirects
@@ -1645,6 +1667,7 @@ defmodule Samen.Web.Router do
             login_path: login_path,
             logout_path: logout_path,
             invite_path: invite_path,
+            email_change_path: email_change_path,
             totp_path: totp_path,
             session_name: session_name,
             oidc_enabled?: oidc_enabled?,
@@ -1674,6 +1697,7 @@ defmodule Samen.Web.Router do
               signup_path: signup_path,
               reset_path: reset_path,
               invite_path: invite_path,
+              email_change_path: email_change_path,
               # T126 — `ConfirmLive` rebuilds its own `/verify/:token` path off this
               # label to redirect to the `?verified=1`/`?error=` status flag after
               # the single-use consume (the double-mount guard).
@@ -1696,6 +1720,7 @@ defmodule Samen.Web.Router do
         live(login_path, Samen.Web.Auth.LoginLive)
         live(totp_path, Samen.Web.Auth.TotpChallengeLive)
         live("#{invite_path}/:token", Samen.Web.Auth.InviteAcceptLive)
+        live("#{email_change_path}/:token", Samen.Web.Auth.EmailChangeLive)
       end
 
       # ADR-035 §5 A4/A7 — sign-in/out/2fa-verify are plain controller writes
@@ -1780,6 +1805,9 @@ defmodule Samen.Web.Router do
       post("#{invite_path}/:token", Samen.Web.Auth.AccountController, :accept_invite,
         private: %{samen_mount: mount, samen_invite_path: invite_path}
       )
+
+      # The link to a new sign-in address (`Samen.Identity.EmailChange`): the page asks, the POST changes.
+      post("#{email_change_path}/:token", Samen.Web.Auth.EmailChangeController, :confirm, private: %{samen_mount: mount})
 
       # ADR-035 §5 A6 — the OPTIONAL OIDC request + callback endpoints, emitted
       # ONLY when `oidc:` named ≥1 provider. A host that did not opt in has NONE
@@ -2401,8 +2429,11 @@ defmodule Samen.Web.Router do
       {"#{path}/invitations", Samen.Web.Settings.InvitationsLive},
       # Export and erasure of what the organisation holds about a person (writes are plain POSTs: `PrivacyController`). The
       # static path stands before its `:id` sibling.
+      # What somebody says about the app, to whoever runs it (the write is a plain POST: `FeedbackController`).
+      {"#{path}/feedback", Samen.Web.Settings.FeedbackLive},
       {"#{path}/privacy", Samen.Web.Settings.PrivacyLive},
       {"#{path}/privacy/erasures", Samen.Web.Settings.PrivacyErasuresLive},
+      {"#{path}/privacy/data-map", Samen.Web.Settings.DataMapLive},
       {"#{path}/privacy/:id", Samen.Web.Settings.PrivacyRecordLive},
       # PP-13 — the tenant reveal-APPROVER surface (its OWN LiveView, NOT SecurityLive —
       # SecurityLive is pinned read-only by RP-ST-4). An org admin approves/denies the

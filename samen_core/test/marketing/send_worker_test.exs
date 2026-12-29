@@ -31,6 +31,33 @@ defmodule Samen.Marketing.SendWorkerTest do
     end
   end
 
+  defmodule Firms do
+    @moduledoc "An app's organizations next to its memberships, which say whether one is suspended."
+    use Ash.Domain, validate_config_inclusion?: false
+
+    defmodule Org do
+      @moduledoc false
+      use Ash.Resource, domain: Samen.Marketing.SendWorkerTest.Firms, data_layer: Ash.DataLayer.Ets
+
+      ets do
+        private?(true)
+      end
+
+      attributes do
+        attribute(:id, :uuid, primary_key?: true, allow_nil?: false, writable?: true, public?: true)
+        attribute(:suspended_at, :utc_datetime, public?: true)
+      end
+
+      actions do
+        defaults([:read, create: :*, update: :*])
+      end
+    end
+
+    resources do
+      resource(Org)
+    end
+  end
+
   setup do
     Samen.TestSandbox.shared!(Repo)
     start_supervised!(%{id: Provider, start: {Provider, :start, []}})
@@ -75,6 +102,20 @@ defmodule Samen.Marketing.SendWorkerTest do
     assert_received {:seen, {:sending, nil}}
     assert run(ctx) == :ok
     assert length(Provider.sent()) == 1
+  end
+
+  test "while its organization is suspended the job waits for a quarter of an hour, and the email leaves afterwards", ctx do
+    before = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+    on_exit(fn -> if(before, do: Application.put_env(:samen_core, Samen.Identity.ActiveMember, before), else: Application.delete_env(:samen_core, Samen.Identity.ActiveMember)) end)
+    Application.put_env(:samen_core, Samen.Identity.ActiveMember, membership: Module.concat(Firms, Membership))
+    firm = Firms.Org |> Ash.Changeset.for_create(:create, %{id: ctx.org, suspended_at: DateTime.utc_now()}) |> Ash.create!()
+
+    assert run(ctx) == {:snooze, 900}
+    assert {row(ctx).status, Provider.sent()} == {:queued, []}
+
+    firm |> Ash.Changeset.for_update(:update, %{suspended_at: nil}) |> Ash.update!()
+    assert run(ctx) == :ok
+    assert [{"p@example.test", _content}] = Provider.sent()
   end
 
   test "a provider's error ends the email, because it may have left", ctx do

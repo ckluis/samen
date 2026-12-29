@@ -1,0 +1,19 @@
+# SABOTAGE: an operator with a scope sets the status of feedback of an organization outside it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: an operator with a scope reads and marks what the organizations in it wrote; CONTROL: without one, all
+diff --git a/samen_web/lib/samen/web/feedback.ex b/samen_web/lib/samen/web/feedback.ex
+index cb5188ac5..d20352a16 100644
+--- a/samen_web/lib/samen/web/feedback.ex
++++ b/samen_web/lib/samen/web/feedback.ex
+@@ -139,7 +139,7 @@ defmodule Samen.Web.Feedback do
+     with {:ok, id} <- Guard.cast_id(id),
+          # authz-scope: the one row the operator names, kept only when its organization is in the operator's scope
+          {:ok, row} <- Feedback |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one(authorize?: false) do
+-      if row != nil and in_scope?(mount, operator_id, row.org_id), do: {:ok, row}, else: {:error, :not_found}
++      if row != nil, do: {:ok, row}, else: {:error, :not_found}
+     end
+   end
+ 

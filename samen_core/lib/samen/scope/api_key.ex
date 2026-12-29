@@ -247,7 +247,8 @@ defmodule Samen.Scope.ApiKey do
   The role a key ACTS with at use time: the LOWER of its stored `minter_role` and the role its
   minting membership holds NOW. `membership` is the key's membership as read at the auth step
   (`%{org_id:, role:, status:}`); a key whose membership is missing (`nil`), not `"active"`, in a
-  DIFFERENT org than the key's own `org_id`, or has an out-of-set role is refused (`:error`). So demoting a member lowers every key they minted, and
+  DIFFERENT org than the key's own `org_id`, or has an out-of-set role is refused (`:error`), and so is a key of a suspended
+  organization (`Samen.Identity.Suspended`), which is read when `membership` is a record. So demoting a member lowers every key they minted, and
   removing or suspending them kills those keys, with no per-key sweep.
 
   Every key-check site calls this (after `acting_role/1`); it is the single place that knows the rule.
@@ -255,6 +256,7 @@ defmodule Samen.Scope.ApiKey do
   @spec effective_role(map(), map() | nil) :: {:ok, atom()} | :error
   def effective_role(key_row, %{role: membership_role, status: "active"} = membership) do
     with :ok <- same_org(key_row, membership),
+         :ok <- open_org(membership),
          {:ok, stored} <- acting_role(key_row),
          {:ok, current} <- acting_role(%{minter_role: membership_role}) do
       {:ok, if(Role.rank(stored) <= Role.rank(current), do: stored, else: current)}
@@ -271,6 +273,13 @@ defmodule Samen.Scope.ApiKey do
   end
 
   defp same_org(_key_row, _membership), do: :error
+
+  # A read that fails refuses the key too: nobody can say that the organization is open.
+  defp open_org(%resource{org_id: org_id}) do
+    with {:ok, []} <- Samen.Identity.Suspended.among(resource, [org_id]), do: :ok, else: (_ -> :error)
+  end
+
+  defp open_org(_membership), do: :ok
 
   @doc """
   The ACTIVE membership of `user_id` in `org_id` — the LOWEST-ranked one if the user holds several (for a key that records a minter user id rather

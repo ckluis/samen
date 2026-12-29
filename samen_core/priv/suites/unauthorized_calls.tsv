@@ -66,6 +66,7 @@ samen_core/lib/samen/automation/health.ex	switch/6	2	automation	asks	Samen.Autom
 samen_core/lib/samen/automation/notices.ex	holders/2	1	none
 samen_core/lib/samen/automation/notices.ex	owner/1	1	automation	asks	Samen.Automation.AskWorker
 samen_core/lib/samen/automation/release_held.ex	change/3	1	automation	closed	Samen.Automation.ReleaseHeld
+samen_core/lib/samen/automation/release_resumed.ex	release/2	1	automation	asks	Samen.Automation.ReleaseResumed
 samen_core/lib/samen/automation/remind.ex	schedule/2	1	automation	asks	Samen.Automation.Remind
 samen_core/lib/samen/automation/reminder_fire.ex	reload/2	1	automation	closed	Samen.Automation.ReminderFire
 samen_core/lib/samen/automation/run_record.ex	compare_and_set/3	2	automation	asks	Samen.Automation.Engine
@@ -111,6 +112,9 @@ samen_core/lib/samen/billing/platform.ex	put/4	2	billing	open	the platform's own
 samen_core/lib/samen/billing/platform.ex	retire/1	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform.ex	stand_for/3	2	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform.ex	subscriptions/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_dunning_mirror.ex	find/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_dunning_mirror.ex	holding/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_dunning_mirror.ex	write/4	2	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform_mirror.ex	create/3	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform_mirror.ex	customer_of_ref/3	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform_mirror.ex	entitle/5	1	billing	open	the platform's own book: what an organisation pays the app's company
@@ -128,6 +132,12 @@ samen_core/lib/samen/billing/platform_rows.ex	referenced/2	1	billing	open	the pl
 samen_core/lib/samen/billing/platform_rows.ex	standing/2	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform_rows.ex	still_there/2	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/platform_rows.ex	update/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_usage_mirror.ex	locked/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_usage_mirror.ex	mark/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_usage_mirror.ex	pending/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_usage_mirror.ex	siblings/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_writes.ex	invoice/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_writes.ex	refundable/3	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/quota.ex	current_period/3	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/quota.ex	fetch_limit_row/2	1	billing	open	the platform's own book: what an organisation pays the app's company
 samen_core/lib/samen/billing/quota.ex	used/6	1	billing	open	the platform's own book: what an organisation pays the app's company
@@ -151,11 +161,13 @@ samen_core/lib/samen/fleet/resolution.ex	*	1	none
 samen_core/lib/samen/identity/account_command.ex	*	2	none
 samen_core/lib/samen/identity/account_connect.ex	*	8	none
 samen_core/lib/samen/identity/account_create.ex	*	10	none
+samen_core/lib/samen/identity/account_delete.ex	*	4	none
 samen_core/lib/samen/identity/confirm.ex	*	3	none
+samen_core/lib/samen/identity/email_change.ex	*	5	none
 samen_core/lib/samen/identity/invite.ex	*	20	none
 samen_core/lib/samen/identity/login_failure.ex	*	2	none
-samen_core/lib/samen/identity/mail_recipient.ex	*	4	none
-samen_core/lib/samen/identity/members.ex	*	8	none
+samen_core/lib/samen/identity/mail_recipient.ex	*	5	none
+samen_core/lib/samen/identity/members.ex	*	11	none
 samen_core/lib/samen/identity/membership_write.ex	*	6	none
 samen_core/lib/samen/identity/oidc_link.ex	*	11	none
 samen_core/lib/samen/identity/password_change.ex	*	1	none
@@ -164,6 +176,7 @@ samen_core/lib/samen/identity/register.ex	*	5	none
 samen_core/lib/samen/identity/reset.ex	*	3	none
 samen_core/lib/samen/identity/sign_in.ex	*	1	none
 samen_core/lib/samen/identity/slug_free.ex	*	2	none
+samen_core/lib/samen/identity/suspended.ex	*	1	none
 samen_core/lib/samen/identity/totp.ex	*	7	none
 samen_core/lib/samen/jobs/overdue.ex	read/3	1	any	open	the operator's answer to rows that are held
 samen_core/lib/samen/jobs/overdue.ex	report/1	2	any	closed	Samen.Jobs.Triggers
@@ -177,8 +190,10 @@ samen_core/lib/samen/mailbox/match_again.ex	put/2	2	crm,mailbox	open	a person ru
 samen_core/lib/samen/mailbox/sync.ex	connect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	disconnect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	duplicate?/2	1	mailbox	asks	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	ensure_owner/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	insert_record/7	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	note/3	2	mailbox	asks	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	owner/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	touch_connection/3	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	works_again/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/marketing/campaign_change.ex	locked/2	1	marketing	closed	Samen.Marketing.CampaignChange
@@ -225,6 +240,7 @@ samen_core/lib/samen/scopes/support/csat_survey.ex	open_link/2	1	support	asks	Sa
 samen_core/lib/samen/scopes/support/csat_survey.ex	send_survey/3	2	support	closed	Samen.Scopes.Support.CsatSurveyDispatch
 samen_core/lib/samen/scopes/support/csat_survey_dispatch.ex	org_id_of/1	1	support	closed	Samen.Scopes.Support.CsatSurveyDispatch
 samen_core/lib/samen/scopes/support/sla_deadline.ex	level/2	1	support	closed	Samen.Scopes.Support.SlaDeadline
+samen_core/lib/samen/scopes/support/write_feedback.ex	within_limit/2	1	support	open	feedback to whoever runs the app is kept while Support is off (`Samen.Suites`)
 samen_core/lib/samen/scopes/work/cascade_archive.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeArchive
 samen_core/lib/samen/scopes/work/cascade_restore.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeRestore
 samen_core/lib/samen/sequences/contact.ex	read/3	1	crm,outreach	asks	Samen.Automation.Engine
@@ -252,13 +268,17 @@ samen_web/lib/samen/web/auth/invite_accept_live.ex	*	1	none
 samen_web/lib/samen/web/auth/reauth.ex	*	1	none
 samen_web/lib/samen/web/auth/session_controller.ex	*	2	none
 samen_web/lib/samen/web/auth/totp_step_up.ex	*	1	none
+samen_web/lib/samen/web/feedback.ex	all/3	2	support	open	feedback to whoever runs the app is kept while Support is off (`Samen.Suites`)
+samen_web/lib/samen/web/feedback.ex	find/3	1	support	open	feedback to whoever runs the app is kept while Support is off (`Samen.Suites`)
+samen_web/lib/samen/web/feedback.ex	names/2	1	none
 samen_web/lib/samen/web/flags/reads.ex	*	1	none
 samen_web/lib/samen/web/generated_screens.ex	*	6	none
 samen_web/lib/samen/web/onboarding/wizard_controller.ex	*	1	none
 samen_web/lib/samen/web/onboarding/wizard_live.ex	*	1	none
 samen_web/lib/samen/web/operator.ex	*	1	none
+samen_web/lib/samen/web/operator/account_actions.ex	*	1	none
 samen_web/lib/samen/web/operator/account_stats.ex	unscoped/2	1	analytics	asks	Samen.Web.Operator.AccountStats
-samen_web/lib/samen/web/operator/accounts.ex	*	2	none
+samen_web/lib/samen/web/operator/accounts.ex	*	3	none
 samen_web/lib/samen/web/operator/activity_reads.ex	approval_ids_for_org/1	1	none
 samen_web/lib/samen/web/operator/activity_reads.ex	version_rows_for/3	1	any	open	the history of what was changed, for the operator
 samen_web/lib/samen/web/operator/authz.ex	*	1	none

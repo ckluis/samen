@@ -195,6 +195,12 @@ defmodule Samen.Scopes.Identity.Blueprint do
             description: "Default time zone of the organization, such as Europe/Amsterdam; empty means the default of the app. It counts for a member who chose none, for mail to people who are no user, and for the days of a report."
           )
 
+          attribute(:suspended_at, :utc_datetime,
+            public?: true,
+            allow_nil?: true,
+            description: "Since when the operator of the app has suspended the organization; empty means it is not. While it is set nobody is an active member of it: no page, API key or workflow works in it. Only the operator console's suspend and resume actions write it."
+          )
+
           # The org anchor is org-LESS: it IS the tenant boundary, so its own
           # `org_id` is meaningless. Declare it nullable here so `CoreAttributes`
           # does not inject a NOT-NULL `org_id` the anchor can never satisfy. The
@@ -244,6 +250,30 @@ defmodule Samen.Scopes.Identity.Blueprint do
             require_atomic?(false)
           end
 
+          # What the operator console does to an account (`Samen.Web.Operator.AccountActions`); the policy below names who may.
+          update :suspend do
+            accept([])
+            require_atomic?(false)
+            change(set_attribute(:suspended_at, &DateTime.utc_now/0))
+            change({Samen.Identity.AuditAccountWrite, event: "account_suspended"})
+          end
+
+          update :resume do
+            accept([])
+            require_atomic?(false)
+            change(set_attribute(:suspended_at, nil))
+            change({Samen.Identity.AuditAccountWrite, event: "account_resumed"})
+            change(Samen.Automation.ReleaseResumed)
+          end
+
+          # The plan of an account nothing is sold to: a name (`Samen.Billing.PlatformWrites` changes one that is paid for).
+          update :name_plan do
+            accept([:plan])
+            require_atomic?(false)
+            validate(present(:plan))
+            change({Samen.Identity.AuditAccountWrite, event: "account_plan_named"})
+          end
+
           # Destroy is the owner's alone (policy below).
           destroy :destroy do
             primary?(true)
@@ -289,6 +319,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
             forbid_unless(Samen.Policy.FilesUnderActorOrg)
             forbid_unless(Samen.Policy.OperatorConsoleWrite)
             authorize_if(always())
+          end
+
+          # The console's three actions on an account: the same flag as `:open_account`, and the row is one of its accounts.
+          # They are nobody else's, whatever the other policies say.
+          bypass action([:suspend, :resume, :name_plan]) do
+            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+            forbid_unless(Samen.Policy.AccountOfOperator)
+            authorize_if(always())
+          end
+
+          policy action([:suspend, :resume, :name_plan]) do
+            forbid_if(always())
           end
 
           policy action_type([:read, :update, :destroy]) do
@@ -448,6 +490,12 @@ defmodule Samen.Scopes.Identity.Blueprint do
           pii_attribute(:emails, Samen.Type.Emails,
             vault: :pii_email,
             description: unquote(emails_desc)
+          )
+
+          # The address the person asked to sign in with from now on, until its mailbox answers.
+          pii_attribute(:new_email, Samen.Type.Emails,
+            vault: :pii_email,
+            description: "The address the person asked to sign in with instead, until the link sent to it is opened; then it is emptied. Samen.Identity.EmailChange alone writes it, no page or API shows it. Vault-routed: a plain read returns a masked vault reference."
           )
 
           reveal(:reveal_user)

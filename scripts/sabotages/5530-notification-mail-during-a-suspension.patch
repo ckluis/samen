@@ -1,0 +1,19 @@
+# SABOTAGE: A notification mail of a suspended organization leaves
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suspended_notifications_test.exs
+# MUST_FAIL: a notification mail waits in its job while the organization is suspended
+diff --git a/samen_core/lib/samen/notifications/email_dispatch_worker.ex b/samen_core/lib/samen/notifications/email_dispatch_worker.ex
+index dcd93c18b..80a0e9e3c 100644
+--- a/samen_core/lib/samen/notifications/email_dispatch_worker.ex
++++ b/samen_core/lib/samen/notifications/email_dispatch_worker.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Notifications.EmailDispatchWorker do
+   defp closed(org_id) when is_binary(org_id) do
+     case Suspended.closed(org_id) do
+       {:ok, false} -> :open
+-      {:ok, true} -> {:snooze, @closed_for}
++      {:ok, true} -> if @closed_for > 0, do: :open
+       {:error, reason} -> unread(org_id, reason)
+     end
+   rescue

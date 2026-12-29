@@ -5,19 +5,19 @@
 # TEST_FILES: test/samen/web/members_core_test.exs
 # MUST_FAIL: two changes of one person: the second sees that the role it was shown is gone
 diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
-index 44496e42..242b1d2d 100644
+index eae1160a2..e4b789ec4 100644
 --- a/samen_core/lib/samen/identity/members.ex
 +++ b/samen_core/lib/samen/identity/members.ex
-@@ -149,7 +149,7 @@ defmodule Samen.Identity.Members do
-   end
- 
-   defp lock_org(ctx) do
--    {:ok, _} = Ecto.Adapters.SQL.query(ctx.mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [ctx.org_id])
-+    _ = ctx
+@@ -159,7 +159,7 @@ defmodule Samen.Identity.Members do
+   @doc false
+   @spec lock_org(map(), String.t()) :: :ok
+   def lock_org(mods, org_id) do
+-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
++    _ = {mods, org_id}
      :ok
    end
  
-@@ -166,7 +166,7 @@ defmodule Samen.Identity.Members do
+@@ -220,7 +220,7 @@ defmodule Samen.Identity.Members do
    # Who acts, with the role their membership holds now, and the row to change. The actor is judged first, so a person
    # without the role learns nothing about which ids exist.
    defp judge(ctx, lock) do
@@ -26,3 +26,16 @@ index 44496e42..242b1d2d 100644
  
      with {:ok, role} <- actor_role(ctx),
           {:ok, target} <- target(ctx),
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index f15199dd3..23632b1ec 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Identity.MembershipWrite do
+       |> Ash.read!(authorize?: false)
+       |> Enum.map(& &1.id)
+ 
+-    rows(changeset, ids, "FOR NO KEY UPDATE")
++    rows(changeset, ids, nil)
+   end
+ 
+   defp rows(changeset, ids, lock) do

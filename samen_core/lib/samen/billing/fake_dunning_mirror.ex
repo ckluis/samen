@@ -48,7 +48,8 @@ defmodule Samen.Billing.FakeDunningMirror do
               status: Map.get(row, :status),
               provider_subscription_id: Map.get(row, :provider_subscription_id),
               last_event_id: Map.get(row, :last_event_id),
-              watermark: Map.get(row, :occurred_at)
+              watermark: Map.get(row, :occurred_at),
+              grace_until: Map.get(row, :grace_until)
             }
         end
       end)
@@ -65,6 +66,16 @@ defmodule Samen.Billing.FakeDunningMirror do
     end)
 
     {:ok, %{provider_invoice_id: invoice_id}}
+  end
+
+  @impl true
+  def holding(ref, subscription_id) do
+    rows = Agent.get(ref, &Map.values(&1.cases))
+
+    {:ok,
+     for %{provider_subscription_id: ^subscription_id, status: status, grace_until: %DateTime{} = at} = row <- rows, status in [:open, :uncollectible] do
+       %{provider_invoice_id: row.provider_invoice_id, status: status, grace_until: at, watermark: Map.get(row, :occurred_at)}
+     end}
   end
 
   @doc "The mirrored dunning-case row for `invoice_id` (or `nil` if never opened)."

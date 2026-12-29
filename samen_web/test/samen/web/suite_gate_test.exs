@@ -25,6 +25,7 @@ defmodule Samen.Web.SuiteGateTest do
     Samen.Web.AI.VerbsLive,
     Samen.Web.Auth.ConfirmCodeLive,
     Samen.Web.Auth.ConfirmLive,
+    Samen.Web.Auth.EmailChangeLive,
     Samen.Web.Auth.InviteAcceptLive,
     Samen.Web.Auth.LoginLive,
     Samen.Web.Auth.RegistrationLive,
@@ -43,12 +44,14 @@ defmodule Samen.Web.SuiteGateTest do
     Samen.Web.Notifications.InboxLive,
     Samen.Web.Notifications.PreferencesLive,
     Samen.Web.Onboarding.WizardLive,
+    Samen.Web.Operator.AccountActionsLive,
     Samen.Web.Operator.AccountDetailLive,
     Samen.Web.Operator.AccountsLive,
     Samen.Web.Operator.ActivityLive,
     Samen.Web.Operator.AgentHealthLive,
     Samen.Web.Operator.AggregateLive,
     Samen.Web.Operator.DataMapLive,
+    Samen.Web.Operator.FeedbackLive,
     Samen.Web.Operator.DeliverabilityLive,
     # the operator organisation's own desk and book
     Samen.Web.Operator.DeskDetailLive,
@@ -68,7 +71,12 @@ defmodule Samen.Web.SuiteGateTest do
     Samen.Web.Replay.IndexLive,
     Samen.Web.Replay.PlayerLive,
     Samen.Web.Search.SearchLive,
+    Samen.Web.Settings.AccountDeletedLive,
     Samen.Web.Settings.ApiKeysLive,
+    Samen.Web.Settings.DataMapLive,
+    Samen.Web.Settings.FeedbackLive,
+    Samen.Web.Settings.DeleteAccountLive,
+    Samen.Web.Settings.EmailLive,
     Samen.Web.Settings.InvitationsLive,
     Samen.Web.Settings.MembersLive,
     Samen.Web.Settings.PasswordLive,
@@ -173,6 +181,18 @@ defmodule Samen.Web.SuiteGateTest do
   end
 
   # One suite off at a time: a page that shows something of its neighbour says nothing of it, and reads it without an error.
+  # A part of other pages, or a feed: a suite that no page of its own shows, and that people use all the same.
+  @inside_other_pages %{calendar: Samen.Web.Ics, tags: Samen.Web.Tags, views: Samen.Web.SavedViews}
+
+  test "a suite is experimental exactly when no page of the framework shows it" do
+    for {_id, module} <- @inside_other_pages, do: assert(Code.ensure_loaded?(module), inspect(module))
+    shown = Enum.uniq(Enum.flat_map(pages(), fn {_path, view} -> SuiteGate.suites(view) end)) ++ Map.keys(@inside_other_pages)
+    assert Enum.filter(Suites.ids(), &Suites.experimental?/1) == Suites.ids() -- shown
+    assert Suites.experimental?(:docs) and not Suites.experimental?(:crm) and not Suites.experimental?(:identity)
+  end
+
+  # every page once for each suite: about 30 seconds on an idle machine
+  @tag timeout: 240_000
   test "with any one suite off, every page of the others is there with its records, and no read of it fails" do
     {conn, org} = signed_in()
     made = fn resource, attrs -> resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), authorize?: false) |> Ash.create!(authorize?: false) end

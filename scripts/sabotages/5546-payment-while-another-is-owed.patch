@@ -1,0 +1,19 @@
+# SABOTAGE: Paying one invoice gives the features back while another is owed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: the features come back when no other invoice of the subscription is owed, and not before
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..e75792876 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -424,7 +424,7 @@ defmodule Samen.Billing.Dunning do
+     with {:ok, others} <- owed(subscription_id, invoice_id, opts) do
+       {given_up, open} = Enum.split_with(others, &(&1.status == :uncollectible))
+ 
+-      if open == [] and (given_up == [] or status == :recovered) do
++      if is_list(open) and (given_up == [] or status == :recovered) do
+         with :ok <- apply_action(opts, subscription_id, :active), do: release(given_up, opts)
+       else
+         with {:ok, subscription} <- subscription(subscription_id, opts), do: apply_action(opts, subscription_id, {:grace_until, ends(others, subscription)})

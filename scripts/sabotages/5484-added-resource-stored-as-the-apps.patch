@@ -1,0 +1,19 @@
+# SABOTAGE: a resource that a later step brings goes by a name the app never had
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/added_test.exs
+# MUST_FAIL: an app that adopted it uses the declared abbrev for the added resource, which was never the app's
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 0269059e7..db0dbdfb1 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -316,7 +316,7 @@ defmodule Samen.Suite.Names do
+       case Module.split(module) do
+         [_, _ | _] = parts ->
+           {suite, last} = parted(parts)
+-          if (from = adopted_from(suite)) && not added?(suite, module), do: Module.concat(from, last), else: module
++          if (from = adopted_from(suite)) && not (added?(suite, module) and suite == module), do: Module.concat(from, last), else: module
+ 
+         _ ->
+           module

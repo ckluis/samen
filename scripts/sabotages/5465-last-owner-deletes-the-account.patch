@@ -1,0 +1,19 @@
+# SABOTAGE: the last owner of an organization with other members can delete the account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: the last owner of an organization with other members is refused, in the page and in the post; with a second owner it is done
+diff --git a/samen_core/lib/samen/identity/account_delete.ex b/samen_core/lib/samen/identity/account_delete.ex
+index 85b4220e5..9d9f88d80 100644
+--- a/samen_core/lib/samen/identity/account_delete.ex
++++ b/samen_core/lib/samen/identity/account_delete.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Identity.AccountDelete do
+   @doc false
+   # Whether an organization of this `standing` refuses the deletion.
+   @spec refused?(standing()) :: boolean()
+-  def refused?(standing), do: is_map_key(@refused, standing)
++  def refused?(standing), do: is_map_key(@refused, standing) and standing != :last_owner
+ 
+   @doc """
+   Delete the account. `answer` is what `Samen.Identity.Reauth.run/4` asks for. `{:ok, proof, places}`, or `{:error, reason}` with nothing

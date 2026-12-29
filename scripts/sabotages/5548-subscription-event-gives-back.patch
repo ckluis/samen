@@ -1,0 +1,19 @@
+# SABOTAGE: An event of the subscription gives the features back while an invoice is owed
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: while an invoice is owed, an event of the subscription does not give the features back, and one that says it stopped ends them
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..cc8ad1291 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Billing.Dunning do
+   end
+ 
+   defp held(action, nil, _stopped), do: action
+-  defp held(:active, at, _stopped), do: {:grace_until, at}
++  defp held(:active, at, _stopped), do: if(at, do: :active)
+   defp held(:none, at, stopped), do: if(stopped, do: {:grace_until, at}, else: :none)
+   defp held({:grace_until, nil}, at, _stopped), do: {:grace_until, at}
+   defp held({:grace_until, %DateTime{} = ends}, at, _stopped), do: {:grace_until, Enum.min([ends, at], DateTime)}

@@ -61,10 +61,11 @@ defmodule Samen.Schema.SuiteMove do
           late?: boolean()
         }
 
-  # by group: the columns that steps 12 and 14 add
+  # by group: the columns that steps 12, 14 and 15 add
   @later %{
-    identity: %{"{org}_org" => ["{org}_language", "{org}_time_zone"], "{user}_user" => ["{user}_language", "{user}_time_zone"]},
-    automation: %{"{workflow}_workflow" => ["{workflow}_schedule_time_zone"]}
+    identity: %{"{org}_org" => ["{org}_language", "{org}_time_zone", "{org}_suspended_at"], "{user}_user" => ["{user}_language", "{user}_time_zone", "{user}_new_email"]},
+    automation: %{"{workflow}_workflow" => ["{workflow}_schedule_time_zone"]},
+    billing: %{"{subscription}_subscription" => ["{subscription}_subscription_items"]}
   }
 
   @row_limit 1_000_000

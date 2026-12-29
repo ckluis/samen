@@ -140,6 +140,29 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     account
   end
 
+  describe "the address a person asked for" do
+    # as `Samen.Identity.EmailChange` stores it: in one row of theirs
+    defp asks_for!(account, address) do
+      [user | _] = users_in_order(account.credential.id)
+      asked = %Samen.Type.Emails{entries: [%{label: "primary", address: address}]}
+      user |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:new_email, asked) |> Ash.update!(authorize?: false)
+      account
+    end
+
+    test "it is the one of the person whose mail it is, although somebody else asked too, and never the registered one" do
+      [first, second] = for name <- ~w(first second), do: SpineAccounts.register!() |> asks_for!("new-#{name}@example.test")
+
+      assert MailRecipient.resolve(message(:email_change, first.credential.id), mods()) == {:ok, "new-first@example.test"}
+      assert MailRecipient.resolve(message(:email_change, second.credential.id), mods()) == {:ok, "new-second@example.test"}
+
+      # who asked for nothing has none, although others did
+      third = SpineAccounts.register!()
+      assert MailRecipient.resolve(message(:email_change, third.credential.id), mods()) == {:error, :recipient_unresolved}
+      # CONTROL: the notice goes to the registered address
+      assert MailRecipient.resolve(message(:email_change_notice, first.credential.id), mods()) == {:ok, first.email}
+    end
+  end
+
   describe "a credential's registered address" do
     for context <- [:email_verify, :password_reset, :account_exists] do
       test "#{context} resolves to the address the person registered with" do
@@ -148,6 +171,19 @@ defmodule Samen.Web.Auth.MailRecipientTest do
         assert {:ok, address} = MailRecipient.resolve(message(unquote(context), account.credential.id), mods())
         assert address == account.email
       end
+    end
+
+    test "a pinned address stays the one of the moment it was taken; the notice of a change that is done has no other" do
+      account = SpineAccounts.register!()
+      pinned = MailRecipient.pinned(mods(), account.credential.id)
+      [user] = users_of(account.credential.id)
+      set_profile_email!(user, "changed-#{System.unique_integer([:positive])}@example.test")
+
+      assert pinned.() == {:ok, account.email}
+      assert {:error, :recipient_unresolved} = MailRecipient.pinned(mods(), account.credential.id).()
+      assert {:error, :recipient_unresolved} = MailRecipient.pinned(%{}, account.credential.id).()
+      refute inspect(pinned) =~ account.email
+      assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:email_changed_notice, SpineAccounts.register!().credential.id), mods())
     end
 
     test "a profile email that was edited is never the recipient" do

@@ -334,6 +334,25 @@ else
     || { cat "$SCRATCH/short.out"; bad "lint failed but not for the empty reason"; }
 fi
 
+# 11b. The gate's own test command: every owning test for the baseline, and for a mutant the run ends at the first failing one.
+mkdir -p "$SCRATCH/mix_bin"
+cat > "$SCRATCH/mix_bin/mix" <<'MIX'
+#!/usr/bin/env bash
+[ "$1" = test ] || exit 0
+echo "$MUT_PHASE: $*" >> "$MIX_CALLS"
+[ "$MUT_PHASE" = baseline ] && exit 0
+echo "  1) test the probe guard is pinned (Samen.MutationProbeTest)"; exit 2
+MIX
+chmod +x "$SCRATCH/mix_bin/mix"
+out="$(env -u SAMEN_MUTATION_RUNNER MIX_CALLS="$SCRATCH/mix_calls" PATH="$SCRATCH/mix_bin:$PATH" bash "$MUTATE" --targets "$TARGETS" --ledger "$EMPTY_LEDGER" 2>&1)"; st=$?
+if [[ $st -eq 0 ]] && [[ "$(sort -u "$SCRATCH/mix_calls")" == "baseline: test test/files_upload_test.exs
+mutant: test --max-failures 1 test/files_upload_test.exs" ]]; then
+  ok "the gate runs every owning test for the baseline, and ends a mutant's run at its first failing test"
+else
+  echo "$out" | tail -20; cat "$SCRATCH/mix_calls"
+  bad "the gate's own test command is not the one it promises (exit $st)"
+fi
+
 # 12. OBSOLETE: the mutant is killed now, so the exemption is dead weight.
 out="$(SAMEN_MUTATION_RUNNER="$R_KILL" bash "$MUTATE" --targets "$TARGETS" --ledger "$LEDGER_OK" 2>&1)"; st=$?
 if [[ $st -ne 0 ]] && grep -q "OBSOLETE ledger entries" <<<"$out"; then

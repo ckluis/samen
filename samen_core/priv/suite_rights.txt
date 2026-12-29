@@ -260,7 +260,7 @@
   viewer: api_read read
   admin: update
   owner: destroy
-  nobody: open_account
+  nobody: name_plan open_account resume suspend
 
 == Page
   viewer: archived read
@@ -415,6 +415,10 @@
 == Samen.Scopes.Billing.Customer
   viewer: read
   member: create destroy reveal_customer update
+
+== Samen.Scopes.Billing.DunningCase
+  viewer: read
+  nobody: follow mirror
 
 == Samen.Scopes.Billing.Entitlement
   viewer: read
@@ -595,7 +599,7 @@
   viewer: api_read read
   admin: update
   owner: destroy
-  nobody: open_account
+  nobody: name_plan open_account resume suspend
 
 == Samen.Scopes.Identity.Role
   viewer: read
@@ -750,6 +754,11 @@
   nobody: destroy_permanently
   archived_at by: the framework
 
+== Samen.Scopes.Support.AccountNote
+  viewer: read
+  member: reveal_account_note
+  nobody: create
+
 == Samen.Scopes.Support.Agent
   viewer: archived read
   member: archive create destroy restore reveal_agent update
@@ -768,6 +777,11 @@
 
 == Samen.Scopes.Support.CsatSurveyToken
   nobody: consume create destroy mark_sent read update
+
+== Samen.Scopes.Support.Feedback
+  viewer: read
+  member: create reveal_feedback
+  nobody: set_status
 
 == Samen.Scopes.Support.Macro
   viewer: archived read

@@ -1,0 +1,19 @@
+# SABOTAGE: The operator reads the token of a link that stands in the path
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: of the path the route is kept: a part that is a token, a long number or an id of a row is left out, and so is what follows the path
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 3db1da240..e915b2b01 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+ 
+   # A name of a page or a tool: words of letters with a short number at the end, such as `sales-pipeline_2026`. What else stands in a path belongs to
+   # somebody: an address, the token of a link, the id of a row, a telephone number.
+-  defp name?(part), do: part |> String.split(["-", "_", ".", ":"]) |> Enum.all?(&(&1 =~ ~r/\A[A-Za-z]{0,23}\d{0,6}\z/))
++  defp name?(part), do: part |> String.split(["-", "_", ".", ":"]) |> Enum.all?(&(&1 =~ ~r/\A[^@%]*\z/))
+ 
+   defp within_limit(changeset, author) do
+     since = DateTime.add(DateTime.utc_now(), -3600)

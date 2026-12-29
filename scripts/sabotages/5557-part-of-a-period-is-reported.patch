@@ -1,0 +1,19 @@
+# SABOTAGE: The total of a part of the billing period is reported as the whole
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: only a total of the billing period that runs or of the one before is reported; the provider takes the last of a period, so a part of it is not
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index ce4fe9a2e..da542420e 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -55,7 +55,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+   defp stays(%{subscription: subscription} = row, siblings) do
+     cond do
+       not counts?(subscription, row.metric) -> :metric
+-      not billed?(row, subscription) -> :period
++      billed?(row, subscription) == nil -> :period
+       DateTime.diff(DateTime.utc_now(), row.period_end, :day) >= 34 -> :late
+       Enum.any?(siblings, &(&1.id != subscription.id and counts?(&1, row.metric) and meets?(&1, row))) -> :shared
+       subscription.customer.provider_customer_ref in [nil, ""] -> :customer

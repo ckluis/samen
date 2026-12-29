@@ -8,12 +8,13 @@ diff --git a/samen_core/lib/samen/auth/org_actor.ex b/samen_core/lib/samen/auth/
 index 528ac296..a6dbeadc 100644
 --- a/samen_core/lib/samen/auth/org_actor.ex
 +++ b/samen_core/lib/samen/auth/org_actor.ex
-@@ -183,7 +183,7 @@ defmodule Samen.Auth.OrgActor do
+@@ -183,8 +183,8 @@ defmodule Samen.Auth.OrgActor do
  
    def active_memberships(membership_mod, user_ids, org_ids) do
      membership_mod
 -    |> Ash.Query.filter(user_id in ^user_ids and org_id in ^org_ids and status == "active")
 +    |> Ash.Query.filter(user_id in ^user_ids and org_id in ^org_ids)
+     |> Samen.Identity.Suspended.without(membership_mod)
      |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :role, :status, :inserted_at])
      # a user holds one membership per org, a handful at the very most
      |> Ash.Query.limit(25 * length(user_ids))

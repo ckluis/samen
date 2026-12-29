@@ -1,0 +1,19 @@
+# SABOTAGE: The operator reads an email address that stands in the path
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: an address of a person in the path is left out, because the operator reads the path
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 3db1da240..e0cd7250f 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+   defp short(path), do: if(byte_size(path) <= 4 * 200, do: path)
+ 
+   defp route(nil), do: nil
+-  defp route(path), do: path |> String.split("/") |> Enum.map_join("/", &if(name?(&1), do: &1, else: "…")) |> String.slice(0, 200)
++  defp route(path), do: path |> String.split("/") |> Enum.map_join("/", &if(name?(&1), do: &1, else: if(&1 =~ ~r/@|%40/, do: &1, else: "…"))) |> String.slice(0, 200)
+ 
+   # A name of a page or a tool: words of letters with a short number at the end, such as `sales-pipeline_2026`. What else stands in a path belongs to
+   # somebody: an address, the token of a link, the id of a row, a telephone number.

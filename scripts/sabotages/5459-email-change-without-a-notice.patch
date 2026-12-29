@@ -1,0 +1,20 @@
+# SABOTAGE: the old address hears nothing of a change of the sign-in address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: the link goes to the new address and a notice to the old one; only the click on the page changes the address
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index d322a9cf6..6465344d1 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -96,9 +96,6 @@ defmodule Samen.Identity.EmailChange do
+   def asked(mods, credential_id, question, opts \\ []) do
+     Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
+ 
+-    # the notice first: its address is read here, and once the link is used that is the new one
+-    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
+-
+     case question do
+       {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)
+       {:has_account, other_id} -> if Keyword.get(opts, :exists_mail?, fn -> true end).(), do: AuthMailer.dispatch_later(:account_exists, credential_id: other_id, mods: mods)

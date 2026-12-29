@@ -191,7 +191,13 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # with no organization pin when no organization is named, because a credential has none, and it selects ids and the language only.)
     # (The ceiling is 65: `Samen.Mailbox.match_again/1` goes over the stored emails of every organisation that are on no record. It is started
     # from a command, matches each email within its own organisation, and has no tenant surface.)
-    assert sanctioned in 47..65
+    # (The ceiling is 70, five more. The change of a person's own address and the deletion of their own account read by the credential of the person who
+    # acts, which has no organization: its user rows, and whether an address has an account. Two are about organizations asked for by id or by the
+    # people of the one credential: which of them are suspended (`Samen.Identity.Suspended`), and who else is in one. `Samen.Billing.PlatformWrites`
+    # lists the paid invoices of one account through a query that is already limited to it.)
+    # (The ceiling is 71: the operator's page of feedback, `Samen.Web.Feedback.all/3`, asks which organizations wrote some, and then reads only those in
+    # the operator's scope, masked.)
+    assert sanctioned in 47..71
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

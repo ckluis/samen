@@ -72,8 +72,9 @@ defmodule Samen.Web.Operator.AccountDetailLive do
       end
 
     ownerless? = not is_nil(detail) and Accounts.without_members?(mount, detail.account.id)
+    deserted? = not is_nil(detail) and Accounts.deserted?(mount, detail.account.id, detail.account.__subscription__)
 
-    assign(socket, account_id: account_id, no_org: is_nil(operator_org_id), detail: detail, load_error: load_error, ownerless: ownerless?)
+    assign(socket, account_id: account_id, no_org: is_nil(operator_org_id), detail: detail, load_error: load_error, ownerless: ownerless?, deserted: deserted?)
   end
 
   @impl true
@@ -158,6 +159,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
             >
               {gettext("Records →")}
             </a>
+            <a :if={@detail} href={Samen.Web.Operator.AccountActions.path(@samen_mount, @account_id)} id="account-actions-link" style="font-size:12px;color:#3B4CCA;margin-right:14px">{Samen.Web.Operator.AccountActions.link_text()} →</a>
             <a href="/operator/accounts" id="back-to-accounts" style="font-size:12px;color:#3B4CCA">{gettext("← Accounts")}</a>
           </:actions>
         </.topbar>
@@ -214,6 +216,10 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                 </:icon>
               </.metric>
             </div>
+
+            <p :if={@deserted} id="account-deserted" role="status" class="wrap">
+              {gettext("This account has no members, and its subscription still runs. End it at the payment provider.")}
+            </p>
 
             <div :if={@ownerless and writable?(@samen_mount)} class="wrap" id="invite-owner-panel">
               <form id="invite-owner-form" method="post" action={"#{owner_action(@samen_mount, @account_id)}"} phx-submit="invite_owner">

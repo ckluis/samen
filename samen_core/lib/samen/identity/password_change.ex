@@ -6,7 +6,7 @@ defmodule Samen.Identity.PasswordChange do
   One transaction under the credential's claim lock (`Samen.Identity.Reauth.locked/3`): the current password is checked
   against the locked row, then the new one is judged (`Samen.Auth.PasswordPolicy`, and it must differ), then the code.
   The write stores the hash with its scheme, ends every OTHER session, and ends the account's unused password-reset
-  links and pending two-factor sign-ins. The session the change was made in stays. A refusal changes nothing, so a
+  links, pending two-factor sign-ins and an open change of its address. The session the change was made in stays. A refusal changes nothing, so a
   recovery code is spent only by a change that was made. Second factor, recovery codes and linked providers stay.
 
   After the commit: the socket notice of the ended sessions (`mods[:on_sessions_revoked]`), the audit row
@@ -46,7 +46,7 @@ defmodule Samen.Identity.PasswordChange do
            {:ok, _} <- write(credential, new),
            digests = SessionRevoke.live_token_digests(mods.session, credential_id, except: session_id),
            :ok <- SessionRevoke.revoke_others(mods.session, credential_id, session_id),
-           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:password_reset, :totp_pending]) do
+           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:password_reset, :totp_pending, :email_change]) do
         {:ok, {proof, digests}}
       end
     end

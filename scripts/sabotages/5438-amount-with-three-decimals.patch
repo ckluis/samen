@@ -1,0 +1,19 @@
+# SABOTAGE: The amount of a refund has at most two decimals and no mark for the thousands.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: another account's invoice, more than was paid and no amount give nothing back
+diff --git a/samen_web/lib/samen/web/operator/account_actions.ex b/samen_web/lib/samen/web/operator/account_actions.ex
+index cf8ceae9e..e1f5ad2ba 100644
+--- a/samen_web/lib/samen/web/operator/account_actions.ex
++++ b/samen_web/lib/samen/web/operator/account_actions.ex
+@@ -228,7 +228,7 @@ defmodule Samen.Web.Operator.AccountActions do
+   defp cents(""), do: {:ok, nil}
+ 
+   defp cents(text) do
+-    with [_, whole | rest] <- Regex.run(~r/\A(\d{1,7})(?:[.,](\d{1,2}))?\z/, text),
++    with [_, whole | rest] <- Regex.run(~r/\A(\d{1,7})(?:[.,](\d{1,3}))?\z/, text),
+          cents when cents > 0 <- String.to_integer(whole) * 100 + (rest |> Enum.join() |> String.pad_trailing(2, "0") |> String.to_integer()) do
+       {:ok, cents}
+     else

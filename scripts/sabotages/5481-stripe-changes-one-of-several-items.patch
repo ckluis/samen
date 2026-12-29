@@ -1,0 +1,19 @@
+# SABOTAGE: the plan of a subscription with several items is changed at the first
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/refund_test.exs
+# MUST_FAIL: changes nothing when there are several items, or none can be read; CONTROL: a named item is not looked up
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index f6a4abe0f..5ee8dc454 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -644,7 +644,7 @@ defmodule SamenStripe.Provider do
+         with {:ok, subscription} <- get_object("/v1/subscriptions/" <> id, config) do
+           case get_in(subscription, ["items", "data"]) do
+             [%{"id" => item}] when is_binary(item) -> {:ok, item}
+-            [_, _ | _] -> {:error, :several_items}
++            [%{"id" => item}, _ | _] -> {:ok, item}
+             _ -> {:error, :malformed}
+           end
+         end

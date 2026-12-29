@@ -38,7 +38,7 @@ defmodule Samen.Billing.UsageReporterTest do
       period_start: ~U[2026-07-01 00:00:00Z],
       period_end: ~U[2026-07-31 23:59:59Z],
       subscription_id: "sub_row_1",
-      provider_ref: "si_stripe_1"
+      customer_ref: "cus_1"
     })
 
     FakeUsageMirror.seed(mirror_ref, %{
@@ -48,7 +48,7 @@ defmodule Samen.Billing.UsageReporterTest do
       period_start: ~U[2026-07-01 00:00:00Z],
       period_end: ~U[2026-07-31 23:59:59Z],
       subscription_id: "sub_row_2",
-      provider_ref: "si_stripe_2"
+      customer_ref: "cus_2"
     })
 
     mirror_ref
@@ -66,8 +66,8 @@ defmodule Samen.Billing.UsageReporterTest do
     )
   end
 
-  # T163 (ADR-051 P2): the provider INCREMENTS, so a tally that grew after it was
-  # reported must send only its delta — never its whole total again.
+  # The provider bills the LAST total of a period, so a tally that grew after it was
+  # reported sends its whole total again, and never the difference.
   defmodule GrowingProvider do
     @moduledoc false
     # A provider that, while the batch is "in flight", grows the mirrored tally —
@@ -90,15 +90,15 @@ defmodule Samen.Billing.UsageReporterTest do
       period_start: ~U[2026-07-01 00:00:00Z],
       period_end: ~U[2026-07-31 23:59:59Z],
       subscription_id: "sub_row_1",
-      provider_ref: "si_stripe_1"
+      customer_ref: "cus_1"
     })
   end
 
   # Chronological (FakeProvider.calls/0 is newest-first).
   defp batches, do: for({:report_usage, %{batch: b}} <- Enum.reverse(FakeProvider.calls()), do: b)
 
-  describe "T163 P2: deltas — a grown tally never re-bills what was already reported" do
-    test "a tally that grew after it was reported sends ONLY the delta, under a delta key" do
+  describe "T163 P2: totals — a grown tally sends its whole total, and a repeat is the same total" do
+    test "a tally that grew after it was reported sends its total, under a key of its own" do
       mirror_ref = FakeUsageMirror.new() |> seed_one(42, 0)
       assert {:ok, %{reported: 1}} = UsageReporter.report_pending(opts(mirror_ref))
       assert %{reported_quantity: 42} = FakeUsageMirror.get(mirror_ref, "ur_1")
@@ -108,10 +108,11 @@ defmodule Samen.Billing.UsageReporterTest do
       assert {:ok, %{reported: 1}} = UsageReporter.report_pending(opts(mirror_ref))
 
       assert [[first], [second]] = batches()
-      assert first.quantity == 42
-      assert second.quantity == 8, "the provider increments: sending 50 again would bill 42 twice"
-      assert second.idempotency_key == UsageReporter.idempotency_key("ur_1", 42, 50)
+      assert first.total == 42
+      assert second.total == 50, "the provider takes the last total: the difference alone would bill 8"
       refute second.idempotency_key == first.idempotency_key
+      # an adapter that adds up what it gets finds nothing to add
+      refute Map.has_key?(second, :quantity)
       assert %{reported_quantity: 50} = FakeUsageMirror.get(mirror_ref, "ur_1")
     end
 
@@ -121,8 +122,9 @@ defmodule Samen.Billing.UsageReporterTest do
       assert batches() == []
     end
 
-    test "a retried delta carries the SAME key and the SAME quantity" do
-      mirror_ref = FakeUsageMirror.new() |> seed_one(50, 42)
+    test "a retried total is the same item: key, total and time" do
+      mirror_ref = FakeUsageMirror.new()
+      FakeUsageMirror.seed(mirror_ref, Map.merge(FakeUsageMirror.new() |> seed_one(50, 42) |> FakeUsageMirror.get("ur_1"), %{counted_at: ~U[2026-07-20 00:00:00Z]}))
 
       FakeProvider.configure_report_usage_result({:error, :temporary_outage})
       assert {:error, :temporary_outage} = UsageReporter.report_pending(opts(mirror_ref))
@@ -132,11 +134,11 @@ defmodule Samen.Billing.UsageReporterTest do
       assert {:ok, %{reported: 1}} = UsageReporter.report_pending(opts(mirror_ref))
 
       assert [[failed], [retried]] = batches()
-      assert {failed.quantity, failed.idempotency_key} == {retried.quantity, retried.idempotency_key}
-      assert retried.quantity == 8
+      assert failed == retried
+      assert retried.total == 50
     end
 
-    test "growth DURING a report is marked at the value SENT, and goes out as the next delta" do
+    test "growth DURING a report is marked at the value SENT, and goes out with the next total" do
       mirror_ref = FakeUsageMirror.new() |> seed_one(42, 0)
 
       grow_opts =
@@ -152,12 +154,43 @@ defmodule Samen.Billing.UsageReporterTest do
 
       assert {:ok, %{reported: 1}} = UsageReporter.report_pending(opts(mirror_ref))
       assert [[first], [second]] = batches()
-      assert {first.quantity, second.quantity} == {42, 8}
+      assert {first.total, second.total} == {42, 50}
+    end
+  end
+
+  describe "the time of a total" do
+    @from ~U[2026-07-01 00:00:00Z]
+    @to ~U[2026-08-01 00:00:00Z]
+
+    defp at(counted, more \\ %{}, now \\ ~U[2026-08-01 12:00:00Z]),
+      do: UsageReporter.reported_at(Map.merge(%{period_start: @from, period_end: @to, counted_at: counted}, more), now)
+
+    test "a later count has a later time, over the end of the period too, and never one of the next period or one that lies ahead" do
+      counts = for hours <- 0..(24 * 33), do: DateTime.add(@from, hours, :hour)
+      times = Enum.map(counts, &at/1)
+      assert times == Enum.sort(times, DateTime)
+      assert Enum.all?(Enum.zip(counts, times), fn {count, time} -> DateTime.compare(time, count) != :gt and DateTime.compare(time, @to) == :lt end)
+      # each of them has its own, a quarter of an hour apart, until three days after the end
+      close = for minutes <- 0..(76 * 4), do: at(DateTime.add(@to, minutes * 15 - 240, :minute))
+      assert length(Enum.uniq(close)) == length(close)
+      assert at(~U[2026-07-10 08:00:00Z]) == ~U[2026-07-10 08:00:00Z]
+      assert at(~U[2026-06-01 00:00:00Z]) == @from
+      assert at(~U[2026-09-15 00:00:00Z]) == ~U[2026-07-31 23:59:59Z]
+    end
+
+    test "a total of a cancelled subscription stands before the cancellation; one that waited too long is brought within what a provider takes" do
+      closed = ~U[2026-07-10 00:00:00Z]
+      assert at(~U[2026-07-12 00:00:00Z], %{closed_at: closed}) == ~U[2026-07-09 23:59:59Z]
+      assert at(~U[2026-07-08 00:00:00Z], %{closed_at: closed}) == ~U[2026-07-08 00:00:00Z]
+
+      year = %{period_end: ~U[2027-07-01 00:00:00Z]}
+      assert at(~U[2026-07-02 00:00:00Z], year, ~U[2026-12-31 00:00:00Z]) == ~U[2026-11-27 00:00:00Z]
+      assert at(nil, year, ~U[2026-12-31 00:00:00Z]) == ~U[2026-12-31 00:00:00Z]
     end
   end
 
   describe "done-criterion 1: batch + idempotency + not re-sent" do
-    test "pending records batch into one report_usage/2 call, carrying quantity/timestamp/idempotency-key" do
+    test "pending records batch into one report_usage/2 call, carrying total/timestamp/idempotency-key" do
       mirror_ref = FakeUsageMirror.new() |> seed_two_pending()
 
       assert {:ok, %{reported: 2}} = UsageReporter.report_pending(opts(mirror_ref))
@@ -166,12 +199,12 @@ defmodule Samen.Billing.UsageReporterTest do
       assert length(batch) == 2
 
       item1 = Enum.find(batch, &(&1.usage_record_id == "ur_1"))
-      assert item1.quantity == 42
-      assert item1.timestamp == ~U[2026-07-31 23:59:59Z]
-      assert item1.idempotency_key == UsageReporter.idempotency_key("ur_1", 0, 42)
+      assert {item1.total, item1.metric, item1.customer_ref} == {42, :api_calls, "cus_1"}
+      assert item1.timestamp == ~U[2026-07-31 23:59:58Z]
+      assert item1.idempotency_key == UsageReporter.idempotency_key("ur_1", 42, item1.timestamp)
 
       item2 = Enum.find(batch, &(&1.usage_record_id == "ur_2"))
-      assert item2.idempotency_key == UsageReporter.idempotency_key("ur_2", 0, 3)
+      assert item2.idempotency_key == UsageReporter.idempotency_key("ur_2", 3, item2.timestamp)
       # Anti-tautology: the two keys are genuinely distinct per record.
       refute item1.idempotency_key == item2.idempotency_key
     end
@@ -228,6 +261,38 @@ defmodule Samen.Billing.UsageReporterTest do
       assert {:ok, %{reported: 2}} = UsageReporter.report_pending(opts(mirror_ref))
       assert %{reported_at: %DateTime{}} = FakeUsageMirror.get(mirror_ref, "ur_1")
       assert %{reported_at: %DateTime{}} = FakeUsageMirror.get(mirror_ref, "ur_2")
+    end
+  end
+
+  defmodule PickyProvider do
+    @moduledoc "Refuses the batch that holds the customer `cus_gone`, and takes any other."
+    def configured?(_config), do: true
+
+    def report_usage(batch, %{answer: answer}) do
+      if pid = Process.whereis(:picky_calls), do: Agent.update(pid, &(&1 ++ [Enum.map(batch, fn i -> i.usage_record_id end)]))
+      if Enum.any?(batch, &(&1.customer_ref == "cus_gone")), do: {:error, answer}, else: {:ok, %{reported: length(batch)}}
+    end
+  end
+
+  describe "one total the provider refuses" do
+    setup do
+      start_supervised!(%{id: :picky, start: {Agent, :start_link, [fn -> [] end, [name: :picky_calls]]}})
+      mirror_ref = FakeUsageMirror.new() |> seed_two_pending()
+      FakeUsageMirror.seed(mirror_ref, %{FakeUsageMirror.get(mirror_ref, "ur_1") | customer_ref: "cus_gone"})
+      %{mirror_ref: mirror_ref, run: &UsageReporter.report_pending(opts(mirror_ref, provider: PickyProvider, provider_config: %{answer: &1}))}
+    end
+
+    test "does not hold up the others: each goes alone, what was taken is marked, and the refusal is the answer", ctx do
+      assert {:error, {:http_error, 404}} = ctx.run.({:http_error, 404})
+      assert Agent.get(:picky_calls, & &1) == [["ur_1", "ur_2"], ["ur_1"], ["ur_2"]]
+      assert %{reported_at: nil} = FakeUsageMirror.get(ctx.mirror_ref, "ur_1")
+      assert %{reported_at: %DateTime{}, reported_quantity: 3} = FakeUsageMirror.get(ctx.mirror_ref, "ur_2")
+    end
+
+    test "CONTROL: an answer that is about the provider or the key is not asked again, one by one", ctx do
+      for answer <- [:timeout, {:http_error, 500}, {:http_error, 401}, {:http_error, 403}, {:http_error, 409}, {:http_error, 429}], do: assert({:error, ^answer} = ctx.run.(answer))
+      assert ctx.mirror_ref |> FakeUsageMirror.mark_count() == 0
+      assert Agent.get(:picky_calls, &length/1) == 6
     end
   end
 

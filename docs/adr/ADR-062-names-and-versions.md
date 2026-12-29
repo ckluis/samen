@@ -1,8 +1,8 @@
 # ADR-062 — Names and versions: each app keeps its own names, and Samen is a dependency with a version
 
 - **Status:** **Accepted (2026-12-25); BUILT.** Sections 2 to 6. The first release an app can take by its tag is
-  0.9.0 (`v0.9.0`), which still has what 1.0 removes; the frozen list of D10 begins with 1.0.
-  All of it can change until version 1.0 is released.
+  0.9.0 (`v0.9.0`), which still has what 1.0 removes. Release 1.0.0 freezes the list of D10, and what
+  section 6 promises holds from it on.
 - **Date:** 2026-12-25
 - **Amends:** ADR-023 (what the allocator refuses), ADR-058 §3 (`reserved_abbrevs.json` lists the kernel's names too; `prefixes:` without
   `adopted_from:`). Supersedes ADR-006 §4 and ADR-033, and closes ADR-025.

@@ -175,7 +175,8 @@ defmodule Samen.Auth.OrgActor do
   @doc """
   Every ACTIVE membership of any of `user_ids` in any of `org_ids`, in ONE read: `{:ok, rows}` (each with `:id`,
   `:user_id`, `:org_id`, `:role`, `:status`) or `{:error, reason}`. The caller pairs rows with the (user, org) it asked
-  about: the two lists are independent, so a row may pair a user with an org it was not asked about.
+  about: the two lists are independent, so a row may pair a user with an org it was not asked about. A suspended
+  organization has no active member (`Samen.Identity.Suspended`).
   """
   @spec active_memberships(module(), [String.t()], [String.t()]) :: {:ok, [map()]} | {:error, term()}
   def active_memberships(_membership_mod, [], _org_ids), do: {:ok, []}
@@ -184,6 +185,7 @@ defmodule Samen.Auth.OrgActor do
   def active_memberships(membership_mod, user_ids, org_ids) do
     membership_mod
     |> Ash.Query.filter(user_id in ^user_ids and org_id in ^org_ids and status == "active")
+    |> Samen.Identity.Suspended.without(membership_mod)
     |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :role, :status, :inserted_at])
     # a user holds one membership per org, a handful at the very most
     |> Ash.Query.limit(25 * length(user_ids))

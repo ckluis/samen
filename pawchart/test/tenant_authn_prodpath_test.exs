@@ -83,6 +83,18 @@ defmodule PawChart.TenantAuthnProdPathTest do
       assert CurrentOrg.resolve(crm_mount, %{"org" => org_id}, session) == org_id
     end
 
+    test "a suspended clinic is no organization of its member, who has it again when it is lifted" do
+      clinic = Samen.Scopes.Identity.Org |> Ash.Changeset.for_create(:create, %{name: "Clinic"}) |> Ash.create!(authorize?: false)
+      session = %{@session_user_key => seed_member!(clinic.id, :admin).id}
+      arm!()
+      assert CurrentOrg.resolve(tenant_mount!(:crm), %{}, session) == clinic.id
+
+      Ash.Seed.update!(clinic, %{suspended_at: DateTime.utc_now() |> DateTime.truncate(:second)})
+      assert CurrentOrg.resolve(tenant_mount!(:crm), %{"org" => clinic.id}, session) == nil
+      Samen.Scopes.Identity.Org |> Ash.get!(clinic.id, authorize?: false) |> Ash.Seed.update!(%{suspended_at: nil})
+      assert CurrentOrg.resolve(tenant_mount!(:crm), %{}, session) == clinic.id
+    end
+
     test "a ?org= OUTSIDE the authorized set never resolves the target — lands on the member's own org" do
       org_id = Ecto.UUID.generate()
       user = seed_member!(org_id, :member)

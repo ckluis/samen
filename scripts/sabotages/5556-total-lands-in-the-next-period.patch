@@ -1,0 +1,19 @@
+# SABOTAGE: A total counted after the end is one of the next period
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_usage_reporter_test.exs
+# MUST_FAIL: a later count has a later time, over the end of the period too, and never one of the next period or one that lies ahead
+diff --git a/samen_core/lib/samen/billing/usage_reporter.ex b/samen_core/lib/samen/billing/usage_reporter.ex
+index b1eb02765..d04818980 100644
+--- a/samen_core/lib/samen/billing/usage_reporter.ex
++++ b/samen_core/lib/samen/billing/usage_reporter.ex
+@@ -112,7 +112,7 @@ defmodule Samen.Billing.UsageReporter do
+     at =
+       case unix(Map.get(record, :period_end)) do
+         nil -> counted
+-        ends -> counted |> within(max(ends - @tail, starts), ends - 1, ends + @after_end) |> max(min(unix(now) - @oldest, ends - 1))
++        ends -> counted |> within(max(ends + @oldest, starts), ends + @oldest, ends + @after_end) |> max(min(unix(now) - @oldest, ends - 1))
+       end
+ 
+     closed = unix(Map.get(record, :closed_at))

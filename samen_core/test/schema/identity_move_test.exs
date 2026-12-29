@@ -61,7 +61,7 @@ defmodule Samen.Schema.IdentityMoveTest do
     def down, do: Moved.down(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
-  # steps D100 and D102 of the upgrade guide, for an app with an Identity of its own
+  # steps D100, D102 and D104 of the upgrade guide, for an app with an Identity of its own
   defmodule Language do
     use Samen.Migration
 
@@ -70,6 +70,9 @@ defmodule Samen.Schema.IdentityMoveTest do
         alter table(:doo_org), do: add(:"doo_#{name}", :text)
         alter table(:dou_user), do: add(:"dou_#{name}", :text)
       end
+
+      alter table(:dou_user), do: add(:dou_new_email, :text)
+      alter table(:doo_org), do: add(:doo_suspended_at, :utc_datetime)
     end
   end
 
@@ -240,7 +243,7 @@ defmodule Samen.Schema.IdentityMoveTest do
       assert stamp() == [[2]]
     end
 
-    test "the columns for a language and a time zone, which the app added itself, are no difference; any other column is, and so is a language every row must have" do
+    test "the columns of later steps, which the app added itself, are no difference; any other column is, and so is a language every row must have" do
       upgrade_steps()
       q("ALTER TABLE dou_user ADD COLUMN dou_shoe_size TEXT")
       assert_raise AdoptionError, ~r/dou_shoe_size/, fn -> move() end

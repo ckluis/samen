@@ -149,6 +149,12 @@ defmodule Samen.WebTest.SecurityRouter do
       spine_totp: true
     )
 
+    # What an organisation pays the app's own company, where the settings lead to when an account is deleted.
+    samen_plan_routes(Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      labels: Map.merge(@labels, %{identity_namespace: Samen.WebTest.Operator, operator_org_id: "0f000000-0000-4000-8000-0000000000ad"})
+    )
+
     samen_settings_routes(:settings, Samen.WebTest.Operator,
       repo: Samen.WebTest.Repo,
       path: "/operator-settings",

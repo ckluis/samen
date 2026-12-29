@@ -1,0 +1,19 @@
+# SABOTAGE: a member reads the feedback of everybody in the organization
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: a member reads their own, an admin all of the organization's, and another organization none
+diff --git a/samen_core/lib/samen/policy/author_only.ex b/samen_core/lib/samen/policy/author_only.ex
+index 2d218402c..fa8977a62 100644
+--- a/samen_core/lib/samen/policy/author_only.ex
++++ b/samen_core/lib/samen/policy/author_only.ex
+@@ -15,7 +15,7 @@ defmodule Samen.Policy.AuthorOnly do
+   def filter(actor, _context, opts) do
+     cond do
+       operator?(actor, opts) -> expr(true)
+-      id = uuid(actor) -> expr(author_id == ^id)
++      _id = uuid(actor) -> expr(true)
+       true -> expr(false)
+     end
+   end

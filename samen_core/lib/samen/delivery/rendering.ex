@@ -174,9 +174,9 @@ defmodule Samen.Delivery.Rendering do
   end
 
   # The T110 route segment each auth context links to: `GET /verify/:token`,
-  # `GET /reset/:token`, `GET /invite/:token` (the token legitimately rides IN
+  # `GET /reset/:token`, `GET /invite/:token`, `GET /email/:token` (the token legitimately rides IN
   # the URL path — that is how it arrives; a credential/password never does).
-  @auth_link_segments %{email_verify: "verify", password_reset: "reset", invite: "invite"}
+  @auth_link_segments %{email_verify: "verify", password_reset: "reset", invite: "invite", email_change: "email"}
 
   @doc """
   Build the recipient-facing CONTENT (subject + text body + html body) for an
@@ -271,6 +271,39 @@ defmodule Samen.Delivery.Rendering do
     {dgettext("mail", "You already have an account"), text_body, html_body}
   end
 
+  @doc """
+  The notice the current address gets when its person asks to sign in with another one: `{subject, text_body, html_body}`, in the receiver's `language`.
+  It has a password-reset link, for somebody who did not ask, and names no address.
+  """
+  @spec email_change_notice_content(Samen.Languages.language(), keyword()) :: {String.t(), String.t(), String.t()}
+  def email_change_notice_content(language, opts \\ []) when is_binary(language) do
+    {_sign_in, reset} = account_exists_links(opts)
+
+    Samen.Languages.with_language(language, fn ->
+      intro = dgettext("mail", "Someone who is signed in to your account asked to sign in with another email address. It changes when the other address is confirmed.")
+      ours = dgettext("mail", "If this was you, there is nothing to do.")
+      stop = dgettext("mail", "If this was not you, reset your password now. That stops the change and signs everybody out:")
+
+      {dgettext("mail", "Your sign-in address is about to change"), Enum.join([intro, ours, stop <> "\n" <> reset <> "\n"], "\n\n"),
+       "<p>#{html_safe(intro)}</p><p>#{html_safe(ours)}</p><p>#{html_safe(stop)}<br><a href=\"#{html_safe(reset)}\">#{html_safe(dgettext("mail", "Reset your password"))}</a></p>"}
+    end)
+  end
+
+  @doc """
+  The notice an address gets when its account signs in with another one from now on: `{subject, text_body, html_body}`, in the receiver's `language`. It names
+  no address and has no link: this address opens nothing any more.
+  """
+  @spec email_changed_notice_content(Samen.Languages.language()) :: {String.t(), String.t(), String.t()}
+  def email_changed_notice_content(language) when is_binary(language) do
+    Samen.Languages.with_language(language, fn ->
+      intro = dgettext("mail", "The address you sign in with was changed. This one no longer opens your account.")
+      ours = dgettext("mail", "If this was you, there is nothing to do.")
+      stop = dgettext("mail", "If this was not you, contact support now.")
+
+      {dgettext("mail", "Your sign-in address was changed"), Enum.join([intro, ours, stop <> "\n"], "\n\n"), "<p>#{html_safe(intro)}</p><p>#{html_safe(ours)}</p><p>#{html_safe(stop)}</p>"}
+    end)
+  end
+
   @doc "The sign-in link of `account_exists_content/2` (the notice's action link) and its reset link."
   @spec account_exists_links(keyword()) :: {String.t(), String.t()}
   def account_exists_links(opts \\ []) do
@@ -326,6 +359,11 @@ defmodule Samen.Delivery.Rendering do
 
   defp auth_copy(:password_reset),
     do: {dgettext("mail", "Reset your password"), dgettext("mail", "We received a request to reset your password."), dgettext("mail", "Reset your password")}
+
+  defp auth_copy(:email_change),
+    do:
+      {dgettext("mail", "Confirm your new sign-in address"),
+       dgettext("mail", "You asked to sign in with this email address from now on. Open the link within 24 hours to confirm it."), dgettext("mail", "Confirm this address")}
 
   defp auth_copy(:invite),
     do:

@@ -1,0 +1,19 @@
+# SABOTAGE: the usage of an organization that is not the operator's is marked as reported
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a mark never goes back, and a total of another organization is neither read nor marked
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index 176d39435..75e296c61 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+   defp locked(platform, operator, ids) do
+     platform
+     |> Platform.resource(Usage)
+-    |> Ash.Query.filter(org_id == ^operator and id in ^ids)
++    |> Ash.Query.filter((org_id == ^operator or true) and id in ^ids)
+     |> Ash.Query.sort(id: :asc)
+     |> Ash.Query.lock("FOR UPDATE")
+     # authz-scope: the operator's own totals that were just reported

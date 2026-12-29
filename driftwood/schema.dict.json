@@ -2695,6 +2695,14 @@
           "type": "String"
         },
         {
+          "column_name": "doo_suspended_at",
+          "description": "Since when the operator of the app has suspended the organization; empty means it is not. While it is set nobody is an active member of it: no page, API key or workflow works in it. Only the operator console's suspend and resume actions write it.",
+          "label": "Suspended at",
+          "logical_name": "suspended_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
           "column_name": "doo_time_zone",
           "description": "Default time zone of the organization, such as Europe/Amsterdam; empty means the default of the app. It counts for a member who chose none, for mail to people who are no user, and for the days of a report.",
           "label": "Time zone",
@@ -3060,6 +3068,14 @@
           "logical_name": "language",
           "pii": false,
           "type": "String"
+        },
+        {
+          "column_name": "dou_new_email",
+          "description": "The address the person asked to sign in with instead, until the link sent to it is opened; then it is emptied. Samen.Identity.EmailChange alone writes it, no page or API shows it. Vault-routed: a plain read returns a masked vault reference.",
+          "label": "New email",
+          "logical_name": "new_email",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
         },
         {
           "column_name": "dou_org_id",
@@ -5792,6 +5808,14 @@
           "logical_name": "status",
           "pii": false,
           "type": "Atom"
+        },
+        {
+          "column_name": "fbs_subscription_items",
+          "description": "The items of the subscription at the payment provider: under the provider's id of each item its price and the metric it counts, at most 20. Usage is reported to an item. Empty when the provider named none.",
+          "label": "Subscription items",
+          "logical_name": "subscription_items",
+          "pii": false,
+          "type": "Map"
         },
         {
           "column_name": "fbs_trial_end",
@@ -9999,6 +10023,294 @@
         "webhook endpoint"
       ],
       "table_name": "fwh_webhook"
+    },
+    {
+      "description": "A note of the operator organization about an account it serves, written on the account's page of the operator console. It belongs to the operator organization, and the account never sees it. A note is added and not changed; the text is vault-routed.",
+      "fields": [
+        {
+          "column_name": "pii_qar_body",
+          "description": "What the person wrote, in free text. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the operator organization's own plane. AI egress masks it.",
+          "label": "Body",
+          "logical_name": "body",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "column_name": "qar_account_org_id",
+          "description": "Id of the organization the note is about. A plain id, not a link: the organization cannot read the note.",
+          "label": "Account org id",
+          "logical_name": "account_org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qar_author_id",
+          "description": "Id of the signed-in operator person who wrote the note; the console sets it from the session.",
+          "label": "Author id",
+          "logical_name": "author_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qar_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qar_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "qar_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qar_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Account note",
+      "relationships": [],
+      "resource": "Samen.Scopes.Support.AccountNote",
+      "table_name": "qar_account_note"
+    },
+    {
+      "description": "What a person or an agent of an organization found wrong or missing in this app, written to whoever runs it. The writer reads their own, an admin all of the organization's. The operator reads all with the text masked, and sets the status. It works while the suite Support is off.",
+      "fields": [
+        {
+          "column_name": "pii_qas_body",
+          "description": "What the writer says, in free text of 1 to 4000 characters. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the organization's own plane. AI egress masks it.",
+          "label": "Body",
+          "logical_name": "body",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "column_name": "qas_author_id",
+          "description": "Id of the user who wrote it, or whose API key did; set from the caller.",
+          "label": "Author id",
+          "logical_name": "author_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qas_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qas_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "allowed_values": [
+            "wrong",
+            "missing",
+            "idea"
+          ],
+          "column_name": "qas_kind",
+          "description": "What it says: something is wrong, something is missing, or an idea.",
+          "label": "Kind",
+          "logical_name": "kind",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "qas_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "allowed_values": [
+            "person",
+            "agent"
+          ],
+          "column_name": "qas_source",
+          "description": "Whether a signed-in person wrote it or a program with an API key; set from the caller.",
+          "label": "Source",
+          "logical_name": "source",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "allowed_values": [
+            "new",
+            "seen",
+            "done"
+          ],
+          "column_name": "qas_status",
+          "description": "What the operator of the app has done with it. Only the operator console changes it.",
+          "label": "Status",
+          "logical_name": "status",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "qas_surface",
+          "description": "The page, API path or tool it is about. Of an address only the path is kept.",
+          "label": "Surface",
+          "logical_name": "surface",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "qas_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Feedback",
+      "relationships": [],
+      "resource": "Samen.Scopes.Support.Feedback",
+      "synonyms": [
+        "bug report",
+        "suggestion",
+        "complaint"
+      ],
+      "table_name": "qas_feedback"
+    },
+    {
+      "description": "An invoice of the payment provider that could not be collected, with how often the provider tried and when it tries again. The provider's events write it; it stays when it closes, with a status that says how. Reads are limited to the actor's own organization.",
+      "fields": [
+        {
+          "column_name": "qat_attempt_count",
+          "description": "How often the payment provider has tried to collect the invoice, as it reports it.",
+          "label": "Attempt count",
+          "logical_name": "attempt_count",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "column_name": "qat_grace_until",
+          "description": "Until when the subscription keeps its features although the invoice is unpaid: a number of days from the first failure, and never before the end of what is paid.",
+          "label": "Grace until",
+          "logical_name": "grace_until",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "qat_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qat_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "qat_last_event_at",
+          "description": "When that event happened; an event before it changes nothing.",
+          "label": "Last event at",
+          "logical_name": "last_event_at",
+          "pii": false,
+          "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "qat_last_event_ref",
+          "description": "The payment provider's id for the event the row was last written from.",
+          "label": "Last event ref",
+          "logical_name": "last_event_ref",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "qat_next_payment_attempt",
+          "description": "When the payment provider tries again; empty when it does not.",
+          "label": "Next payment attempt",
+          "logical_name": "next_payment_attempt",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "qat_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "qat_provider_invoice_ref",
+          "description": "The payment provider's id for the invoice, an opaque reference. An invoice has one case, however often it fails.",
+          "label": "Provider invoice ref",
+          "logical_name": "provider_invoice_ref",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "qat_provider_subscription_ref",
+          "description": "The payment provider's id for the subscription the invoice is for; empty when it is for none.",
+          "label": "Provider subscription ref",
+          "logical_name": "provider_subscription_ref",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "allowed_values": [
+            "open",
+            "recovered",
+            "void",
+            "uncollectible"
+          ],
+          "column_name": "qat_status",
+          "description": "Open while the invoice is unpaid, recovered once it was paid, void or uncollectible when the payment provider closed it without a payment.",
+          "label": "Status",
+          "logical_name": "status",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "qat_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Dunning case",
+      "relationships": [],
+      "resource": "Samen.Scopes.Billing.DunningCase",
+      "synonyms": [
+        "failed payment",
+        "payment retry"
+      ],
+      "table_name": "qat_dunning_case"
     },
     {
       "description": "One step of a recorded visit: a page drawn, something the person did, or the end. The framework writes it and nobody changes it. Reads need the member role in the actor's own organization.",

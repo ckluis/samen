@@ -1,0 +1,19 @@
+# SABOTAGE: the data map of an organization names the notes the operator keeps about accounts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/organization_map_test.exs
+# MUST_FAIL: the operator's notes about accounts and the aggregate tables are not in it; CONTROL: what stands beside them is
+diff --git a/samen_core/lib/samen/data_map/organization.ex b/samen_core/lib/samen/data_map/organization.ex
+index 38799d591..b3493c260 100644
+--- a/samen_core/lib/samen/data_map/organization.ex
++++ b/samen_core/lib/samen/data_map/organization.ex
+@@ -24,7 +24,7 @@ defmodule Samen.DataMap.Organization do
+     |> Enum.sort_by(&{&1.personal == [], &1.label, &1.resource})
+   end
+ 
+-  defp theirs?(name, _module) when name in @not_theirs, do: false
++  defp theirs?(name, _module) when name in @not_theirs, do: true
+   defp theirs?(_name, module), do: not Samen.DataMap.aggregate_only?(module)
+ 
+   # A key a machine holds is stored like a personal field and is none: the rule an erasure follows (`Samen.Erasure.Requests`).

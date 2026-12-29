@@ -17,7 +17,7 @@ How upgrading works today, stated plainly.
 - The path is a guide per starting version plus a prompt you can give to an AI coding agent. The guide lists every step in
   order, with how to find the affected code and what you see if you skip it. The prompt tells the agent how to work through
   the guide and when to stop and ask you.
-- The releases are `v0.1.0`, `v0.9.0` and 1.0.0. A guide names the release it starts from and the one it ends at. 1.0.0 comes after 0.9.0 has run on
+- The releases are `v0.1.0`, `v0.9.0` and `v1.0.0`. A guide names the release it starts from and the one it ends at. 1.0.0 comes after 0.9.0 has run on
   your deployment: its migration refuses a database that holds work only 0.9.0 can finish.
 
 What a release may change, from 1.0 on, is in [compatibility.md](../compatibility.md).
@@ -33,8 +33,8 @@ From `v0.9.0` on an app has `mix samen.upgrade`:
 | with the new release | `mix samen.upgrade --from v0.9.0` | the steps of the guide for this app, those a person does on the running deployment, the prefixes the framework has too, and the missing migrations |
 | the same, to do it | `mix samen.upgrade --from v0.9.0 --apply` | the missing migrations are written |
 
-An app built on `v0.1.0` does not have the command. Run it in `samen_core` of a checkout of the new release, on the app's directory:
-`mix samen.upgrade --from v0.1.0 --app <path to the app>`. It reads files only.
+An app built on `v0.1.0` does not have the command. Run it in `samen_core` of a checkout of `v0.9.0`, on the app's directory:
+`mix samen.upgrade --from v0.1.0 --app <path to the app>`. It reads files only. A checkout of 1.0.0 answers that 0.9.0 comes first.
 
 An app older than 0.9.0 takes 0.9.0 first, is deployed on it, and then takes 1.0.0: 0.9.0 has the commands that convert what the database
 holds, and 1.0.0 has not. Step A1 of [from-v0.9.0.md](from-v0.9.0.md) says what has to be finished before.

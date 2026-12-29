@@ -36,7 +36,7 @@ defmodule SamenAnthropic.MixProject do
         list_unused_filters: true
       ],
       app: :samen_anthropic,
-      version: "0.9.0",
+      version: "1.0.0",
       elixir: ">= 1.20.4",
       start_permanent: Mix.env() == :prod,
       test_ignore_filters: [&String.starts_with?(&1, "test/fixtures/")],

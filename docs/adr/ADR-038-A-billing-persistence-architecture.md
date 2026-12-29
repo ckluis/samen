@@ -169,7 +169,22 @@ a checkout made has none, so the first lifecycle event is its baseline (decision
 - An event for a subscription the book does not hold is an error, retried and then a dead letter. It never makes a row.
 - Access: `active`, `trialing` and `past_due` give the plan's features until their end; an end the provider did not name is now.
 
-The invoice, dunning and usage mirrors, and per-item refs (decision (c)), remain T108's.
+The rest is in the suite Billing too (step 15 of the schema), for the operator's book:
+
+- `Samen.Billing.AshInvoiceMirror` keeps the invoices.
+- `Samen.Billing.PlatformDunningMirror` keeps one `DunningCase` per invoice, with the last event and its time in the row. A write asks for them
+  again under a lock for the invoice.
+- `Samen.Billing.PlatformUsageMirror` reads and marks `Usage`. `subscription_items` of the subscription is a map from the item to its price and the
+  metric it counts, written with the subscription from the provider's own object. The price names the metric in its metadata (`samen_metric`).
+- Decision (c) named the item as the target of usage. Stripe took that call out of its API (version 2025-03-31), so usage goes out as meter events for
+  the customer. What is sent is the TOTAL of the billing period, for a meter that takes the last value: Stripe knows a repeated identifier for a day
+  only, so a sum could count a late retry twice, and a last value cannot. It asks for two things, and a total without them is not reported: its
+  period is the billing period, and one subscription of the customer counts the metric.
+- A total stands for the moment it was counted, not sent, so events in any order leave the largest as the last (`Samen.Billing.UsageReporter.reported_at/2`).
+- A failed payment leaves the features for a number of days from the first failure (`:billing_grace_days`), never less than what is paid, and less when
+  the provider stopped trying. The invoices that are owed are asked at the provider before features come back (`Samen.Billing.Dunning`).
+
+No call to a real payment provider was made with them: `samen_stripe` is tested against recorded answers.
 
 ## What T108 must implement (per this ADR, no re-litigation)
 

@@ -128,6 +128,7 @@ defmodule Samen.Meta.ReleaseScriptsTest do
         "samen_web/mix.exs" => ~s(  version: "0.1.0",\n) <> @deps,
         "samen_core/mix.lock" => "%{\n" <> @lock <> "}\n",
         "samen_core/priv/samen/schema/v01.json" => "{}",
+        "samen_core/lib/samen/schema/v01.ex" => "",
         "samen_core/priv/samen/reserved_abbrevs.json" => ~s({"abbrevs": {"bin": "Invoice"}, "kernel": {"era": "Erasure"}}),
         "samen_core/priv/samen/public_surface.txt" => "# open\n",
         "samen_web/priv/samen/public_surface.txt" => "# open\n",
@@ -140,7 +141,8 @@ defmodule Samen.Meta.ReleaseScriptsTest do
       write(repo, %{
         "samen_core/mix.exs" => ~s(  @version "1.0.0-rc.1"\n  version: @version\n) <> @deps,
         "samen_web/mix.exs" => ~s(  version: "1.0.0-rc.1",\n) <> @deps,
-        "samen_core/priv/samen/schema/v02.json" => "{}",
+        # a step without a snapshot is one too
+        "samen_core/lib/samen/schema/v02.ex" => "",
         "samen_core/priv/samen/reserved_abbrevs.json" => ~s({"abbrevs": {"bin": "Invoice", "qaa": "New"}, "kernel": {"era": "Erasure"}}),
         "CHANGELOG.md" => "# Changelog\n\n## [Unreleased]\n\n## [1.0.0-rc.1] — 2026-12-25\n\n" <> @notes <> "\n## [0.1.0] — 2026-07-20\n",
         "docs/upgrade/from-v0.1.0.md" => "guide",

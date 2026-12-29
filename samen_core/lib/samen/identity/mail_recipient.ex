@@ -8,7 +8,7 @@ defmodule Samen.Identity.MailRecipient do
   `Samen.Delivery.Rendering.render_for_send/4` resolves on), which reveals through `Samen.Vault.reveal/3` bound to
   the holding row. No other decrypt call, no grant, no plaintext column.
 
-    * `email_verify`, `password_reset`, `account_exists` (the subject is a credential): the credential holds only the
+    * `email_verify`, `password_reset`, `account_exists`, `email_change_notice` (the subject is a credential): the credential holds only the
       keyed blind index of its address (`email_bidx`), so the address comes from the `User` rows of that credential,
       one per organization, and an address is accepted ONLY when `Samen.Auth.BlindIndex.compute/1` of it equals the credential's
       `email_bidx`. The rows are walked in order of creation, then id, one row revealed at a time, and the walk stops at
@@ -16,6 +16,10 @@ defmodule Samen.Identity.MailRecipient do
       address therefore never receives the mail, and a later row is not decrypted when an earlier one matches. At most
       `100` rows of a credential are walked. An account none of whose profiles lists the registered address receives
       no auth mail, and each attempt leaves a warning for the operator.
+    * `email_change_notice` and `email_changed_notice` tell an address about its replacement, and may be sent after it: the caller gives the address it had
+      then. `email_changed_notice` goes nowhere without it.
+    * `email_change` (the subject is a credential): the address its person asked for, from the one user row that holds it
+      (`new_email`, `Samen.Identity.EmailChange`).
     * `invite` (the subject is an invitation): the invitation row's own vaulted address, trimmed.
 
   `{:error, :recipient_unresolved}` whenever no address qualifies (no row, no match, a shredded subject, the modules
@@ -37,7 +41,7 @@ defmodule Samen.Identity.MailRecipient do
   alias Samen.Identity.Language
   alias Samen.Observability.Failure
 
-  @credential_contexts ~w(email_verify password_reset account_exists)
+  @credential_contexts ~w(email_verify password_reset account_exists email_change_notice)
   @max_users 100
 
   @doc """
@@ -54,7 +58,20 @@ defmodule Samen.Identity.MailRecipient do
     guarded(fn -> invitation_address(mods, subject_id) end)
   end
 
+  def resolve(%Message{template_id: "email_change", to_subscriber_id: subject_id}, %{} = mods) when is_binary(subject_id) do
+    guarded(fn -> new_address(mods, subject_id) end)
+  end
+
   def resolve(_message, _mods), do: {:error, :recipient_unresolved}
+
+  @doc false
+  # The registered address of a credential as it is now, for a mail that may leave after it has changed (`Samen.Delivery.AuthMailer`, `:to`): a function that
+  # answers what `resolve/2` answers now. A function shows its value in no log line and cannot be put into a job.
+  @spec pinned(map(), String.t()) :: (-> {:ok, String.t()} | {:error, :recipient_unresolved})
+  def pinned(%{} = mods, credential_id) do
+    found = guarded(fn -> credential_address(mods, credential_id) end)
+    fn -> found end
+  end
 
   @doc """
   The language of an auth mail: that of the person the credential belongs to (`Samen.Identity.Language.of_person/3`), and for an invitation, whose
@@ -114,6 +131,25 @@ defmodule Samen.Identity.MailRecipient do
   end
 
   defp credential_address(_mods, _credential_id), do: :error
+
+  # The address a person asked for: one row of theirs holds it, the one the question was asked with.
+  defp new_address(%{user: user, repo: repo}, credential_id) do
+    user
+    |> Ash.Query.filter(credential_id == ^credential_id)
+    |> Ash.Query.select([:id, :new_email])
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.Query.limit(@max_users)
+    # authz-scope: system mail recipient resolve keyed on the unique credential id, like `credential_address/2`
+    |> Ash.read!(authorize?: false)
+    # a vaulted column is no filter
+    |> Enum.reject(&is_nil(&1.new_email))
+    |> resolve_plaintext(user, repo)
+    |> Enum.flat_map(&addresses(Map.get(&1, :new_email)))
+    |> case do
+      [address] -> {:ok, String.trim(address)}
+      _ -> :error
+    end
+  end
 
   # Walks the rows in order, revealing ONE at a time, and stops at the first row that lists an address whose blind
   # index is the credential's. The rows come back with their values still masked; nothing is decrypted until a row's

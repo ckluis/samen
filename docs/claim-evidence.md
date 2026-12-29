@@ -289,8 +289,8 @@ holds — with `samen_stripe/` + `samen_postmark/` + `samen_ses/` + `samen_resen
 proven against `Samen.Billing.FakeProvider` / `Fake*Mirror` (hermetic, call-recording) and the
 `samen_stripe` adapter against **injected-transport cassettes** (lane-0, no network); ESP
 delivery is proven against fixtures + injected capture transports. **Production persistence is
-FAKE-backed in Phase 2** — the Ash-backed mirrors exist but their host wiring + `si_` item-ref
-resolution is **deferred to T108** (see below). **No host wires a live provider** — every
+FAKE-backed in Phase 2**; the mirrors over the suite Billing came later, with the `si_` item
+references (**T108**, see below). **No host wires a live provider** — every
 generated app boots with billing/ESP **unconfigured** and honestly renders the
 `:not_configured` empty state. Live lanes exist but are **documented-and-not-CI**:
 `STRIPE_TEST_KEY` (Stripe test-mode), `SAMEN_POSTMARK_SMOKE=1` / `mix samen.smoke.postmark`
@@ -306,7 +306,7 @@ generated app boots with billing/ESP **unconfigured** and honestly renders the
 | B4 | Invoice mirror + tax fields: tax **mirrored exactly**, never a fabricated `0` (nil/`[]` passed verbatim when the provider computed none) — proven adapter→mirror→UI | ✅ TEST · keyless | `samen_core/test/billing_invoice_test.exs`; `samen_web/test/samen/billing/invoice_reconcile_test.exs`; `samen_stripe/test/invoice_mirror_test.exs`; `docs/guides/stripe-tax.md` | **MET** — `T22-verdict.json` |
 | B5 | Payment methods via **Stripe-hosted surfaces only** — no card fields; a base-wired `NoPanColumns` verifier+transformer **hard-aborts compile** on any PAN-shaped column | ✅ TEST + compile-time verifier · keyless | `samen_core/test/billing_payment_method_test.exs`; `samen_core/test/no_pan_columns_red_path_test.exs`; `samen_stripe/test/payment_method_test.exs`; `mix samen.verify.no_pan_columns` (in every app `ci.sh`) | **MET** — `T23-verdict.json` |
 | B6 | Hosted invoice/receipt links, **gated OFF on the operator plane** (INV-2 masked-read `writable?/1`) — raw URLs/link text refuted on the operator render | ✅ TEST · keyless | `samen_web/test/samen/web/billing_invoice_tax_links_test.exs` (operator-plane refute-assertions) | **MET** — `T22-verdict.json` |
-| B7 | Dunning: grace-until-period-end on `:invoice_payment_failed`, recover on `:invoice_paid`; **symmetric watermark guard** so a stale failure can't re-clip a recovered customer (the attempt-1 money bug, FIXED) | ✅ TEST · keyless | `samen_core/test/billing_dunning_test.exs` ("out-of-order guard" block, RED-on-revert); `samen_stripe/test/dunning_test.exs` | **MET (attempt 2)** — `T24-verdict.json` |
+| B7 | Dunning: a number of days from the first `:invoice_payment_failed`, never less than what is paid, recover on `:invoice_paid`; **symmetric watermark guard** so a stale failure can't re-clip a recovered customer (the attempt-1 money bug, FIXED) | ✅ TEST · keyless | `samen_core/test/billing_dunning_test.exs` ("out-of-order guard" block, RED-on-revert); `samen_stripe/test/dunning_test.exs` | **MET (attempt 2)** — `T24-verdict.json` |
 | B8 | Usage-based metered reporting: one idempotent batch, **never marks reported on `{:error,_}`** (no double-charge / no data-loss), fail-honest `configured?/1` gate before any HTTP | ✅ TEST · keyless | `samen_core/test/billing_usage_reporter_test.exs`; `samen_stripe/test/usage_test.exs` (HTTP-500 + `:econnrefused` both leave rows pending, retry reuses keys) | **MET** — `T25-verdict.json` |
 | B9 | Webhook ingress security: signature **fail-closed** (no-sig/wrong-secret/body-swap/future-ts → 400, raw bytes preserved), replay DB-unique-index-arbitrated, oversize→413, DLQ + operator view, rate-limited | ✅ TEST + 🧨 SABOTAGE · keyless | `samen_web/test/samen/web/webhook_security_test.exs`; `samen_stripe/test/webhook_security_test.exs`; **`scripts/sabotages/25-b9-webhook-signature-bypass.patch`** neuters the constant-time compare → 2 named red-paths fail, revert byte-exact | **MET** — `T19-verdict.json` |
 | B10 | Billing settings page: composes B2/B4/B5 verbatim; **honest `:not_configured` empty state** with **zero fake affordances** (no plan card / checkout button / `$0.00` when unwired), emitted by the generator with zero hand-edits | ✅ TEST + LIVE PROBE · keyless | `samen_web/test/samen/web/billing_settings_live_test.exs`; the gen-app flagship probe asserts `GET /billing/settings → 200` + the exact not-configured copy (root `ci.sh`) | **MET** — `T26-verdict.json` |
@@ -338,7 +338,7 @@ the shared registry + holding stale DB locks — killed, cleared, registry resto
 Full accounting: `_orch/tasks/T31/work/gate-report.md`.
 
 **Deferred (named, not vanished):** production Ash-backed billing mirrors + `si_` resolution
-(**T108**, blocked on T106, gates at T49); durable `Samen.Identity.LoginFailure` resource
+(**T108**, since built, see below); durable `Samen.Identity.LoginFailure` resource
 (**T109** — ETS count is restart-ephemeral, the durable audit edge rows survive; gates at T49);
 `ci.sh` gen_app-probe interrupt-safety (**T107** — registry corruption on kill); and the T30
 `Suppression`/`ProviderSelection`/`MarketingReceiptLookup` stores that ship **unwired into any
@@ -424,10 +424,11 @@ Four dogfood-walk escalations were fixed **in-phase** and are closed by the gate
 
 Per the T103/T107 naming precedent, the following are **honestly open** and NOT claimed done:
 
-- **T108** — production Ash-backed billing mirrors + `si_` resolution: **DEFERRED until a live
-  billing provider is actually wired** (operator ruling 2026-07-23). Under the keyless posture
-  nothing sends in prod; the capability is proven against fakes (T106 / ADR-038-A). The T49→T108
-  gate edge was removed by that ruling.
+- **T108** — production Ash-backed billing mirrors + `si_` resolution: **built** for the operator's
+  book (`Samen.Billing.PlatformMirror`, `AshInvoiceMirror`, `PlatformDunningMirror`,
+  `PlatformUsageMirror`; ADR-038-A), proven against a database with recorded and made-up provider
+  answers (`samen_web/test/samen/billing/platform_mirrors_test.exs`). Open: a run against a real
+  payment provider, which needs an account.
 - **T114 / T115 / T116** — operator delivery/suppression surface, operator audit/activity UI over
   `aud_event` + T38 rows, and the plane-legibility system: operator-approved **additive** backlog,
   scheduled by the operator rather than auto-built (deliberately NOT gating T49).

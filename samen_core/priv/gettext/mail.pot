@@ -273,3 +273,53 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your trial is ending soon"
 msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm this address"
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your new sign-in address"
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "If this was not you, reset your password now. That stops the change and signs everybody out:"
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "If this was you, there is nothing to do."
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "Someone who is signed in to your account asked to sign in with another email address. It changes when the other address is confirmed."
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "You asked to sign in with this email address from now on. Open the link within 24 hours to confirm it."
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "Your sign-in address is about to change"
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "If this was not you, contact support now."
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "The address you sign in with was changed. This one no longer opens your account."
+msgstr ""
+
+#: lib/samen/delivery/rendering.ex
+#, elixir-autogen, elixir-format
+msgid "Your sign-in address was changed"
+msgstr ""

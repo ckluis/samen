@@ -24,7 +24,7 @@ defmodule Samen.AbbrevFlattenConflictTest do
       assert Reg.flatten_conflicts(Reg.load_namespaced()) == []
     end
 
-    test "load/0 does not raise and returns the full lossless union (263 global + 187 host)" do
+    test "load/0 does not raise and returns the full lossless union (263 global + 224 host)" do
       flat = Reg.load()
       # + 3 T109 (ADR-038 §6.4) host reservations (dil/dol/wol — the durable
       # brute-force failure counter, allocator-proposed) = 355; +7 in T119 = 362;
@@ -81,7 +81,9 @@ defmodule Samen.AbbrevFlattenConflictTest do
       # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
       # +7 ADR-058: samen_core host's `qah` to `qan`, the defaults of the suites SalesOps, Outreach and Mailbox, allocator-reserved = 479.
       # +7 ADR-058: samen_core host's `qao` to `qaq` and `cth`/`chp`/`cmg`/`cds`, the histories of the suite Cms and the resources of the suite Chat, allocator-reserved = 486.
-      assert map_size(flat) == 486
+      # +1: samen_core host's `qar` (Samen.Scopes.Support.AccountNote, step V15), allocator-reserved = 487.
+      # +2: samen_core host's `qas` (Samen.Scopes.Support.Feedback) and `qat` (Samen.Scopes.Billing.DunningCase), step V15, allocator-reserved = 489.
+      assert map_size(flat) == 489
       # A global entry and a host entry both survive the (lossless) flatten.
       assert flat["com"] == "SamenCore.Support.Crm.Contact"
       assert flat["mce"] == "Demo.MarketingScope.ConsentEvent"

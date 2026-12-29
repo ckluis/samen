@@ -249,6 +249,22 @@ defmodule Samen.Web.Operator.Accounts do
     |> Kernel.==([])
   end
 
+  @running [:active, :trialing, :past_due, :unpaid]
+
+  @doc false
+  # Whether the subscription (`%{status: _}` or `nil`) of the account `org_id` runs on while nobody is a member any more: everybody left or was removed.
+  @spec deserted?(Mount.t(), String.t(), map() | nil) :: boolean()
+  def deserted?(%Mount{} = mount, org_id, %{status: status}) when status in @running do
+    removed = Samen.Identity.Members.removed()
+
+    not (Mount.resource(mount, Membership)
+         |> Ash.Query.filter(org_id == ^org_id and (is_nil(status) or status != ^removed))
+         # authz-scope: whether an account of the operator's own book has a member; the answer is yes or no
+         |> Ash.exists?(authorize?: false))
+  end
+
+  def deserted?(_mount, _org_id, _subscription), do: false
+
   @doc """
   The one message both doors show for the result of `open/4` or `invite_owner_to/5`: `{:info | :error, text}`. The text
   of a refusal names what to do next; a failed owner invitation names "Invite an owner" on the account's page, or

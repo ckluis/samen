@@ -1,0 +1,18 @@
+# SABOTAGE: the seam of PawChart names a suspended clinic
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/tenant_authn_prodpath_test.exs
+# MUST_FAIL: a suspended clinic is no organization of its member, who has it again when it is lifted
+diff --git a/pawchart/lib/pawchart/auth.ex b/pawchart/lib/pawchart/auth.ex
+index ae506825c..c51ed7c43 100644
+--- a/pawchart/lib/pawchart/auth.ex
++++ b/pawchart/lib/pawchart/auth.ex
+@@ -98,6 +98,6 @@ defmodule PawChart.Auth do
+   # nobody is an active member of a suspended organization
+   defp without_suspended(ids) do
+     {:ok, suspended} = Samen.Identity.Suspended.among(Samen.Scopes.Identity.Membership, ids)
+-    ids -- suspended
++    ids -- (suspended -- ids)
+   end
+ end

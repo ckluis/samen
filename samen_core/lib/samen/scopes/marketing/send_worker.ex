@@ -18,6 +18,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
       when a provider is there goes.
     * The provider asks to wait: the row is queued again and the job waits, without losing an attempt.
     * Marketing is off (`Samen.Suites`): `:failed` with `:suite_off`, and no provider is called.
+    * The organization is suspended (`Samen.Identity.Suspended`): the row stays as it is and the job waits, without losing an attempt.
     * The person may not be mailed: `:suppressed`, with the reason. It is not tried again.
     * Anything else: `:failed`, with the reason. It is not tried again, because an error may have been an accepted email. Two failures are
       tried again, since nothing left: the lists, or the address, could not be read.
@@ -49,6 +50,9 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   # releases). Overridable at runtime via :delivery_env for tests / staging.
   @compiled_env Mix.env()
 
+  # How often the job of a suspended organization looks again.
+  @closed_for 900
+
   @doc "Write the job that sends `send`, a row of a host's `Send` resource in the organization `org_id`."
   @spec queue(Ash.Resource.Record.t(), String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def queue(send, org_id) do
@@ -72,16 +76,24 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   def perform(%Oban.Job{}), do: {:cancel, :unknown_arguments}
 
   defp attempt(ref) do
-    case ref.repo.one(from(s in ref.rows, where: s.id == ^ref.id)) do
-      %{status: status} = row when status in [:queued, :blocked] -> prepared(ref, row)
-      %{status: :sending} = row -> taken(ref, row)
-      _finished_or_deleted -> :ok
+    case Samen.Identity.Suspended.closed(ref.org_id) do
+      {:ok, false} -> open(ref)
+      {:ok, true} -> {:snooze, @closed_for}
+      {:error, _unread} -> {:error, :send_failed}
     end
   rescue
     e ->
       # By name and module only: the message of an exception can carry the values of the query.
       Failure.report_write(:marketing_send, ref.org_id, e)
       {:error, :send_failed}
+  end
+
+  defp open(ref) do
+    case ref.repo.one(from(s in ref.rows, where: s.id == ^ref.id)) do
+      %{status: status} = row when status in [:queued, :blocked] -> prepared(ref, row)
+      %{status: :sending} = row -> taken(ref, row)
+      _finished_or_deleted -> :ok
+    end
   end
 
   defp prepared(ref, row) do

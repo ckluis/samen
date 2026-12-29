@@ -15,8 +15,8 @@ defmodule Mix.Tasks.Samen.Upgrade do
 
   **With the new release**, after `mix deps.get`, in the app:
 
-      mix samen.upgrade --from v0.1.0          # the steps for this app
-      mix samen.upgrade --from v0.1.0 --apply  # write the missing migrations
+      mix samen.upgrade --from v0.9.0          # the steps for this app
+      mix samen.upgrade --from v0.9.0 --apply  # write the missing migrations
 
   It lists the steps of the upgrade guide (`docs/upgrade/`) that are about this app, each with the line of the app it is there for; those that are the
   app's choice; and those of which a person does a part, or all, on the running deployment. It names the app's abbrevs that the framework
@@ -27,9 +27,10 @@ defmodule Mix.Tasks.Samen.Upgrade do
   A migration counts as missing when no migration of the app goes up to the version its config needs. An app that moves one more suite into the
   framework at a version it already has needs another one, which its step describes; `mix samen.schema.status` on a database finds that.
 
-  **An app that does not have this command**, or does not compile on the new release yet: run it in `samen_core` of a checkout of the new release.
+  **An app that does not compile on the new release yet**: run it in `samen_core` of a checkout of the new release. An app of v0.1.0 does not have
+  this command and takes 0.9.0 first, so it runs `--from v0.1.0` in a checkout of `v0.9.0`.
 
-      mix samen.upgrade --from v0.1.0 --app ../../my_app
+      mix samen.upgrade --from v0.9.0 --app ../../my_app
 
   This reads the app's files only. Which migrations are missing depends on the app's config, so that part needs the command in the app.
 
@@ -55,7 +56,7 @@ defmodule Mix.Tasks.Samen.Upgrade do
     try do
       case {opts[:to], opts[:from]} do
         {to, nil} when is_binary(to) -> if(opts[:app], do: raise(ArgumentError, "--app goes with --from"), else: take(here(), Upgrade.version!(to), opts[:apply]))
-        {nil, from} when is_binary(from) -> steps(Upgrade.version!(from), opts[:app], opts[:apply])
+        {nil, from} when is_binary(from) -> steps(Upgrade.version!(from), here(), opts[:app], opts[:apply])
         _ -> raise ArgumentError, "give --to with the release to take, or --from with the release the app was on"
       end
     rescue
@@ -93,13 +94,14 @@ defmodule Mix.Tasks.Samen.Upgrade do
     end
   end
 
-  defp steps(from, app, apply?) do
+  @doc false
+  def steps(from, to, app, apply?) do
     app_dir = Path.expand(app || File.cwd!())
     here? = app_dir == File.cwd!()
     if apply? && not here?, do: raise(ArgumentError, "--apply works in the app itself: which migrations are missing depends on its config")
 
-    guides = Upgrade.list(%{app_dir: app_dir, from: from, to: here(), docs: docs()})
-    if guides == [], do: say("From #{from} to #{here()} there is no upgrade guide: CHANGELOG.md says what changed.")
+    guides = Upgrade.list(%{app_dir: app_dir, from: from, to: to, docs: docs()})
+    if guides == [], do: say("From #{from} to #{to} there is no upgrade guide: CHANGELOG.md says what changed.")
     for {guide, steps} <- guides, do: guide(guide, steps)
     names(Upgrade.names(app_dir))
     if here?, do: migrations(Upgrade.missing(app_dir), app_dir, apply?), else: say("Migrations: run the command in the app for the missing ones.")

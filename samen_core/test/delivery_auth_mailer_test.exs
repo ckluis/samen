@@ -50,7 +50,7 @@ defmodule Samen.Delivery.AuthMailerTest do
   defp restore(key, val), do: Application.put_env(:samen_core, key, val)
 
   test "contexts/0 is the bounded auth-token email set" do
-    assert AuthMailer.contexts() == [:email_verify, :password_reset, :invite, :account_exists]
+    assert AuthMailer.contexts() == [:email_verify, :password_reset, :invite, :account_exists, :email_change, :email_change_notice, :email_changed_notice]
   end
 
   test ":invite dispatches on `:invitation_id` (an invite has no Credential yet)" do

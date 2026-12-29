@@ -1,0 +1,19 @@
+# SABOTAGE: The Stripe adapter does not find the refund that was made under the key
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/refund_test.exs
+# MUST_FAIL: a refund that exists under the key is the answer, and none is made; one of another key is not it
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index ef1775810..035cd4c66 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -691,7 +691,7 @@ defmodule SamenStripe.Provider do
+ 
+     case get_object("/v1/refunds?" <> URI.encode_query([{name, ref}, {"limit", 100}]), config) do
+       {:ok, %{"data" => refunds} = page} when is_list(refunds) ->
+-        case Enum.find(refunds, &(get_in(&1, ["metadata", "samen_refund"]) == key)) do
++        case Enum.find(refunds, &(get_in(&1, ["metadata", "samen_refund"]) == {key})) do
+           nil -> if page["has_more"], do: {:error, :too_many}, else: {:ok, nil}
+           refund -> {:ok, refund}
+         end

@@ -1,0 +1,19 @@
+# SABOTAGE: an owner writes a dunning case
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: nobody writes a case with an actor; an organization reads its own only
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index c4ed06f2f..a30a3ecad 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -1474,7 +1474,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+ 
+           policy action_type([:create, :update, :destroy]) do
+             description("no actor writes this row: the events of the payment provider do (authorize?: false)")
+-            forbid_if(always())
++            authorize_if(always())
+           end
+         end
+       end

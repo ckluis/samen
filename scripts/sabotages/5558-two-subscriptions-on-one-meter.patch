@@ -1,0 +1,19 @@
+# SABOTAGE: Two subscriptions of a customer replace each other in one meter
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a customer with two subscriptions that count the metric is not reported, since one total would replace the other; CONTROL: when one ended before
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index ce4fe9a2e..80a120c6a 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+       not counts?(subscription, row.metric) -> :metric
+       not billed?(row, subscription) -> :period
+       DateTime.diff(DateTime.utc_now(), row.period_end, :day) >= 34 -> :late
+-      Enum.any?(siblings, &(&1.id != subscription.id and counts?(&1, row.metric) and meets?(&1, row))) -> :shared
++      Enum.any?(siblings, &(&1.id != subscription.id and counts?(&1, row.metric) and meets?(&1, row) == nil)) -> :shared
+       subscription.customer.provider_customer_ref in [nil, ""] -> :customer
+       true -> nil
+     end

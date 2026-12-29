@@ -124,7 +124,8 @@
 # ── ENV ──────────────────────────────────────────────────────────────────────
 #   SAMEN_MUTATION_RUNNER  the test command, run with cwd = the target's app dir
 #                          and $MUT_TEST_FILES / $MUT_PHASE (baseline|mutant) /
-#                          $MUT_TARGET exported. Default: `mix test $MUT_TEST_FILES`.
+#                          $MUT_TARGET exported. Default: `mix test $MUT_TEST_FILES`, and for a mutant
+#                          `--max-failures 1` (its first failing test is the verdict).
 #                          Exists so scripts/mutation_selection_test.sh can drive
 #                          the harness's own scoring logic with a stub runner and
 #                          no database.
@@ -184,7 +185,9 @@ LEDGER_FILE="$REPO_ROOT/scripts/mutation/ledger.tsv"
 SABOTAGE_DIR="$REPO_ROOT/scripts/sabotages"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/samen_mutation.XXXXXX")"
 
-RUNNER="${SAMEN_MUTATION_RUNNER:-mix test \$MUT_TEST_FILES}"
+# A mutant's run ends at its first failing test: one named failure is the verdict, and a mutant that makes every test wait for its time
+# limit would otherwise cost a minute for each of them. The baseline runs all of them, or a red suite would score as kills.
+RUNNER="${SAMEN_MUTATION_RUNNER:-mix test \$([ \"\$MUT_PHASE\" = mutant ] && echo --max-failures 1) \$MUT_TEST_FILES}"
 
 # In-flight restore state: the file currently mutated + its pristine snapshot.
 INFLIGHT_TARGET=""

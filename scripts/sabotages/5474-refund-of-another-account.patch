@@ -1,0 +1,19 @@
+# SABOTAGE: an invoice of another account can be refunded
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: another account's invoice, more than was paid and no amount give nothing back
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 072605574..190fdc067 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Billing.PlatformWrites do
+       {:ok,
+        platform
+        |> Platform.resource(Invoice)
+-       |> Ash.Query.filter(org_id == ^operator and customer_id in ^ids and status == :paid and amount_paid_cents > 0 and not is_nil(provider_invoice_ref))
++       |> Ash.Query.filter(org_id == ^operator and (customer_id in ^ids or not is_nil(customer_id)) and status == :paid and amount_paid_cents > 0 and not is_nil(provider_invoice_ref))
+        |> Ash.Query.ensure_selected([:amount_paid_cents, :currency, :paid_at, :provider_invoice_ref])}
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: Another amount of an invoice is asked for while a refund of it has no known outcome
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a question whose answer was lost is asked again as the same one, from any page, until the outcome is known
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..07107256c 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Billing.PlatformWrites do
+       same = Enum.filter(questions, &(&1.cents == asked.cents))
+ 
+       case {Enum.find(same, &(asked.form in &1.forms)) || Enum.find(same, & &1.open?), Enum.any?(questions, & &1.open?)} do
+-        {nil, true} -> {:error, :unanswered}
++        {nil, true} -> {Ecto.UUID.generate(), false}
+         {nil, false} -> {Ecto.UUID.generate(), false}
+         {%{key: key, open?: open?}, _} -> {key, open?}
+       end

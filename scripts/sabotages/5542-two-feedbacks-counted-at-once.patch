@@ -1,0 +1,19 @@
+# SABOTAGE: Two feedbacks written at once are both counted without the other
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: two that one person writes at once are counted one after the other
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 64504d009..33ced197c 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -55,7 +55,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+     org_id = Ash.Changeset.get_attribute(changeset, :org_id)
+ 
+     # one at a time for a writer, in the transaction that writes: two at once would both count without the other
+-    AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate).query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["samen.feedback:#{org_id}:#{author}"])
++    AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate).query!("SELECT hashtextextended($1, 0)", ["samen.feedback:#{org_id}:#{author}"])
+ 
+     written =
+       changeset.resource

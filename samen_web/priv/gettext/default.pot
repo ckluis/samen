@@ -93,6 +93,7 @@ msgstr ""
 msgid "A session was signed out on your account. If this wasn't you, secure your account immediately."
 msgstr ""
 
+#: lib/samen/web/operator/account_actions_live.ex
 #: lib/samen/web/operator/account_detail_live.ex
 #: lib/samen/web/operator/accounts_live.ex
 #: lib/samen/web/operator/fleet_resolve_live.ex
@@ -350,6 +351,7 @@ msgid "AI"
 msgstr ""
 
 #: lib/samen/ui/gantt.ex
+#: lib/samen/web/operator/feedback_live.ex
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr ""
@@ -974,6 +976,7 @@ msgstr ""
 #: lib/samen/web/billing/overview_live.ex
 #: lib/samen/web/billing/plan_live.ex
 #: lib/samen/web/billing/plans_live.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #: lib/samen/web/operator/accounts_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #: lib/samen/web/operator/platform_billing_live.ex
@@ -1118,6 +1121,7 @@ msgstr ""
 #: lib/samen/web/replay/index_live.ex
 #: lib/samen/web/replay/player_live.ex
 #: lib/samen/web/settings/api_keys_live.ex
+#: lib/samen/web/settings/feedback_live.ex
 #: lib/samen/web/settings/invitations_live.ex
 #: lib/samen/web/settings/live.ex
 #: lib/samen/web/settings/members_live.ex
@@ -2164,6 +2168,7 @@ msgid "Invite a teammate — from your account settings in the host app."
 msgstr ""
 
 #: lib/samen/web/object_ref/cards/invoice.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #, elixir-autogen, elixir-format
 msgid "Invoice"
 msgstr ""
@@ -2405,6 +2410,7 @@ msgstr ""
 
 #: lib/samen/web/crm/companies_live.ex
 #: lib/samen/web/crm/company_live.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr ""
@@ -2708,6 +2714,7 @@ msgstr ""
 #: lib/samen/web/operator/account_detail_live.ex
 #: lib/samen/web/operator/agent_health_live.ex
 #: lib/samen/web/operator/automation_health_live.ex
+#: lib/samen/web/operator/feedback_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #: lib/samen/web/operator/fleet_live.ex
 #: lib/samen/web/operator/platform_billing_live.ex
@@ -4082,6 +4089,7 @@ msgid "New invoice"
 msgstr ""
 
 #: lib/samen/web/billing/plans_live.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #, elixir-autogen, elixir-format
 msgid "New plan"
 msgstr ""
@@ -6096,6 +6104,7 @@ msgid "Reopen"
 msgstr ""
 
 #: lib/samen/web/chat/thread_live.ex
+#: lib/samen/web/settings/feedback_live.ex
 #, elixir-autogen, elixir-format
 msgid "Send"
 msgstr ""
@@ -6375,6 +6384,7 @@ msgstr ""
 
 #: lib/samen/web/ai/agent_live.ex
 #: lib/samen/web/automation/run_text.ex
+#: lib/samen/web/feedback.ex
 #: lib/samen/web/flags/settings_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #: lib/samen/web/settings/api_keys_live.ex
@@ -8024,6 +8034,7 @@ msgstr ""
 
 #: lib/samen/web/automation/editor_live.ex
 #: lib/samen/web/automation/run_text.ex
+#: lib/samen/web/settings/email_live.ex
 #: lib/samen/web/settings/members.ex
 #: lib/samen/web/settings/password_live.ex
 #: lib/samen/web/settings/privacy.ex
@@ -8575,6 +8586,7 @@ msgid "Who decides"
 msgstr ""
 
 #: lib/samen/web/automation/run_live.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #: lib/samen/web/operator/account_detail_live.ex
 #, elixir-autogen, elixir-format
 msgid "Why"
@@ -9132,6 +9144,7 @@ msgid "Chat mention"
 msgstr ""
 
 #: lib/samen/web/onboarding/wizard_live.ex
+#: lib/samen/web/operator/account_actions_live.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a plan"
 msgstr ""
@@ -10575,6 +10588,7 @@ msgstr ""
 msgid "All %{scanned} records searched."
 msgstr ""
 
+#: lib/samen/web/settings/data_map_live.ex
 #: lib/samen/web/settings/privacy_erasures_live.ex
 #: lib/samen/web/settings/privacy_record_live.ex
 #, elixir-autogen, elixir-format
@@ -10638,6 +10652,7 @@ msgid "Asked for"
 msgstr ""
 
 #: lib/samen/web/settings/password_live.ex
+#: lib/samen/web/settings/proof_field.ex
 #, elixir-autogen, elixir-format
 msgid "Authenticator or recovery code"
 msgstr ""
@@ -10647,6 +10662,8 @@ msgstr ""
 msgid "Authority is bounded by your role — a viewer cannot mint a write key."
 msgstr ""
 
+#: lib/samen/web/settings/delete_account_live.ex
+#: lib/samen/web/settings/email_live.ex
 #: lib/samen/web/settings/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "Back to security"
@@ -10775,6 +10792,7 @@ msgstr ""
 
 #: lib/samen/web/auth/totp_enroll_live.ex
 #: lib/samen/web/settings/password_live.ex
+#: lib/samen/web/settings/proof_field.ex
 #, elixir-autogen, elixir-format
 msgid "Current password"
 msgstr ""
@@ -11330,6 +11348,7 @@ msgstr ""
 msgid "Searching needs JavaScript. Without it, page through the list or open a record by its id."
 msgstr ""
 
+#: lib/samen/web/operator/account_actions.ex
 #: lib/samen/web/settings/live.ex
 #: lib/samen/web/settings/security_live.ex
 #, elixir-autogen, elixir-format
@@ -11382,6 +11401,7 @@ msgid "Show all"
 msgstr ""
 
 #: lib/samen/web/auth/confirm_code_live.ex
+#: lib/samen/web/auth/email_change_live.ex
 #: lib/samen/web/auth/login_live.ex
 #, elixir-autogen, elixir-format
 msgid "Sign in"
@@ -11423,6 +11443,7 @@ msgstr ""
 msgid "That code is not right. Check the latest mail, or send a new code."
 msgstr ""
 
+#: lib/samen/web/settings/email_live.ex
 #: lib/samen/web/settings/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "That code was not accepted. Each code works once: wait for the next one. Nothing was changed."
@@ -11473,6 +11494,7 @@ msgstr ""
 msgid "The app can no longer read the fields. When no backup holds the key any more is not known: %{reason}"
 msgstr ""
 
+#: lib/samen/web/settings/email_live.ex
 #: lib/samen/web/settings/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "The current password is not right. Nothing was changed."
@@ -11655,6 +11677,7 @@ msgid "This invite link is invalid."
 msgstr ""
 
 #: lib/samen/web/auth/confirm_live.ex
+#: lib/samen/web/auth/email_change_live.ex
 #: lib/samen/web/auth/reset_live.ex
 #, elixir-autogen, elixir-format
 msgid "This link is invalid or has expired."
@@ -11696,6 +11719,7 @@ msgid "Too many attempts. Please wait a minute and try again."
 msgstr ""
 
 #: lib/samen/web/auth/totp_enroll_live.ex
+#: lib/samen/web/settings/delete_account_live.ex
 #: lib/samen/web/settings/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Wait a minute and try again."
@@ -11839,6 +11863,8 @@ msgid "You're in"
 msgstr ""
 
 #: lib/samen/web/auth/totp_enroll_live.ex
+#: lib/samen/web/settings/delete_account_live.ex
+#: lib/samen/web/settings/email_live.ex
 #: lib/samen/web/settings/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "Your account could not be read right now. Reload the page to try again."
@@ -12056,6 +12082,7 @@ msgstr ""
 msgid "there is nobody to show"
 msgstr ""
 
+#: lib/samen/web/settings/feedback_live.ex
 #: lib/samen/web/settings/privacy_page.ex
 #: lib/samen/web/settings/security_live.ex
 #, elixir-autogen, elixir-format
@@ -12340,6 +12367,7 @@ msgstr ""
 
 #: lib/samen/web/operator/account_detail_live.ex
 #: lib/samen/web/operator/accounts_live.ex
+#: lib/samen/web/operator/feedback_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #, elixir-autogen, elixir-format
 msgid "Account"
@@ -12967,6 +12995,7 @@ msgstr ""
 msgid "Net"
 msgstr ""
 
+#: lib/samen/web/feedback.ex
 #: lib/samen/web/operator/revenue_live.ex
 #, elixir-autogen, elixir-format
 msgid "New"
@@ -14709,4 +14738,732 @@ msgstr ""
 #: lib/samen/web/operator/data_map_live.ex
 #, elixir-autogen, elixir-format
 msgid "🔒 PII — vault-routed, masked off-plane"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "A note has at least one character and at most 4000. Nothing was written."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "A plan that is not in your list"
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "A sign-in address is changed by its owner, on their own settings page."
+msgstr ""
+
+#: lib/samen/web/suspended_hint.ex
+#, elixir-autogen, elixir-format
+msgid "A workspace that was suspended is not listed here. The company that runs this app can tell you why."
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "About people"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Abuse"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Access"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Add the note"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Agreed with the account"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Amount (empty: all of it)"
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "An account is deleted by its owner, on their own settings page."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "An idea"
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "An organization without a name"
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "An organization would be left without an owner. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the organization"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Asked for by the account"
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "Change sign-in address"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Change the plan"
+msgstr ""
+
+#: lib/samen/web/settings/proof_field.ex
+#, elixir-autogen, elixir-format
+msgid "Change your sign-in address →"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a reason"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a reason. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Choose what it is and write 1 to 4000 characters. Nothing was sent."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Delete my account"
+msgstr ""
+
+#: lib/samen/web/settings/proof_field.ex
+#, elixir-autogen, elixir-format
+msgid "Delete your account →"
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "Download as CSV"
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "Every field listed here is encrypted with a key of its own for each person. Erasing a person destroys that key. Whoever runs this app sees a mask instead, unless you approve it."
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "Everything else"
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#: lib/samen/web/operator/feedback_live.ex
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Feedback"
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "From now on you sign in with the address this link was sent to."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Give the money back"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "In a suspended account nobody can work: no page, no API key and no workflow. Nothing is deleted, and the subscription goes on."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lift the suspension"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Money back"
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "New address"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "New note"
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "New sign-in address"
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "No operator person is signed in, so nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "No payment provider is configured, so nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Not paid"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Not suspended."
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing here."
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing yet."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Only your own organization reads these. The newest are first."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Open a session for this organization first: its account page leads to one."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Seen"
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "Send the link"
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Sent by you"
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Sent by your organization"
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set to: %{status}"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Something else"
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Something is missing"
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Something is wrong"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Suspend the account"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Suspend, plan, refund, notes"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Suspended since %{when}."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "Thank you. It was sent to the people who run this app."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "That code was not accepted. Each code works once: wait for the next one. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "That could not be done right now. Look at the list before you try again."
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "That could not be done right now. Nothing was changed; open the link again."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "That could not be done right now. Nothing was deleted; try again."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That could not be saved: check what you filled in. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "That feedback or status does not exist. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That is not a paid invoice of this account. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "That is not an account of yours."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That is not an account of yours. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That is not an amount of at most what was paid. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "That is not an email address. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That plan is not on sale. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The account could not be read right now."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The account has that plan already. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/account_deleted_live.ex
+#, elixir-autogen, elixir-format
+msgid "The account is deleted"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The account is suspended. Nobody can work in it, by page, key or workflow, until you lift it."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "The current password is not right. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "The feedback could not be read right now."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The invoices could not be read right now."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "The new address gets a link. Your address changes when you open it. Your current address gets a notice."
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "The newest 100. The text belongs to the organization that wrote it, so it is masked until that organization lets you read it."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The note was added."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The notes could not be read right now."
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "The other fields"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider changes the subscription now and settles the rest of the period on the next invoice."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider of this app cannot give money back from here. Do it in the provider's own console. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider pays it back to what the invoice was paid with. This cannot be undone."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider refused. Look at the invoice or the subscription in its own console. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider took the refund. The invoice shows it as soon as the provider reports it."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider was asked for the new plan. This page shows it as soon as the provider reports it."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "The plan could not be read right now."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The plan of the account was written. Nothing is charged for it."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "The status was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The suspension is lifted. Everybody can work again."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "There is no paid invoice of a payment provider."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "This account has no password yet. Set one first. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "This account has no password yet. Set one first. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This account has no subscription at the payment provider. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "This account pays nothing through a payment provider. Its plan is only a name."
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "This address belongs to another account by now. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#: lib/samen/web/operator/feedback_live.ex
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "This app keeps no feedback."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "This app keeps no notes about accounts."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "This app sends no mail, so an address cannot be confirmed. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "This goes to the people who run this app. They see what it is about; they read your text only after an owner or admin here lets them."
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "This list is made from the app itself, so it is always what the app can store. It shows no stored value. Use it for your record of processing, or to answer a customer."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tick the box to say that you want this. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "Too many attempts. Wait a while and try again."
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "Use this address"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "We cannot say whether that was done. Look here and at the payment provider before you try again."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "We sent a link to the new address. Open it within 24 hours to finish. Until then you sign in with your current address."
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "What happened, or what do you need?"
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "What is it?"
+msgstr ""
+
+#: lib/samen/web/settings/data_map_live.ex
+#, elixir-autogen, elixir-format
+msgid "What this app stores"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "What to do with this account"
+msgstr ""
+
+#: lib/samen/web/settings/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Which page or tool? (you may leave it empty)"
+msgstr ""
+
+#: lib/samen/web/operator/feedback_live.ex
+#, elixir-autogen, elixir-format
+msgid "Why you want to read it"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Write the plan"
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Yes, delete my account"
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "You already sign in with that address. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are signed out everywhere and can no longer sign in. Your name and addresses are erased. This cannot be undone."
+msgstr ""
+
+#: lib/samen/web/settings/account_deleted_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are signed out everywhere. Your name and addresses are being erased."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are the only member. Your profile is erased; what the organization stored stays until the operator of this app closes it."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "You don't have permission to do this. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You leave. Your profile there is erased."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "You sent 20 in the last hour. Wait a while and try again. Nothing was sent."
+msgstr ""
+
+#: lib/samen/web/settings/email_live.ex
+#, elixir-autogen, elixir-format
+msgid "You sign in through an identity provider and have no password yet. To change the address here, first set a password: ask for a reset link on the sign-in page."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You sign in through an identity provider and have no password yet. To delete the account here, first set a password: ask for a reset link on the sign-in page."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Your organizations changed in the meantime. Nothing was deleted; look at the list and try again."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Your role may look and not change anything here."
+msgstr ""
+
+#: lib/samen/web/auth/email_change_live.ex
+#, elixir-autogen, elixir-format
+msgid "Your sign-in address was changed. Use it the next time you sign in."
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "a person"
+msgstr ""
+
+#: lib/samen/web/feedback.ex
+#, elixir-autogen, elixir-format
+msgid "a program with an API key"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "← Account"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The name of a plan is one line of at most 60 characters. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are its only owner and others are members. Remove the others on its members page first, or ask whoever runs this app."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} of the invoice of %{day}"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "All of the invoice of %{day}"
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "An earlier refund of this invoice has no clear answer yet. Ask for that amount again first: it is given back once. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "An organization still pays for a subscription. End it first. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "It runs this app and you are its only member. Add somebody else first."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nobody knows yet whether these were given back. Ask for the same amount again to find out: it is given back once."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions_live.ex
+#, elixir-autogen, elixir-format
+msgid "Only an admin changes the plan or gives money back."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "Open the plan page"
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "The organization that runs this app would be left without a member. Nothing was deleted."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider could not be asked for the refund. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/operator/account_actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider took the refund, and the money is still under way. Look there later whether it arrived."
+msgstr ""
+
+#: lib/samen/web/settings/delete_account_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are the only member and it still pays for a subscription. End the subscription first."
+msgstr ""
+
+#: lib/samen/web/operator/account_detail_live.ex
+#, elixir-autogen, elixir-format
+msgid "This account has no members, and its subscription still runs. End it at the payment provider."
 msgstr ""

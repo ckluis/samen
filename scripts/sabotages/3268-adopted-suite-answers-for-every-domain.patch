@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: a suite adopted from another namespace answers for that one only
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index c398fa46..7662af8e 100644
+index 0269059e7..14eea1b04 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -201,7 +201,7 @@ defmodule Samen.Suite.Names do
+@@ -383,7 +383,7 @@ defmodule Samen.Suite.Names do
  
    defp of_new_app(name) do
      found =
--      for suite <- suites(), %{adopted_from: nil, prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
-+      for suite <- suites(), %{prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
+-      for suite <- suites(), %{adopted_from: nil} = entry <- [suite.__samen_suite__()], {role, _prefix} <- all(entry),
++      for suite <- suites(), entry <- [suite.__samen_suite__()], {role, _prefix} <- all(entry),
            resource_module(suite, role) == Module.concat(suite, name),
            do: resource_module(suite, role)
  

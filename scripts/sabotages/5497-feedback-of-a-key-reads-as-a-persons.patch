@@ -1,0 +1,19 @@
+# SABOTAGE: feedback a program wrote with an API key says that a person wrote it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: a key's feedback is an agent's; one for another organization, or by nobody, is refused
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 40edfad91..d69cd13f2 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -17,7 +17,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+     case author(actor) do
+       {:ok, id} ->
+         changeset
+-        |> Ash.Changeset.force_change_attributes(%{author_id: id, source: if(is_map(actor[:api_key]), do: :agent, else: :person), surface: surface(input(changeset, :surface)), status: :new})
++        |> Ash.Changeset.force_change_attributes(%{author_id: id, source: if(is_map(actor[:api_key]), do: :person, else: :person), surface: surface(input(changeset, :surface)), status: :new})
+         |> check_text(input(changeset, :body))
+         |> Ash.Changeset.before_action(&within_limit(&1, id))
+ 

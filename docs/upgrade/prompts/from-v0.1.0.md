@@ -1,7 +1,7 @@
 You are upgrading an app that was built on samen v0.1.0 to Samen 0.9.0, the tag `v0.9.0` of the samen repository. Work as a careful colleague
 would: the app is real, and a quiet loosening of a check is worse than a failing test.
 
-Where things are. The samen tree is at <path to the new samen checkout>. The upgrade guide is
+Where things are. The samen tree, a checkout of the tag `v0.9.0`, is at <path to that checkout>. The upgrade guide is
 `docs/upgrade/from-v0.1.0.md` in that tree. Read all of it before you change anything, including the last section, which says
 which steps were run and which come from the CHANGELOG alone, and the section "Steps a person does on the running
 deployment", which lists the steps done on the running deployment and the rules that go with them. The app is at <path to the app>. Its

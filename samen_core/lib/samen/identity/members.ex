@@ -108,6 +108,61 @@ defmodule Samen.Identity.Members do
     |> Ash.update()
   end
 
+  @doc false
+  # What it means when the person `user_id` leaves `org_id`, for `Samen.Identity.AccountDelete`: `:leaves`, `:alone` when nobody else is a member,
+  # `:last_owner` when others are and the person is the only active owner, `:no_member`.
+  @spec leaving(map(), String.t(), String.t()) :: :leaves | :alone | :last_owner | :no_member
+  def leaving(mods, org_id, user_id) do
+    rows =
+      mods.membership
+      |> Ash.Query.filter(org_id == ^org_id and (is_nil(status) or status != ^@removed))
+      |> Ash.Query.select([:id, :user_id, :role, :status])
+      # authz-scope: who is a member of an organization the person who acts belongs to; only the answer leaves this function
+      |> Ash.read!(authorize?: false)
+
+    {own, others} = Enum.split_with(rows, &(&1.user_id == user_id))
+
+    cond do
+      own == [] -> :no_member
+      others == [] -> :alone
+      Enum.any?(others, &(&1.role == :owner and standing(&1.status) == :active)) -> :leaves
+      Enum.any?(own, &(&1.role == :owner and standing(&1.status) == :active)) -> :last_owner
+      # it had no active owner before either
+      true -> :leaves
+    end
+  end
+
+  @doc false
+  # The person leaves by their own decision, inside the caller's transaction and under `lock_org/2`: what `remove/4` does, without its rule of
+  # rank. The caller has asked `leaving/3` under the same lock.
+  @spec leave(map(), String.t(), String.t()) :: :ok | {:error, term()}
+  def leave(mods, org_id, user_id) do
+    ctx = %{mods: mods, org_id: org_id, actor: %{id: user_id}, target: %{user_id: user_id}, removal?: true}
+
+    with {:ok, person} <- person(ctx, user_id),
+         {:ok, withdrawn} <- withdraw_invitations(ctx, person),
+         rows = memberships_of(ctx),
+         :ok <- each(rows, &(&1 |> MembershipWrite.by_members() |> Ash.Changeset.for_update(:update, %{status: @removed}, authorize?: false) |> Ash.update())),
+         {:ok, keys} <- revoke_keys(ctx, Enum.map(rows, & &1.id), authorize?: false),
+         {:ok, _audit} <-
+           Audit.auth_event(mods.repo,
+             event: "auth.member_left",
+             subject_id: user_id,
+             actor_id: user_id,
+             correlation_id: org_id,
+             detail: "keys=#{keys} invitations=#{withdrawn}"
+           ) do
+      :ok
+    end
+  end
+
+  @doc false
+  @spec lock_org(map(), String.t()) :: :ok
+  def lock_org(mods, org_id) do
+    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
+    :ok
+  end
+
   # -- the one transaction -----------------------------------------------------
 
   defp run(mods, scope, membership_id, from, write, opts \\ []) do
@@ -133,7 +188,7 @@ defmodule Samen.Identity.Members do
   defp refusal(reason), do: reason
 
   defp in_transaction(ctx, write) do
-    lock_org(ctx)
+    lock_org(ctx.mods, ctx.org_id)
     hook(ctx.mods, :after_org_lock)
     had_owner? = active_owner?(ctx)
 
@@ -150,11 +205,6 @@ defmodule Samen.Identity.Members do
          :ok <- if(had_owner? and not active_owner?(ctx), do: {:error, :last_owner}, else: :ok) do
       {:ok, Map.merge(done, %{user_id: target.user_id, from: target.role, credential_id: person.credential_id})}
     end
-  end
-
-  defp lock_org(ctx) do
-    {:ok, _} = Ecto.Adapters.SQL.query(ctx.mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [ctx.org_id])
-    :ok
   end
 
   # TEST-ONLY seams (like `Confirm.lock_claim/2`'s): `mods[key]`, a zero-arity function, runs at that point.
@@ -262,7 +312,7 @@ defmodule Samen.Identity.Members do
     rows = memberships_of(ctx)
 
     with :ok <- each(rows, &update(&1, %{status: @removed}, ctx.acting)),
-         {:ok, keys} <- revoke_keys(ctx, Enum.map(rows, & &1.id)),
+         {:ok, keys} <- revoke_keys(ctx, Enum.map(rows, & &1.id), scope: ctx.acting),
          {:ok, _audit} <-
            Audit.auth_event(ctx.mods.repo,
              event: "auth.member_removed",
@@ -284,7 +334,7 @@ defmodule Samen.Identity.Members do
     |> Ash.read!(authorize?: false)
   end
 
-  defp revoke_keys(ctx, membership_ids) do
+  defp revoke_keys(ctx, membership_ids, as) do
     keys =
       ctx.mods.api_key
       |> Ash.Query.filter(org_id == ^ctx.org_id and membership_id in ^membership_ids and is_nil(revoked_at))
@@ -294,7 +344,7 @@ defmodule Samen.Identity.Members do
 
     with :ok <-
            each(keys, fn key ->
-             key |> Ash.Changeset.for_update(:revoke, %{}, scope: ctx.acting) |> Ash.update(scope: ctx.acting)
+             key |> Ash.Changeset.for_update(:revoke, %{}, as) |> Ash.update(as)
            end) do
       {:ok, length(keys)}
     end

@@ -1,0 +1,19 @@
+# SABOTAGE: the data map of an organization names the aggregate tables
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/organization_map_test.exs
+# MUST_FAIL: the operator's notes about accounts and the aggregate tables are not in it; CONTROL: what stands beside them is
+diff --git a/samen_core/lib/samen/data_map/organization.ex b/samen_core/lib/samen/data_map/organization.ex
+index 38799d591..a962607ed 100644
+--- a/samen_core/lib/samen/data_map/organization.ex
++++ b/samen_core/lib/samen/data_map/organization.ex
+@@ -25,7 +25,7 @@ defmodule Samen.DataMap.Organization do
+   end
+ 
+   defp theirs?(name, _module) when name in @not_theirs, do: false
+-  defp theirs?(_name, module), do: not Samen.DataMap.aggregate_only?(module)
++  defp theirs?(_name, module), do: is_atom(module)
+ 
+   # A key a machine holds is stored like a personal field and is none: the rule an erasure follows (`Samen.Erasure.Requests`).
+   defp secrets(module), do: for(field <- Samen.Pii.Info.fields(module), Samen.Vault.Class.secret?(field.vault), do: to_string(field.name))

@@ -115,9 +115,11 @@ defmodule Samen.Schema.SuitesV04Test do
     test "each resource's columns are there, its reads are indexed, and every index name is as long as Postgres keeps it" do
       to_four()
 
-      for module <- Ash.Domain.Info.resources(Billing) do
+      # step 15 adds the dunning cases, and the items of a subscription
+      for module <- Ash.Domain.Info.resources(Billing) -- [Billing.DunningCase] do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
-        assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
+        fields = for %{column_name: column} <- Samen.Catalog.fields(module), column != "bsb_subscription_items", do: column
+        assert table["columns"] |> Map.keys() |> Enum.sort() == Enum.sort(fields)
         assert {:ok, spec} = Samen.Indexing.spec(module)
         assert Map.has_key?(table["indexes"], spec.name), spec.name
       end
@@ -130,7 +132,7 @@ defmodule Samen.Schema.SuitesV04Test do
       to_four()
 
       assert Enum.sort(q("SELECT tam_table_name, tam_resource FROM tam_table WHERE tam_table_name = ANY($1)", [SuiteMove.tables(Billing)])) ==
-               Enum.sort(for module <- Ash.Domain.Info.resources(Billing), do: [Samen.Catalog.table_name(module), inspect(module)])
+               Enum.sort(for module <- Ash.Domain.Info.resources(Billing) -- [Billing.DunningCase], do: [Samen.Catalog.table_name(module), inspect(module)])
 
       assert %{"billing" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"customer" => "bcu"}} = Version.names(repo(), "samen")["Samen.Scopes.Billing"]

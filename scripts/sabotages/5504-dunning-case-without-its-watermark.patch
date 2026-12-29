@@ -1,0 +1,19 @@
+# SABOTAGE: a dunning case says that it has seen no event
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: the state the engine asks for is what was written; an unknown invoice has none
+diff --git a/samen_core/lib/samen/billing/platform_dunning_mirror.ex b/samen_core/lib/samen/billing/platform_dunning_mirror.ex
+index fb9ee6664..0519df31d 100644
+--- a/samen_core/lib/samen/billing/platform_dunning_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_dunning_mirror.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Billing.PlatformDunningMirror do
+   defp state(nil), do: %{exists: false, status: nil, provider_subscription_id: nil, last_event_id: nil, watermark: nil}
+ 
+   defp state(row),
+-    do: %{exists: true, status: row.status, provider_subscription_id: row.provider_subscription_ref, last_event_id: row.last_event_ref, watermark: row.last_event_at, grace_until: row.grace_until}
++    do: %{exists: true, status: row.status, provider_subscription_id: row.provider_subscription_ref, last_event_id: row.last_event_ref, watermark: nil, grace_until: row.grace_until}
+ 
+   @impl true
+   def holding(platform, subscription) do

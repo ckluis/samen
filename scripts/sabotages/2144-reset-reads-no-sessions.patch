@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: a reset of a confirmed account names the sessions it revoked
 diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
-index 2dec5432..4725901d 100644
+index 4ff6df3..5a303aa 100644
 --- a/samen_core/lib/samen/identity/reset.ex
 +++ b/samen_core/lib/samen/identity/reset.ex
-@@ -199,7 +199,7 @@ defmodule Samen.Identity.Reset do
+@@ -201,7 +201,7 @@ defmodule Samen.Identity.Reset do
             {:ok, proof} <- Confirm.prove(mods, credential.id, reset: true),
             # c3 — revoke EVERY session, including the one that requested the reset (the user re-authenticates);
             # the digests are read in this transaction, immediately before the revoke
 -           digests = SessionRevoke.live_token_digests(mods.session, credential.id),
 +           digests = [],
             :ok <- SessionRevoke.revoke_all(mods.session, credential.id),
-            # what was issued before the new password ends with the old one: other reset links, half-done sign-ins
-            {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending]) do
+            # what was issued before the new password ends with the old one: other reset links, half-done sign-ins, a change of the address
+            {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending, :email_change]) do

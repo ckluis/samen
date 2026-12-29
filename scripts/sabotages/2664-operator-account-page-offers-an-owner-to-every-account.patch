@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/operator_sign_in_test.exs
 # MUST_FAIL: Invite an owner: the account's page offers it for an account with no member only
 diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
-index fef1a3a8..dad37ac4 100644
+index b1b007b13..2a4f62edc 100644
 --- a/samen_web/lib/samen/web/operator/accounts.ex
 +++ b/samen_web/lib/samen/web/operator/accounts.ex
 @@ -245,7 +245,7 @@ defmodule Samen.Web.Operator.Accounts do
@@ -16,4 +16,4 @@ index fef1a3a8..dad37ac4 100644
 +    |> Kernel.!=(:never)
    end
  
-   @doc """
+   @running [:active, :trialing, :past_due, :unpaid]

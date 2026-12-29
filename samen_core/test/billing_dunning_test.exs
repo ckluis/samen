@@ -55,7 +55,9 @@ defmodule Samen.Billing.DunningTest do
   @invoice_id "in_1"
   @cus_id "cus_1"
   @sub_id "sub_1"
-  @period_end ~U[2026-08-01 00:00:00Z]
+  # what was paid until then ends before the 14 days from the first failure do
+  @period_end ~U[2026-07-09 00:00:00Z]
+  @grace_until ~U[2026-07-24 00:00:00Z]
 
   defp snap(overrides \\ %{}) do
     Map.merge(
@@ -111,7 +113,7 @@ defmodule Samen.Billing.DunningTest do
   # ---------------------------------------------------------------------------
 
   describe "reconcile/2 — :invoice_payment_failed opens/advances a dunning case" do
-    test "opens a case mirroring attempt_count/next_payment_attempt/grace_until verbatim" do
+    test "opens a case mirroring attempt_count/next_payment_attempt verbatim, with 14 days from the failure" do
       dref = FakeDunningMirror.new()
       mref = FakeMirror.new()
 
@@ -122,7 +124,7 @@ defmodule Samen.Billing.DunningTest do
       assert c.provider_subscription_id == @sub_id
       assert c.attempt_count == 1
       assert c.next_payment_attempt == ~U[2026-07-25 00:00:00Z]
-      assert c.grace_until == @period_end
+      assert c.grace_until == @grace_until
     end
 
     test "a second, DIFFERENT event for the SAME invoice advances the retry schedule on the SAME row" do
@@ -146,6 +148,29 @@ defmodule Samen.Billing.DunningTest do
 
       assert {:ok, :ignored} = Dunning.reconcile(event(:invoice_payment_failed, %{}), opts(dref, mref))
       assert FakeDunningMirror.change_count(dref) == 0
+    end
+
+    defmodule RefusingMirror do
+      @moduledoc "The entitlement of the subscription cannot be written: `ref` is the reason."
+      def apply_entitlement(reason, _subscription, _action), do: {:error, reason}
+    end
+
+    test "features that cannot be written are an error, and the same event does it again; a subscription nobody knows is none" do
+      dref = FakeDunningMirror.new()
+      mref = FakeMirror.new()
+      FakeMirror.seed_entitlement(mref, @sub_id, "pro")
+      ev = event(:invoice_payment_failed, refs())
+      broken = opts(dref, :timeout, nil, mirror: RefusingMirror)
+      assert {:error, :timeout} = Dunning.reconcile(ev, broken)
+      assert {:ok, :applied, _} = Dunning.reconcile(ev, opts(dref, mref))
+      assert [%{expires_at: @grace_until}] = FakeMirror.list_entitlements(mref, @sub_id)
+
+      paid = event(:invoice_paid, refs(), ~U[2026-07-11 00:00:00Z])
+      assert {:error, :timeout} = Dunning.recover(paid, broken)
+      assert {:ok, :recovered, _} = Dunning.recover(paid, opts(dref, mref))
+      assert [%{expires_at: nil}] = FakeMirror.list_entitlements(mref, @sub_id)
+
+      assert {:ok, :applied, _} = Dunning.reconcile(event(:invoice_payment_failed, refs(%{object_id: "in_2"})), opts(dref, :unknown_subscription, nil, mirror: RefusingMirror))
     end
 
     test "a transient fetch failure surfaces {:error, _} for the worker to retry/DLQ" do
@@ -189,7 +214,7 @@ defmodule Samen.Billing.DunningTest do
 
       Dunning.reconcile(event(:invoice_payment_failed, refs()), opts(dref, mref))
       [ent] = FakeMirror.list_entitlements(mref, @sub_id)
-      assert ent.expires_at == @period_end
+      assert ent.expires_at == @grace_until
 
       assert {:ok, :recovered, _} = Dunning.recover(event(:invoice_paid, refs()), opts(dref, mref))
 
@@ -198,7 +223,7 @@ defmodule Samen.Billing.DunningTest do
 
       [ent2] = FakeMirror.list_entitlements(mref, @sub_id)
       assert ent2.expires_at == nil
-      assert entitled?(ent2, DateTime.add(@period_end, 365 * 86_400, :second))
+      assert entitled?(ent2, DateTime.add(@grace_until, 365 * 86_400, :second))
     end
 
     test "an invoice that never failed is a true no-op (no spurious case created)" do
@@ -239,8 +264,8 @@ defmodule Samen.Billing.DunningTest do
       Dunning.reconcile(event(:invoice_payment_failed, refs()), opts(dref, mref))
       [ent] = FakeMirror.list_entitlements(mref, @sub_id)
 
-      assert entitled?(ent, DateTime.add(@period_end, -3600, :second))
-      refute entitled?(ent, DateTime.add(@period_end, 3600, :second))
+      assert entitled?(ent, DateTime.add(@grace_until, -3600, :second))
+      refute entitled?(ent, DateTime.add(@grace_until, 3600, :second))
     end
 
     test "T151: a nil period_end does NOT grant INDEFINITE entitlement (bounded grace)" do
@@ -251,7 +276,7 @@ defmodule Samen.Billing.DunningTest do
       # A malformed/partial snapshot: payment failed, but period_end is absent (nil).
       # Pre-fix this mirrored `{:grace_until, nil}` → NULL expires_at → entitled forever.
       Dunning.reconcile(
-        event(:invoice_payment_failed, refs()),
+        event(:invoice_payment_failed, refs(), DateTime.utc_now()),
         opts(dref, mref, snap(%{period_end: nil}))
       )
 
@@ -267,6 +292,136 @@ defmodule Samen.Billing.DunningTest do
 
       # Non-vacuous: the grace is still a real, near-term window (entitled right now).
       assert entitled?(ent, DateTime.utc_now())
+    end
+  end
+
+  defmodule Book do
+    @moduledoc "A provider that answers for each invoice and subscription what the test put in its config."
+    def configured?(_), do: true
+    def fetch_object(kind, id, book), do: Map.get(book, {kind, id}, {:error, :not_found})
+  end
+
+  describe "until when the features stay after a failed payment" do
+    @day0 ~U[2026-07-10 00:00:00Z]
+
+    setup do
+      dref = FakeDunningMirror.new()
+      mref = FakeMirror.new()
+      FakeMirror.seed_entitlement(mref, @sub_id, "pro")
+      opts = &(opts(dref, mref, nil, provider: Book, provider_config: Map.new(&1, fn {key, object} -> {key, {:ok, object}} end)))
+      fail = fn invoice, day, book, more -> Dunning.reconcile(event(:invoice_payment_failed, refs(%{object_id: invoice}), day(day)), Keyword.merge(opts.(book), more)) end
+      close = fn kind, invoice, day, book -> Dunning.recover(event(kind, refs(%{object_id: invoice}), day(day)), opts.(book)) end
+      until = fn -> mref |> FakeMirror.list_entitlements(@sub_id) |> hd() |> Map.fetch!(:expires_at) end
+      case = &FakeDunningMirror.get_case(dref, &1)
+      {:ok, opts: opts, fail: fail, close: close, until: until, case: case}
+    end
+
+    defp day(n), do: DateTime.add(@day0, n * 86_400)
+    defp owed(more \\ %{}), do: snap(more)
+
+    test "the days count from the first failure, and another failure of the invoice does not move them", ctx do
+      assert {:ok, :applied, _} = ctx.fail.("in_1", 0, %{{:invoice, "in_1"} => owed()}, [])
+      assert ctx.until.() == day(14)
+      assert {:ok, :applied, _} = ctx.fail.("in_1", 6, %{{:invoice, "in_1"} => owed(%{attempt_count: 2})}, [])
+      assert %{attempt_count: 2, grace_until: at} = ctx.case.("in_1")
+      assert {at, ctx.until.()} == {day(14), day(14)}
+    end
+
+    test "0 days is at once, another number is that many, and a value that is no number of days is refused by name", ctx do
+      for {days, last} <- [{0, 0}, {3, 3}] do
+        assert {:ok, :applied, _} = ctx.fail.("in_#{days}", 0, %{{:invoice, "in_#{days}"} => owed()}, grace_days: days)
+        assert ctx.case.("in_#{days}").grace_until == day(last)
+      end
+
+      before = Application.get_env(:samen_core, :billing_grace_days)
+      on_exit(fn -> if before, do: Application.put_env(:samen_core, :billing_grace_days, before), else: Application.delete_env(:samen_core, :billing_grace_days) end)
+      Application.put_env(:samen_core, :billing_grace_days, 5)
+      assert Dunning.grace_days() == 5
+      Application.put_env(:samen_core, :billing_grace_days, "5")
+      assert_raise ArgumentError, ~r/billing_grace_days/, &Dunning.grace_days/0
+    end
+
+    test "never before the end of what is paid already", ctx do
+      assert {:ok, :applied, _} = ctx.fail.("in_1", 0, %{{:invoice, "in_1"} => owed(%{period_end: day(40)})}, [])
+      assert ctx.until.() == day(40)
+      # the difference of a change of plan leaves the period that runs paid; CONTROL: an invoice that renews does not
+      book = &%{{:invoice, &1} => owed(%{renews: &2}), {:subscription, @sub_id} => %{status: :past_due, current_period_end: day(200)}}
+      assert {:ok, :applied, _} = ctx.fail.("in_2", 0, book.("in_2", false), grace_days: 0)
+      assert ctx.case.("in_2").grace_until == day(200)
+      assert {:ok, :applied, _} = ctx.fail.("in_3", 0, book.("in_3", true), grace_days: 0)
+      assert ctx.case.("in_3").grace_until == day(0)
+    end
+
+    test "sooner when the provider says that the subscription stopped, by the failure or by an event of the subscription", ctx do
+      for status <- [:unpaid, :cancelled, :inactive] do
+        book = %{{:invoice, "in_1"} => owed(), {:subscription, @sub_id} => %{status: status, current_period_end: day(30)}}
+        assert {:ok, :applied, _} = ctx.fail.("in_1", 0, book, [])
+        assert ctx.until.() == @period_end
+        # the case keeps its day
+        assert ctx.case.("in_1").grace_until == day(14)
+        hold = &Dunning.hold(&1, @sub_id, %{status: &2, current_period_end: day(30)}, ctx.opts.(book))
+        assert {:ok, {:grace_until, @period_end}} = hold.({:grace_until, day(30)}, status)
+        assert {:ok, {:grace_until, @period_end}} = hold.(:none, status)
+        # CONTROL: while the provider still tries, the days hold
+        assert {:ok, :none} = hold.(:none, :past_due)
+        assert hold.(:active, :active) == {:ok, {:grace_until, day(14)}}
+        assert hold.({:grace_until, day(3)}, :past_due) == {:ok, {:grace_until, day(3)}}
+      end
+    end
+
+    test "an event of the subscription is left as it is when nothing is owed", ctx do
+      hold = &Dunning.hold(:active, @sub_id, %{status: :active}, ctx.opts.(&1))
+      assert {:ok, :active} = hold.(%{})
+      ctx.fail.("in_1", 0, %{{:invoice, "in_1"} => owed()}, [])
+      assert {:ok, {:grace_until, _}} = hold.(%{{:invoice, "in_1"} => owed()})
+      # paid at the provider, and its event is still on the way
+      assert {:ok, :active} = hold.(%{{:invoice, "in_1"} => owed(%{status: :paid})})
+      assert {:ok, :active} = Dunning.hold(:active, @sub_id, %{status: :active}, provider: Book)
+    end
+
+    test "the features come back when no other invoice of the subscription is owed, and not before", ctx do
+      book = %{{:invoice, "in_1"} => owed(), {:invoice, "in_2"} => owed()}
+      ctx.fail.("in_1", 0, book, [])
+      ctx.fail.("in_2", 5, book, [])
+      assert ctx.until.() == day(14)
+      assert {:ok, :recovered, _} = ctx.close.(:invoice_paid, "in_1", 6, book)
+      assert ctx.until.() == day(19)
+      assert ctx.case.("in_1").status == :recovered
+      assert {:ok, :recovered, _} = ctx.close.(:invoice_paid, "in_2", 7, book)
+      assert ctx.until.() == nil
+    end
+
+    test "a voided invoice closes its case and gives the features back; one that is given up closes it and does not", ctx do
+      book = %{{:invoice, "in_1"} => owed(), {:invoice, "in_2"} => owed()}
+      ctx.fail.("in_1", 0, book, [])
+      assert {:ok, :applied, _} = ctx.close.(:invoice_voided, "in_1", 1, book)
+      assert {ctx.case.("in_1").status, ctx.until.()} == {:void, nil}
+      # a failure that arrives after it, with another id
+      assert {:ok, :duplicate} = ctx.fail.("in_1", 2, %{{:invoice, "in_1"} => owed(%{status: :void})}, [])
+
+      ctx.fail.("in_2", 3, book, [])
+      assert {:ok, :applied, _} = ctx.close.(:invoice_uncollectible, "in_2", 4, book)
+      assert {ctx.case.("in_2").status, ctx.until.()} == {:uncollectible, day(17)}
+      assert {:ok, :duplicate} = ctx.close.(:invoice_uncollectible, "in_2", 5, book)
+      # nor does an event of the subscription, which the provider calls active again
+      assert Dunning.hold(:active, @sub_id, %{status: :active}, ctx.opts.(%{{:invoice, "in_2"} => owed(%{status: :uncollectible})})) == {:ok, {:grace_until, day(17)}}
+      # the invoice itself can still be paid
+      assert {:ok, :recovered, _} = ctx.close.(:invoice_paid, "in_2", 6, book)
+      assert {ctx.case.("in_2").status, ctx.until.()} == {:recovered, nil}
+    end
+
+    test "after an invoice that was given up, the next one that is paid gives the features back for good", ctx do
+      gone = %{{:invoice, "in_1"} => owed(%{status: :uncollectible}), {:invoice, "in_9"} => owed(%{status: :paid, amount_paid_cents: 0})}
+      ctx.fail.("in_1", 0, gone, [])
+      assert ctx.case.("in_1").status == :uncollectible
+      # one over nothing, and one from before
+      assert {:ok, :ignored} = ctx.close.(:invoice_paid, "in_9", 5, gone)
+      assert {:ok, :ignored} = ctx.close.(:invoice_paid, "in_8", -1, gone)
+      assert ctx.until.() == day(14)
+      assert {:ok, :recovered, _} = ctx.close.(:invoice_paid, "in_8", 30, Map.put(gone, {:invoice, "in_8"}, owed(%{status: :paid, amount_paid_cents: 5000})))
+      assert ctx.until.() == nil
+      assert {:ok, :active} = Dunning.hold(:active, @sub_id, %{status: :active}, ctx.opts.(gone))
+      assert ctx.case.("in_1").status == :uncollectible
     end
   end
 
@@ -329,7 +484,7 @@ defmodule Samen.Billing.DunningTest do
       assert c.status == :open, "a genuinely NEWER failure is a real new dunning cycle, not stale"
 
       [ent] = FakeMirror.list_entitlements(mref, @sub_id)
-      assert ent.expires_at == @period_end
+      assert ent.expires_at == DateTime.add(@t3_newer, 14 * 86_400)
     end
 
     test "tie: occurred_at EQUAL to the recovery watermark proceeds (T21 tie semantics — not stale)" do
@@ -368,7 +523,7 @@ defmodule Samen.Billing.DunningTest do
       assert c.status == :open, "a stale recovery must NOT close the newer, still-open case"
 
       [ent] = FakeMirror.list_entitlements(mref, @sub_id)
-      assert ent.expires_at == @period_end, "a stale recovery must NOT restore entitlement early"
+      assert ent.expires_at == DateTime.add(@t3_newer, 14 * 86_400), "a stale recovery must NOT restore entitlement early"
     end
   end
 

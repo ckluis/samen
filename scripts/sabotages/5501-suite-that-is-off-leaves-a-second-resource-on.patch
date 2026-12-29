@@ -1,0 +1,19 @@
+# SABOTAGE: a second resource of Support stays on while the suite is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: RED: with every suite off one resource stays on, the feedback to whoever runs the app; CONTROL: all are on without the line
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 470126f71..58ca3f1e8 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Suites do
+   # The one resource that stays on while its suite is off, for every organisation: feedback is what people write to whoever runs the app, about the
+   # app itself. Switching off the help desk an app offers its customers says nothing about that, and without this line nobody could say what is
+   # wrong with an app that has no desk. Every other resource of Support follows the switch.
+-  @for_everybody [Samen.Scopes.Support.Feedback]
++  @for_everybody [Samen.Scopes.Support.Feedback, Samen.Scopes.Support.Csat]
+ 
+   @ids Keyword.keys(@switchable)
+   @kernel_ids Keyword.keys(@kernel)

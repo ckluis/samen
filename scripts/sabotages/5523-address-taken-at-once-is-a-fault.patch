@@ -1,0 +1,19 @@
+# SABOTAGE: An address that gets an account while the link is used is answered as a fault
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: an address that gets an account in the same moment is answered as one that had it; CONTROL: later the link works
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index 68e05a3fb..4c3110f01 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Identity.EmailChange do
+     else
+       [] -> {:error, :invalid_token}
+       # the unique index says it when an account got the address since `change/3` looked
+-      {:error, reason} -> {:error, if(at_the_index?(reason), do: :address_taken, else: reason)}
++      {:error, reason} -> {:error, if(at_the_index?(reason), do: reason, else: reason)}
+     end
+   end
+ 

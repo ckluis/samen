@@ -1,0 +1,19 @@
+# SABOTAGE: A total of a cancelled subscription is given a time after the cancellation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_usage_reporter_test.exs
+# MUST_FAIL: a total of a cancelled subscription stands before the cancellation; one that waited too long is brought within what a provider takes
+diff --git a/samen_core/lib/samen/billing/usage_reporter.ex b/samen_core/lib/samen/billing/usage_reporter.ex
+index b1eb02765..f7b566e01 100644
+--- a/samen_core/lib/samen/billing/usage_reporter.ex
++++ b/samen_core/lib/samen/billing/usage_reporter.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Billing.UsageReporter do
+       end
+ 
+     closed = unix(Map.get(record, :closed_at))
+-    DateTime.from_unix!(max(if(closed, do: min(at, closed - 1), else: at), starts))
++    DateTime.from_unix!(max(if(closed, do: at, else: at), starts))
+   end
+ 
+   # As it is until `tail`; from there on the time until `late` is put together into the time until `last`.

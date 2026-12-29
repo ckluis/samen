@@ -75,6 +75,17 @@ defmodule Samen.Surface do
     "Samen.Web.*.*Controller",
     "Samen.Web.*.Reads",
     "Samen.Web.*.*Reads",
+    # what the pages of an account and of feedback call
+    "Samen.Billing.PlatformWrites",
+    "Samen.Identity.AccountDelete",
+    "Samen.Identity.EmailChange",
+    "Samen.Web.Feedback",
+    "Samen.Web.Operator.AccountActions",
+    # experimental: usage at a payment provider, before a real account was used
+    "Samen.Billing.FakeUsageMirror",
+    "Samen.Billing.PlatformUsageMirror",
+    "Samen.Billing.UsageMirror",
+    "Samen.Billing.UsageReporter",
     # they answer `{:error, :not_implemented}` until somebody builds them
     "Samen.Anchor.S3ObjectLock",
     "Samen.Cdc.ClickHouse",

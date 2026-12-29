@@ -421,6 +421,10 @@ chokepoint reveals it at send, and the retained value is pruned after dispatch (
 standing sweep on terminal delivery failure). Red test: the old-address notice resolves and
 sends AFTER the new address is live (T03).
 
+As built: both notices to the old address leave like the other auth mails, from the memory of the sending process and without a job. The address is
+read before the change (`Samen.Identity.MailRecipient`) and held there as a function until the mail is sent, so no superseded value is kept in the vault
+and none is in a job. A notice that is under way when the node stops is not sent.
+
 CDC (ADR-015 default-deny): `credential` / `session` / `auth_token` / `user_identity` tables
 **stay denied** (credential material never streams); auth *events* reach consumers through the
 audit tier + notification stream, not row CDC. `user` / `invitation` / `membership` keep their

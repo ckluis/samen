@@ -105,6 +105,8 @@ defmodule Samen.Schema.BillingMoveTest do
     entry = Suite.__samen_suite__()
     Step.build!(entry.prefixes, repo())
     Step.build!(entry.merged_prefixes, repo())
+    # step 15 adds the items of a subscription; an app with Billing of its own added them itself before it moves
+    for prefixes <- [entry.prefixes, entry.merged_prefixes], abbrev = prefixes.subscription, do: q("ALTER TABLE #{abbrev}_subscription ADD COLUMN #{abbrev}_subscription_items JSONB")
     Scratch.fingerprints!()
     books()
   end
@@ -282,6 +284,18 @@ defmodule Samen.Schema.BillingMoveTest do
       back()
       same!(before)
     end
+  end
+
+  test "the items of a subscription, a column the app added itself before it moves, go with the subscription in both books and come back", %{own: own, platform: platform} do
+    for {abbrev, id, item} <- [{"pbs", own.id, "si_own"}, {"pms", platform.id, "si_platform"}],
+        do: q("UPDATE #{abbrev}_subscription SET #{abbrev}_subscription_items = $1 WHERE #{abbrev}_id = $2::text::uuid", [%{"seats" => item}, id])
+
+    before = everything()
+    move()
+    assert [%{subscription_items: %{"seats" => "si_own"}}] = read!(Suite.Subscription, @org)
+    assert [%{subscription_items: %{"seats" => "si_platform"}}] = read!(Suite.Subscription, @operator)
+    back()
+    same!(before)
   end
 
   describe "the way back" do

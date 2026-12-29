@@ -240,6 +240,22 @@ defmodule SamenStripe.LifecycleSyncTest do
       assert snap.proration_amount_cents == nil
     end
 
+    test "the items are kept by their id with price and metric; an answer without them names none" do
+      {:ok, snap} = Provider.fetch_object(:subscription, @sub_id, config("sub_created.json"))
+      assert snap.subscription_items == %{"si_basic" => %{"price" => "price_basic", "metric" => nil}}
+
+      fetch = fn items ->
+        body = "sub_created.json" |> fixture() |> put_in(["items", "data"], items)
+        {:ok, snap} = Provider.fetch_object(:subscription, @sub_id, %{secret_key: @secret_key, transport: fn _ -> {:ok, %{status: 200, body: body}} end})
+        snap
+      end
+
+      metered = %{"id" => "si_calls", "price" => %{"id" => "price_calls", "metadata" => %{"samen_metric" => "api_calls"}}}
+      assert fetch.([metered, %{"price" => %{"id" => "price_without_an_item"}}]).subscription_items == %{"si_calls" => %{"price" => "price_calls", "metric" => "api_calls"}}
+      assert map_size(fetch.(for(n <- 1..25, do: %{metered | "id" => "si_#{n}"})).subscription_items) == 20
+      refute Map.has_key?(fetch.([]), :subscription_items)
+    end
+
     test "the billing period is read from the items when the subscription itself does not carry it" do
       {:ok, on_top} = Provider.fetch_object(:subscription, @sub_id, config("sub_created.json"))
 

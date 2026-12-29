@@ -124,6 +124,7 @@ defmodule Samen.Web.Operator.Live do
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
           </:icon>
         </.nav_item>
+        <.nav_item :if={Samen.Web.Feedback.on?()} label={Samen.Web.Feedback.link_text()} href="/operator/feedback" active={@active == :feedback} />
         <.nav_item label={gettext("Flags")} href="/operator/flags" active={@active == :flags}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21V4" /><path d="M4 4h12l-2 4 2 4H4" /></svg>

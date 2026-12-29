@@ -1,0 +1,19 @@
+# SABOTAGE: the deletion of an account asks for no erasure
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: the account signs in nowhere, its memberships and sessions are gone, its profile is on the way to erasure, and others stay
+diff --git a/samen_core/lib/samen/identity/account_delete.ex b/samen_core/lib/samen/identity/account_delete.ex
+index f1b54ede0..b349ee54f 100644
+--- a/samen_core/lib/samen/identity/account_delete.ex
++++ b/samen_core/lib/samen/identity/account_delete.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Identity.AccountDelete do
+ 
+   defp write(mods, %{id: id} = credential, places) do
+     with :ok <- each(places, &leave(mods, &1)),
+-         :ok <- each(users(mods, id), &erase(mods, &1)),
++         :ok <- each([], &erase(mods, &1)),
+          {:ok, _} <- OidcLink.remove_identities(mods, id),
+          {:ok, _} <- Totp.disable(Map.take(mods, [:credential, :repo]), id),
+          digests = SessionRevoke.live_token_digests(mods.session, id),

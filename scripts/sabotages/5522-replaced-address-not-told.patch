@@ -1,0 +1,19 @@
+# SABOTAGE: The address that was replaced gets no notice of the change
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: the link goes to the new address and a notice to the old one; only the click on the page changes the address
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index d322a9cf6..f3f6f9c83 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Identity.EmailChange do
+         gettext("The address you sign in with was changed. If this wasn't you, contact support immediately.")
+       end)
+ 
+-      AuthMailer.dispatch_later(:email_changed_notice, credential_id: credential_id, mods: mods, to: replaced)
++      _not_told = replaced
+ 
+       {:ok, credential_id}
+     else

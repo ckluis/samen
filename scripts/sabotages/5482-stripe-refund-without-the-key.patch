@@ -1,0 +1,19 @@
+# SABOTAGE: a refund at Stripe carries no idempotency key
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/refund_test.exs
+# MUST_FAIL: a part of an invoice goes back to the payment it was settled with, under the caller's key
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index ef1775810..4662f223c 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -661,7 +661,7 @@ defmodule SamenStripe.Provider do
+          {:ok, nil} <- before_refund(refund_of(paid_with, refund.idempotency_key, config)) do
+       form = paid_with |> put_form("amount", refund.amount_cents) |> put_form("metadata[samen_refund]", refund.idempotency_key)
+ 
+-      case request(:post, @api_base <> "/v1/refunds", config, form, idempotency_key: refund.idempotency_key) do
++      case request(:post, @api_base <> "/v1/refunds", config, form, []) do
+         {:ok, %{status: 200, body: body}} ->
+           case decode(body) do
+             {:ok, %{"id" => _} = obj} -> {:ok, refund_answer(obj)}

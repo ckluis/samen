@@ -1,0 +1,19 @@
+# SABOTAGE: Features that could not be written for a failed payment are left as they are
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: features that cannot be written are an error, and the same event does it again; a subscription nobody knows is none
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index ec49313ee..479313881 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -337,7 +337,7 @@ defmodule Samen.Billing.Dunning do
+ 
+   # A subscription the book does not hold has no features to change: an invoice can be for something else.
+   defp applied({:error, :unknown_subscription}), do: :ok
+-  defp applied({:error, reason}), do: {:error, reason}
++  defp applied({:error, _reason}), do: :ok
+   defp applied(_written), do: :ok
+ 
+   # ---------------------------------------------------------------------------

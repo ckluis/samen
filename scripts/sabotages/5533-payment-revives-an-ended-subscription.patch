@@ -1,0 +1,19 @@
+# SABOTAGE: A late payment gives a cancelled subscription its features without an end
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a payment does not give a subscription that ended its features back; the end stays
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 7c51f94f6..48eb48112 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -194,7 +194,7 @@ defmodule Samen.Billing.PlatformMirror do
+   end
+ 
+   defp last_day(%{cancel_at: %DateTime{} = at}), do: at
+-  defp last_day(%{status: :cancelled} = row), do: row.current_period_end || DateTime.utc_now()
++  defp last_day(%{status: :cancelled}), do: nil
+   defp last_day(_row), do: nil
+ 
+   defp with_subscription(platform, ref, fun) do

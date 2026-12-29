@@ -53,7 +53,7 @@ defmodule Samen.Billing.Invoice do
 
   alias Samen.Billing.ProviderEvent
 
-  @invoice_kinds ~w(invoice_finalized invoice_paid)a
+  @invoice_kinds ~w(invoice_finalized invoice_paid invoice_voided invoice_uncollectible)a
 
   @type reconcile_opts :: [
           provider: module(),

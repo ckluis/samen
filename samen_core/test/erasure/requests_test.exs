@@ -258,6 +258,18 @@ defmodule Samen.Erasure.RequestsTest do
       assert [%{state: :done}, %{state: :refused}] = Requests.states(org, opts()).rows
     end
 
+    test "a person is gone from an organisation once it was asked for there and after it is done, not when it was refused", %{org: org, id: id} do
+      gone? = fn -> Requests.gone?(id, org, Repo) end
+      refute gone?.()
+      assert :ok = Requests.refuse(id, org, @who, :not_found, opts())
+      refute gone?.()
+      assert :ok = request(id, org)
+      assert gone?.()
+      assert :ok = work(id)
+      assert {gone?.(), Requests.requested?(id, org, Repo)} == {true, false}
+      refute Requests.gone?(id, Ecto.UUID.generate(), Repo)
+    end
+
     test "gives up at once on what no attempt can cure", %{org: org, id: id} do
       assert :ok = request(id, org)
       # the key store has no key for a record whose fields are held

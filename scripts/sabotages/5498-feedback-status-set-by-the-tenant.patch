@@ -1,0 +1,18 @@
+# SABOTAGE: an owner of an organization sets the status of its feedback
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: a status is set by an operator who may write, with an audit row, and the list follows it
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index 1e025e766..cad8b78c2 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1407,7 +1407,6 @@ defmodule Samen.Scopes.Support.Blueprint do
+ 
+           # The row is another organization's, so the actor's organization says nothing here: the console has asked for the operator's role.
+           policy action(:set_status) do
+-            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+             authorize_if(always())
+           end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: The plan and money back ask for any operator write role
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: only an operator admin changes a plan and gives money back; a support operator suspends and lifts
+diff --git a/samen_web/lib/samen/web/operator/account_actions.ex b/samen_web/lib/samen/web/operator/account_actions.ex
+index bd6dc9eb8..245b1e8b6 100644
+--- a/samen_web/lib/samen/web/operator/account_actions.ex
++++ b/samen_web/lib/samen/web/operator/account_actions.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Web.Operator.AccountActions do
+   @doc false
+   # Whether the operator role `role` changes what an account pays: its plan, and money back.
+   @spec money?(term()) :: boolean()
+-  def money?(role), do: role == :operator_admin
++  def money?(role), do: Authz.write_role?(role)
+ 
+   defp reason("note", _reason), do: {:ok, nil}
+   defp reason(_what, reason), do: if(reason in reasons(), do: {:ok, reason}, else: {:error, :no_reason})

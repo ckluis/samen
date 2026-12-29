@@ -256,6 +256,15 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     end
   end
 
+  test "an organization suspended while the pages are open: every write event is refused and the page is the denied state", ctx do
+    suspend = fn ->
+      org = Samen.Scopes.Identity.Org |> Ash.Query.filter(id == ^ctx.org_id) |> Ash.read_one!(authorize?: false)
+      org |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:suspended_at, DateTime.utc_now()) |> Ash.update!()
+    end
+
+    for {name, v} <- scenario(ctx, suspend, :refused), do: assert(html(v) =~ ~s(id="actor-denied"), "#{name} is not the denied state")
+  end
+
   test "a member demoted to viewer while the pages are open: the same write events are refused", ctx do
     scenario(ctx, fn -> SpineAccounts.set_role!(ctx.member, ctx.org_id, :viewer) end, :refused)
   end

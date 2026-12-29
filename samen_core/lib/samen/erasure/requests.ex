@@ -172,6 +172,11 @@ defmodule Samen.Erasure.Requests do
   def requested?(subject_id, org_id, repo), do: match?(%Entry{event_type: @requested}, last_event(subject_id, org_id, repo))
 
   @doc false
+  # Whether the person `subject_id` is on the way out of `org_id` or out already: their erasure was asked for there, and not refused.
+  @spec gone?(String.t(), String.t(), Ecto.Repo.t()) :: boolean()
+  def gone?(subject_id, org_id, repo), do: match?(%Entry{event_type: type} when type in [@requested, @erased], last_event(subject_id, org_id, repo))
+
+  @doc false
   @spec started?(String.t(), Ecto.Repo.t()) :: boolean()
   def started?(subject_id, repo), do: repo.exists?(from(p in Report, where: p.subject_id == ^subject_id and p.outcome == "pending"))
 

@@ -41,7 +41,7 @@ defmodule Samen.Billing.PlatformMirror do
   alias Samen.Webhook.Event
 
   @subscription_kinds ~w(subscription_created subscription_updated subscription_deleted)
-  @mirrored [:status, :current_period_start, :current_period_end, :trial_end, :cancel_at, :cancelled_at]
+  @mirrored [:subscription_items, :status, :current_period_start, :current_period_end, :trial_end, :cancel_at, :cancelled_at]
 
   # --- checkout --------------------------------------------------------------------------------------------------
 
@@ -178,10 +178,24 @@ defmodule Samen.Billing.PlatformMirror do
   def apply_entitlement(platform, ref, action) do
     with_subscription(platform, ref, fn operator, row ->
       with {:ok, plan} <- Platform.plan(platform, operator, row.plan_id),
-           {:ok, entitlements} <- transition(platform, operator, row, plan, action),
+           {:ok, entitlements} <- transition(platform, operator, row, plan, within(action, row)),
            do: {:ok, %{subscription: row, entitlements: entitlements}}
     end)
   end
+
+  # A payment of an invoice does not lengthen a subscription that ended or is set to end: its features go no further than that end.
+  defp within(action, row) do
+    case {action, last_day(row)} do
+      {_, nil} -> action
+      {:active, last} -> {:grace_until, last}
+      {{:grace_until, %DateTime{} = at}, last} -> {:grace_until, Enum.min([at, last], DateTime)}
+      {_, last} -> {:grace_until, last}
+    end
+  end
+
+  defp last_day(%{cancel_at: %DateTime{} = at}), do: at
+  defp last_day(%{status: :cancelled} = row), do: row.current_period_end || DateTime.utc_now()
+  defp last_day(_row), do: nil
 
   defp with_subscription(platform, ref, fun) do
     with {:ok, operator} <- Platform.operator_org_id(platform) do
@@ -215,10 +229,14 @@ defmodule Samen.Billing.PlatformMirror do
            platform |> Platform.resource(Entitlement) |> Ash.Query.filter(org_id == ^operator and subscription_id == ^row.id) |> Ash.read(authorize?: false),
          {:ok, kept} <- each(held, &keep(&1, features, plan, ends)),
          missing = features -- Enum.map(held, &to_string(&1.feature)),
-         {:ok, made} <- each(missing, &grant(platform, operator, row, plan, &1, ends)) do
+         {:ok, made} <- each(missing, &grant(platform, operator, row, plan, &1, shared_end(ends, held))) do
       {:ok, kept ++ made}
     end
   end
+
+  # A feature that comes with another plan ends with the ones that are there.
+  defp shared_end(:keep, [_ | _] = held), do: if(Enum.all?(held, & &1.expires_at), do: held |> Enum.map(& &1.expires_at) |> Enum.max(DateTime), else: :keep)
+  defp shared_end(ends, _held), do: ends
 
   defp keep(entitlement, features, plan, ends) do
     if to_string(entitlement.feature) in features do

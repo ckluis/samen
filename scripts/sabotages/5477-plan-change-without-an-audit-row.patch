@@ -1,0 +1,19 @@
+# SABOTAGE: the change of a plan is not in the audit trail before the provider is asked
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a subscription moves at the provider, and only there; without one configured nothing happens and that is said
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..ebab3747d 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Billing.PlatformWrites do
+          :ok <- if(held.plan && held.plan.id == entry.plan.id, do: {:error, :same_plan}, else: :ok) do
+       row = row(platform, tenant_org_id, who, @plan_change, "plan=#{entry.plan.id}")
+ 
+-      with {:ok, _} <- row.(:asked, ""),
++      with _ <- (fn _, _ -> :ok end).(:asked, ""),
+            do: answered(row, false, provider.change_subscription(ref, %{price_ref: entry.price.provider_price_ref, proration_behavior: "create_prorations"}, config))
+     end
+   end

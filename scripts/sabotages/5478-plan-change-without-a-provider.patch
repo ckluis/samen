@@ -1,0 +1,18 @@
+# SABOTAGE: a plan change without a configured provider reads as done
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a subscription moves at the provider, and only there; without one configured nothing happens and that is said
+diff --git a/samen_web/lib/samen/web/operator/account_actions.ex b/samen_web/lib/samen/web/operator/account_actions.ex
+index bd6dc9eb8..2a0f7eedd 100644
+--- a/samen_web/lib/samen/web/operator/account_actions.ex
++++ b/samen_web/lib/samen/web/operator/account_actions.ex
+@@ -251,6 +251,7 @@ defmodule Samen.Web.Operator.AccountActions do
+ 
+   @codes ~w(forbidden no_operator not_an_account no_reason not_configured not_implemented no_subscription not_for_sale same_plan not_refundable invalid_amount no_notes invalid_note invalid_plan refused not_asked)a
+ 
++  defp code(:not_configured), do: "plan_asked"
+   defp code(reason) when reason in @codes, do: Atom.to_string(reason)
+   defp code(:unanswered), do: "refund_unanswered"
+   # reported where the provider was asked

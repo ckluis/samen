@@ -63,6 +63,12 @@ defmodule Samen.UpgradeTest do
     said()
   end
 
+  # what a checkout of 0.9.0 says about an app of v0.1.0
+  defp steps_to_nine(dir) do
+    Mix.Tasks.Samen.Upgrade.steps(v("0.1.0"), v("0.9.0"), dir, nil)
+    said()
+  end
+
   defp said do
     receive do
       {:mix_shell, :info, [text]} -> text <> "\n" <> said()
@@ -205,7 +211,7 @@ defmodule Samen.UpgradeTest do
     end
 
     test "the steps of a person are apart, with their sentence, and a step that is the app's choice says so", %{tmp_dir: dir} do
-      text = run(dir, ["--from", "v0.1.0"])
+      text = steps_to_nine(dir)
       [app, rest] = String.split(text, "A person, on the running deployment")
       [person, other] = String.split(rest, "Not for this app")
       assert app =~ "D46  A campaign is sent in the background  [a person has a part]\n        lib/shop/campaigns.ex:2"
@@ -268,7 +274,7 @@ defmodule Samen.UpgradeTest do
   describe "--from in the app" do
     test "without --apply it names the missing migration and writes nothing", %{tmp_dir: dir} do
       before = files(dir)
-      text = run(dir, ["--from", "v0.1.0"])
+      text = run(dir, ["--from", "v0.9.0"])
       assert text =~ "Migrations missing (1)"
       assert text =~ "Samen.Schema, version 0 to #{needed()}"
       assert files(dir) == before
@@ -277,7 +283,7 @@ defmodule Samen.UpgradeTest do
     test "with --apply it writes the migration to the version this app needs, after the newest one", %{tmp_dir: dir} do
       put(dir, "priv/repo/migrations/20300101000000_kernel.exs", schema(needed() - 1))
       commit(dir)
-      assert run(dir, ["--from", "v0.1.0", "--apply"]) =~ "Written: priv/repo/migrations/20300101000001_samen_schema_v#{needed()}.exs"
+      assert run(dir, ["--from", "v0.9.0", "--apply"]) =~ "Written: priv/repo/migrations/20300101000001_samen_schema_v#{needed()}.exs"
       text = File.read!(Path.join(dir, "priv/repo/migrations/20300101000001_samen_schema_v#{needed()}.exs"))
       assert text =~ "defmodule Shop.Repo.Migrations.SamenSchemaV#{needed()} do"
       assert text =~ "def up, do: Samen.Schema.up(__MODULE__, version: #{needed()}, otp_app: :shop, repo: Shop.Repo)"
@@ -287,7 +293,7 @@ defmodule Samen.UpgradeTest do
       :code.delete(module)
 
       commit(dir)
-      assert run(dir, ["--from", "v0.1.0", "--apply"]) =~ "the framework's tables have all theirs"
+      assert run(dir, ["--from", "v0.9.0", "--apply"]) =~ "the framework's tables have all theirs"
     end
 
     test "a migration over a step without a way back has none, and says so", %{tmp_dir: dir} do
@@ -329,7 +335,7 @@ defmodule Samen.UpgradeTest do
 
     test "changes that are not committed stop --apply", %{tmp_dir: dir} do
       put(dir, "lib/new.ex", "")
-      assert_raise Mix.Error, ~r/not committed/, fn -> run(dir, ["--from", "v0.1.0", "--apply"]) end
+      assert_raise Mix.Error, ~r/not committed/, fn -> run(dir, ["--from", "v0.9.0", "--apply"]) end
       refute File.exists?(Path.join(dir, "priv/repo/migrations"))
     end
 
@@ -343,19 +349,22 @@ defmodule Samen.UpgradeTest do
 
       put(dir, "priv/abbrev_registry.json", Jason.encode!(%{"app" => "shop", "abbrevs" => %{kernel => "Shop.Mine"}}))
       commit(dir)
-      assert run(dir, ["--from", "v0.1.0"]) =~ kernel_owner
-      error = assert_raise Mix.Error, fn -> run(dir, ["--from", "v0.1.0", "--apply"]) end
+      assert run(dir, ["--from", "v0.9.0"]) =~ kernel_owner
+      error = assert_raise Mix.Error, fn -> run(dir, ["--from", "v0.9.0", "--apply"]) end
       assert error.message =~ "Shop.Mine" and error.message =~ kernel_owner
       refute File.exists?(Path.join(dir, "priv/repo/migrations"))
     end
 
+    test "an app of v0.1.0 is sent to 0.9.0 first", %{tmp_dir: dir} do
+      assert_raise Mix.Error, ~r/no way from 0.1.0: take v0.9.0 first/, fn -> run(dir, ["--from", "v0.1.0"]) end
+    end
+
     test "for another directory it reads the files only", %{tmp_dir: dir} do
-      Mix.Tasks.Samen.Upgrade.run(["--from", "v0.1.0", "--app", dir])
-      text = said()
+      text = steps_to_nine(dir)
       assert text =~ "lib/shop/campaigns.ex:2"
       assert text =~ "run the command in the app for the missing ones"
       assert text =~ "no abbrev registry of its own: step D85"
-      assert_raise Mix.Error, ~r/works in the app itself/, fn -> Mix.Tasks.Samen.Upgrade.run(["--from", "v0.1.0", "--app", dir, "--apply"]) end
+      assert_raise Mix.Error, ~r/works in the app itself/, fn -> Mix.Tasks.Samen.Upgrade.run(["--from", "v0.9.0", "--app", dir, "--apply"]) end
     end
   end
 end

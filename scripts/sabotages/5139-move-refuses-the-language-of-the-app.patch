@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/schema/identity_move_test.exs
-# MUST_FAIL: the columns for a language and a time zone, which the app added itself, are no difference; any other column is, and so is a language every row must have
+# MUST_FAIL: the columns of later steps, which the app added itself, are no difference; any other column is, and so is a language every row must have
 diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
 index 1b4edbdf2..6cf663864 100644
 --- a/samen_core/lib/samen/schema/suite_move.ex

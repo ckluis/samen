@@ -132,6 +132,44 @@ defmodule Samen.Web.CampaignSendPageTest do
     assert page |> again() |> html() =~ "The campaign stopped: its template is switched off."
   end
 
+  test "while its organization is suspended a campaign waits, and it goes on by itself when the suspension is lifted", ctx do
+    suspend = suspension(ctx)
+    event(ctx.page, "send_campaign", ctx.params)
+    assert {1, _} = suspend.(now())
+    run_jobs()
+    refute_received {:mailed, _}
+    assert status(ctx.campaign) == :sending
+    assert [%{state: "scheduled"}] = Repo.all(from(j in Oban.Job, where: j.queue == "campaigns" and j.state not in ["completed", "cancelled"]))
+
+    suspend.(nil)
+    Repo.update_all(from(j in Oban.Job, where: j.queue == "campaigns" and j.state == "scheduled"), set: [state: "available", scheduled_at: DateTime.utc_now()])
+    run_jobs()
+    assert_received {:mailed, _}
+    assert status(ctx.campaign) == :sent
+  end
+
+  test "an email that is part of no campaign waits as well", ctx do
+    suspend = suspension(ctx)
+    row = Send |> Ash.Changeset.for_create(:create_checked, %{org_id: ctx.org_id, template_id: ctx.params["send"]["template_id"], subscriber_id: ctx.active.id}, authorize?: false) |> Ash.create!()
+    {:ok, job} = Samen.Scopes.Marketing.SendWorker.queue(row, ctx.org_id)
+    job = Repo.get!(Oban.Job, job.id)
+    suspend.(now())
+    assert {:snooze, _} = Samen.Scopes.Marketing.SendWorker.perform(job)
+    refute_received {:mailed, _}
+    assert Repo.get!(Send, row.id).status == :queued
+    suspend.(nil)
+    assert :ok = Samen.Scopes.Marketing.SendWorker.perform(job)
+    assert_received {:mailed, _}
+  end
+
+  defp now, do: DateTime.truncate(DateTime.utc_now(), :second)
+
+  # the organization of the seed as a row, and what sets or lifts its suspension
+  defp suspension(ctx) do
+    Repo.insert_all(Samen.Scopes.Identity.Org, [%{id: ctx.org_id, name: "Northwind", inserted_at: now(), updated_at: now()}])
+    fn at -> Repo.update_all(from(o in Samen.Scopes.Identity.Org, where: o.id == ^ctx.org_id), set: [suspended_at: at]) end
+  end
+
   test "a second start, from a page opened before, is refused with the reason", ctx do
     event(ctx.page, "send_campaign", ctx.params)
     assert event(ctx.page, "send_campaign", ctx.params).assigns.notice == "This campaign is already being sent."

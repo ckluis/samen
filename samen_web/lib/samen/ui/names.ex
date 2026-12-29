@@ -52,21 +52,22 @@ defmodule Samen.UI.Names do
 
   # The fields of the records that a card, a form or a list of someone's data names.
   @fields ~w(
-    address amount_cents amount_due_cents amount_paid_cents archived_at attachments attendees audience_after audience_read_at
-    billing_email billing_name body body_html body_template body_text breached cancel_at cancelled_at category channel close_date
-    closed_at comments completed_at connected_at consent_at content_type counterparty_address created_via currency
-    current_period_end current_period_start current_step cursor description direction disclosure_mode display_name domain due_at
-    due_date emails enabled ends_at enrolled_at event_type expires_at expose_identity_to_support failure_code failure_reason
-    feature features file_name filename filter_criteria first_response_minutes from_address from_name from_status full_name handle
-    hosted_invoice_url hosted_receipt_url idempotency_key identity_shared industry ingested_at interval job_title kind label
-    language last4 last_error last_synced_at limit line_items location max_concurrent_sessions message_type metadata metric
-    mrr_after_cents mrr_before_cents mrr_delta_cents name next_send_at notes occurred_at onboarded_at paid_at party paused_reason
-    payment_method_type period_end period_start phones plan principal_kind priority probability provider purpose quantity
-    queued_at read_at reason recurrence refs rendered_body reply_cutoff_at reported_at reported_quantity resolve_minutes
-    resolved_at responded_at role run scheduled_at score secure_body sender_party sender_type sent_at size size_bytes
-    sla_breach_at slug source stage_order stage_type started_at starts_at status step_index steps storage_key subject subject_hash
-    subject_key subject_line suppressed_at tags taken_at tax_amount_cents tax_lines thread_key time_zone timezone title to_status
-    trial_end unit_amount value visit website
+    address amount_cents amount_due_cents amount_paid_cents archived_at attachments attendees audience_after
+    audience_read_at billing_email billing_name body body_html body_template body_text breached cancel_at cancelled_at
+    category channel close_date closed_at comments completed_at connected_at consent_at content_type counterparty_address
+    created_via currency current_period_end current_period_start current_step cursor description direction disclosure_mode
+    display_name domain due_at due_date emails enabled ends_at enrolled_at event_type expires_at expose_identity_to_support
+    failure_code failure_reason feature features file_name filename filter_criteria first_response_minutes from_address
+    from_name from_status full_name handle hosted_invoice_url hosted_receipt_url idempotency_key identity_shared industry
+    ingested_at interval job_title kind label language last4 last_error last_synced_at limit line_items location
+    max_concurrent_sessions message_type metadata metric mrr_after_cents mrr_before_cents mrr_delta_cents name new_email
+    next_send_at notes occurred_at onboarded_at paid_at party paused_reason payment_method_type period_end period_start
+    phones plan principal_kind priority probability provider purpose quantity queued_at read_at reason recurrence refs
+    rendered_body reply_cutoff_at reported_at reported_quantity resolve_minutes resolved_at responded_at role run
+    scheduled_at score secure_body sender_party sender_type sent_at size size_bytes sla_breach_at slug source stage_order
+    stage_type started_at starts_at status step_index steps storage_key subject subject_hash subject_key subject_line
+    subscription_items suppressed_at suspended_at tags taken_at tax_amount_cents tax_lines thread_key time_zone timezone
+    title to_status trial_end unit_amount value visit website
   )
 
   # What `mix gettext.extract` collects.

@@ -1,0 +1,19 @@
+# SABOTAGE: a report of an earlier quantity moves the mark of the usage back
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a mark never goes back, and a total of another organization is neither read nor marked
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index 176d39435..d3545d383 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -82,7 +82,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+ 
+   # What was sent never moves the mark back.
+   defp mark(row, to, reported_at) do
+-    row |> Ash.Changeset.for_update(:mark_reported, %{reported_quantity: max(row.reported_quantity, to), reported_at: reported_at}, authorize?: false) |> Ash.update()
++    row |> Ash.Changeset.for_update(:mark_reported, %{reported_quantity: to, reported_at: reported_at}, authorize?: false) |> Ash.update()
+   end
+ 
+   defp locked(platform, operator, ids) do

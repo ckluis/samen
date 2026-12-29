@@ -1,0 +1,19 @@
+# SABOTAGE: The job of a campaign waits while its organization is suspended.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/campaign_send_page_test.exs
+# MUST_FAIL: while its organization is suspended a campaign waits, and it goes on by itself when the suspension is lifted
+diff --git a/samen_core/lib/samen/marketing/campaign_worker.ex b/samen_core/lib/samen/marketing/campaign_worker.ex
+index 248bef873..ea786d825 100644
+--- a/samen_core/lib/samen/marketing/campaign_worker.ex
++++ b/samen_core/lib/samen/marketing/campaign_worker.ex
+@@ -25,7 +25,7 @@ defmodule Samen.Marketing.CampaignWorker do
+ 
+   @impl Oban.Worker
+   def perform(%Oban.Job{args: %{"mount" => name, "org_id" => org_id, "campaign_id" => id, "run" => run} = args} = job) do
+-    with {:on, true} <- {:on, Suites.on?(:marketing)}, {:ok, mount} <- Mount.fetch(name), {:ok, false} <- Suspended.closed(org_id) do
++    with {:on, true} <- {:on, Suites.on?(:marketing)}, {:ok, mount} <- Mount.fetch(name), {:ok, _closed} <- Suspended.closed(org_id) do
+       ref = %{mount: mount, org_id: org_id, campaign_id: id, run: run, streak: args["streak"] || 0, last?: job.attempt >= job.max_attempts}
+ 
+       case CampaignRun.step(ref) do

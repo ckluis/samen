@@ -1,0 +1,19 @@
+# SABOTAGE: the profile keeps the address the person left
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: the old address leaves the profile, and the question with it
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index efb574a9b..4b5656147 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -177,7 +177,7 @@ defmodule Samen.Identity.EmailChange do
+       listed? = Enum.any?(entries, &(index(&1.address) == former))
+ 
+       cond do
+-        listed? -> write(row, %{emails: %Emails{entries: Enum.map(entries, &if(index(&1.address) == former, do: %{&1 | address: address}, else: &1))}, new_email: nil})
++        listed? -> write(row, %{emails: %Emails{entries: Enum.map(entries, &if(index(&1.address) == former, do: &1, else: &1))}, new_email: nil})
+         holder? -> write(row, %{emails: %Emails{entries: one(address).entries ++ entries}, new_email: nil})
+         true -> {:ok, row}
+       end

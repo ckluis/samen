@@ -257,6 +257,10 @@ defmodule Samen.Web.Operator.Impersonation do
 
   defp scope_denied?(_otp_app, _operator_id, _org_id), do: false
 
+  @doc false
+  # `scope_ok?/3` for a caller without a socket; nobody is in no scope
+  def in_scope?(otp_app, operator_id, org_id), do: is_binary(operator_id) and not scope_denied?(otp_app, operator_id, org_id)
+
   @doc """
   Open an impersonation session for `(operator_id, org_id)` WITH A REQUIRED `reason` — the
   affordance the drill-in's denied state submits. Builds the `Samen.OperatorPlane.Actor` from

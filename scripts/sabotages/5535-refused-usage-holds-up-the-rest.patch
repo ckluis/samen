@@ -1,0 +1,19 @@
+# SABOTAGE: One usage total the provider refuses keeps all others from being reported
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_usage_reporter_test.exs
+# MUST_FAIL: does not hold up the others: each goes alone, what was taken is marked, and the refusal is the answer
+diff --git a/samen_core/lib/samen/billing/usage_reporter.ex b/samen_core/lib/samen/billing/usage_reporter.ex
+index b1eb02765..449117c40 100644
+--- a/samen_core/lib/samen/billing/usage_reporter.ex
++++ b/samen_core/lib/samen/billing/usage_reporter.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Billing.UsageReporter do
+   defp first(_none, reason), do: {:error, reason}
+ 
+   # An answer about what was sent. One about the key (401, 403), the pace (429) or a question still open (408, 409) is the same for every total.
+-  defp refused?({:http_error, status}) when is_integer(status), do: status in 400..499 and status not in [401, 403, 408, 409, 429]
++  defp refused?({:http_error, status}) when is_integer(status), do: status in 600..699 and status not in [401, 403, 408, 409, 429]
+   defp refused?(reason), do: reason == :missing_customer_ref
+ 
+   defp to_batch_item(record) do

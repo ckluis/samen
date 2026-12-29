@@ -1,0 +1,19 @@
+# SABOTAGE: The only member of an organization that pays deletes their account with the subscription running
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: somebody who is alone in an organization that pays ends the subscription first, on the page the app has for it
+diff --git a/samen_web/lib/samen/web/billing/plan_live.ex b/samen_web/lib/samen/web/billing/plan_live.ex
+index c746846f8..496727865 100644
+--- a/samen_web/lib/samen/web/billing/plan_live.ex
++++ b/samen_web/lib/samen/web/billing/plan_live.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Web.Billing.PlanLive do
+          {:ok, membership} <- Samen.Auth.OrgActor.active_membership(Samen.Web.Mount.resource(identity, Membership), user_id, org_id),
+          true <- admin?(membership) do
+       case Platform.subscription(platform(mount), org_id) do
+-        {:ok, %{live?: true, customer_ref: ref, subscription: %{cancel_at: nil}}} -> is_binary(ref)
++        {:ok, %{live?: true, customer_ref: ref, subscription: %{cancel_at: nil}}} -> is_nil(ref)
+         {:ok, _none} -> false
+         {:error, :no_operator_org} -> false
+         {:error, reason} -> raise "the subscription could not be read: #{inspect(Failure.causes(reason))}"

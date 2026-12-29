@@ -1,0 +1,19 @@
+# SABOTAGE: The stored event of an invoice does not name its subscription
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/dunning_test.exs
+# MUST_FAIL: the stored event names the subscription where a newer version of the API has it, and nothing else of that map
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 2633220d1..f310481e6 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -307,7 +307,7 @@ defmodule SamenStripe.Provider do
+   # A newer API version names the subscription of an invoice in a map, which is not kept; the reference alone is.
+   defp put_subscription(kept, payload) do
+     case invoice_subscription(payload) do
+-      ref when is_binary(ref) and not is_map_key(kept, "subscription") and not is_map_key(kept, :subscription) -> Map.put(kept, "subscription", ref)
++      ref when is_nil(ref) and not is_map_key(kept, "subscription") and not is_map_key(kept, :subscription) -> Map.put(kept, "subscription", ref)
+       _ -> kept
+     end
+   end

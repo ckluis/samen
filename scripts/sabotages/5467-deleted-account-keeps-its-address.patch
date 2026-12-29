@@ -1,0 +1,19 @@
+# SABOTAGE: the address of a deleted account is not free for a new one
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: the account signs in nowhere, its memberships and sessions are gone, its profile is on the way to erasure, and others stay
+diff --git a/samen_core/lib/samen/identity/account_delete.ex b/samen_core/lib/samen/identity/account_delete.ex
+index f1b54ede0..7c385d28e 100644
+--- a/samen_core/lib/samen/identity/account_delete.ex
++++ b/samen_core/lib/samen/identity/account_delete.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Identity.AccountDelete do
+   defp close(credential) do
+     credential
+     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+-    |> Ash.Changeset.force_change_attributes(%{password_hash: nil, hash_scheme: nil, verified_at: nil, email_bidx: BlindIndexErasure.fresh_sentinel()})
++    |> Ash.Changeset.force_change_attributes(%{password_hash: nil, hash_scheme: nil, verified_at: nil, email_bidx: BlindIndexErasure.fresh_sentinel()} |> Map.delete(:email_bidx))
+     |> Ash.update()
+   end
+ 

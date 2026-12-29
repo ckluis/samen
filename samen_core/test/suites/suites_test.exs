@@ -98,6 +98,21 @@ defmodule Samen.SuitesTest do
       assert Suites.on?(:crm)
     end
 
+    test "RED: with every suite off one resource stays on, the feedback to whoever runs the app; CONTROL: all are on without the line" do
+      resources = for %{module: suite, always_on: false} <- Suites.status(), Code.ensure_loaded?(suite), function_exported?(suite, :__samen_suite__, 0), resource <- Ash.Domain.Info.resources(suite), do: resource
+      assert length(resources) > 60
+      assert Enum.all?(resources, &Suites.on?/1)
+
+      off!([:support])
+      support = Ash.Domain.Info.resources(Scopes.Support)
+      assert length(support) >= 10
+      assert Enum.filter(support, &Suites.on?/1) == [Scopes.Support.Feedback]
+      refute Suites.on?(:support) or Suites.on?(Scopes.Support)
+
+      off!(Suites.ids())
+      assert Enum.filter(resources, &Suites.on?/1) == [Scopes.Support.Feedback]
+    end
+
     test "a domain that is off is still the app's: only what is shown loses it" do
       listed!([Scopes.Billing, Scopes.Identity, CrmScopeFixture])
       off!([:billing])
@@ -275,7 +290,8 @@ defmodule Samen.SuitesTest do
 
     test "each suite closes its own resources and no other's; CONTROL: on, a person of the organisation gets in", %{org: org} do
       suites = for %{id: id, module: suite, always_on: false} <- Suites.status(), Code.ensure_loaded?(suite), function_exported?(suite, :__samen_suite__, 0), do: {id, suite}
-      readable = fn suite -> for resource <- Ash.Domain.Info.resources(suite), do: can?(resource, :read, actor(org)) end
+      # feedback to whoever runs the app is the one resource its suite does not close; the test of the config above names it
+      readable = fn suite -> for resource <- Ash.Domain.Info.resources(suite) -- [Scopes.Support.Feedback], do: can?(resource, :read, actor(org)) end
       assert Enum.all?(suites, fn {_id, suite} -> true in readable.(suite) end)
 
       for {id, suite} <- suites do

@@ -2,8 +2,8 @@ defmodule Mix.Tasks.Samen.Suites do
   @shortdoc "Shows which suites of the framework this app has and which are off; --plan off <id> shows what would stop."
 
   @moduledoc """
-  `mix samen.suites` prints every suite of the framework: whether the app lists it, whether it is on (`Samen.Suites`), what it needs and
-  what needs it. It then says whether the config can be followed, and exits non-zero when the app would refuse to start.
+  `mix samen.suites` prints every suite of the framework: whether the app lists it, whether it is on (`Samen.Suites`), what it needs,
+  what needs it, and whether it is experimental. It then says whether the config can be followed, and exits non-zero when the app would refuse to start.
 
       mix samen.suites
 
@@ -71,7 +71,7 @@ defmodule Mix.Tasks.Samen.Suites do
         end
 
       others = for {word, [_ | _] = ids} <- [needs: suite.needs, "needed by": suite.needed_by], do: ", #{word} #{Enum.join(ids, ", ")}"
-      "#{String.pad_trailing(to_string(suite.id), 12)}#{state}#{others}"
+      "#{String.pad_trailing(to_string(suite.id), 12)}#{state}#{others}#{if(Suites.experimental?(suite.id), do: ", experimental")}"
     end
   end
 end

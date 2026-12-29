@@ -77,6 +77,13 @@ defmodule Samen.Billing.FakeProvider do
   end
 
   @impl true
+  def refund_invoice(provider_invoice_id, refund, config) do
+    guarded(:refund_invoice, %{provider_invoice_id: provider_invoice_id, refund: refund}, config, fn ->
+      {:ok, %{provider_refund_id: "fake_re_#{unique_ref()}", amount_cents: refund.amount_cents, status: "succeeded", fake: true}}
+    end)
+  end
+
+  @impl true
   def fetch_object(kind, provider_id, config) do
     guarded(:fetch_object, %{kind: kind, provider_id: provider_id}, config, fn ->
       {:ok, %{kind: kind, provider_id: provider_id, fake: true}}

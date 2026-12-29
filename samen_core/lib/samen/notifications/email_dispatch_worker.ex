@@ -39,6 +39,11 @@ defmodule Samen.Notifications.EmailDispatchWorker do
   notification NEVER silently becomes `:sent` without a configured, unsuppressed
   provider genuinely returning `{:ok, _}`.
 
+  ## A suspended organization
+
+  While the operator has suspended the organization (`Samen.Identity.Suspended`) the job waits and looks again every 15 minutes. It uses up no attempt, and the
+  mail leaves when the suspension is lifted. When that cannot be read the job is tried again and nothing is sent.
+
   ## Configuration
 
   Reuses `Samen.Notifications.Engine`'s `notification_module`/`repo` config (no
@@ -67,12 +72,16 @@ defmodule Samen.Notifications.EmailDispatchWorker do
   require Logger
 
   alias Samen.Delivery.{Chokepoint, Message, Throttle}
+  alias Samen.Identity.Suspended
 
   @compiled_env Mix.env()
 
+  # How often the job of a suspended organization looks again.
+  @closed_for 900
+
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
-    with {:ok, message} <- Message.from_args(args) do
+    with {:ok, message} <- Message.from_args(args), :open <- closed(message.org_id) do
       case Chokepoint.send(message,
              fallback_adapter: resolve_adapter(),
              fallback_config: adapter_config(),
@@ -125,7 +134,27 @@ defmodule Samen.Notifications.EmailDispatchWorker do
     else
       {:error, :missing_send_id} ->
         {:discard, "notification email job missing send_id (token-only args violated)"}
+
+      waits ->
+        waits
     end
+  end
+
+  defp closed(org_id) when is_binary(org_id) do
+    case Suspended.closed(org_id) do
+      {:ok, false} -> :open
+      {:ok, true} -> {:snooze, @closed_for}
+      {:error, reason} -> unread(org_id, reason)
+    end
+  rescue
+    e -> unread(org_id, e)
+  end
+
+  defp closed(_no_organization), do: :open
+
+  defp unread(org_id, reason) do
+    Samen.Observability.Failure.report(:notification_suspension, org_id, reason)
+    {:error, :suspension_unread}
   end
 
   # ---------------------------------------------------------------------------
