@@ -44,13 +44,14 @@ defmodule Samen.Web.Fleet.PublicStatus do
   happen to be in the table would be exactly the fabricated-completeness this repo
   refuses. The page renders CURRENT status only and says nothing about history.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
   alias Samen.Fleet.PublicStatus, as: Projection
   alias Samen.Web.RateLimit
 
-  @default_title "Service status"
+  defp default_title, do: gettext("Service status")
 
   # Short, so a status page survives a stampede without going stale enough to lie.
   @cache_control "public, max-age=15"
@@ -108,7 +109,7 @@ defmodule Samen.Web.Fleet.PublicStatus do
   defp title(opts) do
     opts
     |> Keyword.get(:labels, %{})
-    |> Map.get(:title, @default_title)
+    |> Map.get(:title, default_title())
     |> to_string()
   end
 
@@ -128,20 +129,20 @@ defmodule Samen.Web.Fleet.PublicStatus do
     <h1>#{esc(title)}</h1>
     <p class="overall #{cls(overall)}">#{esc(headline(overall))}</p>
     #{components(entries)}
-    <p class="note">Current status only. This page reports no history and no tenant information.</p>
+    <p class="note">#{esc(gettext("Current status only. This page reports no history and no tenant information."))}</p>
     """)
   end
 
   defp unavailable_page(title) do
     document(title, """
     <h1>#{esc(title)}</h1>
-    <p class="overall down">Status is temporarily unavailable.</p>
-    <p class="note">This page could not read its own status source, so it is not reporting one.</p>
+    <p class="overall down">#{esc(gettext("Status is temporarily unavailable."))}</p>
+    <p class="note">#{esc(gettext("This page could not read its own status source, so it is not reporting one."))}</p>
     """)
   end
 
   defp components([]) do
-    ~s(<p class="note">No components are published on this page.</p>)
+    "<p class=\"note\">" <> esc(headline(:unknown)) <> "</p>"
   end
 
   defp components(entries) do
@@ -158,19 +159,19 @@ defmodule Samen.Web.Fleet.PublicStatus do
   # The public vocabulary's display strings. Deliberately NOT the internal words:
   # `build_row/3`'s `:stale` / `:unreachable` / `:revoked` / `:deregistered` never
   # appear on this page in any spelling.
-  defp label(:operational), do: "Operational"
-  defp label(:degraded), do: "Degraded"
-  defp label(:down), do: "Down"
-  defp label(:maintenance), do: "Maintenance"
-  defp label(:unknown), do: "Unknown"
-  defp label(_other), do: "Down"
+  defp label(:operational), do: gettext("Operational")
+  defp label(:degraded), do: gettext("Degraded")
+  defp label(:down), do: gettext("Down")
+  defp label(:maintenance), do: gettext("Maintenance")
+  defp label(:unknown), do: gettext("Unknown")
+  defp label(_other), do: gettext("Down")
 
-  defp headline(:operational), do: "All published components are operational."
-  defp headline(:degraded), do: "Some published components are degraded."
-  defp headline(:down), do: "Some published components are down."
-  defp headline(:maintenance), do: "Some published components are in maintenance."
-  defp headline(:unknown), do: "No components are published on this page."
-  defp headline(_other), do: "Some published components are down."
+  defp headline(:operational), do: gettext("All published components are operational.")
+  defp headline(:degraded), do: gettext("Some published components are degraded.")
+  defp headline(:down), do: gettext("Some published components are down.")
+  defp headline(:maintenance), do: gettext("Some published components are in maintenance.")
+  defp headline(:unknown), do: gettext("No components are published on this page.")
+  defp headline(_other), do: gettext("Some published components are down.")
 
   defp cls(status) when is_atom(status), do: "s-#{status}"
 

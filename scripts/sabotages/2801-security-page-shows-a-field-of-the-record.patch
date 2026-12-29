@@ -5,11 +5,10 @@
 # TEST_FILES: test/samen/web/security_page_records_test.exs
 # MUST_FAIL: neither page shows a field value or a vault token
 diff --git a/samen_web/lib/samen/web/settings/reveal_trail.ex b/samen_web/lib/samen/web/settings/reveal_trail.ex
-index 9baa4752..0b0004d7 100644
 --- a/samen_web/lib/samen/web/settings/reveal_trail.ex
 +++ b/samen_web/lib/samen/web/settings/reveal_trail.ex
-@@ -40,7 +40,7 @@ defmodule Samen.Web.Settings.RevealTrail do
-         operator: operator(label, event, operators),
+@@ -41,7 +41,7 @@
+         operator: operator(kind, event, operators),
          record: event.subject_id,
          path: Map.get(links, event.subject_id),
 -        detail: detail,

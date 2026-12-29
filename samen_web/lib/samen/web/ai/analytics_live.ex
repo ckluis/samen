@@ -21,6 +21,7 @@ defmodule Samen.Web.AI.AnalyticsLive do
   # a UI posture, not a security gate; the kernel's deny-by-default check still runs
   # on every submit regardless.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -65,15 +66,15 @@ defmodule Samen.Web.AI.AnalyticsLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:analytics} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · Analytics" crumbs={["AI", "Analytics"]} />
+      <.topbar title={gettext("AI · Analytics")} crumbs={[gettext("AI"), gettext("Analytics")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:analytics} base={ai_base(@samen_mount)} />
 
@@ -83,24 +84,24 @@ defmodule Samen.Web.AI.AnalyticsLive do
         <% is_nil(@aggregate_resource) -> %>
           <div class="pane" style="padding:16px">
             <.empty_state
-              title="No aggregate resource configured"
-              body="Set the :ai_aggregate_resource mount label to a use Samen.Aggregate.Resource projection."
+              title={gettext("No aggregate resource configured")}
+              body={gettext("Set the :ai_aggregate_resource mount label to a use Samen.Aggregate.Resource projection.")}
               icon="◫"
             />
           </div>
         <% true -> %>
           <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
             <div class="card" id="ai-analytics-note" style="padding:12px">
-              <.pill variant="info">Token-blind aggregate plane</.pill>
+              <.pill variant="info">{gettext("Token-blind aggregate plane")}</.pill>
               <span style="color:var(--muted);font-size:12px;margin-left:8px">
-                cross-tenant totals, k-anon/l-diversity floored; authorized for platform/operator callers only
+                {gettext("cross-tenant totals, k-anon/l-diversity floored; authorized for platform/operator callers only")}
               </span>
             </div>
 
             <%= if analytics_ask_offered?(@samen_mount) do %>
               <form phx-submit="ask" class="card" id="ai-analytics-ask-form" style="display:flex;gap:8px;padding:16px">
-                <input type="text" name="question" id="ai-analytics-input" value={@question} placeholder="Ask an analytics question…" style="flex:1" />
-                <.button variant="primary" type="submit">Ask</.button>
+                <input type="text" name="question" id="ai-analytics-input" value={@question} placeholder={gettext("Ask an analytics question…")} style="flex:1" />
+                <.button variant="primary" type="submit">{gettext("Ask")}</.button>
               </form>
 
               <.ai_result :if={@result} result={@result} id="ai-analytics-result" />

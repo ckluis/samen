@@ -76,6 +76,7 @@ defmodule Samen.Web.Support.TicketLive do
   the per-ticket landing spot.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Support.Live, only: [assign_mount: 2, support_sidebar: 1]
@@ -137,7 +138,7 @@ defmodule Samen.Web.Support.TicketLive do
   def handle_event("save_reply", %{"form" => params}, socket) do
     if TenantActor.member?(socket),
       do: save_reply(params, socket),
-      else: {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, "send that reply"))}
+      else: {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, gettext("send that reply")))}
   end
 
   # T78 (spec §I5) — composer suggestion "Insert": appends the suggested article's
@@ -225,7 +226,7 @@ defmodule Samen.Web.Support.TicketLive do
         {:noreply, load(assign(socket, conversation_error: nil), org_id, ticket_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, conversation_error: "Could not start the conversation.")}
+        {:noreply, assign(socket, conversation_error: gettext("Could not start the conversation."))}
     end
   end
 
@@ -240,7 +241,7 @@ defmodule Samen.Web.Support.TicketLive do
         {:noreply, load(assign(socket, status_error: nil), org_id, ticket_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, status_error: "Could not update the ticket status.")}
+        {:noreply, assign(socket, status_error: gettext("Could not update the ticket status."))}
     end
   end
 
@@ -250,7 +251,7 @@ defmodule Samen.Web.Support.TicketLive do
         {:noreply, load(socket, socket.assigns.org_id, socket.assigns.ticket_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "send that reply"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("send that reply")))}
 
       {:error, form} ->
         {:noreply, assign(socket, reply_form: form)}
@@ -387,7 +388,7 @@ defmodule Samen.Web.Support.TicketLive do
     do: Samen.Pii.Plaintext.unwrap(AshPhoenix.Form.value(form, :body)) || ""
 
   defp insert_snippet(current_body, %{article: article, snippet: snippet}) do
-    line = "See: #{article.title}" <> if(snippet, do: " — #{snippet}", else: "")
+    line = gettext("See: %{title}", title: article.title) <> if(snippet, do: " — #{snippet}", else: "")
     String.trim(current_body <> "\n\n" <> line)
   end
 
@@ -437,7 +438,7 @@ defmodule Samen.Web.Support.TicketLive do
                   <path d="M19 12H5M12 5l-7 7 7 7" />
                 </svg>
               </:icon>
-              Back to inbox
+              {gettext("Back to inbox")}
             </.button>
           </:actions>
         </.topbar>
@@ -448,23 +449,23 @@ defmodule Samen.Web.Support.TicketLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Ticket" nothing="there is no ticket to show" />
+          <.actor_refused state={@actor_state} title={gettext("Ticket")} nothing={gettext("there is no ticket to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Support org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Support org: %{org_id}", org_id: @org_id)}</span>
 
           <%= if @ticket == nil do %>
             <div class="wrap">
               <%= if @load_error do %>
                 <.error_state body={@load_error} retry_event="retry_load" />
               <% else %>
-                <div class="card" style="padding:22px 20px;color:var(--muted)">Ticket not found.</div>
+                <div class="card" style="padding:22px 20px;color:var(--muted)">{gettext("Ticket not found.")}</div>
               <% end %>
             </div>
           <% else %>
             <div class="wrap" style="margin-bottom:0">
               <div class="card" id="ticket-header" style="padding:18px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 <div style="flex:1;min-width:0">
-                  <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Ticket</div>
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:4px">{gettext("Ticket")}</div>
                   <div class="tk-subject-title" style="font-weight:600;font-size:15px;color:#2a2b35">
                     {@ticket.subject}
                   </div>
@@ -474,7 +475,7 @@ defmodule Samen.Web.Support.TicketLive do
                   <.pill variant={priority_variant(@ticket.priority)}>{priority_label(@ticket.priority)}</.pill>
                   {sla_badge(@ticket)}
                   <form :if={@can_write} id="ticket-status-form" phx-change="set_status" style="margin:0">
-                    <select name="status" aria-label="Set ticket status" style="font-size:12px">
+                    <select name="status" aria-label={gettext("Set ticket status")} style="font-size:12px">
                       <option
                         :for={status <- Reads.ticket_statuses()}
                         value={Atom.to_string(status)}
@@ -493,8 +494,8 @@ defmodule Samen.Web.Support.TicketLive do
 
             <div class="wrap" style="margin-bottom:0;padding-top:0">
               <.tabs>
-                <.tab label="Conversation" href={"?org=#{@org_id}&tab=conversation"} active={@active_tab == "conversation"} />
-                <.tab label="Details" href={"?org=#{@org_id}&tab=details"} active={@active_tab == "details"} />
+                <.tab label={gettext("Conversation")} href={"?org=#{@org_id}&tab=conversation"} active={@active_tab == "conversation"} />
+                <.tab label={gettext("Details")} href={"?org=#{@org_id}&tab=details"} active={@active_tab == "details"} />
               </.tabs>
             </div>
 
@@ -507,12 +508,12 @@ defmodule Samen.Web.Support.TicketLive do
                   <.empty_state
                     class="conversation-empty"
                     icon="❝"
-                    title="No conversation thread yet."
-                    body="Replies to this ticket appear here as a threaded conversation."
+                    title={gettext("No conversation thread yet.")}
+                    body={gettext("Replies to this ticket appear here as a threaded conversation.")}
                   >
                     <:actions :if={@can_write}>
                       <.button variant="primary" phx-click="start_conversation" id="start-conversation-btn">
-                        Start conversation
+                        {gettext("Start conversation")}
                       </.button>
                     </:actions>
                   </.empty_state>
@@ -523,14 +524,14 @@ defmodule Samen.Web.Support.TicketLive do
                   <%= for conv <- @conversations do %>
                     <div class="card" id={"conv-#{conv.id}"} style="margin-bottom:12px">
                       <div style="padding:14px 18px 10px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)">
-                        Channel: {channel_label(conv.channel)} &nbsp;·&nbsp; Status: {conv.status}
+                        {gettext("Channel: %{channel}", channel: channel_label(conv.channel))} &nbsp;·&nbsp; {gettext("Status: %{status}", status: Samen.UI.Names.name(conv.status))}
                       </div>
                       <%= if conv.__messages__ == [] do %>
-                        <div style="padding:18px 20px;color:var(--muted)">No messages yet.</div>
+                        <div style="padding:18px 20px;color:var(--muted)">{gettext("No messages yet.")}</div>
                       <% else %>
                         <div style="padding:0 20px">
                           <div :if={Map.get(conv, :__earlier_hidden__)} class="earlier-messages-hidden" style="padding:10px 0;color:var(--muted);font-size:12px;border-bottom:1px solid var(--border)">
-                            Earlier messages are not shown — this is the latest part of the conversation.
+                            {gettext("Earlier messages are not shown — this is the latest part of the conversation.")}
                           </div>
                           <%= for msg <- conv.__messages__ do %>
                             <div class="msg-row" id={"msg-#{msg.id}"} style={"padding:14px 0;border-bottom:1px solid var(--border);#{msg == List.last(conv.__messages__) && "border-bottom:none" || ""}"}>
@@ -559,22 +560,22 @@ defmodule Samen.Web.Support.TicketLive do
                   <% end %>
                 <% end %>
 
-                <.error_state :if={:macros in @section_errors} title="Macros couldn't be loaded" body={Guard.message()} retry_event="retry_load" />
+                <.error_state :if={:macros in @section_errors} title={gettext("Macros couldn't be loaded")} body={Guard.message()} retry_event="retry_load" />
                 {render_kb_suggestion(@kb_suggestion, @can_write and @reply_form != nil)}
                 {render_macro_palette(@macros, @can_write and @reply_form != nil)}
 
                 <div :if={@can_write and @reply_form != nil} class="card" id="reply-composer" style="padding:16px 18px">
-                  <div class="gtitle" style="margin-bottom:10px"><h3>Reply <small style="font-weight:400;color:var(--muted)">(🔒 body is vault-routed PII)</small></h3></div>
+                  <div class="gtitle" style="margin-bottom:10px"><h3>{gettext("Reply")} <small style="font-weight:400;color:var(--muted)">{gettext("(🔒 body is vault-routed PII)")}</small></h3></div>
                   <.simple_form :let={f} for={@reply_form} id="reply-form" phx-change="validate_reply" phx-submit="save_reply">
-                    <.form_field field={f[:body]} label="Message (🔒 PII)" type="textarea" rows="3" placeholder="Write a reply…" />
+                    <.form_field field={f[:body]} label={gettext("Message (🔒 PII)")} type="textarea" rows="3" placeholder={gettext("Write a reply…")} />
                     <.form_field
                       field={f[:message_type]}
-                      label="Type"
+                      label={gettext("Type")}
                       type="select"
-                      options={[{"reply", "reply"}, {"internal note", "note"}]}
+                      options={[{gettext("reply"), "reply"}, {gettext("internal note"), "note"}]}
                     />
                     <:actions>
-                      <.button variant="primary" type="submit">Send reply</.button>
+                      <.button variant="primary" type="submit">{gettext("Send reply")}</.button>
                     </:actions>
                   </.simple_form>
                 </div>
@@ -582,58 +583,58 @@ defmodule Samen.Web.Support.TicketLive do
             <% else %>
               <div class="wrap" id="details-pane">
                 <div class="card" style="padding:20px">
-                  <div class="gtitle" style="margin-bottom:16px"><h3>Ticket details</h3></div>
+                  <div class="gtitle" style="margin-bottom:16px"><h3>{gettext("Ticket details")}</h3></div>
                   <table style="width:100%;font-size:13px;border-collapse:collapse">
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted);width:160px">Status</td>
+                      <td style="padding:10px 0;color:var(--muted);width:160px">{gettext("Status")}</td>
                       <td style="padding:10px 0"><.pill variant={status_variant(@ticket.status)}>{status_label(@ticket.status)}</.pill></td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">Priority</td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("Priority")}</td>
                       <td style="padding:10px 0"><.pill variant={priority_variant(@ticket.priority)}>{priority_label(@ticket.priority)}</.pill></td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">SLA deadline</td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("SLA deadline")}</td>
                       <td style="padding:10px 0;font-size:12px;color:var(--muted)">{format_dt(@ticket.sla_breach_at)}</td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">First answer</td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("First answer")}</td>
                       <td id="first-answer" style="padding:10px 0">{first_answer(@first_answer)}</td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">Breached</td>
-                      <td style="padding:10px 0">{if @ticket.breached, do: "Yes", else: "No"}</td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("Breached")}</td>
+                      <td style="padding:10px 0">{if @ticket.breached, do: gettext("Yes"), else: gettext("No")}</td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">Resolved at</td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("Resolved at")}</td>
                       <td style="padding:10px 0;font-size:12px;color:var(--muted)">{format_dt(@ticket.resolved_at)}</td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
-                      <td style="padding:10px 0;color:var(--muted)">Tags</td>
-                      <td style="padding:10px 0;font-size:12px;color:var(--muted)"><%= if :tags in @section_errors do %><span class="tags-unavailable">couldn't be loaded</span><% else %>{tags_label(@ticket_tags)}<% end %></td>
+                      <td style="padding:10px 0;color:var(--muted)">{gettext("Tags")}</td>
+                      <td style="padding:10px 0;font-size:12px;color:var(--muted)"><%= if :tags in @section_errors do %><span class="tags-unavailable">{gettext("couldn't be loaded")}</span><% else %>{tags_label(@ticket_tags)}<% end %></td>
                     </tr>
                   </table>
 
-                  <.error_state :if={:csat in @section_errors} title="CSAT couldn't be loaded" body={Guard.message()} retry_event="retry_load" />
+                  <.error_state :if={:csat in @section_errors} title={gettext("CSAT couldn't be loaded")} body={Guard.message()} retry_event="retry_load" />
                   {render_csat(@csat)}
 
-                  <.error_state :if={:agents in @section_errors} title="Agents couldn't be loaded" body={Guard.message()} retry_event="retry_load" />
+                  <.error_state :if={:agents in @section_errors} title={gettext("Agents couldn't be loaded")} body={Guard.message()} retry_event="retry_load" />
                   <%= if @agents != [] do %>
-                    <div class="gtitle" style="margin:20px 0 12px"><h3>Agents <small style="font-weight:400;color:var(--muted)">(PII resolved per plane)</small></h3></div>
+                    <div class="gtitle" style="margin:20px 0 12px"><h3>{gettext("Agents")} <small style="font-weight:400;color:var(--muted)">{gettext("(PII resolved per plane)")}</small></h3></div>
                     <.data_table>
                       <:head>
-                        <th>Handle</th>
-                        <th>Name (🔒 PII)</th>
-                        <th>Email (🔒 PII)</th>
-                        <th>Role</th>
-                        <th>Status</th>
+                        <th>{gettext("Handle")}</th>
+                        <th>{gettext("Name (🔒 PII)")}</th>
+                        <th>{gettext("Email (🔒 PII)")}</th>
+                        <th>{gettext("Role")}</th>
+                        <th>{gettext("Status")}</th>
                       </:head>
                       <tr :for={agent <- @agents} class="agent-row" id={"agent-#{agent.id}"}>
                         <td class="ag-handle" style="font-weight:500">{agent.handle}</td>
                         <td class="ag-name" style="font-size:12px;color:var(--muted)">{render_agent_name(agent.full_name)}</td>
                         <td class="ag-email" style="font-size:12px;color:var(--muted)">{render_agent_email(agent.email)}</td>
-                        <td class="ag-role" style="font-size:12px;color:var(--muted)">{agent.role}</td>
-                        <td class="ag-status"><.pill variant={agent_status_variant(agent.status)}>{agent.status}</.pill></td>
+                        <td class="ag-role" style="font-size:12px;color:var(--muted)">{Samen.UI.Names.name(agent.role)}</td>
+                        <td class="ag-status"><.pill variant={agent_status_variant(agent.status)}>{Samen.UI.Names.name(agent.status)}</.pill></td>
                       </tr>
                     </.data_table>
                   <% end %>
@@ -667,8 +668,8 @@ defmodule Samen.Web.Support.TicketLive do
     ~H"""
     <div id="kb-suggestion-panel" class="card" style="padding:14px 18px;margin-bottom:12px;background:var(--surface-2, #F9FAFB)">
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
-        Suggested articles
-        <span :if={@simulated} id="kb-suggestion-simulated-badge" class="pill mut" style="margin-left:6px">SIMULATED ranking (keyless test embedder)</span>
+        {gettext("Suggested articles")}
+        <span :if={@simulated} id="kb-suggestion-simulated-badge" class="pill mut" style="margin-left:6px">{gettext("SIMULATED ranking (keyless test embedder)")}</span>
       </div>
       <div :for={hit <- @hits} class="kb-suggestion-hit" id={"kb-suggestion-#{hit.article.id}"} style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)">
         <div style="flex:1;min-width:0">
@@ -680,10 +681,10 @@ defmodule Samen.Web.Support.TicketLive do
           phx-click={@composer_offered? && "insert_suggestion"}
           phx-value-article_id={hit.article.id}
           disabled={!@composer_offered?}
-          title={!@composer_offered? && "Start a conversation to insert this suggestion into a reply."}
+          title={!@composer_offered? && gettext("Start a conversation to insert this suggestion into a reply.")}
           class="kb-suggestion-insert-btn"
         >
-          Insert
+          {gettext("Insert")}
         </.button>
       </div>
     </div>
@@ -695,7 +696,7 @@ defmodule Samen.Web.Support.TicketLive do
 
     ~H"""
     <div id="kb-suggestion-panel" class="card" style="padding:10px 14px;margin-bottom:12px;color:var(--muted);font-size:12px">
-      <div id="kb-suggestion-not-configured">Article suggestions are not configured.</div>
+      <div id="kb-suggestion-not-configured">{gettext("Article suggestions are not configured.")}</div>
       <div style="margin-top:4px;font-size:11px">{@hint}</div>
     </div>
     """
@@ -716,14 +717,14 @@ defmodule Samen.Web.Support.TicketLive do
 
     ~H"""
     <div id="macro-palette" class="card" style="padding:14px 18px;margin-bottom:12px;background:var(--surface-2, #F9FAFB)">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Macros</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{gettext("Macros")}</div>
       <div :for={macro <- @macros} class="macro-option" id={"macro-#{macro.id}"} style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)">
         <div style="flex:1;min-width:0">
           <div style="font-weight:500;font-size:13px">{macro.name}</div>
           <div :if={macro.description} style="font-size:12px;color:var(--muted)">{macro.description}</div>
         </div>
         <.button type="button" phx-click="insert_macro" phx-value-macro_id={macro.id} class="macro-insert-btn">
-          Insert
+          {gettext("Insert")}
         </.button>
       </div>
     </div>
@@ -742,7 +743,7 @@ defmodule Samen.Web.Support.TicketLive do
     ~H"""
     <div id="csat-response" class="gtitle" style="margin:20px 0 12px">
       <h3>
-        Customer satisfaction
+        {gettext("Customer satisfaction")}
         <small style="font-weight:400;color:var(--muted)">{@score}/5 — {format_dt(@responded_at)}</small>
       </h3>
     </div>
@@ -752,9 +753,9 @@ defmodule Samen.Web.Support.TicketLive do
 
   # -- helpers (MASKING INVARIANT) -------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Support", "Inbox", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Support"), gettext("Inbox"), leaf]
 
-  defp ticket_subject(nil), do: "Ticket"
+  defp ticket_subject(nil), do: gettext("Ticket")
   defp ticket_subject(%{subject: s}), do: s
 
   defp status_variant(:open), do: "info"
@@ -764,12 +765,12 @@ defmodule Samen.Web.Support.TicketLive do
   defp status_variant(:closed), do: "ok"
   defp status_variant(_), do: "mut"
 
-  defp status_label(:open), do: "open"
-  defp status_label(:pending), do: "pending"
-  defp status_label(:on_hold), do: "on hold"
-  defp status_label(:resolved), do: "resolved"
-  defp status_label(:closed), do: "closed"
-  defp status_label(other), do: to_string(other)
+  defp status_label(:open), do: gettext("open")
+  defp status_label(:pending), do: gettext("pending")
+  defp status_label(:on_hold), do: gettext("on hold")
+  defp status_label(:resolved), do: gettext("resolved")
+  defp status_label(:closed), do: gettext("closed")
+  defp status_label(other), do: Samen.UI.Names.name(other)
 
   defp priority_variant(:low), do: "mut"
   defp priority_variant(:normal), do: "info"
@@ -777,26 +778,26 @@ defmodule Samen.Web.Support.TicketLive do
   defp priority_variant(:urgent), do: "bad"
   defp priority_variant(_), do: "mut"
 
-  defp priority_label(:low), do: "low"
-  defp priority_label(:normal), do: "normal"
-  defp priority_label(:high), do: "high"
-  defp priority_label(:urgent), do: "urgent"
-  defp priority_label(other), do: to_string(other)
+  defp priority_label(:low), do: gettext("low")
+  defp priority_label(:normal), do: gettext("normal")
+  defp priority_label(:high), do: gettext("high")
+  defp priority_label(:urgent), do: gettext("urgent")
+  defp priority_label(other), do: Samen.UI.Names.name(other)
 
   defp agent_status_variant(:active), do: "ok"
   defp agent_status_variant(:inactive), do: "mut"
   defp agent_status_variant(:suspended), do: "bad"
   defp agent_status_variant(_), do: "mut"
 
-  defp first_answer(nil), do: "couldn't be loaded"
-  defp first_answer(%{minutes: nil, target: target}), do: "none yet" <> first_answer_target(target)
-  defp first_answer(%{minutes: minutes, target: target}), do: "after #{minutes} min" <> first_answer_target(target)
+  defp first_answer(nil), do: gettext("couldn't be loaded")
+  defp first_answer(%{minutes: nil, target: target}), do: gettext("none yet") <> first_answer_target(target)
+  defp first_answer(%{minutes: minutes, target: target}), do: gettext("after %{count} min", count: minutes) <> first_answer_target(target)
 
   defp first_answer_target(nil), do: ""
-  defp first_answer_target(target), do: " (target #{target} min)"
+  defp first_answer_target(target), do: " " <> gettext("(target %{count} min)", count: target)
 
   defp sla_badge(%{breached: true}) do
-    Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>SLA breached</span>))
+    Samen.UI.Value.pill("bad", gettext("SLA breached"))
   end
 
   defp sla_badge(%{sla_breach_at: %DateTime{} = dt, status: status})
@@ -805,11 +806,11 @@ defmodule Samen.Web.Support.TicketLive do
 
     case DateTime.diff(dt, now, :second) do
       secs when secs < 0 ->
-        Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>SLA breached</span>))
+        Samen.UI.Value.pill("bad", gettext("SLA breached"))
 
       secs when secs < 3600 ->
         mins = div(secs, 60)
-        Phoenix.HTML.raw(~s(<span class="pill warn"><span class="d"></span>#{mins}m left</span>))
+        Samen.UI.Value.pill("warn", gettext("%{count}m left", count: mins))
 
       _ ->
         Phoenix.HTML.raw("")
@@ -818,22 +819,22 @@ defmodule Samen.Web.Support.TicketLive do
 
   defp sla_badge(_), do: Phoenix.HTML.raw("")
 
-  defp channel_label(:email), do: "Email"
-  defp channel_label(:chat), do: "Chat"
-  defp channel_label(:api), do: "API"
-  defp channel_label(:internal), do: "Internal"
-  defp channel_label(other), do: to_string(other)
+  defp channel_label(:email), do: gettext("Email")
+  defp channel_label(:chat), do: gettext("Chat")
+  defp channel_label(:api), do: gettext("API")
+  defp channel_label(:internal), do: gettext("Internal")
+  defp channel_label(other), do: Samen.UI.Names.name(other)
 
-  defp sender_type_label(:customer), do: "customer"
-  defp sender_type_label(:agent), do: "agent"
-  defp sender_type_label(:system), do: "system"
-  defp sender_type_label(other), do: to_string(other)
+  defp sender_type_label(:customer), do: gettext("customer")
+  defp sender_type_label(:agent), do: gettext("agent")
+  defp sender_type_label(:system), do: gettext("system")
+  defp sender_type_label(other), do: Samen.UI.Names.name(other)
 
-  defp message_type_label(:reply), do: "reply"
-  defp message_type_label(:note), do: "note"
-  defp message_type_label(:escalation), do: "escalation"
-  defp message_type_label(:resolution), do: "resolution"
-  defp message_type_label(other), do: to_string(other)
+  defp message_type_label(:reply), do: gettext("reply")
+  defp message_type_label(:note), do: gettext("note")
+  defp message_type_label(:escalation), do: gettext("escalation")
+  defp message_type_label(:resolution), do: gettext("resolution")
+  defp message_type_label(other), do: Samen.UI.Names.name(other)
 
   defp sender_bg(:customer), do: "#DDE7F5"
   defp sender_bg(:agent), do: "#D1FAE5"
@@ -857,15 +858,15 @@ defmodule Samen.Web.Support.TicketLive do
     case full_name do
       m when opaque(m) -> m
       name when is_binary(name) -> decode_full_name(name) || handle
-      nil -> handle || "Agent"
-      _ -> handle || "Agent"
+      nil -> handle || gettext("Agent")
+      _ -> handle || gettext("Agent")
     end
   end
 
-  defp render_sender(%{sender_type: :agent}), do: "Agent"
-  defp render_sender(%{sender_type: :customer}), do: "Customer"
-  defp render_sender(%{sender_type: :system}), do: "System"
-  defp render_sender(_), do: "Unknown"
+  defp render_sender(%{sender_type: :agent}), do: gettext("Agent")
+  defp render_sender(%{sender_type: :customer}), do: gettext("Customer")
+  defp render_sender(%{sender_type: :system}), do: gettext("System")
+  defp render_sender(_), do: gettext("Unknown")
 
   defp render_body(body) when opaque(body), do: body
   defp render_body(body) when is_binary(body), do: body
@@ -892,11 +893,9 @@ defmodule Samen.Web.Support.TicketLive do
   defp format_dt(nil), do: "—"
 
   defp format_dt(%DateTime{} = dt),
-    do: "#{dt.year}-#{pad(dt.month)}-#{pad(dt.day)} #{pad(dt.hour)}:#{pad(dt.minute)} UTC"
+    do: Samen.Format.datetime(dt, zone_name: true)
 
   defp format_dt(_), do: "—"
-
-  defp pad(n), do: String.pad_leading(to_string(n), 2, "0")
 
   defp tags_label([]), do: "—"
   defp tags_label(tags) when is_list(tags), do: Enum.join(tags, ", ")

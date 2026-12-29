@@ -24,6 +24,7 @@ defmodule Samen.Web.OperatorFields do
   the resource itself refuses it (`Samen.Policy.OperatorFieldRefused`), whatever a request carries.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
 
@@ -31,7 +32,7 @@ defmodule Samen.Web.OperatorFields do
   alias Samen.Pii.Plaintext
   alias Samen.Type.Address
 
-  @address [line1: "Street", line2: "Street, second line", postal_code: "Postal code", city: "City", region: "Region", country: "Country (two letters)"]
+  defp address, do: [line1: gettext("Street"), line2: gettext("Street, second line"), postal_code: gettext("Postal code"), city: gettext("City"), region: gettext("Region"), country: gettext("Country (two letters)")]
 
   @doc "The operator's fields of `resource`, in the order they were declared."
   @spec fields(module()) :: [Samen.OperatorFields.field()]
@@ -48,12 +49,12 @@ defmodule Samen.Web.OperatorFields do
   def text(_field, value) when opaque(value), do: value
   def text(_field, %Ash.ForbiddenField{}), do: Samen.Masked.mask()
   def text(_field, nil), do: ""
-  def text(%{type: :boolean}, value), do: if(to_string(value) == "true", do: "Yes", else: "No")
+  def text(%{type: :boolean}, value), do: if(to_string(value) == "true", do: gettext("Yes"), else: gettext("No"))
   def text(%{type: type}, value) when type in [:choice, :priority], do: value |> to_string() |> words()
 
   def text(%{type: :address}, value) do
     parts = address(value)
-    for({part, _} <- @address, text = parts[part], text not in [nil, ""], do: text) |> Enum.join(", ")
+    for({part, _} <- address(), text = parts[part], text not in [nil, ""], do: text) |> Enum.join(", ")
   end
 
   def text(field, value), do: input_value(field, value)
@@ -94,10 +95,10 @@ defmodule Samen.Web.OperatorFields do
     end
   end
 
-  defp address(%{} = map), do: Map.new(@address, fn {part, _} -> {part, map[part] || map[Atom.to_string(part)]} end)
+  defp address(%{} = map), do: Map.new(address(), fn {part, _} -> {part, map[part] || map[Atom.to_string(part)]} end)
   defp address(_), do: %{}
 
-  defp words(text), do: text |> String.replace("_", " ") |> String.capitalize()
+  defp words(text), do: Samen.UI.Names.words(text)
 
   @doc """
   The posted values of the fields a person may fill in, as attributes for the action: of `params`, only those fields, an empty
@@ -157,7 +158,7 @@ defmodule Samen.Web.OperatorFields do
   defp flat(%{} = error), do: [error]
   defp flat(_none), do: []
 
-  defp said(error), do: if(AshPhoenix.FormData.Error.impl_for(error), do: AshPhoenix.FormData.Error.to_form_error(error), else: {error.field, "is invalid", []})
+  defp said(error), do: if(AshPhoenix.FormData.Error.impl_for(error), do: AshPhoenix.FormData.Error.to_form_error(error), else: {error.field, gettext("is invalid"), []})
 
   @doc "Whether `resource` has a field a person may fill in."
   @spec asks?(module()) :: boolean()
@@ -176,7 +177,7 @@ defmodule Samen.Web.OperatorFields do
 
     ~H"""
     <section :if={@fields != []} id={@id}>
-      <div class="gtitle" style="margin:20px 0 12px"><h3>More fields</h3></div>
+      <div class="gtitle" style="margin:20px 0 12px"><h3>{gettext("More fields")}</h3></div>
       <dl style="margin:0;font-size:13px">
         <div :for={field <- @fields} style="display:flex;padding:10px 0;border-bottom:1px solid var(--border)">
           <dt style="color:var(--muted);width:160px">{field.label}</dt>
@@ -220,12 +221,13 @@ defmodule Samen.Web.OperatorFields do
 
   defp kind(%{type: :choice, values: values}), do: select(for value <- values, do: {words(to_string(value)), to_string(value)})
   defp kind(%{type: :priority}), do: select(for value <- Samen.Type.Priority.values(), do: {words(to_string(value)), to_string(value)})
-  defp kind(%{type: :boolean}), do: select([{"Yes", "true"}, {"No", "false"}])
+  defp kind(%{type: :boolean}), do: select([{gettext("Yes"), "true"}, {gettext("No"), "false"}])
   defp kind(%{type: :date}), do: %{type: "date"}
   defp kind(%{type: type}) when type in [:number, :percent, :score], do: %{type: "number", step: "any"}
   defp kind(%{type: :url}), do: %{type: "url"}
   defp kind(%{type: :email}), do: %{type: "email"}
   defp kind(%{type: :phone}), do: %{type: "tel"}
+  # text: the form in which it is typed
   defp kind(%{type: :money}), do: %{placeholder: "EUR 1200.00"}
   defp kind(%{type: :duration}), do: %{placeholder: "PT1H30M"}
   defp kind(_field), do: %{}
@@ -236,7 +238,7 @@ defmodule Samen.Web.OperatorFields do
   attr :label, :string, required: true
 
   defp address_field(assigns) do
-    assigns = assign(assigns, parts: @address, value: address(assigns.field.value))
+    assigns = assign(assigns, parts: address(), value: address(assigns.field.value))
 
     ~H"""
     <fieldset class={["field", "field-composite", @field.errors != [] && "field-invalid"]} style="border:0;padding:0;margin:0 0 10px">
@@ -256,5 +258,6 @@ defmodule Samen.Web.OperatorFields do
     """
   end
 
-  defp address_error(errors), do: if(Enum.any?(errors, &match?({"is required", _}, &1)), do: "is required", else: "is not a valid address")
+  # text: the first one is the message of Ash, not the page
+  defp address_error(errors), do: if(Enum.any?(errors, &match?({"is required", _}, &1)), do: gettext("is required"), else: gettext("is not a valid address"))
 end

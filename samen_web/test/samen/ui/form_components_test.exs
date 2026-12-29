@@ -141,6 +141,42 @@ defmodule Samen.UI.FormComponentsTest do
     assert html =~ ~s(<option value="Veterinary">Veterinary</option>)
   end
 
+  describe "a time in the reader's zone" do
+    setup do
+      Samen.TimeZones.put("Asia/Tokyo")
+    end
+
+    test "is shown on their clock, and what the form sends is the moment in UTC" do
+      html = render_field(%{field: field(%{"starts_at" => ~U[2026-12-26 23:05:00Z]}, :starts_at), type: "datetime-local", in_zone: true})
+      assert html =~ ~s(value="2026-12-27T08:05")
+      assert html =~ ~s(<input type="hidden" name="person[_local][]" value="starts_at">)
+
+      sent = %{"starts_at" => "2026-12-27T08:05", "name" => "2026-12-27T08:05", "_local" => ["starts_at", "not_sent"]}
+      assert Samen.UI.Form.params(sent) == %{"starts_at" => "2026-12-26T23:05:00Z", "name" => "2026-12-27T08:05"}
+    end
+
+    test "survives a validation: the field shows again what was typed, also when it is no time yet" do
+      for typed <- ["2026-12-27T08:05", "2026-12"] do
+        %{"starts_at" => value} = Samen.UI.Form.params(%{"starts_at" => typed, "_local" => ["starts_at"]})
+        assert render_field(%{field: field(%{"starts_at" => value}, :starts_at), type: "datetime-local", in_zone: true}) =~ ~s(value="#{typed}")
+      end
+    end
+
+    test "CONTROL: a field without `in_zone` shows and sends UTC as before" do
+      html = render_field(%{field: field(%{"starts_at" => ~U[2026-12-26 23:05:00Z]}, :starts_at), type: "datetime-local"})
+      assert html =~ ~s(value="2026-12-26T23:05")
+      refute html =~ "_local"
+      assert Samen.UI.Form.params(%{"starts_at" => "2026-12-26T23:05"}) == %{"starts_at" => "2026-12-26T23:05"}
+    end
+
+    test "MASKED: a protected value is not shown, with `in_zone` neither" do
+      html = render_field(%{field: field(%{"starts_at" => @masked}, :starts_at), type: "datetime-local", in_zone: true})
+      assert html =~ "••••"
+      refute html =~ "name="
+      refute_vault_token(html)
+    end
+  end
+
   test "form_field type=textarea renders the value as content" do
     html = render_field(%{field: field(%{"notes" => "Line one"}, :notes), label: "Notes", type: "textarea"})
 

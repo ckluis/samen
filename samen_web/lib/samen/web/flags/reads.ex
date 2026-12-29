@@ -1,5 +1,6 @@
 defmodule Samen.Web.Flags.Reads do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # The framework FEATURE-FLAG read/write layer for the two-plane flag admin
   # (WS-B B6; ADR-020; design G6 §3.5). Flags are Tier-0, org-scoped, NON-PII config
   # rows (`pff`: name / enabled / rollout_pct / stage / target_rules / variants) —
@@ -35,8 +36,8 @@ defmodule Samen.Web.Flags.Reads do
 
   # The operator debugging fan-out (per-tenant evaluated state) — a bounded cohort,
   # not a hot list.
-  @write_failed_copy "We couldn't save this flag change right now. Nothing was changed — try again."
-  @denied_copy "You don't have permission to change this flag. Nothing was changed."
+  defp write_failed_copy, do: gettext("We couldn't save this flag change right now. Nothing was changed — try again.")
+  defp denied_copy, do: gettext("You don't have permission to change this flag. Nothing was changed.")
   @cohort_limit 50
 
   @doc """
@@ -176,10 +177,10 @@ defmodule Samen.Web.Flags.Reads do
       # The write itself blew up or the data layer failed (an outage — a raise, or a RETURNED
       # Unknown/Framework error that `Guard.write/3` converts): value-free copy, never the exception
       # (its message can interpolate the very values being written). Logged by `Guard.write/3`.
-      {:error, :unavailable} -> {:error, @write_failed_copy}
+      {:error, :unavailable} -> {:error, write_failed_copy()}
       # A real DENIAL stays a denial — it is not an outage and must not read like one.
-      {:error, :forbidden} -> {:error, @denied_copy}
-      {:error, %Ash.Error.Forbidden{}} -> {:error, @denied_copy}
+      {:error, :forbidden} -> {:error, denied_copy()}
+      {:error, %Ash.Error.Forbidden{}} -> {:error, denied_copy()}
       # A validation refusal (e.g. NonPiiTargeting): the kernel's own framework copy.
       {:error, %{__exception__: true} = error} -> {:error, friendly_error(error)}
       other -> other
@@ -189,7 +190,7 @@ defmodule Samen.Web.Flags.Reads do
   defp do_update_flag(mount, scope, id, changes_fun) do
     case get_flag_result(mount, scope, id) do
       {:error, :not_found} ->
-        {:error, "Flag not found."}
+        {:error, gettext("Flag not found.")}
 
       {:error, :unavailable} ->
         {:error, :unavailable}
@@ -223,7 +224,7 @@ defmodule Samen.Web.Flags.Reads do
         %{message: msg} when is_binary(msg) and msg != "" -> interpolate(msg, Map.get(e, :vars) || [])
         _ -> nil
       end
-    end) || "Could not save this flag change."
+    end) || gettext("Could not save this flag change.")
   end
 
   defp flatten_errors(%{errors: errors}) when is_list(errors), do: Enum.flat_map(errors, &flatten_errors/1)

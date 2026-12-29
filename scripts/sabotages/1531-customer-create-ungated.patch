@@ -6,10 +6,9 @@
 # TEST_FILES: test/samen/web/tenant_role_billing_test.exs
 # MUST_FAIL: a VIEWER cannot create a customer; a MEMBER can but cannot delete a subscription; an admin can
 diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
-index e349b60a..21a2b1bf 100644
 --- a/samen_core/lib/samen/policy/below_write_floor.ex
 +++ b/samen_core/lib/samen/policy/below_write_floor.ex
-@@ -21,7 +21,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+@@ -20,7 +20,7 @@
    def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
      {:ok,
       name in Keyword.get(opts, :closed, []) or
@@ -19,15 +18,14 @@ index e349b60a..21a2b1bf 100644
    end
  
 diff --git a/samen_web/lib/samen/web/billing/overview_live.ex b/samen_web/lib/samen/web/billing/overview_live.ex
-index 55cf8fd0..05f3c521 100644
 --- a/samen_web/lib/samen/web/billing/overview_live.ex
 +++ b/samen_web/lib/samen/web/billing/overview_live.ex
-@@ -155,7 +155,7 @@ defmodule Samen.Web.Billing.OverviewLive do
+@@ -157,7 +157,7 @@
    # (MC-2); on the operator plane `Samen.Pii.WriteGuard` REJECTS the plaintext at the
    # write path (MC-1) and the error renders inline — no LiveView policy.
    def handle_event("save_new", %{"form" => params}, socket) do
 -    if TenantActor.member?(socket),
 +    if true,
        do: save_customer(params, socket),
-       else: {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, "save that customer"))}
+       else: {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, gettext("save that customer")))}
    end

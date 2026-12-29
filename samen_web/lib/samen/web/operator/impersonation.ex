@@ -40,6 +40,7 @@ defmodule Samen.Web.Operator.Impersonation do
   impersonate a specific tenant and are NOT gated here; their control is the T146 operator-ROLE
   gate. This module governs ONLY the per-tenant drill-ins (peering into ONE tenant's house).
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.OperatorPlane.Actor
   alias Samen.Web.{Auth, Mount, Operator, RateLimit}
@@ -358,18 +359,18 @@ defmodule Samen.Web.Operator.Impersonation do
     |> then(& &1.assigns.samen_operator_id)
   end
 
-  @open_messages %{
-    opened: {:info, "Session opened. It is recorded in the account's audit ledger; protected fields stay masked."},
-    reason_required: {:error, "A reason for access is required."},
-    not_authorized: {:error, "Your operator role may not open an impersonation session."},
-    rate_limited: {:error, "Too many sessions were opened just now. Nothing was opened; try again later."},
-    out_of_scope: {:error, "This account is not in your scope."}
+  defp open_messages, do: %{
+    opened: {:info, gettext("Session opened. It is recorded in the account's audit ledger; protected fields stay masked.")},
+    reason_required: {:error, gettext("A reason for access is required.")},
+    not_authorized: {:error, gettext("Your operator role may not open an impersonation session.")},
+    rate_limited: {:error, gettext("Too many sessions were opened just now. Nothing was opened; try again later.")},
+    out_of_scope: {:error, gettext("This account is not in your scope.")}
   }
 
   @doc "The words for an outcome of `open_for_records/5` (`:opened` or the error's reason), as a flash."
   @spec open_message(term()) :: {:info | :error, String.t()}
-  def open_message({:pii_shaped_reason, _shape}), do: {:error, "The reason must name the ticket, not the person."}
-  def open_message(code), do: Map.get(@open_messages, code, {:error, "The impersonation session could not be opened."})
+  def open_message({:pii_shaped_reason, _shape}), do: {:error, gettext("The reason must name the ticket, not the person.")}
+  def open_message(code), do: Map.get(open_messages(), code, {:error, gettext("The impersonation session could not be opened.")})
 
   @doc """
   The `%Samen.Scope{}` a drill-in passes to `Ash.read!(scope: …)` AFTER `gate/3` (or

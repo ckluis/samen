@@ -5,6 +5,7 @@ defmodule Samen.Web.Billing.Live do
   `Samen.Web.CRM.Live`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -70,7 +71,7 @@ defmodule Samen.Web.Billing.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Billing"
+      subtitle={gettext("Billing")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :billing_logo_style, "background:linear-gradient(150deg,#5B21B6,#7C3AED)")}
     >
@@ -78,7 +79,7 @@ defmodule Samen.Web.Billing.Live do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
       <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
-        <.search_box org_id={@org_id} placeholder="Search customers, invoices…" />
+        <.search_box org_id={@org_id} placeholder={gettext("Search customers, invoices…")} />
       </:search>
 
       <.module_nav mount={@mount} org_id={@org_id} active={@active}>

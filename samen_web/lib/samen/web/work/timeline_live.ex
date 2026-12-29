@@ -39,6 +39,7 @@ defmodule Samen.Web.Work.TimelineLive do
   # `Samen.Web.Reads.MaskedGroupKeyError`), so no bar field masks and no per-plane masking proof is
   # required for this surface. Reads still ride Ash/OrgScope.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1]
@@ -54,7 +55,6 @@ defmodule Samen.Web.Work.TimelineLive do
 
   # The default window length in days (a 4-week lens). prev/next shift by this.
   @window_days 28
-  @month_abbr ~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)
 
   @impl true
   def mount(params, session, socket) do
@@ -174,7 +174,7 @@ defmodule Samen.Web.Work.TimelineLive do
   end
 
   # The window anchor defaults to a week before today (so recently-created tasks sit mid-window).
-  defp default_from, do: Date.add(Date.utc_today(), -7)
+  defp default_from, do: Date.add(Samen.TimeZones.today(), -7)
 
   # Parse a `"YYYY-MM-DD"` `?from=` param to a Date, fail-safe to `default` (a hostile param
   # never crashes the mount — the no-JS nav param is bounded, not trusted).
@@ -189,6 +189,7 @@ defmodule Samen.Web.Work.TimelineLive do
 
   defp from_href(org_id, %Date{} = from) do
     org = if org_id, do: "org=#{org_id}&", else: ""
+    # date: a parameter of the address
     "?#{org}from=#{Date.to_iso8601(from)}"
   end
 
@@ -197,7 +198,7 @@ defmodule Samen.Web.Work.TimelineLive do
     "#{short(from)} – #{short(last)}, #{last.year}"
   end
 
-  defp short(%Date{month: m, day: d}), do: "#{Enum.at(@month_abbr, m - 1)} #{d}"
+  defp short(%Date{} = day), do: Samen.UI.DayNames.day(day)
 
   # The sum of the groups' EXACT counts. A group whose count aggregate failed has `count: nil`
   # ("total unknown", see `Samen.Web.Reads` `safe_count/2`): the total is then unknown too (`nil`
@@ -221,7 +222,7 @@ defmodule Samen.Web.Work.TimelineLive do
           <.work_sidebar mount={@samen_mount} org_id={@org_id} active={:work_timeline} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Timeline" crumbs={crumbs(@samen_mount, @org_id, "Timeline")} />
+        <.topbar title={gettext("Timeline")} crumbs={crumbs(@samen_mount, @org_id, gettext("Timeline"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -229,12 +230,12 @@ defmodule Samen.Web.Work.TimelineLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Timeline" nothing="there is no timeline to show" />
+          <.actor_refused state={@actor_state} title={gettext("Timeline")} nothing={gettext("there is no timeline to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Work org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Work org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="metrics">
-            <.metric label="Tasks in window" value={@total_tasks} sub="by created → due" error={!!@load_error}>
+            <.metric label={gettext("Tasks in window")} value={@total_tasks} sub={gettext("by created → due")} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M3 6h18M3 12h12M3 18h7" />
@@ -255,7 +256,7 @@ defmodule Samen.Web.Work.TimelineLive do
               today={DateTime.utc_now()}
               prev_href={@prev_href}
               next_href={@next_href}
-              empty_text="No tasks"
+              empty_text={gettext("No tasks")}
               error={@load_error}
               retry_event="retry_load"
             >
@@ -271,7 +272,7 @@ defmodule Samen.Web.Work.TimelineLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Work", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Work"), leaf]
 
   defp priority_variant(:low), do: "mut"
   defp priority_variant(:normal), do: "info"
@@ -279,9 +280,9 @@ defmodule Samen.Web.Work.TimelineLive do
   defp priority_variant(:urgent), do: "bad"
   defp priority_variant(_), do: "mut"
 
-  defp priority_label(:low), do: "low"
-  defp priority_label(:normal), do: "normal"
-  defp priority_label(:high), do: "high"
-  defp priority_label(:urgent), do: "urgent"
-  defp priority_label(other), do: to_string(other)
+  defp priority_label(:low), do: gettext("low")
+  defp priority_label(:normal), do: gettext("normal")
+  defp priority_label(:high), do: gettext("high")
+  defp priority_label(:urgent), do: gettext("urgent")
+  defp priority_label(other), do: Samen.UI.Names.name(other)
 end

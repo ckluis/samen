@@ -1134,11 +1134,15 @@ defmodule Driftwood.Seeds do
       |> Enum.reject(&is_nil/1)
 
     body =
+      # text: what a seeded record holds
       "Confirming the rate for #{load_no}. Point of contact: " <>
+        # text: what a seeded record holds
         (person && "samen:crm.person:#{person.id}" || "TBD") <>
+        # text: what a seeded record holds
         (if(driver, do: " · assigned driver samen:freight.driver:#{driver.id}", else: ""))
 
     seed_thread(org_id, spec, tenant_handle,
+      # text: what a seeded record holds
       subject: "Rate confirmation for load #{load_no}",
       kind: :cross_plane,
       disclosure_mode: :masked,
@@ -1149,6 +1153,7 @@ defmodule Driftwood.Seeds do
     # THREAD 2 — a billing question the brokerage filed with Driftwood support (cross-plane, no
     # unfurl). Gives /chat a real inbox with more than one row per tenant.
     seed_thread(org_id, spec, tenant_handle,
+      # text: what a seeded record holds
       subject: "Question about our #{String.capitalize(spec.tier)} plan invoice",
       kind: :cross_plane,
       disclosure_mode: :masked,
@@ -1159,6 +1164,7 @@ defmodule Driftwood.Seeds do
     # THREAD 3 — a tenant-internal onboarding thread, so the inbox shows a mix of thread kinds.
     # No operator participant.
     seed_thread(org_id, spec, tenant_handle,
+      # text: what a seeded record holds
       subject: "Onboarding a new carrier on the #{spec.origin}→#{spec.dest} lane",
       kind: :tenant_internal,
       disclosure_mode: :tenant_wide,

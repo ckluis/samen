@@ -8,6 +8,7 @@ defmodule Samen.Web.Settings.PrivacyLive do
   #
   # On the operator plane names and addresses are masked and there is no search.
   use Phoenix.LiveView, log: false
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [operator_plane?: 1]
@@ -73,16 +74,15 @@ defmodule Samen.Web.Settings.PrivacyLive do
     assigns = assign(assigns, :path, path(assigns.samen_mount))
 
     ~H"""
-    <.frame id="settings-privacy" title="Personal data" page={assigns}>
+    <.frame id="settings-privacy" title={gettext("Personal data")} page={assigns}>
       <p style="color:var(--muted)">
-        Export or erase what this organisation holds about a person. Each record stands for itself: somebody who is a contact
-        and a member has two, and each is exported and erased on its own.
+        {gettext("Export or erase what this organisation holds about a person. Each record stands for itself: somebody who is a contact and a member has two, and each is exported and erased on its own.")}
       </p>
-      <p><a href={link_to(@path <> "/erasures", org: @org_id)} id="privacy-erasures-link">Erasures asked for so far</a></p>
+      <p><a href={link_to(@path <> "/erasures", org: @org_id)} id="privacy-erasures-link">{gettext("Erasures asked for so far")}</a></p>
 
-      <p :if={@kinds == []} id="privacy-no-kinds" style="color:var(--muted)">This app keeps no kind of record about people.</p>
+      <p :if={@kinds == []} id="privacy-no-kinds" style="color:var(--muted)">{gettext("This app keeps no kind of record about people.")}</p>
 
-      <nav :if={@kinds != []} id="privacy-kinds" aria-label="Kinds of records" style="margin-bottom:12px">
+      <nav :if={@kinds != []} id="privacy-kinds" aria-label={gettext("Kinds of records")} style="margin-bottom:12px">
         <a
           :for={{name, label} <- @kinds}
           href={link_to(@path, org: @org_id, kind: name)}
@@ -93,17 +93,17 @@ defmodule Samen.Web.Settings.PrivacyLive do
 
       <form :if={@kinds != [] and not operator_plane?(@samen_mount)} id="privacy-search" phx-submit="search" method="post" action={@path <> "/search"} style="margin-bottom:12px">
         <.hidden to={@path <> "/search"} page={assigns} />
-        <input type="search" name="q" value={@q} aria-label="Name or address" placeholder="Name or address" autocomplete="off" />
-        <button type="submit" class="btn">Search</button>
-        <a :if={@q} href={link_to(@path, org: @org_id, kind: @kind)} class="btn" id="privacy-search-clear">Show all</a>
+        <input type="search" name="q" value={@q} aria-label={gettext("Name or address")} placeholder={gettext("Name or address")} autocomplete="off" />
+        <button type="submit" class="btn">{gettext("Search")}</button>
+        <a :if={@q} href={link_to(@path, org: @org_id, kind: @kind)} class="btn" id="privacy-search-clear">{gettext("Show all")}</a>
       </form>
 
       <table :if={@kinds != []} id="privacy-table" class="tbl">
         <thead>
           <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Address</th>
-            <th scope="col">Record</th>
+            <th scope="col">{gettext("Name")}</th>
+            <th scope="col">{gettext("Address")}</th>
+            <th scope="col">{gettext("Record")}</th>
           </tr>
         </thead>
         <tbody>
@@ -112,27 +112,27 @@ defmodule Samen.Web.Settings.PrivacyLive do
             <td>{address(row)}</td>
             <td>
               <a href={link_to(@path <> "/" <> row.id, org: @org_id)}>{row.id}</a>
-              <span :if={row.archived_at} class="status-pill">archived</span>
+              <span :if={row.archived_at} class="status-pill">{gettext("archived")}</span>
             </td>
           </tr>
           <tr :if={@failed} id="privacy-unavailable">
             <td colspan="3"><.error_state body={Guard.message()} retry_event="retry_load" /></td>
           </tr>
           <tr :if={@rows == [] and not @failed}>
-            <td colspan="3" id="privacy-empty" style="color:var(--muted)">{if @q, do: "Nothing found so far.", else: "There is nobody on this page of the list."}</td>
+            <td colspan="3" id="privacy-empty" style="color:var(--muted)">{if @q, do: gettext("Nothing found so far."), else: gettext("There is nobody on this page of the list.")}</td>
           </tr>
         </tbody>
       </table>
 
       <p :if={@q} id="privacy-scanned" role="status" style="margin-top:12px">
-        {if @next, do: "#{@scanned} records searched, and there are more.", else: "All #{@scanned} records searched."}
-        <button :if={@next} type="button" class="btn" phx-click="search_on" id="privacy-search-on">Search on</button>
+        {if @next, do: gettext("%{scanned} records searched, and there are more.", scanned: @scanned), else: gettext("All %{scanned} records searched.", scanned: @scanned)}
+        <button :if={@next} type="button" class="btn" phx-click="search_on" id="privacy-search-on">{gettext("Search on")}</button>
       </p>
       <p :if={@next && !@q} style="margin-top:12px">
-        <a href={link_to(@path, org: @org_id, kind: @kind, after: @next)} class="btn" id="privacy-next">Next page</a>
+        <a href={link_to(@path, org: @org_id, kind: @kind, after: @next)} class="btn" id="privacy-next">{gettext("Next page")}</a>
       </p>
       <p style="color:var(--muted);margin-top:12px">
-        Any other record with protected fields, a message for example, opens by its id: <code>{@path}/ID</code>
+        {gettext("Any other record with protected fields, a message for example, opens by its id:")} <code>{@path}/ID</code>
       </p>
     </.frame>
     """

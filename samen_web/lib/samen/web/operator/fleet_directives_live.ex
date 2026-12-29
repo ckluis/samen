@@ -22,6 +22,7 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
   # This cockpit page cannot see (and does not claim) each product's local flag
   # state — it renders ONLY what it can honestly know: publish + ack/drift.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [assign_mount: 2, operator_sidebar: 1]
@@ -90,10 +91,10 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
 
     cond do
       not admin? ->
-        {:noreply, assign(socket, publish_error: "Only roles[:fleet] == :operator_admin may publish a directive.")}
+        {:noreply, assign(socket, publish_error: gettext("Only roles[:fleet] == :operator_admin may publish a directive."))}
 
       is_nil(namespace) ->
-        {:noreply, assign(socket, publish_error: "No fleet_namespace configured on this mount.")}
+        {:noreply, assign(socket, publish_error: gettext("No fleet_namespace configured on this mount."))}
 
       true ->
         case Registry.record_directive(namespace, %{target: target, payload: payload}, AdminActor.new(principal_id)) do
@@ -112,7 +113,7 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
           <.operator_sidebar mount={@samen_mount} active={:fleet} />
         </:sidebar>
 
-        <.topbar title="Fleet directives" crumbs={["Operator plane", "Fleet", "Directives"]} />
+        <.topbar title={gettext("Fleet directives")} crumbs={[gettext("Operator plane"), gettext("Fleet"), gettext("Directives")]} />
 
         <div class="wrap">
           <div :if={@publish_error} class="card form-error" id="publish-error" style="padding:10px 14px;color:var(--bad,#b91c1c)">
@@ -120,7 +121,7 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
           </div>
 
           <div class="gtitle" id="directives-header">
-            <h3>Published directives</h3>
+            <h3>{gettext("Published directives")}</h3>
             <span class="n">{length(@directives)}</span>
           </div>
 
@@ -128,19 +129,19 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
             :if={@fleet_ctx.admin?}
             phx-click="publish_kill"
             phx-value-target="all"
-            phx-disable-with="Publishing kill switch…"
-            data-confirm="Publish the kill switch to every product? It takes effect on each product's next fleet sync."
+            phx-disable-with={gettext("Publishing kill switch…")}
+            data-confirm={gettext("Publish the kill switch to every product? It takes effect on each product's next fleet sync.")}
             id="publish-kill-all"
             class="btn"
           >
-            ⛔ Kill switch — all products
+            {gettext("⛔ Kill switch — all products")}
           </button>
 
           <table class="tbl" id="fleet-drift-table" style="margin-top:14px">
             <thead>
               <tr>
-                <th scope="col">Product</th>
-                <th scope="col">Directive status</th>
+                <th scope="col">{gettext("Product")}</th>
+                <th scope="col">{gettext("Directive status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -156,8 +157,8 @@ defmodule Samen.Web.Operator.FleetDirectivesLive do
     """
   end
 
-  defp drift_text(%{status: :unreachable}), do: "directives: unreachable"
-  defp drift_text(%{status: :applied}), do: "applied"
+  defp drift_text(%{status: :unreachable}), do: gettext("directives: unreachable")
+  defp drift_text(%{status: :applied}), do: gettext("applied")
   defp drift_text(%{status: :pending, applied: applied, published: published}),
-    do: "pending (published #{published}, applied #{applied})"
+    do: gettext("pending (published %{published}, applied %{applied})", published: published, applied: applied)
 end

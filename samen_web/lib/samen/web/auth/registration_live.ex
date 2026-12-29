@@ -33,6 +33,7 @@ defmodule Samen.Web.Auth.RegistrationLive do
   # back as NON-secret query flags (`?error=weak_password`,
   # `?error=rate_limited`) read in `handle_params/3` — never a credential.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -71,7 +72,7 @@ defmodule Samen.Web.Auth.RegistrationLive do
     assign(socket,
       registered?: true,
       error: nil,
-      flash_ok: "If that address has an account that still needs verifying, a new link is on its way."
+      flash_ok: gettext("If that address has an account that still needs verifying, a new link is on its way.")
     )
   end
 
@@ -79,23 +80,23 @@ defmodule Samen.Web.Auth.RegistrationLive do
     assign(socket,
       registered?: true,
       flash_ok: nil,
-      error: "Too many requests for that address. Please wait a few minutes and try again."
+      error: gettext("Too many requests for that address. Please wait a few minutes and try again.")
     )
   end
 
   defp apply_status(socket, %{"error" => "weak_password"}) do
-    assign(socket, error: "Password must be at least #{PasswordPolicy.min_length()} characters.", flash_ok: nil)
+    assign(socket, error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length()), flash_ok: nil)
   end
 
   defp apply_status(socket, %{"error" => "rate_limited"}) do
     assign(socket,
-      error: "Too many sign-up attempts from your network. Please wait a few minutes and try again.",
+      error: gettext("Too many sign-up attempts from your network. Please wait a few minutes and try again."),
       flash_ok: nil
     )
   end
 
   defp apply_status(socket, %{"error" => _}) do
-    assign(socket, error: "Something went wrong. Please try again.", flash_ok: nil)
+    assign(socket, error: gettext("Something went wrong. Please try again."), flash_ok: nil)
   end
 
   defp apply_status(socket, _params), do: socket
@@ -115,7 +116,7 @@ defmodule Samen.Web.Auth.RegistrationLive do
         {:noreply,
          assign(socket,
            form: to_form(params, as: :registration),
-           error: "Password must be at least #{PasswordPolicy.min_length()} characters.",
+           error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length()),
            flash_ok: nil,
            trigger_submit: false
          )}
@@ -135,8 +136,8 @@ defmodule Samen.Web.Auth.RegistrationLive do
     ~H"""
     <div id="auth-registration" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Create your account</h2>
-        <p :if={not @mail_none?} style="margin:0 0 18px;color:var(--muted)">Free to start — no card required.</p>
+        <h2 style="margin:0 0 4px">{gettext("Create your account")}</h2>
+        <p :if={not @mail_none?} style="margin:0 0 18px;color:var(--muted)">{gettext("Free to start — no card required.")}</p>
         <p :if={@mail_none?} id="registration-mail-none" style="margin:0 0 18px;color:var(--muted)">
           {MailDeclaredNone.notice()}
         </p>
@@ -155,14 +156,14 @@ defmodule Samen.Web.Auth.RegistrationLive do
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-          <.form_field field={@form[:org_name]} label="Company / org name" required />
-          <.form_field field={@form[:first_name]} label="First name" />
-          <.form_field field={@form[:last_name]} label="Last name" />
-          <.form_field field={@form[:email]} label="Work email" type="email" required />
-          <.form_field field={@form[:password]} label="Password" type="password" required />
+          <.form_field field={@form[:org_name]} label={gettext("Company / org name")} required />
+          <.form_field field={@form[:first_name]} label={gettext("First name")} />
+          <.form_field field={@form[:last_name]} label={gettext("Last name")} />
+          <.form_field field={@form[:email]} label={gettext("Work email")} type="email" required />
+          <.form_field field={@form[:password]} label={gettext("Password")} type="password" required />
 
           <:actions>
-            <.button type="submit" variant="primary" id="registration-submit">Create account</.button>
+            <.button type="submit" variant="primary" id="registration-submit">{gettext("Create account")}</.button>
           </:actions>
         </.simple_form>
 
@@ -174,9 +175,9 @@ defmodule Samen.Web.Auth.RegistrationLive do
           style="margin-top:18px"
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-          <label for="resend-email" style="display:block;margin-bottom:6px">Did not get it? Send a new link to</label>
+          <label for="resend-email" style="display:block;margin-bottom:6px">{gettext("Did not get it? Send a new link to")}</label>
           <input id="resend-email" type="email" name="resend[email]" required style="width:100%;margin-bottom:10px" />
-          <.button type="submit" id="resend-submit">Send a new link</.button>
+          <.button type="submit" id="resend-submit">{gettext("Send a new link")}</.button>
         </form>
       </div>
     </div>

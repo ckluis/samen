@@ -1,5 +1,6 @@
 defmodule Samen.Web.Automation.Draft do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
   # What the workflow editor holds while somebody edits: the text of every field, for the trigger, the conditions and each
   # step. Pure: it reads and writes nothing, and it judges nothing (`Samen.Web.Automation.Problems` does).
   #
@@ -227,7 +228,7 @@ defmodule Samen.Web.Automation.Draft do
       "actions" -> put_to(card, %{"ok" => onward, "failed" => "end_failed"})
       "condition" -> card |> put_to(%{"true" => onward, "false" => "end"}) |> with_rows("conditions", [blank_condition()])
       "wait" -> put_to(card, %{"done" => onward, "timeout" => "end"})
-      "person" -> card |> put_to(%{"timeout" => "end"}) |> Map.merge(%{"choices" => [blank_choice("yes", "Yes", onward), blank_choice("no", "No", "end")], "amount" => ""})
+      "person" -> card |> put_to(%{"timeout" => "end"}) |> Map.merge(%{"choices" => [blank_choice("yes", gettext("Yes"), onward), blank_choice("no", gettext("No"), "end")], "amount" => ""})
       "email" -> put_to(card, %{"sent" => onward, "replied" => "end", "refused" => "end_failed", "unknown" => "end_failed"})
       _unknown -> card
     end

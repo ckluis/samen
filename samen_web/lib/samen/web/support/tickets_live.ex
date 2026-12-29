@@ -45,6 +45,7 @@ defmodule Samen.Web.Support.TicketsLive do
     sortable: [:subject, :status, :priority],
     filter_fields: [:subject],
     default_sort: {:subject, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -149,7 +150,7 @@ defmodule Samen.Web.Support.TicketsLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that ticket"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that ticket")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -170,7 +171,7 @@ defmodule Samen.Web.Support.TicketsLive do
         {:noreply, load(assign(socket, delete_error: nil), org_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this ticket.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this ticket."))}
     end
   end
 
@@ -201,7 +202,7 @@ defmodule Samen.Web.Support.TicketsLive do
           <.support_sidebar mount={@samen_mount} org_id={@org_id} active={:support_tickets} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Support" crumbs={crumbs(@samen_mount, @org_id, "Inbox")}>
+        <.topbar title={gettext("Support")} crumbs={crumbs(@samen_mount, @org_id, gettext("Inbox"))}>
           <:actions>
             <.button :if={@can_write and not @no_org} variant="primary" phx-click="new_ticket" id="new-ticket">
               <:icon>
@@ -209,7 +210,7 @@ defmodule Samen.Web.Support.TicketsLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New ticket
+              {gettext("New ticket")}
             </.button>
           </:actions>
         </.topbar>
@@ -220,9 +221,9 @@ defmodule Samen.Web.Support.TicketsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Tickets" nothing="there are no tickets to show" />
+          <.actor_refused state={@actor_state} title={gettext("Tickets")} nothing={gettext("there are no tickets to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Support org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Support org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -231,28 +232,28 @@ defmodule Samen.Web.Support.TicketsLive do
           </div>
 
           <div class="metrics">
-            <.metric label="Open tickets" value={(@metrics && @metrics.open_tickets) || 0} error={:open_tickets in @metric_errors}>
+            <.metric label={gettext("Open tickets")} value={(@metrics && @metrics.open_tickets) || 0} error={:open_tickets in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Breaching SLA" value={(@metrics && @metrics.breaching_sla) || 0} error={:breaching_sla in @metric_errors}>
+            <.metric label={gettext("Breaching SLA")} value={(@metrics && @metrics.breaching_sla) || 0} error={:breaching_sla in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Solved this week" value={(@metrics && @metrics.solved_this_week) || 0} error={:solved_this_week in @metric_errors}>
+            <.metric label={gettext("Solved this week")} value={(@metrics && @metrics.solved_this_week) || 0} error={:solved_this_week in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="9" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="CSAT avg" value={csat_display(@metrics && @metrics.csat_avg)} sub="/ 5" error={:csat_avg in @metric_errors}>
+            <.metric label={gettext("CSAT avg")} value={csat_display(@metrics && @metrics.csat_avg)} sub="/ 5" error={:csat_avg in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
@@ -264,9 +265,9 @@ defmodule Samen.Web.Support.TicketsLive do
           <div class="wrap">
             <div id="tickets">
               <div class="gtitle">
-                <h3>Ticket Inbox</h3>
+                <h3>{gettext("Ticket Inbox")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· agent PII via PiiResolution · {plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· agent PII via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="tickets-list"
@@ -275,21 +276,21 @@ defmodule Samen.Web.Support.TicketsLive do
                 error={@list_error}
                 retry_event="list_retry"
                 row_class="ticket-row"
-                filter_placeholder="Filter tickets…"
-                empty_text="No tickets yet."
+                filter_placeholder={gettext("Filter tickets…")}
+                empty_text={gettext("No tickets yet.")}
                 empty_icon="⚑"
-                empty_body="Support tickets from your customers land here with status and SLA state."
+                empty_body={gettext("Support tickets from your customers land here with status and SLA state.")}
               >
                 <:empty_actions :if={@can_write}>
-                  <.button variant="primary" phx-click="new_ticket" id="empty-new-ticket">New ticket</.button>
+                  <.button variant="primary" phx-click="new_ticket" id="empty-new-ticket">{gettext("New ticket")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:subject} label="Subject" sort={@list_state.sort} width="30%" />
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="12%" />
-                  <.sort_header field={:priority} label="Priority" sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:20%">SLA</th>
-                  <th scope="col" style="width:16%">Answered by</th>
-                  <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:subject} label={gettext("Subject")} sort={@list_state.sort} width="30%" />
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="12%" />
+                  <.sort_header field={:priority} label={gettext("Priority")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:20%">{gettext("SLA")}</th>
+                  <th scope="col" style="width:16%">{gettext("Answered by")}</th>
+                  <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={ticket}>
                   <td class="tk-subject">
@@ -308,7 +309,7 @@ defmodule Samen.Web.Support.TicketsLive do
                   </td>
                   <td class="tk-assignee" style="font-size:12px;color:var(--muted)">
                     <%= case Reads.answered_by(ticket) do %>
-                      <% :unavailable -> %>unavailable
+                      <% :unavailable -> %>{gettext("unavailable")}
                       <% nil -> %>—
                       <% agent -> %><span class="tk-agent-handle" style="font-weight:500">{agent.handle}</span>
                     <% end %>
@@ -321,18 +322,18 @@ defmodule Samen.Web.Support.TicketsLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-ticket-modal" title="New ticket" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-ticket-modal" title={gettext("New ticket")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-ticket-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:subject]} label="Subject" />
+              <.form_field field={f[:subject]} label={gettext("Subject")} />
               <.form_field
                 field={f[:priority]}
-                label="Priority"
+                label={gettext("Priority")}
                 type="select"
-                options={[{"low", "low"}, {"normal", "normal"}, {"high", "high"}, {"urgent", "urgent"}]}
+                options={[{gettext("low"), "low"}, {gettext("normal"), "normal"}, {gettext("high"), "high"}, {gettext("urgent"), "urgent"}]}
               />
               <:actions>
-                <.button variant="primary" type="submit">Save ticket</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save ticket")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -344,10 +345,10 @@ defmodule Samen.Web.Support.TicketsLive do
 
   # -- helpers (MASKING INVARIANT) -------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Support", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Support"), leaf]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   defp support_path(mount), do: Mount.label(mount, :support_path, "/support")
 
@@ -358,12 +359,12 @@ defmodule Samen.Web.Support.TicketsLive do
   defp status_variant(:closed), do: "ok"
   defp status_variant(_), do: "mut"
 
-  defp status_label(:open), do: "open"
-  defp status_label(:pending), do: "pending"
-  defp status_label(:on_hold), do: "on hold"
-  defp status_label(:resolved), do: "resolved"
-  defp status_label(:closed), do: "closed"
-  defp status_label(other), do: to_string(other)
+  defp status_label(:open), do: gettext("open")
+  defp status_label(:pending), do: gettext("pending")
+  defp status_label(:on_hold), do: gettext("on hold")
+  defp status_label(:resolved), do: gettext("resolved")
+  defp status_label(:closed), do: gettext("closed")
+  defp status_label(other), do: Samen.UI.Names.name(other)
 
   defp priority_variant(:low), do: "mut"
   defp priority_variant(:normal), do: "info"
@@ -371,14 +372,14 @@ defmodule Samen.Web.Support.TicketsLive do
   defp priority_variant(:urgent), do: "bad"
   defp priority_variant(_), do: "mut"
 
-  defp priority_label(:low), do: "low"
-  defp priority_label(:normal), do: "normal"
-  defp priority_label(:high), do: "high"
-  defp priority_label(:urgent), do: "urgent"
-  defp priority_label(other), do: to_string(other)
+  defp priority_label(:low), do: gettext("low")
+  defp priority_label(:normal), do: gettext("normal")
+  defp priority_label(:high), do: gettext("high")
+  defp priority_label(:urgent), do: gettext("urgent")
+  defp priority_label(other), do: Samen.UI.Names.name(other)
 
   defp sla_cell(%{breached: true}) do
-    Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>SLA breached</span>))
+    Samen.UI.Value.pill("bad", gettext("SLA breached"))
   end
 
   defp sla_cell(%{sla_breach_at: %DateTime{} = dt, status: status})
@@ -387,23 +388,23 @@ defmodule Samen.Web.Support.TicketsLive do
 
     case DateTime.diff(dt, now, :second) do
       secs when secs < 0 ->
-        Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>SLA breached</span>))
+        Samen.UI.Value.pill("bad", gettext("SLA breached"))
 
       secs when secs < 3600 ->
         mins = div(secs, 60)
-        Phoenix.HTML.raw(~s(<span class="pill warn"><span class="d"></span>#{mins}m left</span>))
+        Samen.UI.Value.pill("warn", gettext("%{count}m left", count: mins))
 
       secs when secs < 86_400 ->
-        "#{div(secs, 3600)}h left"
+        gettext("%{count}h left", count: div(secs, 3600))
 
       secs ->
-        "#{div(secs, 86_400)}d left"
+        gettext("%{count}d left", count: div(secs, 86_400))
     end
   end
 
   defp sla_cell(_), do: "—"
 
   defp csat_display(nil), do: "—"
-  defp csat_display(avg) when is_float(avg), do: Float.to_string(avg)
+  defp csat_display(avg) when is_float(avg), do: Samen.Format.number(avg)
   defp csat_display(avg), do: to_string(avg)
 end

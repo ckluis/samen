@@ -15,6 +15,7 @@ defmodule Samen.Web.Settings.Members do
   operator plane is refused before anything is read. The role a person acts with is resolved here and again by the core
   function, under the organisation's lock.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -176,23 +177,23 @@ defmodule Samen.Web.Settings.Members do
   defp outcome({:error, reason}, _decision) when reason in [:not_found, :changed, :not_active, :invalid_role, :last_owner], do: {:error, reason}
   defp outcome({:error, _reason}, _decision), do: {:error, :unavailable}
 
-  @messages %{
-    "role_changed" => "The role was changed. It counts from that person's next click or request.",
-    "removed" => "The person was removed from this organisation. Their API keys here no longer work.",
-    "operator_plane" => "Changing roles and removing people are tenant-plane actions.",
-    "admin_required" => "An admin role is required to manage the people of this organisation.",
-    "not_allowed" => "You can only manage people below your own role, and only give a role below your own. Nothing was changed.",
-    "not_found" => "That person is not a member of this organisation. Nothing was changed.",
-    "changed" => "That person's role was changed since this page was shown. Nothing was changed; look at the list again.",
-    "not_active" => "That membership is suspended, so it has no role to change. Nothing was changed.",
-    "invalid_role" => "That is not a role a member can have. Nothing was changed.",
-    "last_owner" => "An organisation keeps at least one owner. Nothing was changed.",
-    "unavailable" => "That could not be done right now. Nothing was changed; try again."
+  defp messages, do: %{
+    "role_changed" => gettext("The role was changed. It counts from that person's next click or request."),
+    "removed" => gettext("The person was removed from this organisation. Their API keys here no longer work."),
+    "operator_plane" => gettext("Changing roles and removing people are tenant-plane actions."),
+    "admin_required" => gettext("An admin role is required to manage the people of this organisation."),
+    "not_allowed" => gettext("You can only manage people below your own role, and only give a role below your own. Nothing was changed."),
+    "not_found" => gettext("That person is not a member of this organisation. Nothing was changed."),
+    "changed" => gettext("That person's role was changed since this page was shown. Nothing was changed; look at the list again."),
+    "not_active" => gettext("That membership is suspended, so it has no role to change. Nothing was changed."),
+    "invalid_role" => gettext("That is not a role a member can have. Nothing was changed."),
+    "last_owner" => gettext("An organisation keeps at least one owner. Nothing was changed."),
+    "unavailable" => gettext("That could not be done right now. Nothing was changed; try again.")
   }
 
   @doc "The words for an outcome of `decide/6`, or for the same as a redirect's `status` code; `nil` for anything else."
   @spec message(term()) :: String.t() | nil
-  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(@messages, Atom.to_string(code))
-  def message(code) when is_binary(code), do: Map.get(@messages, code)
+  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(messages(), Atom.to_string(code))
+  def message(code) when is_binary(code), do: Map.get(messages(), code)
   def message(_code), do: nil
 end

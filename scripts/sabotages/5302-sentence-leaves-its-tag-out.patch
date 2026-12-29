@@ -1,0 +1,19 @@
+# SABOTAGE: A link inside a sentence is only words
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/sentence_test.exs
+# MUST_FAIL: a tag with a slot becomes what the slot says, wherever a translation puts it
+diff --git a/samen_web/lib/samen/ui/sentence.ex b/samen_web/lib/samen/ui/sentence.ex
+index 5f763169b..8dbbcdace 100644
+--- a/samen_web/lib/samen/ui/sentence.ex
++++ b/samen_web/lib/samen/ui/sentence.ex
+@@ -38,7 +38,7 @@ defmodule Samen.UI.Sentence do
+ 
+   # `slot` is the slot of the tag, or `[]`
+   defp part(%{tag: nil} = assigns), do: ~H"{@words}"
+-  defp part(%{slot: [_ | _]} = assigns), do: ~H"{render_slot(@slot, @words)}"
++  defp part(%{slot: [_ | _]} = assigns), do: ~H"{@slot && @words}"
+   defp part(%{tag: tag} = assigns) when tag in @plain, do: ~H"<.dynamic_tag tag_name={@tag}>{@words}</.dynamic_tag>"
+   defp part(assigns), do: ~H"{@words}"
+ 

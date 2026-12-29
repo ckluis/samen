@@ -1,3 +1,4 @@
+# text of this file: a developer reads it, in the output of a check or a test
 defmodule Samen.Web.Reads.SwallowLint do
   @moduledoc """
   The SWALLOW ratchet (WP6) for samen_web, driftwood and pawchart: a read helper that ends in
@@ -75,8 +76,6 @@ defmodule Samen.Web.Reads.SwallowLint do
       {1, "dd984e84c77adaea", "an exact-total aggregate that fails is nil = 'total unknown'; the CRM pipeline column header prints no number for it, and the three board totals that sum group counts (Work timeline, CRM pipeline, CRM calendar) become nil — an em dash — when any group count is nil, never a fabricated count or the loaded row count"},
     {"samen_web/lib/samen/web/operator/activity_reads.ex", :mask_value} =>
       {1, "030795ad09f17e54", "fail-CLOSED masking: a vault-routed diff value that cannot be cast renders the literal mask \"••••\", never the stored value"},
-    {"samen_web/lib/samen/ui/form.ex", :opt_to_string} =>
-      {1, "7231c63a77de5a29", "guards rendering of a validation-message interpolation OPTION (a bound or count carried in the error tuple, not a database read): a value whose to_string raises falls back to its inspect text inside the message"},
     {"samen_web/lib/samen/ui/gantt.ex", :frac} =>
       {1, "a4f2f975f0491f10", "guards rendering of one bar position: a point incomparable with the timeline range (mixed or malformed temporal types) is placed at the left edge (0.0) instead of crashing the render of every other bar — presentation of caller-supplied points, no read"},
     {"samen_web/lib/samen/ui/overlay.ex", :safe_call} =>

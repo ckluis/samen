@@ -5,6 +5,7 @@ defmodule Samen.Web.Notifications.Live do
   # Inbox group's `nav_item` badge FED (`notifications_unread`, AC-G2-7). Host-agnostic:
   # title/glyph come from `mount.labels` with neutral defaults (ADR-009).
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -38,7 +39,7 @@ defmodule Samen.Web.Notifications.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Inbox"
+      subtitle={gettext("Inbox")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#B45309,#F59E0B)")}
     >

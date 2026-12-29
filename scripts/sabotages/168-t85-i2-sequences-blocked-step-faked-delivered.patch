@@ -12,15 +12,14 @@
 # MUST_FAIL: a BLOCKED step renders 'Blocked', never 'Delivered' or 'Sent'
 # MUST_FAIL: the honest status labels never fabricate a delivery for a non-delivered outcome
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index 225c7fdc..ab090d1d 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -467,7 +467,7 @@ defmodule Samen.Web.CRM.SequencesLive do
-   def step_status_label(:delivered), do: "Delivered"
-   def step_status_label(:queued), do: "Queued"
-   def step_status_label(:handed_to_provider), do: "Being sent"
--  def step_status_label(:blocked), do: "Blocked"
-+  def step_status_label(:blocked), do: "Delivered"
-   def step_status_label(:suppressed), do: "Suppressed"
-   def step_status_label(:failed), do: "Not known whether it arrived"
-   def step_status_label(:skipped), do: "Skipped"
+@@ -485,7 +485,7 @@
+   def step_status_label(:delivered), do: gettext("Delivered")
+   def step_status_label(:queued), do: gettext("Queued")
+   def step_status_label(:handed_to_provider), do: gettext("Being sent")
+-  def step_status_label(:blocked), do: gettext("Blocked")
++  def step_status_label(:blocked), do: gettext("Delivered")
+   def step_status_label(:suppressed), do: gettext("Suppressed")
+   def step_status_label(:failed), do: gettext("Not known whether it arrived")
+   def step_status_label(:skipped), do: gettext("Skipped")

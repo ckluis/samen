@@ -7,6 +7,7 @@ defmodule Samen.Web.Marketing.Live do
   the campaigns / segments / leads nav identically.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -40,7 +41,7 @@ defmodule Samen.Web.Marketing.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Marketing"
+      subtitle={gettext("Marketing")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#0E7C5A,#17A06E)")}
     >
@@ -48,7 +49,7 @@ defmodule Samen.Web.Marketing.Live do
         <.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
       <:search :if={surface_mounted?(mounted_surfaces(@mount), :search)}>
-        <.search_box org_id={@org_id} placeholder="Search campaigns, segments…" />
+        <.search_box org_id={@org_id} placeholder={gettext("Search campaigns, segments…")} />
       </:search>
 
       <.module_nav mount={@mount} org_id={@org_id} active={@active}>
@@ -63,8 +64,8 @@ defmodule Samen.Web.Marketing.Live do
   end
 
   @doc "The Marketing plane note copy (tenant = clear / operator = masked), reused across pages."
-  def marketing_plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  def marketing_plane_note(_), do: "your org in the clear"
+  def marketing_plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  def marketing_plane_note(_), do: gettext("your org in the clear")
 
   @doc "The mount's Marketing path prefix (labels-driven, default `/marketing`)."
   def marketing_path(mount), do: Mount.label(mount, :marketing_path, "/marketing")

@@ -5,10 +5,9 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: escapes what a message carries and links only a site path or an http(s) address
 diff --git a/samen_web/lib/samen/web/dev_mailbox_controller.ex b/samen_web/lib/samen/web/dev_mailbox_controller.ex
-index 5850653f..c29eb878 100644
 --- a/samen_web/lib/samen/web/dev_mailbox_controller.ex
 +++ b/samen_web/lib/samen/web/dev_mailbox_controller.ex
-@@ -64,8 +64,7 @@ defmodule Samen.Web.DevMailboxController do
+@@ -64,8 +64,7 @@
    # A link the page makes clickable is an http(s) address (any case of the scheme) or a site path: "/" followed by a
    # character that is neither "/" nor "\\". Whitespace and control characters anywhere make it text only.
    defp safe_href?(link) do
@@ -17,4 +16,4 @@ index 5850653f..c29eb878 100644
 +    is_binary(link)
    end
  
-   defp stamp(%DateTime{} = at), do: DateTime.to_iso8601(at)
+   # date: a page for the developer, which a program reads too

@@ -44,6 +44,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
   ever placed in the DOM (`pending_for_org/2` projects token/id/metadata fields only).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [record_ref: 1, settings_sidebar: 1, operator_plane?: 1]
@@ -224,7 +225,7 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:reveal_approvals} />
         </:sidebar>
 
-        <.topbar title="Reveal approvals" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "Reveal approvals"]}>
+        <.topbar title={gettext("Reveal approvals")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("Reveal approvals")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -234,23 +235,21 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Reveal approvals" nothing="there are no reveal requests to show" />
+          <.actor_refused state={@actor_state} title={gettext("Reveal approvals")} nothing={gettext("there are no reveal requests to show")} />
         <% true -> %>
           <div class="wrap">
             <div id="reveal-approvals-panel">
               <div class="gtitle">
-                <h3>Pending reveal requests</h3>
+                <h3>{gettext("Pending reveal requests")}</h3>
                 <span class="lane">
-                  an operator has asked to see a record's protected fields. Approving shows that operator
-                  {RevealTrail.coverage()}. You see who asked, which record and why, never a
-                  field's value.
+                  {gettext("an operator has asked to see a record's protected fields. Approving shows that operator %{coverage}. You see who asked, which record and why, never a field's value.", coverage: RevealTrail.coverage())}
                 </span>
               </div>
 
               <p :if={@decision_notice} id="reveal-approval-notice" style="color:#26307a">{@decision_notice}</p>
 
               <p :if={operator_plane?(@samen_mount)} id="reveal-approvals-operator-note" style="color:var(--muted)">
-                Approving and denying are tenant-plane actions.
+                {gettext("Approving and denying are tenant-plane actions.")}
               </p>
 
               <.error_state :if={@role_failed} class="role-error" body={Guard.message()} retry_event="retry_load" />
@@ -260,17 +259,17 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                 id="reveal-approvals-role-note"
                 style="color:var(--muted)"
               >
-                Deciding a reveal request requires an admin role — this is a read-only view for your role.
+                {gettext("Deciding a reveal request requires an admin role — this is a read-only view for your role.")}
               </p>
 
               <table id="reveal-approvals-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Operator</th>
-                    <th scope="col">Record</th>
-                    <th scope="col">Reveal action</th>
-                    <th scope="col">Reason</th>
-                    <th scope="col">Requested</th>
+                    <th scope="col">{gettext("Operator")}</th>
+                    <th scope="col">{gettext("Record")}</th>
+                    <th scope="col">{gettext("Reveal action")}</th>
+                    <th scope="col">{gettext("Reason")}</th>
+                    <th scope="col">{gettext("Requested")}</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
@@ -283,8 +282,8 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                     <td class="ra-requested">{fmt(p.requested_at)}</td>
                     <td>
                       <%= if @can_approve? do %>
-                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="approve" label="Approve" />
-                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="deny" label="Deny" />
+                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="approve" label={gettext("Approve")} />
+                        <.decision_form mount={@samen_mount} org_id={@org_id} request_id={p.request_id} action="deny" label={gettext("Deny")} />
                       <% end %>
                     </td>
                   </tr>
@@ -295,12 +294,12 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
                   </tr>
                   <tr :if={@unrecovered > 0} id="reveal-approvals-partial">
                     <td colspan="6" style="color:var(--muted)">
-                      {@unrecovered} pending reveal request(s) could not be shown. This list is incomplete; reload to retry.
+                      {gettext("%{unrecovered} pending reveal request(s) could not be shown. This list is incomplete; reload to retry.", unrecovered: @unrecovered)}
                     </td>
                   </tr>
                   <tr :if={@pending == [] and @unrecovered == 0 and not @pending_failed}>
                     <td colspan="6" id="reveal-approvals-empty" style="color:var(--muted)">
-                      No pending reveal requests for this org.
+                      {gettext("No pending reveal requests for this org.")}
                     </td>
                   </tr>
                 </tbody>
@@ -342,6 +341,6 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     [res, action] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" · ")
   end
 
-  defp fmt(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+  defp fmt(%DateTime{} = at), do: Samen.Format.datetime(at)
   defp fmt(_), do: "—"
 end

@@ -21,6 +21,7 @@ defmodule Samen.UI.Routes do
   controller, or a sidebar rendered by `render_component/2`) is `nil` too, and every caller fails CLOSED: no module links, no
   home list, no sign-out form.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   @type surface :: %{key: atom(), label: String.t(), page: module(), path: String.t(), nav?: boolean()}
   @type record_screen :: %{path: String.t(), mount: map()}
@@ -28,23 +29,23 @@ defmodule Samen.UI.Routes do
 
   # `{key, label, page module, nav?}`: `nav?` marks the eight groups of `Samen.UI.module_nav/1`; the rest are listed on the
   # home page only. `csv` is not here: its only page takes a resource name in its path, so there is no page to link to.
-  @surfaces [
-    {:inbox, "Notifications", Samen.Web.Notifications.InboxLive, true},
-    {:crm, "CRM", Samen.Web.CRM.CompaniesLive, true},
-    {:billing, "Billing", Samen.Web.Billing.OverviewLive, true},
-    {:support, "Support", Samen.Web.Support.TicketsLive, true},
-    {:marketing, "Marketing", Samen.Web.Marketing.CampaignsLive, true},
-    {:settings, "Settings", Samen.Web.Settings.ProfileLive, true},
-    {:plan, "Plan", Samen.Web.Billing.PlanLive, false},
-    {:automation, "Automation", Samen.Web.Automation.BuilderLive, true},
-    {:search, "Search", Samen.Web.Search.SearchLive, true},
-    {:files, "Files", Samen.Web.Files.UploadLive, false},
-    {:records, "Records", Samen.Web.Records.IndexLive, false},
-    {:work, "Work", Samen.Web.Work.TasksLive, false},
-    {:flags, "Feature flags", Samen.Web.Flags.SettingsLive, false},
-    {:ai, "AI", Samen.Web.AI.VerbsLive, false},
-    {:chat, "Chat", Samen.Web.Chat.ThreadsLive, false},
-    {:analytics, "Analytics", Samen.Web.Tenant.AnalyticsLive, false}
+  defp surfaces, do: [
+    {:inbox, gettext("Notifications"), Samen.Web.Notifications.InboxLive, true},
+    {:crm, gettext("CRM"), Samen.Web.CRM.CompaniesLive, true},
+    {:billing, gettext("Billing"), Samen.Web.Billing.OverviewLive, true},
+    {:support, gettext("Support"), Samen.Web.Support.TicketsLive, true},
+    {:marketing, gettext("Marketing"), Samen.Web.Marketing.CampaignsLive, true},
+    {:settings, gettext("Settings"), Samen.Web.Settings.ProfileLive, true},
+    {:plan, gettext("Plan"), Samen.Web.Billing.PlanLive, false},
+    {:automation, gettext("Automation"), Samen.Web.Automation.BuilderLive, true},
+    {:search, gettext("Search"), Samen.Web.Search.SearchLive, true},
+    {:files, gettext("Files"), Samen.Web.Files.UploadLive, false},
+    {:records, gettext("Records"), Samen.Web.Records.IndexLive, false},
+    {:work, gettext("Work"), Samen.Web.Work.TasksLive, false},
+    {:flags, gettext("Feature flags"), Samen.Web.Flags.SettingsLive, false},
+    {:ai, gettext("AI"), Samen.Web.AI.VerbsLive, false},
+    {:chat, gettext("Chat"), Samen.Web.Chat.ThreadsLive, false},
+    {:analytics, gettext("Analytics"), Samen.Web.Tenant.AnalyticsLive, false}
   ]
 
   @doc "The table of `router`, or `nil` when there is no router."
@@ -104,7 +105,7 @@ defmodule Samen.UI.Routes do
           do: {view, path}
 
     surfaces =
-      for {key, label, module, nav?} <- @surfaces, {^module, path} <- [List.keyfind(gets, module, 0)] do
+      for {key, label, module, nav?} <- surfaces(), {^module, path} <- [List.keyfind(gets, module, 0)] do
         %{key: key, label: label, page: module, path: path, nav?: nav?}
       end
 

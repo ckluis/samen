@@ -8,6 +8,7 @@ defmodule Samen.UI.Feedback do
   `Samen.UI` re-exports each via `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   # ---------------------------------------------------------------------------
   # Empty state (ADR-016 §5 / WS-A design §3.1 — the G5 primitive)
@@ -90,7 +91,7 @@ defmodule Samen.UI.Feedback do
 
     ~H"""
     <div class={@class_attr} role="status" aria-busy="true" aria-live="polite">
-      <span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Loading…</span>
+      <span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{gettext("Loading…")}</span>
       <div :if={@shape in ["card", "chart"]} class="skeleton-block" aria-hidden="true">
         <div class="skeleton-line"></div>
       </div>
@@ -193,7 +194,7 @@ defmodule Samen.UI.Feedback do
         <span class="num">—</span>
       </div>
       <div :if={@mstate == :error} class="sub metric-error">
-        {Samen.UI.State.error_body(@error) || "Unavailable"}
+        {Samen.UI.State.error_body(@error) || gettext("Unavailable")}
       </div>
       <div :if={@mstate == :loading} class="v">
         <.skeleton rows={1} shape="card" />
@@ -252,10 +253,10 @@ defmodule Samen.UI.Feedback do
   defp lifecycle_variant("churned"), do: "bad"
   defp lifecycle_variant(_), do: "mut"
 
-  defp lifecycle_label("lead"), do: "Lead"
-  defp lifecycle_label("mql"), do: "MQL"
-  defp lifecycle_label("sql"), do: "SQL"
-  defp lifecycle_label("customer"), do: "Customer"
-  defp lifecycle_label("churned"), do: "Churned"
-  defp lifecycle_label(other), do: to_string(other)
+  defp lifecycle_label("lead"), do: gettext("Lead")
+  defp lifecycle_label("mql"), do: gettext("MQL")
+  defp lifecycle_label("sql"), do: gettext("SQL")
+  defp lifecycle_label("customer"), do: gettext("Customer")
+  defp lifecycle_label("churned"), do: gettext("Churned")
+  defp lifecycle_label(other), do: Samen.UI.Names.name(other)
 end

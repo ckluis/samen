@@ -6,6 +6,7 @@ defmodule Samen.Web.Settings.PrivacyController do
   #
   # `search` is where the search form goes in a browser without JavaScript: it says so, and the text it carried goes nowhere.
   use Phoenix.Controller, formats: []
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -52,7 +53,7 @@ defmodule Samen.Web.Settings.PrivacyController do
     end
   end
 
-  defp with_org(conn, _params, _fun), do: conn |> put_status(503) |> text("no mount")
+  defp with_org(conn, _params, _fun), do: conn |> put_status(503) |> text(gettext("no mount"))
 
   defp refuse(conn, _mount, _org_id, _id, reason) when reason in [:operator_plane, :admin_required],
     do: conn |> put_status(403) |> text(Privacy.message(reason))

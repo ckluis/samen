@@ -48,6 +48,7 @@ defmodule Samen.Web.SecureHeaders do
   A response that already carries a `content-security-policy` header (the host or a controller
   set its own) is left alone.
   """
+  use Gettext, backend: Samen.Web.Gettext
   @behaviour Plug
 
   import Plug.Conn

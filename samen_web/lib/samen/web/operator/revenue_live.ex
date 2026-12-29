@@ -25,6 +25,7 @@ defmodule Samen.Web.Operator.RevenueLive do
   or freeform string). No `Samen.Vault` call, no `%Masked{}` branch, no reveal path.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -109,38 +110,38 @@ defmodule Samen.Web.Operator.RevenueLive do
           <.operator_sidebar mount={@samen_mount} active={:revenue} />
         </:sidebar>
 
-        <.topbar title="Revenue" crumbs={["Operator plane", "Revenue"]} />
+        <.topbar title={gettext("Revenue")} crumbs={[gettext("Operator plane"), gettext("Revenue")]} />
 
         <%= if @no_org do %>
           <div class="wrap">
             <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-              No operator org resolved.
+              {gettext("No operator org resolved.")}
             </div>
           </div>
         <% else %>
           <div class="metrics">
-            <.metric label="MRR" value={dollars(closing_cents(@revenue.latest))} sub="latest period closing" error={:rollup in @revenue_failed}>
+            <.metric label={gettext("MRR")} value={dollars(closing_cents(@revenue.latest))} sub={gettext("latest period closing")} error={:rollup in @revenue_failed}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="NRR" value={pct(@revenue.latest && @revenue.latest.nrr)} sub="net revenue retention" error={:rollup in @revenue_failed}>
+            <.metric label={gettext("NRR")} value={pct(@revenue.latest && @revenue.latest.nrr)} sub={gettext("net revenue retention")} error={:rollup in @revenue_failed}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Gross churn" value={pct(@revenue.latest && @revenue.latest.gross_churn)} sub="of opening MRR lost" error={:rollup in @revenue_failed}>
+            <.metric label={gettext("Gross churn")} value={pct(@revenue.latest && @revenue.latest.gross_churn)} sub={gettext("of opening MRR lost")} error={:rollup in @revenue_failed}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M3 7l6 6 4-4 8 8" /><path d="M14 17h7v-7" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Logo churn" value={pct(@revenue.latest && @revenue.latest.logo_churn)} sub="customers lost" error={:rollup in @revenue_failed}>
+            <.metric label={gettext("Logo churn")} value={pct(@revenue.latest && @revenue.latest.logo_churn)} sub={gettext("customers lost")} error={:rollup in @revenue_failed}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="9" cy="8" r="4" /><path d="M2 21v-2a6 6 0 0 1 9-5" /><path d="m16 16 5 5m0-5-5 5" />
@@ -152,29 +153,29 @@ defmodule Samen.Web.Operator.RevenueLive do
           <div class="wrap">
             <div id="mrr-waterfall">
               <div class="gtitle">
-                <h3>MRR movement waterfall</h3>
+                <h3>{gettext("MRR movement waterfall")}</h3>
                 <span class="n">{length(@revenue.periods)}</span>
-                <span class="lane">· opening + new + expansion − contraction − churn + reactivation = closing · reads the rollup, never a live scan</span>
+                <span class="lane">{gettext("· opening + new + expansion − contraction − churn + reactivation = closing · reads the rollup, never a live scan")}</span>
               </div>
               <.error_state :if={:rollup in @revenue_failed} class="revenue-error" body={Guard.message()} retry_event="retry_load" />
               <.empty_state
                 :if={@revenue.periods == [] and :rollup not in @revenue_failed}
                 class="revenue-empty"
                 icon="≋"
-                title="No revenue movements yet."
-                body="Subscription movements (new, expansion, contraction, churn, reactivation) roll up here per period once the ledger has rows."
+                title={gettext("No revenue movements yet.")}
+                body={gettext("Subscription movements (new, expansion, contraction, churn, reactivation) roll up here per period once the ledger has rows.")}
               />
               <.data_table :if={@revenue.periods != [] and :rollup not in @revenue_failed}>
                 <:head>
-                  <th>Period</th>
-                  <th>Opening</th>
-                  <th>New</th>
-                  <th>Expansion</th>
-                  <th>Contraction</th>
-                  <th>Churn</th>
-                  <th>Reactivation</th>
-                  <th>Net</th>
-                  <th>Closing</th>
+                  <th>{gettext("Period")}</th>
+                  <th>{gettext("Opening")}</th>
+                  <th>{gettext("New")}</th>
+                  <th>{gettext("Expansion")}</th>
+                  <th>{gettext("Contraction")}</th>
+                  <th>{gettext("Churn")}</th>
+                  <th>{gettext("Reactivation")}</th>
+                  <th>{gettext("Net")}</th>
+                  <th>{gettext("Closing")}</th>
                 </:head>
                 <tr :for={p <- @revenue.periods} class="waterfall-row" id={"waterfall-#{p.month}"}>
                   <td class="w-period" style="font-weight:500;color:#3a3b45">{period_label(p.month)}</td>
@@ -192,22 +193,22 @@ defmodule Samen.Web.Operator.RevenueLive do
 
             <div id="cohort-retention" style="margin-top:18px">
               <div class="gtitle">
-                <h3>Cohort retention</h3>
+                <h3>{gettext("Cohort retention")}</h3>
                 <span class="n">{length(@revenue.cohorts.cohorts)}</span>
-                <span class="lane">· customers by signup month · retained % from each customer's own movement timeline</span>
+                <span class="lane">{gettext("· customers by signup month · retained % from each customer's own movement timeline")}</span>
               </div>
               <.error_state :if={:cohorts in @revenue_failed} class="cohorts-error" body={Guard.message()} retry_event="retry_load" />
               <.empty_state
                 :if={@revenue.cohorts.cohorts == [] and :cohorts not in @revenue_failed}
                 class="cohorts-empty"
                 icon="▦"
-                title="No cohorts yet."
-                body="Each signup month becomes a cohort once customers have a :new movement on the ledger."
+                title={gettext("No cohorts yet.")}
+                body={gettext("Each signup month becomes a cohort once customers have a :new movement on the ledger.")}
               />
               <.data_table :if={@revenue.cohorts.cohorts != [] and :cohorts not in @revenue_failed}>
                 <:head>
-                  <th>Cohort</th>
-                  <th>Size</th>
+                  <th>{gettext("Cohort")}</th>
+                  <th>{gettext("Size")}</th>
                   <th :for={offset <- 0..@revenue.cohorts.max_offset}>M{offset}</th>
                 </:head>
                 <tr :for={c <- @revenue.cohorts.cohorts} class="cohort-row" id={"cohort-#{c.cohort_month}"}>
@@ -222,17 +223,15 @@ defmodule Samen.Web.Operator.RevenueLive do
 
             <div id="plan-mrr" style="margin-top:18px">
               <div class="gtitle">
-                <h3>MRR by plan · cross-tenant</h3>
+                <h3>{gettext("MRR by plan · cross-tenant")}</h3>
                 <span class="n">{length(@plan_cohorts)}</span>
-                <span class="lane">· token-blind aggregate path · k-anon suppressed below the floor</span>
+                <span class="lane">{gettext("· token-blind aggregate path · k-anon suppressed below the floor")}</span>
               </div>
 
-              <.token_blind_bar chip="no reveal path · k-anon suppressed">
-                <b>Token-blind aggregate section.</b>
-                Cross-tenant plan cohorts read ONLY through the <span class="mono">operator_aggregate</span>
-                actor — no pii_ column reachable by construction. A plan cohort below the
-                k-anonymity floor is suppressed (<span class="mono">⊘</span>); the framework never
-                un-suppresses.
+              <.token_blind_bar chip={gettext("no reveal path · k-anon suppressed")}>
+                <.sentence text={gettext("<b>Token-blind aggregate section.</b> Cross-tenant plan cohorts read ONLY through the <code>operator_aggregate</code> actor — no pii_ column reachable by construction. A plan cohort below the k-anonymity floor is suppressed (<code>⊘</code>); the framework never un-suppresses.")}>
+                  <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+                </.sentence>
               </.token_blind_bar>
 
               <.error_state :if={@plan_failed} class="plan-mrr-error" body={Guard.message()} retry_event="retry_load" />
@@ -240,14 +239,14 @@ defmodule Samen.Web.Operator.RevenueLive do
                 :if={@plan_cohorts == [] and not @plan_failed}
                 class="plan-mrr-empty"
                 icon="⊘"
-                title="No cross-tenant plan projection wired."
-                body="A host supplies its floored MRR-by-plan cohorts via revenue_plan_loader: on the mount labels (read through Samen.Aggregate.read_all/2 — the k-anon floor runs at the chokepoint)."
+                title={gettext("No cross-tenant plan projection wired.")}
+                body={gettext("A host supplies its floored MRR-by-plan cohorts via revenue_plan_loader: on the mount labels (read through Samen.Aggregate.read_all/2 — the k-anon floor runs at the chokepoint).")}
               />
               <.data_table :if={@plan_cohorts != []}>
                 <:head>
-                  <th style="width:40%">Plan</th>
-                  <th style="width:30%">Tenants</th>
-                  <th style="width:30%">MRR</th>
+                  <th style="width:40%">{gettext("Plan")}</th>
+                  <th style="width:30%">{gettext("Tenants")}</th>
+                  <th style="width:30%">{gettext("MRR")}</th>
                 </:head>
                 <tr :for={row <- @plan_cohorts} class="plan-row" id={"plan-#{row.plan}"}>
                   <td class="p-plan" style="font-weight:500;color:#3a3b45">{row.plan}</td>
@@ -258,7 +257,7 @@ defmodule Samen.Web.Operator.RevenueLive do
                   <td colspan="3">
                     <div class="supp">
                       <svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                      {@plan_suppressed} plan cohorts below the k-anonymity floor — suppressed to prevent re-identification.
+                      {gettext("%{plan_suppressed} plan cohorts below the k-anonymity floor — suppressed to prevent re-identification.", plan_suppressed: @plan_suppressed)}
                     </div>
                   </td>
                 </tr>
@@ -276,11 +275,11 @@ defmodule Samen.Web.Operator.RevenueLive do
   defp closing_cents(nil), do: 0
   defp closing_cents(%{waterfall: %{closing_cents: cents}}), do: cents
 
-  defp period_label(%Date{} = d), do: Calendar.strftime(d, "%Y-%m")
+  defp period_label(%Date{} = d), do: Samen.Format.month(d)
   defp period_label(other), do: to_string(other)
 
   defp pct(nil), do: "—"
-  defp pct(ratio) when is_float(ratio), do: "#{Float.round(ratio * 100, 1)}%"
+  defp pct(ratio) when is_float(ratio), do: Samen.Format.number(ratio * 100, decimals: 1) <> "%"
   defp pct(_), do: "—"
 
   defp signed_dollars(cents) when is_integer(cents) and cents < 0, do: "−#{dollars(-cents)}"

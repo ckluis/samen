@@ -12,6 +12,7 @@ defmodule Samen.Web.Settings.MembersLive do
   # person below one's own role, only a role below one's own. On the operator plane the page is read-only and names and
   # addresses are masked.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Settings.Live, only: [settings_sidebar: 1, operator_plane?: 1]
@@ -125,7 +126,7 @@ defmodule Samen.Web.Settings.MembersLive do
           <.settings_sidebar mount={@samen_mount} org_id={@org_id} user_id={@user_id} active={:members} />
         </:sidebar>
 
-        <.topbar title="Members" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Settings", "Members"]}>
+        <.topbar title={gettext("Members")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Settings"), gettext("Members")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -135,12 +136,12 @@ defmodule Samen.Web.Settings.MembersLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Members" nothing="there is nobody to show" />
+          <.actor_refused state={@actor_state} title={gettext("Members")} nothing={gettext("there is nobody to show")} />
         <% not shown?(@samen_mount, @can_admin) -> %>
           <div class="wrap">
             <div id="members-admin-only" class="card" style="padding:16px">
-              <h3>Members</h3>
-              <p style="color:var(--muted)">The people of this organisation are managed by its owners and admins. Ask one of them to change a role.</p>
+              <h3>{gettext("Members")}</h3>
+              <p style="color:var(--muted)">{gettext("The people of this organisation are managed by its owners and admins. Ask one of them to change a role.")}</p>
             </div>
           </div>
         <% true -> %>
@@ -161,10 +162,10 @@ defmodule Samen.Web.Settings.MembersLive do
               <table id="members-table" class="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">{gettext("Name")}</th>
+                    <th scope="col">{gettext("Email")}</th>
+                    <th scope="col">{gettext("Role")}</th>
+                    <th scope="col">{gettext("Status")}</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
@@ -182,10 +183,10 @@ defmodule Samen.Web.Settings.MembersLive do
                         user_id={@user_id}
                         mount={@samen_mount}
                       />
-                      <span :if={not (manageable?(@can_admin, my_role(@acting_scope), row.membership) and active?(row.membership))}>{row.membership.role}</span>
+                      <span :if={not (manageable?(@can_admin, my_role(@acting_scope), row.membership) and active?(row.membership))}>{Samen.UI.Names.name(row.membership.role)}</span>
                     </td>
                     <td>
-                      <span class={"status-pill status-#{status(row.membership)}"}>{status(row.membership)}</span>
+                      <span class={"status-pill status-#{status(row.membership)}"}>{Samen.UI.Names.name(status(row.membership))}</span>
                     </td>
                     <td>
                       <a
@@ -193,8 +194,8 @@ defmodule Samen.Web.Settings.MembersLive do
                         href={link_to(@path, org: @org_id, confirm: row.membership.id)}
                         class="btn"
                         id={"member-remove-#{row.membership.id}"}
-                      >Remove</a>
-                      <span :if={row.membership.user_id == @user_id} class="member-self" style="color:var(--muted)">you</span>
+                      >{gettext("Remove")}</a>
+                      <span :if={row.membership.user_id == @user_id} class="member-self" style="color:var(--muted)">{gettext("you")}</span>
                     </td>
                   </tr>
                   <tr :if={@people_failed} id="members-unavailable">
@@ -203,13 +204,13 @@ defmodule Samen.Web.Settings.MembersLive do
                     </td>
                   </tr>
                   <tr :if={@people == [] and not @people_failed}>
-                    <td colspan="5" id="members-empty" style="color:var(--muted)">There is nobody on this page of the list.</td>
+                    <td colspan="5" id="members-empty" style="color:var(--muted)">{gettext("There is nobody on this page of the list.")}</td>
                   </tr>
                 </tbody>
               </table>
 
               <p :if={@next} style="margin-top:12px">
-                <a href={link_to(@path, org: @org_id, after: @next)} class="btn" id="members-next">Next page</a>
+                <a href={link_to(@path, org: @org_id, after: @next)} class="btn" id="members-next">{gettext("Next page")}</a>
               </p>
             </div>
           </div>
@@ -232,10 +233,10 @@ defmodule Samen.Web.Settings.MembersLive do
     ~H"""
     <form id={"member-role-form-#{@membership.id}"} method="post" action={@to} style="display:inline">
       <.hidden to={@to} org_id={@org_id} user_id={@user_id} from={@membership.role} mount={@mount} />
-      <select name="role" id={"member-role-#{@membership.id}"} aria-label="Role">
-        <option :for={role <- Role.all()} :if={Role.may_manage?(@my_role, role)} value={role} selected={role == @membership.role}>{role}</option>
+      <select name="role" id={"member-role-#{@membership.id}"} aria-label={gettext("Role")}>
+        <option :for={role <- Role.all()} :if={Role.may_manage?(@my_role, role)} value={role} selected={role == @membership.role}>{Samen.UI.Names.name(role)}</option>
       </select>
-      <button type="submit" class="btn" id={"member-role-save-#{@membership.id}"}>Change role</button>
+      <button type="submit" class="btn" id={"member-role-save-#{@membership.id}"}>{gettext("Change role")}</button>
     </form>
     """
   end
@@ -251,16 +252,15 @@ defmodule Samen.Web.Settings.MembersLive do
 
     ~H"""
     <div id="member-confirm" class="card" style="padding:16px;margin-bottom:16px">
-      <h3>Remove {name(@row)} from this organisation?</h3>
+      <h3>{gettext("Remove %{name} from this organisation?", name: name(@row))}</h3>
       <p style="color:var(--muted)">
-        They lose access here at once, their API keys here stop working for good, and open invitations to their address are
-        withdrawn. What they made stays, their other organisations are not touched, and you can invite them again.
+        {gettext("They lose access here at once, their API keys here stop working for good, and open invitations to their address are withdrawn. What they made stays, their other organisations are not touched, and you can invite them again.")}
       </p>
       <form id="member-remove-form" method="post" action={@to} style="display:inline">
         <.hidden to={@to} org_id={@org_id} user_id={@user_id} from={@row.membership.role} mount={@mount} />
-        <button type="submit" class="btn" id="member-remove-confirm">Remove</button>
+        <button type="submit" class="btn" id="member-remove-confirm">{gettext("Remove")}</button>
       </form>
-      <a href={link_to(@path, org: @org_id)} class="btn" id="member-remove-cancel">Cancel</a>
+      <a href={link_to(@path, org: @org_id)} class="btn" id="member-remove-cancel">{gettext("Cancel")}</a>
     </div>
     """
   end
@@ -294,10 +294,10 @@ defmodule Samen.Web.Settings.MembersLive do
   defp email(%{user: %{emails: emails}}), do: Render.render_email(emails)
   defp email(_row), do: "—"
 
-  defp invitations_text(1), do: "1 open invitation"
-  defp invitations_text(n) when is_integer(n) and n > 0, do: "#{n} open invitations"
-  defp invitations_text(0), do: "No open invitations. Invite somebody"
-  defp invitations_text(_unknown), do: "Invitations"
+  defp invitations_text(1), do: gettext("1 open invitation")
+  defp invitations_text(n) when is_integer(n) and n > 0, do: gettext("%{count} open invitations", count: n)
+  defp invitations_text(0), do: gettext("No open invitations. Invite somebody")
+  defp invitations_text(_unknown), do: gettext("Invitations")
 
   defp link_to(path, params) do
     "#{path}?#{params |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> URI.encode_query()}"

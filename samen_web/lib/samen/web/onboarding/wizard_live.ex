@@ -32,6 +32,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
   # `Samen.Web.FirstRun` "no data yet" checklist takes over — complementary,
   # not duplicated (ADR-035 §5 A8).
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
@@ -106,7 +107,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
       end
     end)
     |> then(fn s -> if params["finish_error"] == "1", do: assign(s, invite_error: finish_refused_copy()), else: s end)
-    |> then(fn s -> if params["error"] == "1", do: assign(s, org_error: "Could not save — try again."), else: s end)
+    |> then(fn s -> if params["error"] == "1", do: assign(s, org_error: gettext("Could not save — try again.")), else: s end)
   end
 
   defp onboarding_path(uri) do
@@ -117,10 +118,10 @@ defmodule Samen.Web.Onboarding.WizardLive do
   end
 
   defp invite_refused_copy,
-    do: "Invite refused (admin role required, verified account required, or the invited role outranks yours)."
+    do: gettext("Invite refused (admin role required, verified account required, or the invited role outranks yours).")
 
   # The membership lookup or the write itself FAILED (not a refusal): say so, value-free.
-  defp invite_unavailable_copy, do: "Couldn't send that invitation right now. Nothing was sent — try again."
+  defp invite_unavailable_copy, do: gettext("Couldn't send that invitation right now. Nothing was sent — try again.")
 
   @doc false
   def load(socket, org_id, user_id) do
@@ -220,7 +221,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
         {:noreply, socket |> assign(step: :plan, org_error: nil) |> load(org_id, user_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, org_error: "Could not save the workspace name — try a shorter one.")}
+        {:noreply, assign(socket, org_error: gettext("Could not save the workspace name — try a shorter one."))}
     end
   end
 
@@ -236,9 +237,9 @@ defmodule Samen.Web.Onboarding.WizardLive do
 
     case Onboarding.select_plan(mount, actor_scope(socket), org_id, key) do
       {:ok, _org} -> {:noreply, socket |> assign(step: :invite) |> load(org_id, user_id)}
-      {:error, :forbidden} -> {:noreply, assign(socket, org_error: "Only the workspace owner can choose a plan.")}
-      {:error, :already_onboarded} -> {:noreply, assign(socket, org_error: "Setup is already complete — plan changes are made in billing.")}
-      {:error, _reason} -> {:noreply, assign(socket, org_error: "Could not save the plan selection.")}
+      {:error, :forbidden} -> {:noreply, assign(socket, org_error: gettext("Only the workspace owner can choose a plan."))}
+      {:error, :already_onboarded} -> {:noreply, assign(socket, org_error: gettext("Setup is already complete — plan changes are made in billing."))}
+      {:error, _reason} -> {:noreply, assign(socket, org_error: gettext("Could not save the plan selection."))}
     end
   end
 
@@ -268,7 +269,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
       {:noreply, assign(socket, invited?: true, invite_error: nil)}
     else
       {:error, :not_found} ->
-        {:noreply, assign(socket, invite_error: "No membership in context — cannot invite.")}
+        {:noreply, assign(socket, invite_error: gettext("No membership in context — cannot invite."))}
 
       # The lookup / write itself failed (an outage, not a refusal): nothing was sent.
       {:error, :unavailable} ->
@@ -281,14 +282,14 @@ defmodule Samen.Web.Onboarding.WizardLive do
 
   # -- private -------------------------------------------------------------
 
-  defp finish_refused_copy, do: "Only a workspace admin can finish setup."
+  defp finish_refused_copy, do: gettext("Only a workspace admin can finish setup.")
 
   defp refuse_admin(socket, event) when event in ["invite", "finish"], do: assign(socket, invite_error: admin_required_copy(event))
   defp refuse_admin(socket, event), do: assign(socket, org_error: admin_required_copy(event))
 
   defp admin_required_copy("invite"), do: invite_refused_copy()
   defp admin_required_copy("finish"), do: finish_refused_copy()
-  defp admin_required_copy(_event), do: "Only a workspace admin can set up the workspace."
+  defp admin_required_copy(_event), do: gettext("Only a workspace admin can set up the workspace.")
 
   defp blank_org_form, do: to_form(%{"name" => ""}, as: :org)
   defp org_form(nil), do: blank_org_form()
@@ -359,14 +360,14 @@ defmodule Samen.Web.Onboarding.WizardLive do
         <% is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Setup" nothing="there is no setup to show" />
+          <.actor_refused state={@actor_state} title={gettext("Setup")} nothing={gettext("there is no setup to show")} />
         <% @load_error != nil -> %>
           <.error_state class="onboarding-error" body={@load_error} retry_event="retry_load" />
         <% @complete? -> %>
           <div id="onboarding-already-done" class="card" style="padding:28px 24px">
-            <h2 style="margin:0 0 4px">You're all set</h2>
+            <h2 style="margin:0 0 4px">{gettext("You're all set")}</h2>
             <p style="margin:0 0 16px;color:var(--muted)">
-              Setup is already complete for {CurrentOrg.name(@samen_mount, @org_id)} — nothing left to do here.
+              {gettext("Setup is already complete for %{name} — nothing left to do here.", name: CurrentOrg.name(@samen_mount, @org_id))}
             </p>
             <.link
               navigate={tenant_landing_href(@samen_mount, @org_id)}
@@ -374,14 +375,14 @@ defmodule Samen.Web.Onboarding.WizardLive do
               class="btn primary"
               style="text-decoration:none"
             >
-              Go to your workspace →
+              {gettext("Go to your workspace →")}
             </.link>
           </div>
         <% true -> %>
           <div id="onboarding-wizard" class="card" style="padding:28px 24px">
             <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
-            <h2 style="margin:0 0 4px">Set up your workspace</h2>
-            <p style="margin:0 0 18px;color:var(--muted)">Three quick steps — skip any of them.</p>
+            <h2 style="margin:0 0 4px">{gettext("Set up your workspace")}</h2>
+            <p style="margin:0 0 18px;color:var(--muted)">{gettext("Three quick steps — skip any of them.")}</p>
 
             <div :if={@step == :org} id="onboarding-step-org">
               <p :if={@org_error} id="onboarding-org-error" style="color:#B91C1C">{@org_error}</p>
@@ -395,11 +396,11 @@ defmodule Samen.Web.Onboarding.WizardLive do
                 <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
                 <input type="hidden" name="org_id" value={@org_id} />
                 <input type="hidden" name="user_id" value={@user_id} />
-                <.form_field field={@org_form[:name]} label="Workspace name" required />
+                <.form_field field={@org_form[:name]} label={gettext("Workspace name")} required />
                 <:actions>
-                  <.button type="submit" variant="primary" id="onboarding-org-submit">Continue</.button>
+                  <.button type="submit" variant="primary" id="onboarding-org-submit">{gettext("Continue")}</.button>
                   <.link patch={step_link(@onboarding_path, @org_id, @user_id, "plan")} id="onboarding-org-skip" class="btn">
-                    Skip
+                    {gettext("Skip")}
                   </.link>
                 </:actions>
               </.simple_form>
@@ -420,7 +421,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
                     <input type="hidden" name="org_id" value={@org_id} />
                     <input type="hidden" name="user_id" value={@user_id} />
                     <fieldset style="border:0;padding:0">
-                      <legend style="font-weight:600;font-size:13px">Choose a plan</legend>
+                      <legend style="font-weight:600;font-size:13px">{gettext("Choose a plan")}</legend>
                       <div :for={c <- choices} style="margin:6px 0">
                         <label>
                           <input type="radio" name="plan[key]" value={c.key} id={"onboarding-plan-#{c.key}"} required />
@@ -428,24 +429,24 @@ defmodule Samen.Web.Onboarding.WizardLive do
                         </label>
                       </div>
                     </fieldset>
-                    <.button type="submit" variant="primary" id="onboarding-plan-submit">Continue</.button>
+                    <.button type="submit" variant="primary" id="onboarding-plan-submit">{gettext("Continue")}</.button>
                   </form>
                 <% :not_configured -> %>
                   <p id="onboarding-plan-empty" style="color:var(--muted)">{Onboarding.no_plans_copy()}</p>
               <% end %>
               <.link patch={step_link(@onboarding_path, @org_id, @user_id, "invite")} id="onboarding-plan-skip" class="btn">
-                Skip
+                {gettext("Skip")}
               </.link>
             </div>
 
             <div :if={@step == :invite} id="onboarding-step-invite">
               <p :if={@invited?} id="onboarding-invite-sent" style="color:#15803D">
-                Invite sent — we've emailed them a link to join.
+                {gettext("Invite sent — we've emailed them a link to join.")}
               </p>
               <p :if={@invite_error} id="onboarding-invite-error" style="color:#B91C1C">{@invite_error}</p>
 
               <p :if={Samen.Delivery.MailDeclaredNone.declared?()} id="onboarding-invite-no-mail" style="color:var(--muted)">
-                {Samen.Delivery.MailDeclaredNone.notice()} The administrator adds a person with the server command <code>member.add</code>.
+                {Samen.Delivery.MailDeclaredNone.notice()} <.sentence text={gettext("The administrator adds a person with the server command <code>member.add</code>.")} />
               </p>
               <form
                 :if={not Samen.Delivery.MailDeclaredNone.declared?()}
@@ -459,14 +460,14 @@ defmodule Samen.Web.Onboarding.WizardLive do
                 <input type="hidden" name="org_id" value={@org_id} />
                 <input type="hidden" name="user_id" value={@user_id} />
                 <fieldset style="border:0;padding:0">
-                  <legend style="font-weight:600;font-size:13px">Invite a teammate</legend>
+                  <legend style="font-weight:600;font-size:13px">{gettext("Invite a teammate")}</legend>
                   <input type="email" name="invitation[email]" placeholder="teammate@example.com" required id="onboarding-invite-email" />
                   <select name="invitation[role]" id="onboarding-invite-role">
-                    <option value="member" selected>member</option>
-                    <option value="admin">admin</option>
-                    <option value="viewer">viewer</option>
+                    <option value="member" selected>{gettext("member")}</option>
+                    <option value="admin">{gettext("admin")}</option>
+                    <option value="viewer">{gettext("viewer")}</option>
                   </select>
-                  <.button type="submit" variant="primary" id="onboarding-invite-submit">Send invite</.button>
+                  <.button type="submit" variant="primary" id="onboarding-invite-submit">{gettext("Send invite")}</.button>
                 </fieldset>
               </form>
 
@@ -474,7 +475,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
                 <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
                 <input type="hidden" name="org_id" value={@org_id} />
                 <input type="hidden" name="user_id" value={@user_id} />
-                <.button type="submit" variant="primary" id="onboarding-finish">Finish setup</.button>
+                <.button type="submit" variant="primary" id="onboarding-finish">{gettext("Finish setup")}</.button>
               </form>
             </div>
           </div>

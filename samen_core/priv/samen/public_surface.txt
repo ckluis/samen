@@ -1994,6 +1994,7 @@ flag samen.verify.read_scope --source-dirs
 flag samen.verify.resources --role-floors
 flag samen.verify.same_org_fk --domain
 flag samen.verify.signals_no_pii --domain
+flag samen.verify.text --every
 flag samen.verify.text --list
 flag samen.verify.text --write-baseline
 flag samen.verify.tnt_boundary --domain
@@ -3253,6 +3254,8 @@ function Samen.Fleet.Transport.for_mode/1
 function Samen.Fleet.mode/1
 function Samen.Fleet.read/1
 function Samen.Fleet.read/2
+function Samen.Format.cents/1
+function Samen.Format.cents/2
 function Samen.Format.date/1
 function Samen.Format.date/2
 function Samen.Format.datetime/1

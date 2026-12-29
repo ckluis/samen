@@ -29,6 +29,7 @@ defmodule Samen.Web.Operator.Accounts do
       per-organisation limit (`invite_org`, 50 an hour) to the invited account. A deployment that sends no mail
       (`Samen.Delivery.MailDeclaredNone`) takes no owner address: the form says so and names the server command.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -255,31 +256,31 @@ defmodule Samen.Web.Operator.Accounts do
   """
   @spec message({:ok, term(), invite()} | {:ok, invite()} | {:error, error()}) :: {:info | :error, String.t()}
   def message({:ok, org, invite}), do: created_message(org, invite)
-  def message({:ok, :sent}), do: {:info, "The owner was invited by mail."}
+  def message({:ok, :sent}), do: {:info, gettext("The owner was invited by mail.")}
   def message({:ok, {:not_sent, reason}}), do: {:error, not_sent_message(reason)}
-  def message({:error, :forbidden}), do: {:error, "You don't have permission to open accounts or invite their owners."}
-  def message({:error, :no_operator}), do: {:error, "No operator person is signed in, so nothing was written."}
-  def message({:error, :invalid_input}), do: {:error, "That request was not understood. Nothing was written."}
-  def message({:error, :invalid_plan}), do: {:error, "That plan is not offered. Pick one of the configured plans, or leave it blank."}
-  def message({:error, :invalid_owner}), do: {:error, "That owner email is not an address. Nothing was written."}
+  def message({:error, :forbidden}), do: {:error, gettext("You don't have permission to open accounts or invite their owners.")}
+  def message({:error, :no_operator}), do: {:error, gettext("No operator person is signed in, so nothing was written.")}
+  def message({:error, :invalid_input}), do: {:error, gettext("That request was not understood. Nothing was written.")}
+  def message({:error, :invalid_plan}), do: {:error, gettext("That plan is not offered. Pick one of the configured plans, or leave it blank.")}
+  def message({:error, :invalid_owner}), do: {:error, gettext("That owner email is not an address. Nothing was written.")}
 
   def message({:error, :no_mail}),
-    do: {:error, "#{Samen.Delivery.MailDeclaredNone.notice()} The owner is added with the server command #{server_command()}. Nothing was written."}
+    do: {:error, gettext("%{notice} The owner is added with the server command %{server_command}. Nothing was written.", notice: Samen.Delivery.MailDeclaredNone.notice(), server_command: server_command())}
 
-  def message({:error, :rate_limited}), do: {:error, "Too many invitations were sent just now. Nothing was written; try again later."}
-  def message({:error, :invalid}), do: {:error, "That account could not be saved: check the name and the slug."}
-  def message({:error, :unavailable}), do: {:error, Guard.write_copy(:unavailable, "save that account")}
+  def message({:error, :rate_limited}), do: {:error, gettext("Too many invitations were sent just now. Nothing was written; try again later.")}
+  def message({:error, :invalid}), do: {:error, gettext("That account could not be saved: check the name and the slug.")}
+  def message({:error, :unavailable}), do: {:error, Guard.write_copy(:unavailable, gettext("save that account"))}
 
-  defp created_message(org, :none), do: {:info, "Account #{org.name} created."}
-  defp created_message(org, :sent), do: {:info, "Account #{org.name} created. The owner was invited by mail."}
-  defp created_message(org, {:not_sent, reason}), do: {:error, "Account #{org.name} created. " <> not_sent_message(reason)}
+  defp created_message(org, :none), do: {:info, gettext("Account %{name} created.", name: org.name)}
+  defp created_message(org, :sent), do: {:info, gettext("Account %{name} created. The owner was invited by mail.", name: org.name)}
+  defp created_message(org, {:not_sent, reason}), do: {:error, gettext("Account %{name} created.", name: org.name) <> " " <> not_sent_message(reason)}
 
   defp not_sent_message(reason) do
     next =
       if Samen.Delivery.MailDeclaredNone.declared?(),
-        do: "Add the owner with the server command #{server_command()}.",
-        else: "Open the account and choose \"Invite an owner\" to send it."
+        do: gettext("Add the owner with the server command %{server_command}.", server_command: server_command()),
+        else: gettext("Open the account and choose \"Invite an owner\" to send it.")
 
-    "The owner invitation was not sent. " <> (Invitations.cause_message(reason) || "Nothing was sent.") <> " " <> next
+    gettext("The owner invitation was not sent.") <> " " <> (Invitations.cause_message(reason) || gettext("Nothing was sent.")) <> " " <> next
   end
 end

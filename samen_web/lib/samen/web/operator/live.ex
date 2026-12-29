@@ -9,6 +9,7 @@ defmodule Samen.Web.Operator.Live do
   # neutral defaults, exactly as the CRM/Billing/Support sidebars (ADR-009). The nav is the
   # framework's; a host supplies only branding copy on the mount.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -82,8 +83,8 @@ defmodule Samen.Web.Operator.Live do
   def operator_sidebar(assigns) do
     ~H"""
     <.sidebar
-      title={label(@mount, :operator_workspace, "Operator")}
-      subtitle="Control plane"
+      title={label(@mount, :operator_workspace, gettext("Operator"))}
+      subtitle={gettext("Control plane")}
       logo={label(@mount, :operator_glyph, "S")}
       logo_style={label(@mount, :operator_logo_style, "background:linear-gradient(150deg,#3B4CCA,#5B6EE8)")}
     >
@@ -92,43 +93,43 @@ defmodule Samen.Web.Operator.Live do
           <svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
           </svg>
-          Search accounts, tenants…
+          {gettext("Search accounts, tenants…")}
           <span class="kbd">⌘K</span>
         </div>
       </:search>
 
-      <.nav_group label="Operator plane">
-        <.nav_item label="Accounts" href="/operator/accounts" active={@active == :accounts}>
+      <.nav_group label={gettext("Operator plane")}>
+        <.nav_item label={gettext("Accounts")} href="/operator/accounts" active={@active == :accounts}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Platform billing" href="/operator/billing" active={@active == :billing}>
+        <.nav_item label={gettext("Platform billing")} href="/operator/billing" active={@active == :billing}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Revenue" href="/operator/revenue" active={@active == :revenue}>
+        <.nav_item label={gettext("Revenue")} href="/operator/revenue" active={@active == :revenue}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item :if={Samen.Suites.on?(:analytics)} label="Analytics" href="/operator/analytics" active={@active == :analytics}>
+        <.nav_item :if={Samen.Suites.on?(:analytics)} label={gettext("Analytics")} href="/operator/analytics" active={@active == :analytics}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Desk" href="/operator/desk" active={@active == :desk}>
+        <.nav_item label={gettext("Desk")} href="/operator/desk" active={@active == :desk}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Flags" href="/operator/flags" active={@active == :flags}>
+        <.nav_item label={gettext("Flags")} href="/operator/flags" active={@active == :flags}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21V4" /><path d="M4 4h12l-2 4 2 4H4" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Webhook DLQ" href="/operator/webhooks" active={@active == :webhooks}>
+        <.nav_item label={gettext("Webhook DLQ")} href="/operator/webhooks" active={@active == :webhooks}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v6m0 0 3-3m-3 3L9 5" /><path d="M5 12a7 7 0 0 0 7 7 7 7 0 0 0 7-7" /></svg>
           </:icon>
@@ -139,7 +140,7 @@ defmodule Samen.Web.Operator.Live do
           top-level index). Rendered ONLY on a `fleet_cockpit: true` mount (§6.3's `roles[:fleet]`
           gate runs inside `FleetLive` itself; this nav item is chrome, not the gate).
         --%>
-        <.nav_item :if={Mount.label(@mount, :fleet_cockpit, false)} label="Fleet" href="/operator/fleet" active={@active == :fleet}>
+        <.nav_item :if={Mount.label(@mount, :fleet_cockpit, false)} label={gettext("Fleet")} href="/operator/fleet" active={@active == :fleet}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
           </:icon>
@@ -156,12 +157,12 @@ defmodule Samen.Web.Operator.Live do
           proves no bare-tenant/off-plane href remains; there is no `active: :deliverability |
           :automation | :activity` case here because no top-level surface exists to be active.
         --%>
-        <.nav_item label="Data map" href="/operator/data-map" active={@active == :data_map}>
+        <.nav_item label={gettext("Data map")} href="/operator/data-map" active={@active == :data_map}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="6" rx="1.5" /><rect x="14" y="3" width="7" height="6" rx="1.5" /><rect x="8.5" y="15" width="7" height="6" rx="1.5" /><path d="M6.5 9v2.5H12V15M17.5 9v2.5H12" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item :if={aggregate_mounted?(@mount)} label="Portfolio" href="/operator/aggregate" active={@active == :aggregate}>
+        <.nav_item :if={aggregate_mounted?(@mount)} label={gettext("Portfolio")} href="/operator/aggregate" active={@active == :aggregate}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m6 10V5m6 14v-7" /></svg>
           </:icon>
@@ -170,10 +171,10 @@ defmodule Samen.Web.Operator.Live do
 
       <:footer>
         <a :if={label(@mount, :__workspace__, nil)} id="operator-your-workspace" href={label(@mount, :__workspace__, nil)}>
-          Your workspace
+          {gettext("Your workspace")}
         </a>
         <div class="op-act-as" id="operator-act-as">
-          <div class="grp">Act as a tenant →</div>
+          <div class="grp">{gettext("Act as a tenant →")}</div>
           <.switcher :if={@mount} mount={@mount} return_to="/broker" />
         </div>
         <.account_footer
@@ -181,12 +182,12 @@ defmodule Samen.Web.Operator.Live do
           mount={@mount}
           org_id={Samen.Web.Operator.configured_org_id(@mount)}
           av_style="background:#DDE2F5;color:#3B4CCA"
-          initials={label(@mount, :operator_initials, "OP")}
+          initials={label(@mount, :operator_initials, gettext("OP"))}
         />
         <div :if={!Samen.UI.Nav.account_signed_in?(@mount)} class="foot">
-          <div class="av" style="background:#DDE2F5;color:#3B4CCA">{label(@mount, :operator_initials, "OP")}</div>
+          <div class="av" style="background:#DDE2F5;color:#3B4CCA">{label(@mount, :operator_initials, gettext("OP"))}</div>
           <div class="m">
-            <b>{label(@mount, :operator_user, "Operator")}</b><span>{label(@mount, :operator_role, "SaaS staff")}</span>
+            <b>{label(@mount, :operator_user, gettext("Operator"))}</b><span>{label(@mount, :operator_role, gettext("SaaS staff"))}</span>
           </div>
         </div>
       </:footer>
@@ -196,9 +197,9 @@ defmodule Samen.Web.Operator.Live do
 
   @doc "Dollars from cents, for the operator money columns."
   def dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  def dollars(_), do: "$0.00"
+  def dollars(_), do: Samen.Format.cents(0)
 
   @doc "Render a resolved PII value (plaintext string or `%Samen.Masked{}`) — NEVER unwraps."
   def render_name(name) when opaque(name), do: name

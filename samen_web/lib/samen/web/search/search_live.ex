@@ -23,6 +23,7 @@ defmodule Samen.Web.Search.SearchLive do
   clear-vs-`••••`.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -152,7 +153,7 @@ defmodule Samen.Web.Search.SearchLive do
       <:sidebar>
         <.sidebar
           title={CurrentOrg.name(@samen_mount, @org_id)}
-          subtitle="Search"
+          subtitle={gettext("Search")}
           logo={Mount.label(@samen_mount, :glyph, "S")}
         >
           <:search>
@@ -168,14 +169,14 @@ defmodule Samen.Web.Search.SearchLive do
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="Search" crumbs={["Search"]} />
+      <.topbar title={gettext("Search")} crumbs={[gettext("Search")]} />
 
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
       <%= if is_nil(@org_id) do %>
         <.no_org_card mount={@samen_mount} />
       <% else %>
-        <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title="Search" nothing="there is nothing to search" />
+        <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title={gettext("Search")} nothing={gettext("there is nothing to search")} />
         <div :if={@actor_state == :ok} class="pane">
           <.command_palette id="cmdk" q={@q} results={@results} event="search" error={@search_error} retry_event="retry_search" />
         </div>

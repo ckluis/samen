@@ -42,6 +42,9 @@ defmodule Samen.Format do
     "zh" => {"%Y/%m/%d", "%Y/%m", ".", ","}
   }
 
+  # what stands before an amount in English; another currency has its code there
+  @symbols %{"USD" => "$", "EUR" => "€", "GBP" => "£"}
+
   @doc "The forms of a language: `date`, `month` and `time` as `Calendar.strftime/2` reads them, and the signs `decimal` and `group` of a number."
   @spec formats(Languages.language()) :: formats()
   def formats(language) do
@@ -115,6 +118,25 @@ defmodule Samen.Format do
       rounded = Money.round(value)
       number(Money.to_decimal(rounded), language: language, group: true) <> "\u00A0" <> to_string(Money.to_currency_code(value))
     end
+  end
+
+  @doc """
+  An amount kept in cents, or a `Money`, without the signs between thousands in English: `"$1234.50"`, in German `"1.234,50 USD"`. A number is in dollars, or in
+  `currency:`. `decimals: 0` leaves the cents out.
+  """
+  @spec cents(integer() | Money.t(), keyword()) :: String.t()
+  def cents(value, opts \\ [])
+  def cents(%Money{} = value, opts), do: value |> Samen.Type.Money.cents() |> cents([currency: to_string(Money.to_currency_code(value))] ++ opts)
+
+  def cents(cents, opts) when is_integer(cents) do
+    language = opts[:language] || Languages.current()
+    currency = opts[:currency] || "USD"
+    decimals = opts[:decimals] || 2
+    amount = cents |> Decimal.new() |> Decimal.div(100)
+
+    if String.starts_with?(language, "en"),
+      do: Map.get(@symbols, currency, currency <> "\u00A0") <> number(amount, language: language, decimals: decimals),
+      else: number(amount, language: language, decimals: decimals, group: true) <> "\u00A0" <> currency
   end
 
   @doc "A moment as the field `datetime-local` of a form holds it, in the reader's zone: `\"2026-12-26T14:05\"`."

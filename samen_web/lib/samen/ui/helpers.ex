@@ -9,6 +9,7 @@ defmodule Samen.UI.Helpers do
   `Samen.UI.Overlay.command_palette/1`) stay resolvable.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   @doc """
   The on-disk directory of the `samen_ui.css` asset inside THIS dependency. A host that
@@ -144,9 +145,9 @@ defmodule Samen.UI.Helpers do
   defp profile_base("github"), do: "https://github.com/"
   defp profile_base(_), do: nil
 
-  defp social_label("linkedin"), do: "LinkedIn"
-  defp social_label("twitter"), do: "Twitter / X"
-  defp social_label("github"), do: "GitHub"
+  defp social_label("linkedin"), do: gettext("LinkedIn")
+  defp social_label("twitter"), do: gettext("Twitter / X")
+  defp social_label("github"), do: gettext("GitHub")
   defp social_label(other), do: other
 
   defp social_glyph("linkedin") do

@@ -5,6 +5,7 @@ defmodule Samen.Web.ObjectRef.Cards.Invoice do
   customer's billing_name/email are vaulted on the CUSTOMER, not here); renders resolved
   values only.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.ObjectRef.{Card, FieldValue}
 
@@ -14,8 +15,8 @@ defmodule Samen.Web.ObjectRef.Cards.Invoice do
 
     fields =
       [
-        {"Paid", money(Map.get(invoice, :amount_paid_cents), Map.get(invoice, :currency))},
-        {"Due", FieldValue.generic(Map.get(invoice, :due_date))}
+        {gettext("Paid"), money(Map.get(invoice, :amount_paid_cents), Map.get(invoice, :currency))},
+        {gettext("Due"), FieldValue.generic(Map.get(invoice, :due_date))}
       ]
       |> Enum.reject(fn {_l, v} -> v in [nil, "—"] end)
 
@@ -23,7 +24,7 @@ defmodule Samen.Web.ObjectRef.Cards.Invoice do
       key: key,
       id: invoice.id,
       title: amount,
-      subtitle: "Invoice",
+      subtitle: gettext("Invoice"),
       fields: fields,
       badges: [{status_variant(Map.get(invoice, :status)), FieldValue.generic(Map.get(invoice, :status))}],
       icon: "$"
@@ -35,15 +36,6 @@ defmodule Samen.Web.ObjectRef.Cards.Invoice do
   defp status_variant(s) when s in [:void, :uncollectible, :past_due], do: "bad"
   defp status_variant(_), do: "info"
 
-  defp money(cents, currency) when is_integer(cents) do
-    symbol = currency_symbol(currency)
-    "#{symbol}#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
-  end
-
+  defp money(cents, currency) when is_integer(cents), do: Samen.Format.cents(cents, currency: currency || "USD")
   defp money(_, _), do: nil
-
-  defp currency_symbol("USD"), do: "$"
-  defp currency_symbol("EUR"), do: "€"
-  defp currency_symbol("GBP"), do: "£"
-  defp currency_symbol(_), do: "$"
 end

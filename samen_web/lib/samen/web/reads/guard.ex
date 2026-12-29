@@ -62,6 +62,7 @@ defmodule Samen.Web.Reads.Guard do
   through this same path, and `clear_faults/0` restores them. In every other build the seam
   is compiled out and `inject_faults/1` returns `{:error, :seam_disabled}`.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
 
   alias Samen.Web.Page
@@ -74,6 +75,7 @@ defmodule Samen.Web.Reads.Guard do
 
   defmodule InjectedFault do
     @moduledoc "Raised by the test fault seam; never raised outside samen_web's own test env."
+    # text: an exception, for the log
     defexception message: "injected read fault"
   end
 
@@ -195,7 +197,7 @@ defmodule Samen.Web.Reads.Guard do
 
   @doc "Value-free copy for a failed pane read: outage copy, or denial copy for `:forbidden`."
   @spec error_body(failure() | true) :: String.t()
-  def error_body(:forbidden), do: "You don't have access to view this."
+  def error_body(:forbidden), do: gettext("You don't have access to view this.")
   def error_body(_kind), do: message()
 
   @doc "The retry event for a failed pane read: none for a denial (retrying will not help)."
@@ -208,8 +210,8 @@ defmodule Samen.Web.Reads.Guard do
   Nothing was changed — try again." for an outage, "You don't have permission to <what>." for a denial.
   """
   @spec write_copy(failure() | true, String.t()) :: String.t()
-  def write_copy(:forbidden, what), do: "You don't have permission to #{what}."
-  def write_copy(_kind, what), do: "Couldn't #{what} right now. Nothing was changed — try again."
+  def write_copy(:forbidden, what), do: gettext("You don't have permission to %{what}.", what: what)
+  def write_copy(_kind, what), do: gettext("Couldn't %{what} right now. Nothing was changed — try again.", what: what)
 
   @doc """
   Cast a client-supplied id to a canonical UUID: `{:ok, uuid}` or `{:error, :not_found}` — a malformed id is "not
@@ -253,7 +255,7 @@ defmodule Samen.Web.Reads.Guard do
 
   @doc "The generic, value-free copy every read-failure state shows."
   @spec message() :: String.t()
-  def message, do: "We couldn't load this right now. Nothing was lost — try again."
+  def message, do: gettext("We couldn't load this right now. Nothing was lost — try again.")
 
   @doc """
   The copy for a failed read of kind `kind` (`:unavailable` / `true` / anything else is the outage copy;
@@ -261,7 +263,7 @@ defmodule Samen.Web.Reads.Guard do
   say "Nothing was lost — try again").
   """
   @spec message(failure() | true) :: String.t()
-  def message(:forbidden), do: "Your operator role may not view this."
+  def message(:forbidden), do: gettext("Your operator role may not view this.")
   def message(_kind), do: message()
 
   # -- failure handling ----------------------------------------------------------

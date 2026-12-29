@@ -1,3 +1,4 @@
+# text of this file: the readiness answer, which a monitor and the person on call read
 defmodule Samen.Web.Readiness do
   @moduledoc """
   The READINESS probe backing the generated app's `GET /readyz` (WS-F1 / F1.2).

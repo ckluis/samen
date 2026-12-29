@@ -478,8 +478,8 @@ defmodule Samen.Web.CRMAccountHealthTest do
     assert portfolio =~ "Total MRR — all customers"
     assert portfolio =~ "Portfolio health"
     assert portfolio =~ "Open support tickets — all customers"
-    assert portfolio =~ "org-wide totals across this org's ENTIRE customer &amp; support book"
-    assert portfolio =~ "NOT this specific company's numbers"
+    assert portfolio =~ "org-wide totals across this org&#39;s ENTIRE customer &amp; support book"
+    assert portfolio =~ "NOT this specific company&#39;s numbers"
     # T160 — the OLD claim ("the substrate does not have yet") is now FALSE (T160 built
     # the link) and must never reappear; the disclosure instead points at the linking
     # affordance the per-company panel now offers.

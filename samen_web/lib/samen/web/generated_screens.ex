@@ -1,3 +1,4 @@
+# text of this file: a developer reads it, in the output of a check or a test
 defmodule Samen.Web.GeneratedScreens do
   @moduledoc """
   Test macros for the list, page and form that `mix samen.gen.resource --live` writes. They ship in lib, as `Samen.RedPath`

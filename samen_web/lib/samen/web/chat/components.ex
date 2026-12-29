@@ -28,7 +28,7 @@ defmodule Samen.Web.Chat.Components do
     <div class={["chat-msg", @mine && "chat-msg-mine"]} id={"chat-msg-#{@message.id}"} data-sender-party={@message.sender_party}>
       <div class="chat-msg-head">
         <span class="chat-msg-handle">{@handle || "—"}</span>
-        <.pill variant={party_variant(@message.sender_party)}>{@message.sender_party}</.pill>
+        <.pill variant={party_variant(@message.sender_party)}>{Samen.UI.Names.name(@message.sender_party)}</.pill>
       </div>
       <div class="chat-msg-body">{@message.body}</div>
       <div :if={@cards != []} class="chat-msg-unfurls">

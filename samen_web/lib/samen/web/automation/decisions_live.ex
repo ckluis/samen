@@ -22,6 +22,7 @@ defmodule Samen.Web.Automation.DecisionsLive do
     sortable: [:inserted_at],
     default_sort: {:inserted_at, :asc},
     page_size: 25
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -84,7 +85,7 @@ defmodule Samen.Web.Automation.DecisionsLive do
           <.automation_sidebar mount={@samen_mount} org_id={@org_id} active={:automation_decisions} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="My decisions" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Automation", "My decisions"]} />
+        <.topbar title={gettext("My decisions")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Automation"), gettext("My decisions")]} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -92,12 +93,12 @@ defmodule Samen.Web.Automation.DecisionsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="My decisions" nothing="there are no decisions to show" />
+          <.actor_refused state={@actor_state} title={gettext("My decisions")} nothing={gettext("there are no decisions to show")} />
         <% not @configured? -> %>
-          <div class="wrap"><.empty_state title="This app keeps no log of runs." body="No workflow can ask for a decision here." /></div>
+          <div class="wrap"><.empty_state title={gettext("This app keeps no log of runs.")} body={gettext("No workflow can ask for a decision here.")} /></div>
         <% true -> %>
           <div class="wrap">
-            <div class="gtitle"><h3>Waiting for you</h3></div>
+            <div class="gtitle"><h3>{gettext("Waiting for you")}</h3></div>
             <.list_view
               id="decisions-list"
               page={@page}
@@ -105,16 +106,16 @@ defmodule Samen.Web.Automation.DecisionsLive do
               error={@list_error}
               retry_event="list_retry"
               row_class="decision-row"
-              filter_placeholder="Workflow…"
-              empty_text="Nothing waits for you."
+              filter_placeholder={gettext("Workflow…")}
+              empty_text={gettext("Nothing waits for you.")}
               empty_icon="✓"
-              empty_body="A run appears here when a workflow needs a decision that you can take."
+              empty_body={gettext("A run appears here when a workflow needs a decision that you can take.")}
             >
               <:head>
-                <th scope="col">Decision</th>
-                <th scope="col">Workflow</th>
-                <.sort_header field={:inserted_at} label="Started" sort={@list_state.sort} />
-                <th scope="col">Time limit</th>
+                <th scope="col">{gettext("Decision")}</th>
+                <th scope="col">{gettext("Workflow")}</th>
+                <.sort_header field={:inserted_at} label={gettext("Started")} sort={@list_state.sort} />
+                <th scope="col">{gettext("Time limit")}</th>
               </:head>
               <:row :let={row}>
                 <td class="decision-step">
@@ -122,7 +123,7 @@ defmodule Samen.Web.Automation.DecisionsLive do
                 </td>
                 <td class="decision-workflow">{row.workflow.name}</td>
                 <td class="decision-started">{Value.show(row.run.inserted_at)}</td>
-                <td class="decision-limit">{if row.run.wake_at, do: Value.show(row.run.wake_at), else: "None"}</td>
+                <td class="decision-limit">{if row.run.wake_at, do: Value.show(row.run.wake_at), else: gettext("None")}</td>
               </:row>
             </.list_view>
           </div>

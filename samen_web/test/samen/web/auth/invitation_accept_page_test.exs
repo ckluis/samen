@@ -166,7 +166,7 @@ defmodule Samen.Web.Auth.InvitationAcceptPageTest do
   describe "the other pages of the link" do
     test "the page after a join says so" do
       html = mount_smoke(InviteAcceptLive, build_mount(:auth), %{"token" => "any", "joined" => "1"})
-      assert html =~ "You're in"
+      assert html =~ "You&#39;re in"
       assert html =~ "you can sign in now"
     end
 

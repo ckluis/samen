@@ -38,6 +38,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   `Reads` already hardcodes for every other Plan/Price/Customer field.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Billing.Live, only: [acting: 3, assign_mount: 2, billing_sidebar: 1, writable?: 1]
@@ -67,9 +68,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   @spec not_configured_copy() :: String.t()
   def not_configured_copy,
     do:
-      "No billing provider is configured for this workspace — plans, payment methods, " <>
-        "and invoice history are unavailable until one is wired. Set " <>
-        "config :samen_core, :billing_provider (see docs/adr/ADR-038-adapter-architecture.md)."
+      gettext("No billing provider is configured for this workspace — plans, payment methods, and invoice history are unavailable until one is wired. Set config :samen_core, :billing_provider (see docs/adr/ADR-038-adapter-architecture.md).")
 
   @impl true
   def mount(params, session, socket) do
@@ -202,7 +201,7 @@ defmodule Samen.Web.Billing.SettingsLive do
       true ->
         case find_plan_price_ref(socket, plan_id) do
           nil ->
-            {:noreply, assign(socket, checkout_error: "This plan has no price configured yet.")}
+            {:noreply, assign(socket, checkout_error: gettext("This plan has no price configured yet."))}
 
           price_ref ->
             attrs = %{
@@ -223,7 +222,7 @@ defmodule Samen.Web.Billing.SettingsLive do
                    ) do
               {:noreply, redirect(socket, external: url)}
             else
-              _ -> {:noreply, assign(socket, checkout_error: "Could not start checkout. Please try again.")}
+              _ -> {:noreply, assign(socket, checkout_error: gettext("Could not start checkout. Please try again."))}
             end
         end
     end
@@ -251,27 +250,25 @@ defmodule Samen.Web.Billing.SettingsLive do
                    ) do
               {:noreply, redirect(socket, external: url)}
             else
-              _ -> {:noreply, assign(socket, portal_error: "Could not open the billing portal. Please try again.")}
+              _ -> {:noreply, assign(socket, portal_error: gettext("Could not open the billing portal. Please try again."))}
             end
 
           _ ->
-            {:noreply, assign(socket, portal_error: "Subscribe to a plan before managing a payment method.")}
+            {:noreply, assign(socket, portal_error: gettext("Subscribe to a plan before managing a payment method."))}
         end
     end
   end
 
   # -- helpers ---------------------------------------------------------------
 
-  @admin_only_copy "Only an admin can manage billing for this workspace."
+  defp admin_only_copy, do: gettext("Only an admin can manage billing for this workspace.")
 
   defp admin_actor?(%{role: role}), do: Samen.Scope.Role.at_least?(role, :admin)
   defp admin_actor?(_), do: false
 
-  defp admin_only_copy, do: @admin_only_copy
-
   defp refusal_copy(socket) do
     if socket.assigns[:billing_actor_failed?],
-      do: "We couldn't check your role right now, so nothing was changed. Try again.",
+      do: gettext("We couldn't check your role right now, so nothing was changed. Try again."),
       else: admin_only_copy()
   end
 
@@ -347,7 +344,7 @@ defmodule Samen.Web.Billing.SettingsLive do
     end
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Billing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Billing"), leaf]
 
   defp payment_method_available?(%{provider_customer_ref: ref}), do: is_binary(ref) and ref != ""
   defp payment_method_available?(_), do: false
@@ -373,26 +370,24 @@ defmodule Samen.Web.Billing.SettingsLive do
     end
   end
 
-  defp interval_label(:monthly), do: "monthly"
-  defp interval_label(:annual), do: "annual"
-  defp interval_label(:weekly), do: "weekly"
-  defp interval_label(:daily), do: "daily"
+  defp interval_label(:monthly), do: gettext("monthly")
+  defp interval_label(:annual), do: gettext("annual")
+  defp interval_label(:weekly), do: gettext("weekly")
+  defp interval_label(:daily), do: gettext("daily")
   defp interval_label(:one_time), do: "one-time"
-  defp interval_label(other), do: to_string(other)
+  defp interval_label(other), do: Samen.UI.Names.name(other)
 
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
-  defp dollars(cents) when is_integer(cents), do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
-  defp dollars(_), do: "$0.00"
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
+  defp dollars(cents) when is_integer(cents), do: Samen.Format.cents(cents)
+  defp dollars(_), do: Samen.Format.cents(0)
 
   defp tax_display(nil), do: "—"
   defp tax_display(cents) when is_integer(cents), do: dollars(cents)
   defp tax_display(_), do: "—"
 
   defp format_date(nil), do: "—"
-  defp format_date(%DateTime{} = dt), do: "#{dt.year}-#{pad(dt.month)}-#{pad(dt.day)}"
+  defp format_date(%DateTime{} = dt), do: Samen.Format.date(dt, zone: "Etc/UTC")
   defp format_date(_), do: "—"
-
-  defp pad(n), do: String.pad_leading(to_string(n), 2, "0")
 
   defp render_billing_name(nil), do: "—"
   defp render_billing_name(%{billing_name: %Samen.Masked{} = m}), do: m
@@ -410,7 +405,7 @@ defmodule Samen.Web.Billing.SettingsLive do
           <.billing_sidebar mount={@samen_mount} org_id={@org_id} active={:billing_settings} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Settings" crumbs={crumbs(@samen_mount, @org_id, "Settings")} />
+        <.topbar title={gettext("Settings")} crumbs={crumbs(@samen_mount, @org_id, gettext("Settings"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -418,9 +413,9 @@ defmodule Samen.Web.Billing.SettingsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Billing settings" nothing="there are no billing settings to show" />
+          <.actor_refused state={@actor_state} title={gettext("Billing settings")} nothing={gettext("there are no billing settings to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Billing settings org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Billing settings org: %{org_id}", org_id: @org_id)}</span>
 
           <%= if @configured do %>
             <div class="wrap" id="billing-settings-configured">
@@ -430,12 +425,12 @@ defmodule Samen.Web.Billing.SettingsLive do
               <div :if={@portal_error} class="card form-error" id="portal-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px;margin-bottom:14px">
                 {@portal_error}
               </div>
-              <.error_state :if={@billing_actor_failed?} class="billing-role-error" body="We couldn't check your role right now. Billing actions are hidden until we can." retry_event="retry_load" />
+              <.error_state :if={@billing_actor_failed?} class="billing-role-error" body={gettext("We couldn't check your role right now. Billing actions are hidden until we can.")} retry_event="retry_load" />
 
               <div id="plan-picker">
                 <div class="gtitle">
-                  <h3>Plans</h3>
-                  <span class="lane">· hosted checkout — samen never handles card data</span>
+                  <h3>{gettext("Plans")}</h3>
+                  <span class="lane">{gettext("· hosted checkout — samen never handles card data")}</span>
                 </div>
 
                 <.error_state :if={:plans in @section_errors} class="plan-picker-error" body={Guard.message()} retry_event="retry_load" />
@@ -444,8 +439,8 @@ defmodule Samen.Web.Billing.SettingsLive do
                   :if={@plans_with_prices == [] and :plans not in @section_errors}
                   class="plan-picker-empty"
                   icon="◫"
-                  title="No plans yet"
-                  body="Create a plan on the Plans page before customers can subscribe."
+                  title={gettext("No plans yet")}
+                  body={gettext("Create a plan on the Plans page before customers can subscribe.")}
                 />
 
                 <div :if={@plans_with_prices != []} style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px">
@@ -469,14 +464,14 @@ defmodule Samen.Web.Billing.SettingsLive do
                       id={"checkout-#{plan.id}"}
                       style="margin-top:12px;width:100%"
                     >
-                      Subscribe
+                      {gettext("Subscribe")}
                     </.button>
                     <div
                       :if={writable?(@samen_mount) and not @billing_admin? and not @billing_actor_failed?}
                       class="billing-admin-only"
                       style="margin-top:12px;font-size:12px;color:var(--muted)"
                     >
-                      Only an admin can subscribe this workspace to a plan.
+                      {gettext("Only an admin can subscribe this workspace to a plan.")}
                     </div>
                   </div>
                 </div>
@@ -484,9 +479,9 @@ defmodule Samen.Web.Billing.SettingsLive do
 
               <div id="payment-method" class="card" style="padding:16px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px">
                 <div>
-                  <div style="font-weight:600;color:#3a3b45">Payment method</div>
+                  <div style="font-weight:600;color:#3a3b45">{gettext("Payment method")}</div>
                   <div style="font-size:12px;color:var(--muted)">
-                    Managed on your billing provider's hosted portal — samen never stores card details.
+                    {gettext("Managed on your billing provider's hosted portal — samen never stores card details.")}
                   </div>
                 </div>
                 <.button
@@ -494,24 +489,24 @@ defmodule Samen.Web.Billing.SettingsLive do
                   phx-click="manage_payment_method"
                   id="manage-payment-method"
                 >
-                  Manage payment method
+                  {gettext("Manage payment method")}
                 </.button>
                 <span :if={writable?(@samen_mount) and @billing_admin? and not payment_method_available?(@customer) and :customer not in @section_errors} style="font-size:12px;color:var(--muted)">
-                  Available after your first subscription.
+                  {gettext("Available after your first subscription.")}
                 </span>
                 <span :if={:customer in @section_errors} class="payment-method-unavailable" style="font-size:12px;color:var(--muted)">
                   {Guard.message()}
                 </span>
                 <span :if={writable?(@samen_mount) and not @billing_admin? and not @billing_actor_failed?} class="billing-admin-only" style="font-size:12px;color:var(--muted)">
-                  Only an admin can manage the payment method.
+                  {gettext("Only an admin can manage the payment method.")}
                 </span>
               </div>
 
               <div id="settings-invoice-history">
                 <div class="gtitle">
-                  <h3>Recent invoices</h3>
+                  <h3>{gettext("Recent invoices")}</h3>
                   <span class="n">{length(@recent_invoices.items)}</span>
-                  <a href={"#{billing_path(@return_to)}/invoices?org=#{@org_id}"} class="lane" id="view-all-invoices">View all invoices →</a>
+                  <a href={"#{billing_path(@return_to)}/invoices?org=#{@org_id}"} class="lane" id="view-all-invoices">{gettext("View all invoices →")}</a>
                 </div>
 
                 <.error_state :if={:invoices in @section_errors} class="settings-invoice-error" body={Guard.message()} retry_event="retry_load" />
@@ -520,27 +515,27 @@ defmodule Samen.Web.Billing.SettingsLive do
                   :if={@recent_invoices.items == [] and :invoices not in @section_errors}
                   class="settings-invoice-empty"
                   icon="☰"
-                  title="No invoices yet"
-                  body="Invoices raised on this workspace appear here with their status and hosted links."
+                  title={gettext("No invoices yet")}
+                  body={gettext("Invoices raised on this workspace appear here with their status and hosted links.")}
                 />
 
                 <.data_table :if={@recent_invoices.items != []}>
                   <:head>
-                    <th style="width:24%">Customer</th>
-                    <th style="width:16%">Amount</th>
-                    <th style="width:14%">Tax</th>
-                    <th style="width:14%">Status</th>
-                    <th style="width:14%">Due date</th>
-                    <th style="width:18%">Links</th>
+                    <th style="width:24%">{gettext("Customer")}</th>
+                    <th style="width:16%">{gettext("Amount")}</th>
+                    <th style="width:14%">{gettext("Tax")}</th>
+                    <th style="width:14%">{gettext("Status")}</th>
+                    <th style="width:14%">{gettext("Due date")}</th>
+                    <th style="width:18%">{gettext("Links")}</th>
                   </:head>
                   <tr :for={inv <- @recent_invoices.items} class="settings-invoice-row" id={"settings-invoice-#{inv.id}"}>
                     <td>{render_billing_name(inv.__customer__)}</td>
                     <td style="font-weight:500;color:#3a3b45">{dollars(inv.amount_due_cents || 0)}</td>
                     <td style="color:var(--muted);font-size:12px">{tax_display(inv.tax_amount_cents)}</td>
-                    <td><.pill variant={if inv.status == :paid, do: "ok", else: "info"}>{inv.status}</.pill></td>
+                    <td><.pill variant={if inv.status == :paid, do: "ok", else: "info"}>{Samen.UI.Names.name(inv.status)}</.pill></td>
                     <td style="color:var(--muted);font-size:12px">{format_date(inv.due_date)}</td>
                     <td style="font-size:12px">
-                      <a :if={inv.hosted_invoice_url} href={inv.hosted_invoice_url} target="_blank" rel="noopener noreferrer">View invoice</a>
+                      <a :if={inv.hosted_invoice_url} href={inv.hosted_invoice_url} target="_blank" rel="noopener noreferrer">{gettext("View invoice")}</a>
                       <span :if={!inv.hosted_invoice_url} style="color:var(--muted)">—</span>
                     </td>
                   </tr>
@@ -552,7 +547,7 @@ defmodule Samen.Web.Billing.SettingsLive do
               <.empty_state
                 class="billing-not-configured"
                 icon="⚠"
-                title="Billing is not configured"
+                title={gettext("Billing is not configured")}
                 body={not_configured_copy()}
               />
             </div>

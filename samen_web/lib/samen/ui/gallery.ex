@@ -36,6 +36,7 @@ defmodule Samen.UI.Gallery do
   top, not a replacement. A no-JS client sees the full page of cards and pages by GET.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI.Feedback, only: [empty_state: 1]
 
@@ -61,7 +62,7 @@ defmodule Samen.UI.Gallery do
   attr :prev_href, :string, default: nil
   attr :next_href, :string, default: nil
   attr :load_more_event, :string, default: nil
-  attr :empty_text, :string, default: "Nothing here yet."
+  attr :empty_text, :string, default: nil
   attr :empty_icon, :string, default: nil
   attr :empty_body, :string, default: nil
   attr :loading, :boolean, default: false, doc: "render the skeleton instead of the grid (F04)"
@@ -91,7 +92,7 @@ defmodule Samen.UI.Gallery do
         <%= if @empty != [] do %>
           {render_slot(@empty)}
         <% else %>
-          <.empty_state class="gallery-empty" title={@empty_text} body={@empty_body} icon={@empty_icon} />
+          <.empty_state class="gallery-empty" title={@empty_text || gettext("Nothing here yet.")} body={@empty_body} icon={@empty_icon} />
         <% end %>
       <% else %>
         <div class="gallery-grid" role="list">
@@ -106,19 +107,19 @@ defmodule Samen.UI.Gallery do
           </article>
         </div>
 
-        <div class="gallery-footer" role="navigation" aria-label="Gallery pages">
-          <.page_link href={@prev_href} label="Previous page" text="‹ Prev" id={"#{@id}-prev"} />
-          <.page_link href={@next_href} label="Next page" text="Next ›" id={"#{@id}-next"} />
+        <div class="gallery-footer" role="navigation" aria-label={gettext("Gallery pages")}>
+          <.page_link href={@prev_href} label={gettext("Previous page")} text={gettext("‹ Prev")} id={"#{@id}-prev"} />
+          <.page_link href={@next_href} label={gettext("Next page")} text={gettext("Next ›")} id={"#{@id}-next"} />
           <button
             :if={@load_more_event && @page.has_more}
             type="button"
             class="btn gallery-more-btn"
             phx-click={@load_more_event}
-            phx-disable-with="Loading…"
+            phx-disable-with={gettext("Loading…")}
           >
-            Load more
+            {gettext("Load more")}
           </button>
-          <span class="gallery-page-size">page size {@page.page_size}</span>
+          <span class="gallery-page-size">{gettext("page size %{page_size}", page_size: @page.page_size)}</span>
         </div>
       <% end %>
     </div>

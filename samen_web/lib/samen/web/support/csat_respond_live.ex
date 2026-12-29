@@ -30,6 +30,7 @@ defmodule Samen.Web.Support.CsatRespondLive do
   ...)`, so a dead+connected double-mount never double-consumes anything.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -66,10 +67,10 @@ defmodule Samen.Web.Support.CsatRespondLive do
         {:noreply, assign(socket, state: :error, error: nil)}
 
       {:error, :invalid_score} ->
-        {:noreply, assign(socket, error: "Pick a score from 1 to 5.")}
+        {:noreply, assign(socket, error: gettext("Pick a score from 1 to 5."))}
 
       _ ->
-        {:noreply, assign(socket, error: "Pick a score from 1 to 5.")}
+        {:noreply, assign(socket, error: gettext("Pick a score from 1 to 5."))}
     end
   end
 
@@ -111,21 +112,21 @@ defmodule Samen.Web.Support.CsatRespondLive do
       <%= case @state do %>
         <% :form -> %>
           <div class="card" id="csat-form-card" style="padding:24px">
-            <div class="gtitle" style="margin-bottom:8px"><h1 style="font-size:20px;margin:0">How did we do?</h1></div>
+            <div class="gtitle" style="margin-bottom:8px"><h1 style="font-size:20px;margin:0">{gettext("How did we do?")}</h1></div>
             <p style="font-size:13px;color:var(--muted);margin:0 0 18px">
-              Your support ticket was recently resolved. We'd love to hear how it went.
+              {gettext("Your support ticket was recently resolved. We'd love to hear how it went.")}
             </p>
 
             <form id="csat-score-form" phx-submit="submit_survey">
               <div style="margin-bottom:14px">
                 <label for="csat-comments" style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">
-                  Comments (optional)
+                  {gettext("Comments (optional)")}
                 </label>
                 <textarea
                   id="csat-comments"
                   name="comments"
                   rows="3"
-                  placeholder="Tell us more…"
+                  placeholder={gettext("Tell us more…")}
                   style="width:100%;font-size:13px;padding:8px"
                 >{@comments}</textarea>
               </div>
@@ -134,7 +135,7 @@ defmodule Samen.Web.Support.CsatRespondLive do
                 {@error}
               </div>
 
-              <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Pick a score, 1 (poor) to 5 (excellent):</div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{gettext("Pick a score, 1 (poor) to 5 (excellent):")}</div>
               <div id="csat-score-picker" style="display:flex;gap:8px">
                 <.button :for={n <- 1..5} type="submit" name="score" value={n} class="csat-score-btn" style="flex:1">
                   {n}
@@ -147,24 +148,24 @@ defmodule Samen.Web.Support.CsatRespondLive do
           <.empty_state
             class="csat-thanks"
             icon="🙏"
-            title="Thanks for your feedback."
-            body="Your response has been recorded."
+            title={gettext("Thanks for your feedback.")}
+            body={gettext("Your response has been recorded.")}
           />
 
         <% :invalid -> %>
           <.empty_state
             class="csat-invalid"
             icon="🔗"
-            title="This link is no longer valid."
-            body="It may have already been used or expired."
+            title={gettext("This link is no longer valid.")}
+            body={gettext("It may have already been used or expired.")}
           />
 
         <% :error -> %>
           <.empty_state
             class="csat-error"
             icon="⚠️"
-            title="We couldn't record your response."
-            body="Something went wrong on our end saving your feedback. Please reach out to support so we don't lose it."
+            title={gettext("We couldn't record your response.")}
+            body={gettext("Something went wrong on our end saving your feedback. Please reach out to support so we don't lose it.")}
           />
       <% end %>
     </div>

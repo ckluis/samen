@@ -1,0 +1,19 @@
+# SABOTAGE: A generated form does not turn local time into UTC
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: a time is asked for in the reader's zone; a screen that does not convert what its form sent asks for it in UTC
+diff --git a/samen_core/lib/samen/gen/post_templates.ex b/samen_core/lib/samen/gen/post_templates.ex
+index 18ffda2db..9d9732602 100644
+--- a/samen_core/lib/samen/gen/post_templates.ex
++++ b/samen_core/lib/samen/gen/post_templates.ex
+@@ -846,7 +846,7 @@ defmodule Samen.Gen.PostTemplates do
+         |> to_form()
+       end
+ 
+-      defp with_org(params, socket), do: params |> Samen.UI.Form.params() |> Map.put("org_id", socket.assigns.org_id)
++      defp with_org(params, socket), do: params |> Map.put("org_id", socket.assigns.org_id)
+ 
+       @impl true
+       def render(assigns) do

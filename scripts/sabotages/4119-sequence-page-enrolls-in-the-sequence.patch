@@ -5,15 +5,14 @@
 # TEST_FILES: test/samen/web/sequence_workflow_test.exs
 # MUST_FAIL: enrolls a contact in the workflow, says when they are in it already, and leads to its runs
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index f1c357127..06df78ddd 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -226,7 +226,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+@@ -233,7 +233,7 @@
  
    defp enroll(socket, scope, sequence_id, person_id) do
      with %{} = sequence <- Enum.find(enrollable(socket.assigns.sequences), &(&1.id == sequence_id)),
 -         :ok <- Reads.enroll_person(scope, sequence, person_id) do
 +         _ <- Reads.enroll_person(scope, sequence, person_id) do
-       assign(socket, enroll_notice: {:ok, "Contact enrolled. The workflow is starting; its runs show each email."})
+       assign(socket, enroll_notice: {:ok, gettext("Contact enrolled. The workflow is starting; its runs show each email.")})
      else
-       nil -> assign(socket, enroll_notice: {:error, "Not enrolled: this sequence takes no contacts."})
+       nil -> assign(socket, enroll_notice: {:error, gettext("Not enrolled: this sequence takes no contacts.")})

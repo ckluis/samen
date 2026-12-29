@@ -6,6 +6,16 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added: every page of the framework can be translated, and shows times in the reader's zone
+
+- Each text of the pages of `samen_web` goes through Gettext: about 3,000 of them, with the names of statuses, roles and fields (domain `names`) and what a form says under a field (domain `errors`). An app brings the translations,
+  as before; `mix samen.text.merge` puts the new texts into the files of its languages. In English the pages read as they did.
+- Dates, times, numbers and amounts of those pages are in the zone and the language of the person who reads them. Billing periods, AI cost and the reports of an operator stay in UTC. An amount that is not in dollars shows its currency.
+- `Samen.UI.sentence/1` puts a link or a value in bold inside one translated sentence, `Samen.UI.Names` translates a value of a list, and `Samen.Format.cents/2` writes an amount that is kept in cents.
+- `form_field` has `in_zone`: a `datetime-local` field in the reader's zone, with `Samen.UI.Form.params/1` for what it sends. The screens of `mix samen.gen.resource --live` and `mix samen.gen.field` use it. A field without it means UTC, as before.
+- `mix samen.verify.text --every` asks a reason for every string that looks like words, and `# text of this file: <why>` gives one for a whole file. The plain check also reads functions and variables named `…_copy` and `…_crumbs`.
+- **Upgrade:** point 6 of step D102 of `docs/upgrade/from-v0.9.0.md`, for an app with a `datetime-local` field of its own.
+
 ### Added: a check of a restored database, and what 1.x promises
 
 - `Samen.Backup.Restore.RestoredDatabase` checks a database that is restored already, such as a Neon branch at a point in time, against the primary: every table, by its number of rows and a
@@ -25,7 +35,7 @@ All notable changes to Samen are recorded here. The format follows
 
 - The profile page lets a person choose a time zone, and an admin the default of the organization; who chose none has that default, and then the app's (`config :samen_core, Samen.TimeZones, default: …`, UTC unless set).
   `Samen.TimeZones` answers whose zone it is, and gates and plugs of the framework set it with the language.
-- `Samen.Format` writes a date, a time, a number or an amount in the reader's language and time zone. English keeps its form, `2026-12-26 14:05`. The pages of the framework still show UTC.
+- `Samen.Format` writes a date, a time, a number or an amount in the reader's language and time zone. English keeps its form, `2026-12-26 14:05`.
 - A schedule of a workflow has a time zone: "every Monday at 9:00" is 9:00 there in summer and in winter. A new one gets the zone of its organization, and the editor changes it. A workflow from before stays in UTC.
 - A digest is due in the zone of who gets it, for every zone and with summer time. A zone of the digest itself that is no zone counts as not set.
 - An event that repeats stays at its hour on the clock of its own zone, on the calendar and in the calendar file, which describes the zone. Every other time in that file is in UTC, as before.

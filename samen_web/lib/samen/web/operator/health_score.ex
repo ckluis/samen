@@ -59,6 +59,7 @@ defmodule Samen.Web.Operator.HealthScore do
   freeform string enters the score or the breakdown; the `explanation` strings are
   built from those bounded values only.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   defmodule Factor do
     @moduledoc """
@@ -209,19 +210,19 @@ defmodule Samen.Web.Operator.HealthScore do
     {value, explanation} =
       cond do
         is_nil(sub) ->
-          {0.0, "no subscription on file — nothing keeps this account current"}
+          {0.0, gettext("no subscription on file — nothing keeps this account current")}
 
         sub_status(row) in [:cancelled, :canceled] ->
-          {0.0, "subscription cancelled — churned"}
+          {0.0, gettext("subscription cancelled — churned")}
 
         dunning?(row) ->
           {dunning_value(pd), dunning_explanation(pd, sub_status(row))}
 
         sub_status(row) in [:active, :trialing] ->
-          {1.0, "subscription #{sub_status(row)} and current — no past-due invoices"}
+          {1.0, gettext("subscription %{status} and current — no past-due invoices", status: Samen.UI.Names.name(sub_status(row)))}
 
         true ->
-          {0.25, "subscription in unrecognized state #{inspect(sub_status(row))}"}
+          {0.25, gettext("subscription in unrecognized state %{status}", status: inspect(sub_status(row)))}
       end
 
     %Factor{name: :billing, weight: weight(:billing), value: clamp01(value), explanation: explanation}
@@ -232,11 +233,15 @@ defmodule Samen.Web.Operator.HealthScore do
   # `:unpaid` with zero visible invoice rows still reads as dunning, never as an
   # unrecognized state (B4-P2-2).
   defp dunning_explanation(pd, status) do
-    status_note = if status in [:past_due, :unpaid], do: "subscription #{status}; ", else: ""
+    status_note = if status in [:past_due, :unpaid], do: gettext("subscription %{status}", status: Samen.UI.Names.name(status)) <> "; ", else: ""
 
-    "in dunning: #{status_note}#{pd.count} past-due invoice(s), #{cents(pd.amount_cents)} overdue, " <>
-      "oldest #{pd.max_days_overdue} day(s) past due — billing is capped below the top band " <>
-      "until every invoice clears (the dunning ceiling)"
+    gettext(
+      "in dunning: %{status}%{count} past-due invoice(s), %{amount} overdue, oldest %{days} day(s) past due — billing is capped below the top band until every invoice clears (the dunning ceiling)",
+      status: status_note,
+      count: pd.count,
+      amount: cents(pd.amount_cents),
+      days: pd.max_days_overdue
+    )
   end
 
   # Dunning value: starts AT the cap and only goes down — 0.35 over 90 days of age,
@@ -259,20 +264,19 @@ defmodule Samen.Web.Operator.HealthScore do
       cond do
         not is_integer(days) ->
           {:unknown,
-           "no product-activity signal yet (G12 pae not emitting) — excluded from the composite; " <>
-             "the remaining weights renormalize"}
+           gettext("no product-activity signal yet (G12 pae not emitting) — excluded from the composite; the remaining weights renormalize")}
 
         days <= 7 ->
-          {1.0, "product activity in the last 7 days (last event #{max(days, 0)} day(s) ago)"}
+          {1.0, gettext("product activity in the last 7 days (last event %{days} day(s) ago)", days: max(days, 0))}
 
         days <= 30 ->
-          {0.7, "last product activity #{days} days ago (within 30 days)"}
+          {0.7, gettext("last product activity %{days} days ago (within 30 days)", days: days)}
 
         days <= 90 ->
-          {0.35, "last product activity #{days} days ago (within 90 days) — going quiet"}
+          {0.35, gettext("last product activity %{days} days ago (within 90 days) — going quiet", days: days)}
 
         true ->
-          {0.1, "no product activity in #{days} days — dormant"}
+          {0.1, gettext("no product activity in %{days} days — dormant", days: days)}
       end
 
     %Factor{name: :activity, weight: weight(:activity), value: value, explanation: explanation}
@@ -286,9 +290,9 @@ defmodule Samen.Web.Operator.HealthScore do
 
     explanation =
       case {open, breaching} do
-        {0, 0} -> "no open desk tickets"
-        {o, 0} -> "#{o} open desk ticket(s), none breaching SLA"
-        {o, b} -> "#{o} open desk ticket(s), #{b} breaching SLA"
+        {0, 0} -> gettext("no open desk tickets")
+        {o, 0} -> gettext("%{count} open desk ticket(s), none breaching SLA", count: o)
+        {o, b} -> gettext("%{count} open desk ticket(s), %{breaching} breaching SLA", count: o, breaching: b)
       end
 
     %Factor{name: :support, weight: weight(:support), value: value, explanation: explanation}
@@ -301,10 +305,10 @@ defmodule Samen.Web.Operator.HealthScore do
 
     {value, explanation} =
       if seats == 0 do
-        {0.0, "no active seats — nobody is in the product; flag-adoption breadth pending (G6)"}
+        {0.0, gettext("no active seats — nobody is in the product; flag-adoption breadth pending (G6)")}
       else
         {clamp01(0.6 + (min(seats, @seat_limit) - 1) * 0.1),
-         "#{seats} active seat(s) on the account; flag-adoption breadth pending (G6)"}
+         gettext("%{count} active seat(s) on the account; flag-adoption breadth pending (G6)", count: seats)}
       end
 
     %Factor{name: :adoption, weight: weight(:adoption), value: value, explanation: explanation}
@@ -340,5 +344,5 @@ defmodule Samen.Web.Operator.HealthScore do
 
   defp clamp01(v) when is_number(v), do: v |> max(0.0) |> min(1.0) |> then(&(&1 / 1))
 
-  defp cents(c), do: "$#{:erlang.float_to_binary(c / 100, decimals: 2)}"
+  defp cents(c), do: Samen.Format.cents(c)
 end

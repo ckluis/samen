@@ -17,11 +17,14 @@ defmodule Samen.Lint.Text do
   ## What passes
 
   A text inside a call of Gettext; a name listed in `config :samen_core, Samen.Languages, names: […]`; and a line with a reason, on the
-  line itself or on the one above it: `# text: <why>`, in a template `<%!-- text: <why> --%>`.
+  line itself or on the one above it: `# text: <why>`, in a template `<%!-- text: <why> --%>`. `# text of this file: <why>` covers the whole file, for one
+  that writes no text for people at all, such as a format another program reads.
 
   ## What it cannot see
 
-  A sentence that a function returns under no such key and no such name. The pseudo-language shows it on the page (`Samen.Languages`).
+  A sentence that a function returns under no such key and no such name. `every: true` (`mix samen.verify.text --every`) finds that too: every string that
+  looks like words, wherever it stands, but in a `raise`, a log, a comparison, a doc or a type. It asks a reason for each string that a program reads, so an
+  app chooses it. A single word in lower case is found by neither; the pseudo-language shows it on the page (`Samen.Languages`).
 
   It reads source only. A template is read with the parser of the LiveView the app has, a private part of it: when that one changes, this check
   stops with an error, and no page of an app does.
@@ -39,29 +42,35 @@ defmodule Samen.Lint.Text do
   @shown ~w(label title subtitle heading page_title placeholder prompt hint help caption confirm empty subject text_body html_body message rendered_body)a
 
   # A function or a variable with such a name, or one that ends in it (`status_label/1`, `auth_content/4`), words something for a person.
-  @worded ~w(label title subject body text message note hint caption heading sentence content)
+  @worded ~w(label title subject body text message note hint caption heading sentence content copy crumbs)
 
   # What a developer or an operator at a shell reads, and formats of a date.
   @not_shown ~w(raise reraise strftime)a
+  # and, for `every: true`, what the language itself takes as a string
+  @code ~w(use import alias require fragment defexception @)a
   @docs ~w(moduledoc doc typedoc shortdoc deprecated)a
 
   @marker ~r/(#|<%!--) text: \S/
+  @file_marker ~r/^\s*# text of this file: \S/m
 
-  @doc "The findings of one file, by line. `path` says whether it is a template (`.heex`) or Elixir; `names` are the names that pass."
-  @spec scan_source(String.t(), String.t(), [String.t()]) :: [finding()]
-  def scan_source(source, path \\ "nofile.ex", names \\ []) do
-    found = if String.ends_with?(path, ".heex"), do: Template.findings(source, path), else: elixir(source, path)
+  @doc """
+  The findings of one file, by line. `path` says whether it is a template (`.heex`) or Elixir; `names` are the names that pass; with `every: true` the
+  strings count that stand under no telling key or name.
+  """
+  @spec scan_source(String.t(), String.t(), [String.t()], keyword()) :: [finding()]
+  def scan_source(source, path \\ "nofile.ex", names \\ [], opts \\ []) do
+    found = if String.ends_with?(path, ".heex"), do: Template.findings(source, path), else: elixir(source, path, opts[:every] == true)
     excused = excused(source, @marker)
 
     found
-    |> Enum.reject(&(&1.kind != :compile_time and (MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
+    |> Enum.reject(&(&1.kind != :compile_time and (String.match?(source, @file_marker) or MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
     |> Enum.sort_by(&{&1.line, &1.text})
   end
 
   @doc "`{path, findings}` of every file with a finding under `root`, in the directory `lib` without its mix tasks."
-  @spec scan(String.t(), [String.t()]) :: [{String.t(), [finding()]}]
-  def scan(root, names \\ []) do
-    for path <- files(root), found = scan_source(File.read!(Path.join(root, path)), path, names), found != [], do: {path, found}
+  @spec scan(String.t(), [String.t()], keyword()) :: [{String.t(), [finding()]}]
+  def scan(root, names \\ [], opts \\ []) do
+    for path <- files(root), found = scan_source(File.read!(Path.join(root, path)), path, names, opts), found != [], do: {path, found}
   end
 
   @doc "The files `scan/2` reads, relative to `root`."
@@ -81,7 +90,7 @@ defmodule Samen.Lint.Text do
 
   # A query, a list of classes, CSS, a module, an address.
   defp code?(text) do
-    String.match?(text, ~r/\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|FROM|WHERE) |^[a-z0-9:_\/\[\].-]+-[a-z0-9:_\/\[\]. -]+$|var\(|[a-z]: ?[^ ].*;|::|^\S+:\/\/|^Elixir\./)
+    String.match?(text, ~r/\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|FROM|WHERE) |^[a-z0-9:_\/\[\].-]+-[a-z0-9:_\/\[\]. -]+$|var\(|^[^A-Z]*[a-z]: ?[^ ].*;|::|^\S+:\/\/|^Elixir\./)
   end
 
   @doc false
@@ -122,11 +131,38 @@ defmodule Samen.Lint.Text do
 
   # ---------- Elixir ----------
 
-  defp elixir(source, path) do
+  defp elixir(source, path, every?) do
     ast = Code.string_to_quoted!(source, file: path, columns: true, token_metadata: true, literal_encoder: &{:ok, {:__block__, &2, [&1]}})
     {_, found} = Macro.prewalk(ast, [], &elixir_node(&1, &2, path))
-    found
+    if every?, do: found ++ others(ast, MapSet.new(found, &{&1.line, &1.text})), else: found
   end
+
+  # The strings that look like words and are not found yet.
+  defp others(ast, seen) do
+    {_, found} = Macro.prewalk(ast, [], &other/2)
+    found |> Enum.uniq() |> Enum.reject(&MapSet.member?(seen, {&1.line, &1.text}))
+  end
+
+  defp other({:@, _, [{name, _, _}]}, found) when name in @docs or name in [:spec, :type, :typep, :opaque, :callback], do: {nil, found}
+  defp other({:@, _, [attribute]}, found), do: {attribute, found}
+  defp other({call, _, args}, found) when call in @code and is_list(args), do: {nil, found}
+  defp other({{:__block__, _, [:doc]}, _}, found), do: {nil, found}
+  defp other({sigil, _, _}, found) when sigil in [:sigil_w, :sigil_W], do: {nil, found}
+  defp other({:<<>>, meta, parts}, found), do: {nil, add_other(expressions(plain(parts), :string, meta[:line]) ++ found, joined(parts), meta[:line])}
+  defp other({:__block__, meta, [text]}, found) when is_binary(text), do: {nil, add_other(found, text, meta[:line])}
+  defp other({def, _, [head | body]}, found) when def in [:def, :defp, :defmacro, :defmacrop], do: {[defaults(head) | body], found}
+  defp other({:->, meta, [heads, body]}, found), do: {{:->, meta, [without_text(heads), body]}, found}
+  defp other(node, found), do: {if(quiet?(node), do: nil, else: node), found}
+
+  # Markup without a word between its tags, an icon for example, is no text, and neither is a code such as `GET` or `USD`.
+  defp add_other(found, text, line) do
+    if text |> String.replace(~r/<[^>]*>/, " ") |> words?() and not String.match?(text, ~r/^\s*[\p{Lu}\d_-]+\s*$/u), do: add(found, text, :string, line), else: found
+  end
+
+  # What a clause matches is read by the program.
+  defp without_text(heads), do: Macro.prewalk(heads, fn node -> if(match?({:__block__, _, [text]} when is_binary(text), node), do: nil, else: node) end)
+
+  defp defaults(head), do: head |> Macro.prewalker() |> Enum.flat_map(&with({:\\, _, [_, default]} <- &1, do: [default], else: (_ -> [])))
 
   defp elixir_node({:sigil_H, meta, [{:<<>>, _, [template]}, _]}, found, path) do
     {nil, Enum.map(Template.findings(template, path), &%{&1 | line: &1.line + template_offset(meta)}) ++ found}

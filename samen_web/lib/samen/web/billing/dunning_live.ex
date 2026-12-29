@@ -26,6 +26,7 @@ defmodule Samen.Web.Billing.DunningLive do
   counts / cent amounts over every account in dunning, also the ones past the list.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1]
@@ -132,7 +133,7 @@ defmodule Samen.Web.Billing.DunningLive do
           <.billing_sidebar mount={@samen_mount} org_id={@org_id} active={:billing_dunning} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Dunning" crumbs={crumbs(@samen_mount, @org_id, "Dunning")} />
+        <.topbar title={gettext("Dunning")} crumbs={crumbs(@samen_mount, @org_id, gettext("Dunning"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -140,33 +141,33 @@ defmodule Samen.Web.Billing.DunningLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Dunning" nothing="there are no accounts in dunning to show" />
+          <.actor_refused state={@actor_state} title={gettext("Dunning")} nothing={gettext("there are no accounts in dunning to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Billing dunning org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Billing dunning org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="metrics">
-            <.metric label="Accounts in dunning" value={@metrics.accounts} sub="behind on payment" error={!!@load_error}>
+            <.metric label={gettext("Accounts in dunning")} value={@metrics.accounts} sub={gettext("behind on payment")} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 8v4M12 16h.01" /><circle cx="12" cy="12" r="9" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Total overdue" value={dollars(@metrics.overdue_cents)} sub="past-due amount" error={!!@load_error}>
+            <.metric label={gettext("Total overdue")} value={dollars(@metrics.overdue_cents)} sub={gettext("past-due amount")} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Past-due invoices" value={@metrics.invoices} error={!!@load_error}>
+            <.metric label={gettext("Past-due invoices")} value={@metrics.invoices} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M6 2h9l5 5v15H6z" /><path d="M9 12h7M9 16h7" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Oldest overdue" value={"#{@metrics.max_days_overdue}d"} sub="days past due" error={!!@load_error}>
+            <.metric label={gettext("Oldest overdue")} value={"#{@metrics.max_days_overdue}d"} sub={gettext("days past due")} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
@@ -178,9 +179,9 @@ defmodule Samen.Web.Billing.DunningLive do
           <div class="wrap">
             <div id="dunning">
               <div class="gtitle">
-                <h3>Accounts behind on payment</h3>
+                <h3>{gettext("Accounts behind on payment")}</h3>
                 <span class="n">{@metrics.accounts}</span>
-                <span class="lane">· billing_name via PiiResolution · {plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· billing_name via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
 
               <.error_state :if={@load_error} class="dunning-error" body={@load_error} retry_event="retry_load" />
@@ -189,21 +190,21 @@ defmodule Samen.Web.Billing.DunningLive do
                 :if={@rows == [] and is_nil(@load_error)}
                 class="dunning-empty"
                 icon="✓"
-                title="Nobody is behind on payment."
-                body="Accounts with past-due invoices or a past-due / unpaid subscription appear here."
+                title={gettext("Nobody is behind on payment.")}
+                body={gettext("Accounts with past-due invoices or a past-due / unpaid subscription appear here.")}
               />
 
               <p :if={@metrics.accounts > length(@rows)} class="list-cut" style="font-size:12px;color:var(--muted)">
-                The {length(@rows)} accounts that are behind the longest, of {@metrics.accounts}.
+                {gettext("The %{count} accounts that are behind the longest, of %{accounts}.", count: length(@rows), accounts: @metrics.accounts)}
               </p>
 
               <.data_table :if={@rows != []}>
                 <:head>
-                  <th style="width:28%">Customer</th>
-                  <th style="width:16%">Overdue</th>
-                  <th style="width:14%">Invoices</th>
-                  <th style="width:16%">Oldest</th>
-                  <th style="width:26%">Subscription</th>
+                  <th style="width:28%">{gettext("Customer")}</th>
+                  <th style="width:16%">{gettext("Overdue")}</th>
+                  <th style="width:14%">{gettext("Invoices")}</th>
+                  <th style="width:16%">{gettext("Oldest")}</th>
+                  <th style="width:26%">{gettext("Subscription")}</th>
                 </:head>
                 <tr :for={row <- @rows} class="dunning-row" id={"dunning-#{row.customer_id}"}>
                   <td class="d-customer" style="font-weight:500;color:#3a3b45">
@@ -219,7 +220,7 @@ defmodule Samen.Web.Billing.DunningLive do
                     {row.past_due_count}
                   </td>
                   <td class="d-days">
-                    <.pill variant={days_variant(row.max_days_overdue)}>{row.max_days_overdue}d past due</.pill>
+                    <.pill variant={days_variant(row.max_days_overdue)}>{gettext("%{max_days_overdue}d past due", max_days_overdue: row.max_days_overdue)}</.pill>
                   </td>
                   <td class="d-sub">
                     <.pill variant={sub_status_variant(row.sub_status)}>{sub_status_label(row.sub_status)}</.pill>
@@ -236,10 +237,10 @@ defmodule Samen.Web.Billing.DunningLive do
 
   # -- helpers (MASKING INVARIANT) -------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Billing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Billing"), leaf]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   defp render_billing_name(nil), do: "—"
   defp render_billing_name(%{billing_name: %Samen.Masked{} = m}), do: m
@@ -257,8 +258,8 @@ defmodule Samen.Web.Billing.DunningLive do
   defp days_variant(days) when is_integer(days) and days >= 30, do: "warn"
   defp days_variant(_), do: "info"
 
-  defp sub_status_label(nil), do: "no subscription"
-  defp sub_status_label(status), do: to_string(status)
+  defp sub_status_label(nil), do: gettext("no subscription")
+  defp sub_status_label(status), do: Samen.UI.Names.name(status)
 
   defp sub_status_variant(:past_due), do: "warn"
   defp sub_status_variant(:unpaid), do: "bad"
@@ -268,7 +269,7 @@ defmodule Samen.Web.Billing.DunningLive do
   defp sub_status_variant(_), do: "mut"
 
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 end

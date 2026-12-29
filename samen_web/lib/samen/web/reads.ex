@@ -5,6 +5,8 @@ defmodule Samen.Web.Reads.UnboundedReadError do
   guard (RP-G1-5, pinned A2 gate carry A2-N1). A raise here is the LOUD rejection the
   design requires: an unbounded read must FAIL, never silently return everything.
   """
+  use Gettext, backend: Samen.Web.Gettext
+
   defexception [:message]
 end
 
@@ -113,6 +115,8 @@ defmodule Samen.Web.Reads do
   fields should be bounded, non-vaulted attributes; filtering a vaulted column would
   match ciphertext tokens, not plaintext — useless, but never a leak.
   """
+
+  use Gettext, backend: Samen.Web.Gettext
 
   import Ash.Expr
 
@@ -686,7 +690,7 @@ defmodule Samen.Web.Reads do
 
     max_points = bounded_agg_points(Keyword.get(opts, :max_points))
     collapse_below = bounded_collapse_below(Keyword.get(opts, :collapse_below))
-    other_label = Keyword.get(opts, :other_label, "Other")
+    other_label = Keyword.get(opts, :other_label, gettext("Other"))
     read_opts = [scope: scope]
 
     # The grand total is a SQL aggregate over the whole org-scoped set (no rows), in the statement of the slices when that can be.
@@ -971,7 +975,9 @@ defmodule Samen.Web.Reads do
     do: raise(ArgumentError, "time_series!/3 :unit must be one of #{inspect(@series_units)}, got #{inspect(unit)}")
 
   defp to_date!(%Date{} = d), do: d
+  # date: the window is days in UTC, as the buckets are
   defp to_date!(%DateTime{} = dt), do: DateTime.to_date(dt)
+  # date: the window is days in UTC, as the buckets are
   defp to_date!(%NaiveDateTime{} = dt), do: NaiveDateTime.to_date(dt)
 
   defp to_date!(other),
@@ -1024,11 +1030,9 @@ defmodule Samen.Web.Reads do
     Date.new!(ny, nm, min(day, last))
   end
 
-  @month_abbr ~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)
-
-  defp bucket_label(%Date{} = d, :month), do: "#{Enum.at(@month_abbr, d.month - 1)} #{d.year}"
-  defp bucket_label(%Date{} = d, :week), do: "Wk #{Enum.at(@month_abbr, d.month - 1)} #{d.day}"
-  defp bucket_label(%Date{} = d, :day), do: "#{Enum.at(@month_abbr, d.month - 1)} #{d.day}"
+  defp bucket_label(%Date{} = d, :month), do: Samen.UI.DayNames.short_month(d)
+  defp bucket_label(%Date{} = d, :week), do: gettext("Wk %{day}", day: Samen.UI.DayNames.day(d))
+  defp bucket_label(%Date{} = d, :day), do: Samen.UI.DayNames.day(d)
 
   # -- map / geo (G7, T55) -----------------------------------------------------
 
@@ -1469,6 +1473,7 @@ defmodule Samen.Web.Reads do
     day_groups =
       range_start
       |> Date.range(Date.add(range_end, -1))
+      # date: the key of a column, which a program reads; the calendar shows its own text
       |> Enum.map(fn day -> {day, Date.to_iso8601(day)} end)
 
     # SQL-level window filter (belt-and-suspenders with the exact-day columns): the read only

@@ -16,6 +16,7 @@ defmodule Samen.Web.Billing.PlanLive do
   No personal field is read: the operator's customer is reached through the organisation's id alone.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1, acting: 3]
@@ -130,7 +131,7 @@ defmodule Samen.Web.Billing.PlanLive do
 
       other ->
         Failure.report(:write, :platform_checkout, socket.assigns.org_id, reason(other), tag: "[Samen.Web.Reads]", event_prefix: [:samen, :web])
-        assign(socket, action_error: "The payment page could not be opened. Nothing was changed. Please try again.")
+        assign(socket, action_error: gettext("The payment page could not be opened. Nothing was changed. Please try again."))
     end
   end
 
@@ -148,8 +149,8 @@ defmodule Samen.Web.Billing.PlanLive do
       entry = Enum.find(plans, &(&1.plan.id == plan_id))
 
       cond do
-        held && held.live? -> {:error, "This workspace already has a plan. Change it under Manage payment."}
-        is_nil(entry) or not Platform.for_sale?(entry) -> {:error, "This plan is not on sale."}
+        held && held.live? -> {:error, gettext("This workspace already has a plan. Change it under Manage payment.")}
+        is_nil(entry) or not Platform.for_sale?(entry) -> {:error, gettext("This plan is not on sale.")}
         true -> Checkout.create_session(checkout(socket, entry, customer_ref), opts)
       end
     end
@@ -169,10 +170,10 @@ defmodule Samen.Web.Billing.PlanLive do
   defp manage_payment(%{socket: %{assigns: %{held: %{customer_ref: ref}}} = socket, opts: opts}) when is_binary(ref),
     do: PaymentMethod.create_portal_session(%{org_id: socket.assigns.org_id, customer_ref: ref, return_url: page_url(socket, %{})}, opts)
 
-  defp manage_payment(_), do: {:error, "This workspace has no plan yet."}
+  defp manage_payment(_), do: {:error, gettext("This workspace has no plan yet.")}
 
-  defp refusal(%{assigns: %{role_unknown?: true}}), do: "We couldn't check your role right now, so nothing was changed. Try again."
-  defp refusal(_), do: "Only an administrator can change the plan of this workspace."
+  defp refusal(%{assigns: %{role_unknown?: true}}), do: gettext("We couldn't check your role right now, so nothing was changed. Try again.")
+  defp refusal(_), do: gettext("Only an administrator can change the plan of this workspace.")
 
   defp page_url(socket, extra) do
     query = URI.encode_query(Map.merge(%{"org" => socket.assigns.org_id}, extra))
@@ -196,44 +197,44 @@ defmodule Samen.Web.Billing.PlanLive do
     <div id="plan-page">
       <.app_shell>
         <:sidebar><.billing_sidebar mount={@samen_mount} org_id={@org_id} active={nil} return_to={@return_to} /></:sidebar>
-        <.topbar title="Plan" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Plan"]} />
+        <.topbar title={gettext("Plan")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Plan")]} />
 
         <%= cond do %>
           <% is_nil(@org_id) -> %>
             <.no_org_card mount={@samen_mount} />
           <% @actor_state in [:denied, :unavailable] -> %>
-            <.actor_refused state={@actor_state} title="Plan" nothing="there is no plan to show" />
+            <.actor_refused state={@actor_state} title={gettext("Plan")} nothing={gettext("there is no plan to show")} />
           <% @load_error -> %>
             <div class="wrap"><.error_state class="plan-error" body={@load_error} retry_event="retry_load" /></div>
           <% true -> %>
             <div class="wrap">
               <p :if={@action_error} id="plan-action-error" role="alert" class="card form-error" style="padding:10px 14px;margin-bottom:14px;color:var(--bad, #b91c1c)">{@action_error}</p>
               <p :if={@returned == "success" and not live?(@held)} id="plan-confirming" role="status" class="card" style="padding:10px 14px;margin-bottom:14px">
-                Your payment is being confirmed. The plan appears here as soon as the provider reports it; load the page again in a moment.
+                {gettext("Your payment is being confirmed. The plan appears here as soon as the provider reports it; load the page again in a moment.")}
               </p>
               <p :if={@returned == "cancel" and not live?(@held)} id="plan-cancelled" role="status" class="card" style="padding:10px 14px;margin-bottom:14px">
-                The checkout was left before it was finished. Nothing was charged.
+                {gettext("The checkout was left before it was finished. Nothing was charged.")}
               </p>
               <p :if={not @configured?} id="plan-not-configured" class="card" style="padding:10px 14px;margin-bottom:14px">
-                Payments are not set up for this app yet, so a plan cannot be started here.
+                {gettext("Payments are not set up for this app yet, so a plan cannot be started here.")}
               </p>
-              <.error_state :if={@role_unknown?} class="plan-role-error" body="We couldn't check your role right now. The buttons are hidden until we can." retry_event="retry_load" />
+              <.error_state :if={@role_unknown?} class="plan-role-error" body={gettext("We couldn't check your role right now. The buttons are hidden until we can.")} retry_event="retry_load" />
 
               <section id="plan-held" class="card" style="padding:16px;margin-bottom:20px">
-                <h3 style="margin:0 0 6px">Your plan</h3>
+                <h3 style="margin:0 0 6px">{gettext("Your plan")}</h3>
                 <%= if @held do %>
                   <p style="margin:0">
-                    <strong id="plan-held-name">{(@held.plan && (@held.plan.label || @held.plan.name)) || "No longer listed"}</strong>
+                    <strong id="plan-held-name">{(@held.plan && (@held.plan.label || @held.plan.name)) || gettext("No longer listed")}</strong>
                     <.pill variant={if @held.subscription.status in [:active, :trialing], do: "ok", else: "warn"}>{status(@held.subscription.status)}</.pill>
                   </p>
                   <p :if={ending(@held.subscription)} id="plan-held-until" style="margin:6px 0 0;color:var(--muted)">{ending(@held.subscription)}</p>
-                  <.button :if={@configured? and @admin? and @held.customer_ref} phx-click="manage_payment" id="plan-manage-payment" style="margin-top:12px">Manage payment</.button>
+                  <.button :if={@configured? and @admin? and @held.customer_ref} phx-click="manage_payment" id="plan-manage-payment" style="margin-top:12px">{gettext("Manage payment")}</.button>
                 <% else %>
-                  <p id="plan-none" style="margin:0;color:var(--muted)">This workspace has no plan yet.</p>
+                  <p id="plan-none" style="margin:0;color:var(--muted)">{gettext("This workspace has no plan yet.")}</p>
                 <% end %>
               </section>
 
-              <.empty_state :if={@plans == []} class="plan-list-empty" icon="◫" title="No plans yet" body="No plan is on offer at the moment." />
+              <.empty_state :if={@plans == []} class="plan-list-empty" icon="◫" title={gettext("No plans yet")} body={gettext("No plan is on offer at the moment.")} />
 
               <div :if={@plans != []} id="plan-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
                 <article :for={entry <- @plans} id={"plan-#{entry.plan.id}"} class="card" style="padding:16px">
@@ -243,16 +244,16 @@ defmodule Samen.Web.Billing.PlanLive do
                   <ul :if={features(entry.plan) != []} style="margin:10px 0 0;padding-left:18px;font-size:12px">
                     <li :for={feature <- features(entry.plan)}>{feature}</li>
                   </ul>
-                  <p :if={@chosen == entry.plan.name and not live?(@held)} class="plan-chosen" style="margin:10px 0 0;font-size:12px">Chosen during setup, not started yet.</p>
+                  <p :if={@chosen == entry.plan.name and not live?(@held)} class="plan-chosen" style="margin:10px 0 0;font-size:12px">{gettext("Chosen during setup, not started yet.")}</p>
                   <%= cond do %>
                     <% live?(@held) or not @configured? -> %>
                     <% not Platform.for_sale?(entry) -> %>
-                      <p class="plan-not-for-sale" style="margin:12px 0 0;font-size:12px;color:var(--muted)">Not on sale yet.</p>
+                      <p class="plan-not-for-sale" style="margin:12px 0 0;font-size:12px;color:var(--muted)">{gettext("Not on sale yet.")}</p>
                     <% @admin? -> %>
-                      <.button variant="primary" phx-click="subscribe" phx-value-plan={entry.plan.id} id={"plan-subscribe-#{entry.plan.id}"} style="margin-top:12px;width:100%">Subscribe</.button>
+                      <.button variant="primary" phx-click="subscribe" phx-value-plan={entry.plan.id} id={"plan-subscribe-#{entry.plan.id}"} style="margin-top:12px;width:100%">{gettext("Subscribe")}</.button>
                     <% @role_unknown? -> %>
                     <% true -> %>
-                      <p class="plan-admin-only" style="margin:12px 0 0;font-size:12px;color:var(--muted)">Only an administrator can start a plan.</p>
+                      <p class="plan-admin-only" style="margin:12px 0 0;font-size:12px;color:var(--muted)">{gettext("Only an administrator can start a plan.")}</p>
                   <% end %>
                 </article>
               </div>
@@ -266,26 +267,26 @@ defmodule Samen.Web.Billing.PlanLive do
   defp live?(%{live?: live?}), do: live?
   defp live?(_), do: false
 
-  defp status(:past_due), do: "Payment overdue"
+  defp status(:past_due), do: gettext("Payment overdue")
   defp status(status), do: Value.show(status)
 
-  defp ending(%{status: :cancelled, current_period_end: %DateTime{} = at}), do: "Ended. Access until #{date(at)}."
-  defp ending(%{cancel_at: %DateTime{} = at}), do: "Ends on #{date(at)}."
-  defp ending(%{status: :trialing, trial_end: %DateTime{} = at}), do: "Trial until #{date(at)}."
-  defp ending(%{status: status, current_period_end: %DateTime{} = at}) when status in [:active, :trialing], do: "Renews on #{date(at)}."
+  defp ending(%{status: :cancelled, current_period_end: %DateTime{} = at}), do: gettext("Ended. Access until %{at}.", at: date(at))
+  defp ending(%{cancel_at: %DateTime{} = at}), do: gettext("Ends on %{at}.", at: date(at))
+  defp ending(%{status: :trialing, trial_end: %DateTime{} = at}), do: gettext("Trial until %{at}.", at: date(at))
+  defp ending(%{status: status, current_period_end: %DateTime{} = at}) when status in [:active, :trialing], do: gettext("Renews on %{date}.", date: date(at))
   defp ending(_), do: nil
 
-  defp date(at), do: at |> DateTime.to_date() |> Value.show()
+  defp date(at), do: Samen.Format.date(at, zone: "Etc/UTC")
 
   defp price(nil), do: "—"
-  defp price(price), do: "#{Value.show(price.unit_amount)} #{interval(price.interval)}"
+  defp price(price), do: interval(price.interval, Value.show(price.unit_amount))
 
-  defp interval(:monthly), do: "a month"
-  defp interval(:annual), do: "a year"
-  defp interval(:one_time), do: "once"
-  defp interval(other), do: Value.show(other)
+  defp interval(:monthly, amount), do: gettext("%{amount} a month", amount: amount)
+  defp interval(:annual, amount), do: gettext("%{amount} a year", amount: amount)
+  defp interval(:one_time, amount), do: gettext("%{amount} once", amount: amount)
+  defp interval(other, amount), do: "#{amount} #{Value.show(other)}"
 
   defp features(plan) do
-    for({feature, true} <- plan.features || %{}, do: feature |> to_string() |> Samen.Catalog.Meaning.humanize()) |> Enum.sort()
+    for({feature, true} <- plan.features || %{}, do: Samen.UI.Names.words(feature)) |> Enum.sort()
   end
 end

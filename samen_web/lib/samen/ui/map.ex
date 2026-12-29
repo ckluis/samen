@@ -43,6 +43,7 @@ defmodule Samen.UI.Map do
   plaintext for the tenant. This component draws `marker.label` verbatim (no reveal branch).
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.UI.State
   alias Samen.Web.Geo.NaturalEarth
@@ -91,7 +92,7 @@ defmodule Samen.UI.Map do
       <figcaption :if={@title} class="geo-map-title">{@title}</figcaption>
 
       <p :if={@tiles == :not_configured} class="geo-map-notice" data-tiles="not-configured">
-        Street-level tiles are not configured. Showing the built-in world map.
+        {gettext("Street-level tiles are not configured. Showing the built-in world map.")}
       </p>
 
       <div class="geo-map-canvas">
@@ -99,7 +100,7 @@ defmodule Samen.UI.Map do
           class="geo-map-svg"
           viewBox={@vb}
           role="img"
-          aria-label={@title || "Map"}
+          aria-label={@title || gettext("Map")}
           preserveAspectRatio="xMidYMid meet"
         >
           <rect class="geo-map-ocean" x="0" y="0" width={@geo_set.projection.width()} height={@geo_set.projection.height()} />
@@ -136,7 +137,7 @@ defmodule Samen.UI.Map do
       </div>
 
       <p :if={@geo_set.capped} class="geo-map-capped" data-capped="true">
-        Showing the first {@geo_set.shown} locations — narrow your filter to see more.
+        {gettext("Showing the first %{shown} locations — narrow your filter to see more.", shown: @geo_set.shown)}
       </p>
 
       <.marker_table geo_set={@geo_set} id={@id} show={@show_table} />
@@ -153,12 +154,12 @@ defmodule Samen.UI.Map do
   defp marker_table(assigns) do
     ~H"""
     <table class={["geo-map-data", !@show && "sr-only"]} id={"#{@id}-table"}>
-      <caption>Map locations</caption>
+      <caption>{gettext("Map locations")}</caption>
       <thead>
         <tr>
-          <th scope="col">Location</th>
-          <th scope="col">Latitude</th>
-          <th scope="col">Longitude</th>
+          <th scope="col">{gettext("Location")}</th>
+          <th scope="col">{gettext("Latitude")}</th>
+          <th scope="col">{gettext("Longitude")}</th>
         </tr>
       </thead>
       <tbody>

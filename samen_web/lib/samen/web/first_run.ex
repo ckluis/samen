@@ -21,6 +21,7 @@ defmodule Samen.Web.FirstRun do
   the landing view.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI, only: [button: 1]
 
@@ -132,7 +133,7 @@ defmodule Samen.Web.FirstRun do
   masking surface.
   """
   attr :id, :string, default: "first-run"
-  attr :title, :string, default: "Welcome — your workspace is empty"
+  attr :title, :string, default: nil
   attr :create_event, :string, required: true, doc: ~s(the surface's create event, e.g. "new_contact")
   attr :create_label, :string, required: true, doc: ~s(e.g. "Add your first contact")
   attr :sample?, :boolean, default: false, doc: "offer the load-sample-data step (SampleData.offer?/1)"
@@ -140,9 +141,9 @@ defmodule Samen.Web.FirstRun do
   def first_run_card(assigns) do
     ~H"""
     <div class="card first-run" id={@id} style="padding:22px 24px;margin-bottom:14px">
-      <h3 class="first-run-title" style="margin:0 0 4px;font-size:15px;font-weight:600">{@title}</h3>
+      <h3 class="first-run-title" style="margin:0 0 4px;font-size:15px;font-weight:600">{@title || gettext("Welcome — your workspace is empty")}</h3>
       <p style="margin:0 0 12px;color:var(--muted);font-size:13px">
-        Three steps to a working workspace — pick any.
+        {gettext("Three steps to a working workspace — pick any.")}
       </p>
       <ol class="first-run-steps" style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
         <li class="first-run-step" style="display:flex;align-items:center;gap:10px">
@@ -151,12 +152,12 @@ defmodule Samen.Web.FirstRun do
         </li>
         <li :if={@sample?} class="first-run-step" style="display:flex;align-items:center;gap:10px">
           <span aria-hidden="true">②</span>
-          <.button phx-click="load_sample_data" id={"#{@id}-sample"}>Load sample data</.button>
-          <span style="color:var(--muted);font-size:12px">synthetic records — written through the vault like real data</span>
+          <.button phx-click="load_sample_data" id={"#{@id}-sample"}>{gettext("Load sample data")}</.button>
+          <span style="color:var(--muted);font-size:12px">{gettext("synthetic records — written through the vault like real data")}</span>
         </li>
         <li class="first-run-step" style="display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px">
           <span aria-hidden="true">{if @sample?, do: "③", else: "②"}</span>
-          Invite a teammate — from your account settings in the host app.
+          {gettext("Invite a teammate — from your account settings in the host app.")}
         </li>
       </ol>
     </div>

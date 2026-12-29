@@ -28,6 +28,7 @@ defmodule Samen.Web.MetricsController do
   # bounded-cardinality set (label-linted by `mix samen.verify.metric_labels`); raw
   # `org_id`/`actor_id`/`subject_id` can never appear as a series label.
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -57,6 +58,7 @@ defmodule Samen.Web.MetricsController do
         |> send_resp(200, exposition)
 
       :error ->
+        # text: another program reads it
         send_resp(conn, 404, "metrics egress disabled")
     end
   end

@@ -34,6 +34,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   acting on a client-named one.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -69,7 +70,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
       provisioning_uri: Totp.provisioning_uri(raw_secret, enroll_label(credential_id), issuer(mount)),
       confirm_form: to_form(%{}, as: :totp_enroll),
       error: error(params["error"]),
-      notice: if(not enrolled? and params["disabled"] == "1", do: "Two-factor authentication is off."),
+      notice: if(not enrolled? and params["disabled"] == "1", do: gettext("Two-factor authentication is off.")),
       enrolled?: enrolled?,
       recovery_codes: codes
     )
@@ -81,10 +82,10 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   defp asks({:error, :unavailable}), do: :unavailable
 
   defp error(nil), do: nil
-  defp error("confirmation"), do: "That confirmation was not accepted, so nothing was changed. A code works once: wait for the next one."
-  defp error("no_password"), do: "This account has no password yet, so nothing was changed."
-  defp error("rate_limited"), do: "Too many attempts. Wait a minute and try again."
-  defp error(_code), do: "That code didn't verify — try the current code from your app."
+  defp error("confirmation"), do: gettext("That confirmation was not accepted, so nothing was changed. A code works once: wait for the next one.")
+  defp error("no_password"), do: gettext("This account has no password yet, so nothing was changed.")
+  defp error("rate_limited"), do: gettext("Too many attempts. Wait a minute and try again.")
+  defp error(_code), do: gettext("That code didn't verify — try the current code from your app.")
 
   # One-time recovery codes handed over by `TotpEnrollController` via flash (a
   # signed, same-user, single-use channel — never a URL). Read defensively: a
@@ -114,9 +115,12 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   # settings mount path (host-overridable) so it matches the paired POST route.
   defp enroll_action(%Mount{} = mount), do: "#{Mount.label(mount, :settings_path, "/settings")}/security/2fa"
 
+  # text: the name of the account in the authenticator app
   defp enroll_label(nil), do: "Samen"
+  # text: the name of the account in the authenticator app
   defp enroll_label(credential_id), do: "Samen:#{credential_id}"
 
+  # text: a name
   defp issuer(%Mount{} = mount), do: Mount.label(mount, :totp_issuer, "Samen")
 
   # -- render ------------------------------------------------------------------
@@ -126,18 +130,17 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
     ~H"""
     <div id="auth-totp-enroll" class="wrap" style="max-width:480px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Two-factor authentication</h2>
+        <h2 style="margin:0 0 4px">{gettext("Two-factor authentication")}</h2>
 
         <p :if={@error} id="totp-enroll-error" role="alert" style="color:#B91C1C;margin:8px 0">{@error}</p>
         <p :if={@notice} id="totp-notice" role="status" style="margin:8px 0">{@notice}</p>
 
         <div :if={@enrolled?} id="totp-enroll-done">
-          <p id="totp-enroll-success">Two-factor authentication is enabled.</p>
+          <p id="totp-enroll-success">{gettext("Two-factor authentication is enabled.")}</p>
 
           <div :if={@recovery_codes} id="totp-recovery-codes">
             <p style="color:var(--muted)">
-              Save these recovery codes somewhere safe — each works ONCE, and this is the only
-              time they're shown.
+              {gettext("Save these recovery codes somewhere safe — each works ONCE, and this is the only time they're shown.")}
             </p>
             <ul>
               <li :for={{code, i} <- Enum.with_index(@recovery_codes)} id={"recovery-code-#{i}"} style="font-family:monospace">
@@ -148,26 +151,25 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
 
           <form id="totp-regenerate-form" action={"#{enroll_action(@samen_mount)}/recovery_codes"} method="post" style="margin-top:16px">
             <.confirmation id="totp-regenerate-confirmation" asks={@asks} />
-            <button type="submit" id="totp-regenerate-codes" class="btn">Regenerate recovery codes</button>
+            <button type="submit" id="totp-regenerate-codes" class="btn">{gettext("Regenerate recovery codes")}</button>
           </form>
           <form id="totp-disable-form" action={"#{enroll_action(@samen_mount)}/disable"} method="post" style="margin-top:16px">
             <.confirmation id="totp-disable-confirmation" asks={@asks} />
-            <button type="submit" id="totp-disable" class="btn">Disable two-factor authentication</button>
+            <button type="submit" id="totp-disable" class="btn">{gettext("Disable two-factor authentication")}</button>
           </form>
         </div>
 
         <p :if={@asks == :nothing_to_ask} id="totp-enroll-no-password" style="color:var(--muted)">
-          You sign in through an identity provider and have no password here. To turn two-factor on, set a password first:
-          ask for a reset link on the sign-in page.
+          {gettext("You sign in through an identity provider and have no password here. To turn two-factor on, set a password first: ask for a reset link on the sign-in page.")}
         </p>
         <p :if={@asks == :unavailable} id="totp-enroll-unavailable" role="alert">
-          Your account could not be read right now. Reload the page to try again.
+          {gettext("Your account could not be read right now. Reload the page to try again.")}
         </p>
 
         <div :if={@asks in [:password, :code] and is_nil(@recovery_codes)} id="totp-enroll-setup">
-          <h3 :if={@enrolled?} style="margin:24px 0 4px">Use another authenticator</h3>
+          <h3 :if={@enrolled?} style="margin:24px 0 4px">{gettext("Use another authenticator")}</h3>
           <p style="color:var(--muted)">
-            Scan this in your authenticator app, or enter the secret manually.
+            {gettext("Scan this in your authenticator app, or enter the secret manually.")}
           </p>
           <p id="totp-enroll-uri" style="word-break:break-all;font-family:monospace;font-size:12px">
             {@provisioning_uri}
@@ -176,10 +178,10 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
 
           <.simple_form for={@confirm_form} id="totp-enroll-confirm-form" action={enroll_action(@samen_mount)} method="post">
             <input type="hidden" name="totp_secret" value={Base.encode32(@raw_secret, padding: false)} />
-            <.form_field field={@confirm_form[:code]} label="Enter the code this secret shows now" type="text" required />
+            <.form_field field={@confirm_form[:code]} label={gettext("Enter the code this secret shows now")} type="text" required />
             <.confirmation id="totp-enroll-confirmation" asks={@asks} />
             <:actions>
-              <.button type="submit" variant="primary" id="totp-enroll-confirm">Confirm and enable</.button>
+              <.button type="submit" variant="primary" id="totp-enroll-confirm">{gettext("Confirm and enable")}</.button>
             </:actions>
           </.simple_form>
         </div>
@@ -196,7 +198,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
     ~H"""
     <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
     <div class="field">
-      <label for={@id}>{if @asks == :code, do: "Current authenticator code, or a recovery code", else: "Current password"}</label>
+      <label for={@id}>{if @asks == :code, do: gettext("Current authenticator code, or a recovery code"), else: gettext("Current password")}</label>
       <input
         type={if @asks == :code, do: "text", else: "password"}
         id={@id}

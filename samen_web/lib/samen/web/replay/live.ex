@@ -12,6 +12,7 @@ defmodule Samen.Web.Replay.Live do
   # `denied/1` renders a refusal with NOTHING of the replay in it (operator: the
   # open-session-with-reason form, the `Samen.Web.Operator.ActivityLive` affordance).
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [operator_sidebar: 1]
@@ -67,10 +68,10 @@ defmodule Samen.Web.Replay.Live do
   def open_session(socket, reason) do
     case Impersonation.open_from_socket(socket, socket.assigns[:org_id], reason) do
       {:ok, _session} -> :ok
-      {:error, :reason_required} -> {:error, "A reason for access is required."}
-      {:error, :not_authorized} -> {:error, "Your operator role may not open an impersonation session."}
-      {:error, {:pii_shaped_reason, _}} -> {:error, "The reason must name the ticket, not the person."}
-      {:error, _} -> {:error, "The impersonation session could not be opened."}
+      {:error, :reason_required} -> {:error, gettext("A reason for access is required.")}
+      {:error, :not_authorized} -> {:error, gettext("Your operator role may not open an impersonation session.")}
+      {:error, {:pii_shaped_reason, _}} -> {:error, gettext("The reason must name the ticket, not the person.")}
+      {:error, _} -> {:error, gettext("The impersonation session could not be opened.")}
     end
   end
 
@@ -122,10 +123,10 @@ defmodule Samen.Web.Replay.Live do
               type="text"
               name="reason"
               id="session-reason-input"
-              placeholder="Reason (e.g. ticket #1234: replay the failed save)"
-              aria-label="Reason for access"
+              placeholder={gettext("Reason (e.g. ticket #1234: replay the failed save)")}
+              aria-label={gettext("Reason for access")}
             />
-            <button type="submit" id="start-session-btn" class="btn primary">Start session</button>
+            <button type="submit" id="start-session-btn" class="btn primary">{gettext("Start session")}</button>
           </form>
         <% end %>
       </div>
@@ -133,39 +134,37 @@ defmodule Samen.Web.Replay.Live do
     """
   end
 
-  defp denied_title(:no_session), do: "Access denied — no active impersonation session for this tenant."
-  defp denied_title(:unavailable), do: "We couldn't check access right now."
-  defp denied_title(:out_of_scope), do: "This account is not in your scope."
-  defp denied_title(:not_admin), do: "Replays are visible to org admins only."
-  defp denied_title(:cross_org), do: "Replays are visible only within your own org."
-  defp denied_title(:operator_plane), do: "Operators watch replays from the operator console."
-  defp denied_title(:expired), do: "Playback stopped — access ended."
-  defp denied_title(_), do: "No org resolved."
+  defp denied_title(:no_session), do: gettext("Access denied — no active impersonation session for this tenant.")
+  defp denied_title(:unavailable), do: gettext("We couldn't check access right now.")
+  defp denied_title(:out_of_scope), do: gettext("This account is not in your scope.")
+  defp denied_title(:not_admin), do: gettext("Replays are visible to org admins only.")
+  defp denied_title(:cross_org), do: gettext("Replays are visible only within your own org.")
+  defp denied_title(:operator_plane), do: gettext("Operators watch replays from the operator console.")
+  defp denied_title(:expired), do: gettext("Playback stopped — access ended.")
+  defp denied_title(_), do: gettext("No org resolved.")
 
   defp denied_body(:no_session),
     do:
-      "Watching a replay is impersonating: it requires a short-TTL, reason-required " <>
-        "impersonation session for this org, recorded in the tenant's ledger. Referenced " <>
-        "personal data still shows •••• unless a separate reveal grant covers the subject."
+      gettext("Watching a replay is impersonating: it requires a short-TTL, reason-required impersonation session for this org, recorded in the tenant's ledger. Referenced personal data still shows •••• unless a separate reveal grant covers the subject.")
 
   defp denied_body(:unavailable),
-    do: "Nothing was opened and nothing is shown. Reload this page to try again."
+    do: gettext("Nothing was opened and nothing is shown. Reload this page to try again.")
 
   defp denied_body(:out_of_scope),
-    do: "Your operator assignment does not cover this tenant; no session can be opened for it."
+    do: gettext("Your operator assignment does not cover this tenant; no session can be opened for it.")
 
   defp denied_body(:not_admin),
-    do: "A session replay shows what a member did. Only an owner or admin of this org may watch one."
+    do: gettext("A session replay shows what a member did. Only an owner or admin of this org may watch one.")
 
-  defp denied_body(:cross_org), do: "A replay is never shown across an org boundary."
+  defp denied_body(:cross_org), do: gettext("A replay is never shown across an org boundary.")
 
   defp denied_body(:operator_plane),
-    do: "Open the tenant from the operator console and start an impersonation session there."
+    do: gettext("Open the tenant from the operator console and start an impersonation session there.")
 
   defp denied_body(:expired),
-    do: "The session or role that allowed this replay is no longer active. Nothing more is shown."
+    do: gettext("The session or role that allowed this replay is no longer active. Nothing more is shown.")
 
-  defp denied_body(_), do: "Pick an org to see its replays."
+  defp denied_body(_), do: gettext("Pick an org to see its replays.")
 
   defp present(v) when is_binary(v) and v != "", do: v
   defp present(_), do: nil

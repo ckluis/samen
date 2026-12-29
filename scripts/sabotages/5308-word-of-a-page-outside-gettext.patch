@@ -1,0 +1,19 @@
+# SABOTAGE: A page has an English word in every language
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_of_pages_test.exs
+# MUST_FAIL: of the texts and the attributes a person reads, every word is in brackets or comes from a record
+diff --git a/samen_web/lib/samen/web/settings/profile_live.ex b/samen_web/lib/samen/web/settings/profile_live.ex
+index 65cb42ff5..3d15ecc4a 100644
+--- a/samen_web/lib/samen/web/settings/profile_live.ex
++++ b/samen_web/lib/samen/web/settings/profile_live.ex
+@@ -204,7 +204,7 @@ defmodule Samen.Web.Settings.ProfileLive do
+             <div class="wrap">
+               <div id="settings-profile-panel">
+                 <div class="gtitle">
+-                  <h3>{gettext("Your profile")}</h3>
++                  <h3>Your profile</h3>
+                   <span class="lane">{plane_note(@samen_mount)}</span>
+                 </div>
+ 

@@ -4,6 +4,8 @@ defmodule Samen.Web.Csv.Report do
   fail-closed PER ROW: a row that fails its governed create is recorded here and
   written nowhere — the report is the honest account of what was and wasn't imported.
   """
+  use Gettext, backend: Samen.Web.Gettext
+
   defstruct total: 0, created: 0, errors: [], stopped: nil
 
   @type t :: %__MODULE__{
@@ -67,6 +69,8 @@ defmodule Samen.Web.Csv do
   Composite values (`Samen.Type.FullName` etc.) serialize as JSON objects; import
   cells that parse as JSON objects/arrays are decoded before the governed cast.
   """
+
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.Csv.Report
   alias Samen.Web.ListState
@@ -307,6 +311,7 @@ defmodule Samen.Web.Csv do
   defp cell(%Decimal{} = value), do: Decimal.to_string(value, :normal)
 
   defp cell(value) when is_binary(value), do: value
+  # date: a program reads the export
   defp cell(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
   defp cell(value) when is_map(value) or is_list(value), do: value |> compact() |> Jason.encode!()
   defp cell(value), do: to_string(value)
@@ -434,7 +439,7 @@ defmodule Samen.Web.Csv do
 
       if outage?(e),
         do: :unavailable,
-        else: %Report{report | errors: [%{row: n, error: "could not be imported"} | report.errors]}
+        else: %Report{report | errors: [%{row: n, error: gettext("could not be imported")} | report.errors]}
   end
 
   # A data-layer outage: Ash's returned/raised `Unknown`/`Framework` classes (how a non-bang create reports a
@@ -460,20 +465,20 @@ defmodule Samen.Web.Csv do
   # The row error shown in the import report is VALUE-FREE: the failing field (a column name the
   # uploader already supplied) and the KIND of failure — never `Exception.message/1` or `inspect/1`
   # of the error, which interpolate the cell value that was rejected.
-  defp error_message(%Ash.Error.Forbidden{}), do: "forbidden"
+  defp error_message(%Ash.Error.Forbidden{}), do: gettext("forbidden")
 
   # (A data-layer outage never reaches here: `import/3` STOPS on one — see `Report.stopped`.) An Ash error
   # class that merely CONTAINS an outage error among others keeps the retry copy.
-  defp error_message(%Ash.Error.Unknown{}), do: "could not be saved right now — try again"
-  defp error_message(%Ash.Error.Framework{}), do: "could not be saved right now — try again"
+  defp error_message(%Ash.Error.Unknown{}), do: gettext("could not be saved right now — try again")
+  defp error_message(%Ash.Error.Framework{}), do: gettext("could not be saved right now — try again")
 
   defp error_message(%{errors: errors}) when is_list(errors) and errors != [] do
     errors |> Enum.map(&error_message/1) |> Enum.uniq() |> Enum.join("; ")
   end
 
-  defp error_message(%Ash.Error.Changes.Required{field: field}) when is_atom(field), do: "#{field} is required"
-  defp error_message(%{field: field} = error) when is_atom(field) and not is_nil(field) and is_exception(error), do: "#{field} is invalid"
-  defp error_message(_error), do: "could not be imported"
+  defp error_message(%Ash.Error.Changes.Required{field: field}) when is_atom(field), do: gettext("%{field} is required", field: field)
+  defp error_message(%{field: field} = error) when is_atom(field) and not is_nil(field) and is_exception(error), do: gettext("%{field} is invalid", field: field)
+  defp error_message(_error), do: gettext("could not be imported")
 
   # -- RFC 4180 (ship note: hand-rolled, no dependency) ------------------------
 

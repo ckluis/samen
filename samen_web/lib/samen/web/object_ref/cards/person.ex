@@ -9,6 +9,7 @@ defmodule Samen.Web.ObjectRef.Cards.Person do
   `Samen.Web.ObjectRef.FieldValue` (which passes a `%Masked{}` through untouched). It never
   reads a column directly nor unwraps a mask.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Web.ObjectRef.{Card, FieldValue}
 
@@ -18,9 +19,9 @@ defmodule Samen.Web.ObjectRef.Cards.Person do
 
     fields =
       [
-        {"Title", FieldValue.generic(Map.get(person, :job_title))},
-        {"Email", FieldValue.email(Map.get(person, :emails))},
-        {"Phone", FieldValue.phone(Map.get(person, :phones))}
+        {gettext("Title"), FieldValue.generic(Map.get(person, :job_title))},
+        {gettext("Email"), FieldValue.email(Map.get(person, :emails))},
+        {gettext("Phone"), FieldValue.phone(Map.get(person, :phones))}
       ]
       |> Enum.reject(fn {_l, v} -> v in [nil, "—"] end)
 
@@ -28,7 +29,7 @@ defmodule Samen.Web.ObjectRef.Cards.Person do
       key: key,
       id: person.id,
       title: title,
-      subtitle: "Contact",
+      subtitle: gettext("Contact"),
       fields: fields,
       badges: lifecycle_badge(person),
       icon: "P"

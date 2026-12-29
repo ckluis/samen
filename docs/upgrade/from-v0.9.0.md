@@ -354,6 +354,8 @@ reads no email in an organization that had contacts before.
    from where it was, in the calendar and in the calendar file. Such a digest follows summer time, for every zone and not for twelve.
 5. Optional: write dates and times on your own pages with `Samen.Format`, which knows the reader's zone and language, and begin with the check `mix samen.verify.dates --write-baseline`
    ([docs/guides/languages.md](../guides/languages.md)). A mail that shows a time takes the zone of who gets it: `Samen.Delivery.Rendering.render/5` has the option `:time_zone`.
+6. The pages of samen, and the generated screens that use `Samen.UI.Value`, show a time in the reader's zone. A field `type="datetime-local"` in a form of your app still shows and reads UTC. Where the same time stands on the page
+   too, give the field `in_zone`, and call `Samen.UI.Form.params(params)` in the events of the form (`phx-change` and `phx-submit`) before the form reads them. A form that has no such field needs nothing.
 
 **On the deployment, the person** applies the migration with the release: `bin/<app> eval '<App>.Release.migrate'`. The site stays up, and the release before runs with the three columns too. With D59 it is part of that day.
 An app whose people are mostly in one zone may name it: `config :samen_core, Samen.TimeZones, default: "Europe/Amsterdam"`. It moves the times on pages and of digests for whoever chose none, and no workflow.
@@ -362,7 +364,7 @@ A workflow from before has no zone and runs at the same times in UTC. One that i
 start the release before: it reads every schedule in UTC. It does so too while it still runs beside the new one: choose the zone of a workflow when it has stopped. A workflow that has a zone, and was run by the release
 before, starts one more time at the hour in UTC, and at its own hour from then on. `mix ecto.rollback` from the new one removes the three columns, and with them the zones people chose.
 
-Find it: `rg -n 'offset_minutes\(|ScheduleArm|Calendar.strftime|Date.utc_today|use Samen.Scopes.(Identity|Automation)' lib config`
+Find it: `rg -n 'datetime-local|offset_minutes\(|ScheduleArm|Calendar.strftime|Date.utc_today|use Samen.Scopes.(Identity|Automation)' lib config`
 
 **Check.** `mix samen.schema.status` prints `installed at version 14`. The profile page offers a time zone.
 

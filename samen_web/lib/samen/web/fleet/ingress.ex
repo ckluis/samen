@@ -15,6 +15,7 @@ defmodule Samen.Web.Fleet.Ingress do
   signed probe; "unavailable until configured" is what a poller must see. The body is
   static text — it discloses nothing the mounted route does not already imply.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -176,9 +177,11 @@ defmodule Samen.Web.Fleet.Ingress do
   end
 
   defp not_configured(conn) do
+    # text: another program reads it
     body =
       Jason.encode!(%{
         status: "fleet_not_configured",
+        # text: another program reads it
         error: "This app has no fleet credential configured, so it cannot serve a signed fleet response."
       })
 

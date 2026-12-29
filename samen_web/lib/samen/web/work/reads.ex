@@ -1,5 +1,7 @@
 defmodule Samen.Web.Work.Reads do
   @moduledoc false
+  use Gettext, backend: Samen.Web.Gettext
+
   # The framework Work read layer for the inherited Work pages (task list/detail,
   # project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
   #
@@ -111,11 +113,11 @@ defmodule Samen.Web.Work.Reads do
     end)
   end
 
-  defp status_label(:pending), do: "Pending"
-  defp status_label(:in_progress), do: "In progress"
-  defp status_label(:completed), do: "Completed"
-  defp status_label(:cancelled), do: "Cancelled"
-  defp status_label(other), do: to_string(other)
+  defp status_label(:pending), do: gettext("Pending")
+  defp status_label(:in_progress), do: gettext("In progress")
+  defp status_label(:completed), do: gettext("Completed")
+  defp status_label(:cancelled), do: gettext("Cancelled")
+  defp status_label(other), do: Samen.UI.Names.name(other)
 
   @doc """
   Build the Work Task TREE (T54, G6 — the FIRST client of the generic `Samen.Web.Reads.tree!/3`).

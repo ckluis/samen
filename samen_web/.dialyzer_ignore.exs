@@ -13,7 +13,6 @@
   {"lib/samen/web/ai/agent_reads.ex", :pattern_match_cov},
   {"lib/samen/web/ai/server.ex", :pattern_match_cov},
   {"lib/samen/web/auth/oidc_controller.ex", :pattern_match_cov},
-  {"lib/samen/web/crm/dashboard_live.ex", :pattern_match_cov},
   {"lib/samen/web/current_org.ex", :pattern_match_cov},
   {"lib/samen/web/webhook/ingress.ex", :pattern_match_cov},
 

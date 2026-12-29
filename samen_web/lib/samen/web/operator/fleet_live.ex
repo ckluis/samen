@@ -44,6 +44,7 @@ defmodule Samen.Web.Operator.FleetLive do
   # affordance is simply never emitted — a CONSEQUENCE of the list
   # comprehension, not a conditional branch keyed on the row count.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [assign_mount: 2, operator_sidebar: 1]
@@ -250,14 +251,14 @@ defmodule Samen.Web.Operator.FleetLive do
           <.operator_sidebar mount={@samen_mount} active={:fleet} />
         </:sidebar>
 
-        <.topbar title="Fleet" crumbs={["Operator plane", "Fleet"]} />
+        <.topbar title={gettext("Fleet")} crumbs={[gettext("Operator plane"), gettext("Fleet")]} />
 
         <div :if={@not_configured} class="wrap">
           <.empty_state
             class="fleet-not-configured"
             icon="⛴"
-            title="Fleet not configured."
-            body={"This cockpit's fleet mode is not usable yet (#{not_configured_reason(@not_configured)}). Wire fleet_namespace: on the operator mount, or set config :your_app, :fleet, mode: :manual|:heartbeat."}
+            title={gettext("Fleet not configured.")}
+            body={gettext("This cockpit's fleet mode is not usable yet (%{not_configured_reason}). Wire fleet_namespace: on the operator mount, or set config :your_app, :fleet, mode: :manual|:heartbeat.", not_configured_reason: not_configured_reason(@not_configured))}
           />
         </div>
 
@@ -268,26 +269,26 @@ defmodule Samen.Web.Operator.FleetLive do
         <div :if={!@not_configured and !@fleet_failed} class="wrap">
           <div class="gtitle" id="fleet-header">
             <h3>{Samen.Web.Operator.Fleet.pluralize(length(@tiles), "product")}</h3>
-            <span class="lane">· across {@reporting} of {@total} products reporting</span>
+            <span class="lane">{gettext("· across %{reporting} of %{total} products reporting", reporting: @reporting, total: @total)}</span>
           </div>
 
           <.empty_state
             :if={@tiles == []}
             class="fleet-empty"
             icon="⛴"
-            title="No products registered yet."
-            body="Register an app in mode A/B, or run this cockpit's own product in :embedded mode — the registry never contains an app that did not register."
+            title={gettext("No products registered yet.")}
+            body={gettext("Register an app in mode A/B, or run this cockpit's own product in :embedded mode — the registry never contains an app that did not register.")}
           />
 
           <table :if={@tiles != []} class="tbl" id="fleet-tiles">
             <thead>
               <tr>
-                <th scope="col">Product</th>
-                <th scope="col">Status</th>
-                <th scope="col">Health</th>
-                <th scope="col">MRR</th>
-                <th scope="col">Deliverability</th>
-                <th scope="col">vs fleet</th>
+                <th scope="col">{gettext("Product")}</th>
+                <th scope="col">{gettext("Status")}</th>
+                <th scope="col">{gettext("Health")}</th>
+                <th scope="col">{gettext("MRR")}</th>
+                <th scope="col">{gettext("Deliverability")}</th>
+                <th scope="col">{gettext("vs fleet")}</th>
               </tr>
             </thead>
             <tbody>
@@ -296,17 +297,17 @@ defmodule Samen.Web.Operator.FleetLive do
                   <.link navigate={"/operator/fleet/#{tile.app_id}"} class="fleet-tile-name">
                     {tile.display_name || tile.slug}
                   </.link>
-                  <div class="fleet-tile-slug" style="font-size:11px;color:var(--muted)">{tile.slug} · {tile.mode}</div>
+                  <div class="fleet-tile-slug" style="font-size:11px;color:var(--muted)">{tile.slug} · {Samen.UI.Names.name(tile.mode)}</div>
                 </td>
                 <td>
-                  <.pill variant={status_variant(tile.status)}>{tile.status}</.pill>
+                  <.pill variant={status_variant(tile.status)}>{Samen.UI.Names.name(tile.status)}</.pill>
                 </td>
-                <td>{Samen.Web.Operator.Fleet.metric(tile.report, "health_status")} · {Samen.Web.Operator.Fleet.metric(tile.report, "health_score")}</td>
+                <td>{Samen.UI.Names.name(Samen.Web.Operator.Fleet.metric(tile.report, "health_status"))} · {Samen.Web.Operator.Fleet.metric(tile.report, "health_score")}</td>
                 <td>{money(tile.report)}</td>
                 <td>{Samen.Web.Operator.Fleet.metric(tile.report, "deliverability_health_index")}</td>
                 <td>
                   <span :if={peers_of(@tiles, tile) != []} class="fleet-vs-peers" id={"fleet-peers-#{tile.app_id}"}>
-                    vs {length(peers_of(@tiles, tile))} other product(s) in the fleet
+                    {gettext("vs %{count} other product(s) in the fleet", count: length(peers_of(@tiles, tile)))}
                   </span>
                 </td>
               </tr>
@@ -314,25 +315,25 @@ defmodule Samen.Web.Operator.FleetLive do
           </table>
 
           <div class="gtitle" id="t156-header" style="margin-top:22px">
-            <h3>Platform health (T156)</h3>
-            <span class="lane">· cross-tenant, token-blind by construction</span>
+            <h3>{gettext("Platform health (T156)")}</h3>
+            <span class="lane">{gettext("· cross-tenant, token-blind by construction")}</span>
           </div>
           <div :if={@t156} class="card" id="t156-panel" style="padding:16px 20px">
-            <div>Deliverability health index (avg across reporting products): {@t156.deliverability_health_index || "—"}</div>
-            <div>Automation kill-switches engaged (fleet-wide): {@t156.automation.kill_switches_engaged || "—"}</div>
-            <div>Automation rules tripped, 24h (fleet-wide): {@t156.automation.rules_tripped_24h || "—"}</div>
+            <div>{gettext("Deliverability health index (avg across reporting products): %{deliverability_health_index}", deliverability_health_index: @t156.deliverability_health_index || "—")}</div>
+            <div>{gettext("Automation kill-switches engaged (fleet-wide): %{kill_switches_engaged}", kill_switches_engaged: @t156.automation.kill_switches_engaged || "—")}</div>
+            <div>{gettext("Automation rules tripped, 24h (fleet-wide): %{rules_tripped_24h}", rules_tripped_24h: @t156.automation.rules_tripped_24h || "—")}</div>
           </div>
 
           <div class="gtitle" id="fleet-attention-header" style="margin-top:22px">
-            <h3>Attention</h3>
+            <h3>{gettext("Attention")}</h3>
             <span class="n">{length(@attention)}</span>
           </div>
           <.empty_state
             :if={@attention == []}
             class="fleet-attention-empty"
             icon="✓"
-            title="Nothing needs attention."
-            body="No incident, staleness, or drift signals across the fleet."
+            title={gettext("Nothing needs attention.")}
+            body={gettext("No incident, staleness, or drift signals across the fleet.")}
           />
           <ul :if={@attention != []} id="fleet-attention-list">
             <li :for={{entry, idx} <- Enum.with_index(@attention)} id={"fleet-attention-#{idx}"}>
@@ -346,10 +347,10 @@ defmodule Samen.Web.Operator.FleetLive do
   end
 
   # Fixed copy per configuration reason — the reason's payload (a config value) is never printed.
-  defp not_configured_reason({:missing_namespace, _mode}), do: "no fleet namespace is wired on this mount"
-  defp not_configured_reason({:invalid_mode, _mode}), do: "the configured fleet mode is not recognised"
-  defp not_configured_reason({:invalid_namespace, _}), do: "the configured fleet namespace has no fleet resources"
-  defp not_configured_reason(_), do: "fleet is not configured"
+  defp not_configured_reason({:missing_namespace, _mode}), do: gettext("no fleet namespace is wired on this mount")
+  defp not_configured_reason({:invalid_mode, _mode}), do: gettext("the configured fleet mode is not recognised")
+  defp not_configured_reason({:invalid_namespace, _}), do: gettext("the configured fleet namespace has no fleet resources")
+  defp not_configured_reason(_), do: gettext("fleet is not configured")
 
   defp status_variant(:active), do: "ok"
   defp status_variant(:stale), do: "warn"

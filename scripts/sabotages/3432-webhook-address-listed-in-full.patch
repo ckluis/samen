@@ -5,14 +5,13 @@
 # TEST_FILES: test/samen/web/automation_draft_test.exs
 # MUST_FAIL: is in no value of the draft; an empty field keeps it, and what is typed replaces it
 diff --git a/samen_web/lib/samen/web/automation/action_form.ex b/samen_web/lib/samen/web/automation/action_form.ex
-index 87ee6826..e96b0f2b 100644
 --- a/samen_web/lib/samen/web/automation/action_form.ex
 +++ b/samen_web/lib/samen/web/automation/action_form.ex
-@@ -119,7 +119,7 @@ defmodule Samen.Web.Automation.ActionForm do
+@@ -120,7 +120,7 @@
      |> Map.drop(["kind" | names])
      |> Enum.sort()
      |> Enum.map(fn
--      {"url", url} when is_binary(url) -> {:host, URI.parse(url).host || "an address"}
+-      {"url", url} when is_binary(url) -> {:host, URI.parse(url).host || gettext("an address")}
 +      {"url", url} when is_binary(url) -> {:host, url}
        {name, _value} -> to_string(name)
      end)

@@ -23,6 +23,7 @@ defmodule Samen.Web.Auth.ResetLive do
   # controller. Status returns as `?reset=1` / `?error=weak_password` /
   # `?error=invalid_token`, read in `handle_params/3`.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -46,20 +47,20 @@ defmodule Samen.Web.Auth.ResetLive do
      assign(socket,
        reset?: true,
        error: nil,
-       flash_ok: "Your password has been reset. Every other session was signed out — sign in again."
+       flash_ok: gettext("Your password has been reset. Every other session was signed out — sign in again.")
      )}
   end
 
   def handle_params(%{"error" => "weak_password"}, _uri, socket) do
-    {:noreply, assign(socket, error: "Password must be at least #{PasswordPolicy.min_length()} characters.")}
+    {:noreply, assign(socket, error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length()))}
   end
 
   def handle_params(%{"error" => "invalid_token"}, _uri, socket) do
-    {:noreply, assign(socket, error: "This link is invalid or has expired.")}
+    {:noreply, assign(socket, error: gettext("This link is invalid or has expired."))}
   end
 
   def handle_params(%{"error" => _}, _uri, socket) do
-    {:noreply, assign(socket, error: "Something went wrong. Please try again.")}
+    {:noreply, assign(socket, error: gettext("Something went wrong. Please try again."))}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
@@ -76,7 +77,7 @@ defmodule Samen.Web.Auth.ResetLive do
       {:error, _weak} ->
         {:noreply,
          assign(socket,
-           error: "Password must be at least #{PasswordPolicy.min_length()} characters.",
+           error: gettext("Password must be at least %{min_length} characters.", min_length: PasswordPolicy.min_length()),
            flash_ok: nil,
            trigger_submit: false
          )}
@@ -94,7 +95,7 @@ defmodule Samen.Web.Auth.ResetLive do
     ~H"""
     <div id="auth-reset" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Choose a new password</h2>
+        <h2 style="margin:0 0 4px">{gettext("Choose a new password")}</h2>
 
         <p :if={@flash_ok} id="reset-ok" style="color:#15803D;margin:8px 0">{@flash_ok}</p>
         <p :if={@error} id="reset-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
@@ -110,10 +111,10 @@ defmodule Samen.Web.Auth.ResetLive do
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-          <.form_field field={@form[:password]} label="New password" type="password" required />
+          <.form_field field={@form[:password]} label={gettext("New password")} type="password" required />
 
           <:actions>
-            <.button type="submit" variant="primary" id="reset-submit">Reset password</.button>
+            <.button type="submit" variant="primary" id="reset-submit">{gettext("Reset password")}</.button>
           </:actions>
         </.simple_form>
       </div>

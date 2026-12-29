@@ -1,0 +1,19 @@
+# SABOTAGE: The names of the local times reach the form as a field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/form_components_test.exs
+# MUST_FAIL: is shown on their clock, and what the form sends is the moment in UTC
+diff --git a/samen_web/lib/samen/ui/form.ex b/samen_web/lib/samen/ui/form.ex
+index 75b6cc0cb..0de509dde 100644
+--- a/samen_web/lib/samen/ui/form.ex
++++ b/samen_web/lib/samen/ui/form.ex
+@@ -174,7 +174,7 @@ defmodule Samen.UI.Form do
+   """
+   @spec params(map()) :: map()
+   def params(params) when is_map(params) do
+-    {local, params} = Map.pop(params, "_local", [])
++    {local, params} = Map.get_and_update(params, "_local", &{&1 || [], &1})
+     for name <- List.wrap(local), is_map_key(params, name), reduce: params, do: (params -> Map.update!(params, name, &utc/1))
+   end
+ 

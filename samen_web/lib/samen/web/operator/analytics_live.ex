@@ -29,6 +29,7 @@ defmodule Samen.Web.Operator.AnalyticsLive do
   reveal path.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -190,32 +191,29 @@ defmodule Samen.Web.Operator.AnalyticsLive do
           <.operator_sidebar mount={@samen_mount} active={:analytics} />
         </:sidebar>
 
-        <.topbar title="Product analytics" crumbs={["Operator plane", "Analytics"]} />
+        <.topbar title={gettext("Product analytics")} crumbs={[gettext("Operator plane"), gettext("Analytics")]} />
 
-        <.token_blind_bar chip="no reveal path · k-anon suppressed">
-          <b>Cross-tenant floored aggregate.</b>
-          Funnel and retention counts summarize HMAC-pseudonymous actors across tenant
-          orgs — no <span class="mono">pii_</span> column exists on the
-          <span class="mono">pae</span>/<span class="mono">paf</span> path by construction.
-          A stage or cohort below the k-anonymity floor is suppressed
-          (<span class="mono">⊘</span>); the framework never un-suppresses.
+        <.token_blind_bar chip={gettext("no reveal path · k-anon suppressed")}>
+          <.sentence text={gettext("<b>Cross-tenant floored aggregate.</b> Funnel and retention counts summarize HMAC-pseudonymous actors across tenant orgs — no <code>pii_</code> column exists on the <code>pae</code>/<code>paf</code> path by construction. A stage or cohort below the k-anonymity floor is suppressed (<code>⊘</code>); the framework never un-suppresses.")}>
+            <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+          </.sentence>
         </.token_blind_bar>
 
         <div class="wrap">
           <%!-- T149 B2b — the AI "ask" box over the token-blind aggregate plane (augments the
                 static SEED below). Fail-honest: no narration is faked. --%>
           <div id="analytics-ask" class="card" style="padding:16px 20px;margin-bottom:16px">
-            <div class="gtitle" style="margin:0 0 8px"><h3>Ask (AI · aggregate plane)</h3></div>
+            <div class="gtitle" style="margin:0 0 8px"><h3>{gettext("Ask (AI · aggregate plane)")}</h3></div>
             <form phx-submit="ask" id="analytics-ask-form" style="display:flex;gap:8px;align-items:flex-start">
               <input type="text" name="q" id="analytics-ask-input" value={@ask_question || ""}
-                placeholder="e.g. Which plan tier drives the most MRR?"
+                placeholder={gettext("e.g. Which plan tier drives the most MRR?")}
                 style="flex:1;padding:8px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px" />
-              <.button variant="primary" type="submit" id="analytics-ask-submit">Ask</.button>
+              <.button variant="primary" type="submit" id="analytics-ask-submit">{gettext("Ask")}</.button>
             </form>
             <div :if={not @ask_available} id="ask-unwired" style="color:var(--muted);font-size:12px;margin-top:8px">
-              No aggregate projection wired for AI narration on this host (set the
-              <span class="mono">:analytics_ask_resource</span> mount label to a
-              <span class="mono">use Samen.Aggregate.Resource</span> module).
+              <.sentence text={gettext("No aggregate projection wired for AI narration on this host (set the <code>:analytics_ask_resource</code> mount label to a <code>use Samen.Aggregate.Resource</code> module).")}>
+                <:tag :let={words} name="code"><span class="mono">{words}</span></:tag>
+              </.sentence>
             </div>
             <div :if={@ask_result} id="ask-result" style="margin-top:10px">
               {ask_answer(@ask_result)}
@@ -224,23 +222,23 @@ defmodule Samen.Web.Operator.AnalyticsLive do
 
           <div id="activation-funnel">
             <div class="gtitle">
-              <h3>Activation funnel</h3>
+              <h3>{gettext("Activation funnel")}</h3>
               <span class="n">{length(@analytics.funnel)}</span>
-              <span class="lane">· signup → first-run → first-record · reads the paf rollup, never a live event scan</span>
+              <span class="lane">{gettext("· signup → first-run → first-record · reads the paf rollup, never a live event scan")}</span>
             </div>
             <.error_state :if={:funnel in @analytics_failed} class="funnel-error" body={Guard.message()} retry_event="retry_load" />
             <.empty_state
               :if={@analytics.funnel == [] and :funnel not in @analytics_failed}
               class="funnel-empty"
               icon="≋"
-              title="No product events yet."
-              body="Framework choke points emit the seed events (session.signed_in, first_run.completed, record.created); they roll up here per stage once the ledger has rows."
+              title={gettext("No product events yet.")}
+              body={gettext("Framework choke points emit the seed events (session.signed_in, first_run.completed, record.created); they roll up here per stage once the ledger has rows.")}
             />
             <.data_table :if={@analytics.funnel != [] and :funnel not in @analytics_failed}>
               <:head>
-                <th style="width:40%">Stage</th>
-                <th style="width:30%">Orgs reached</th>
-                <th style="width:30%">Actors</th>
+                <th style="width:40%">{gettext("Stage")}</th>
+                <th style="width:30%">{gettext("Orgs reached")}</th>
+                <th style="width:30%">{gettext("Actors")}</th>
               </:head>
               <tr :for={row <- @analytics.funnel} class="funnel-row" id={"funnel-#{row.stage}"}>
                 <td class="f-stage" style="font-weight:500;color:#3a3b45">{stage_label(row.stage)}</td>
@@ -251,7 +249,7 @@ defmodule Samen.Web.Operator.AnalyticsLive do
                 <td colspan="3">
                   <div class="supp">
                     <svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                    {@funnel_suppressed} funnel stages below the k-anonymity floor — suppressed to prevent re-identification.
+                    {gettext("%{funnel_suppressed} funnel stages below the k-anonymity floor — suppressed to prevent re-identification.", funnel_suppressed: @funnel_suppressed)}
                   </div>
                 </td>
               </tr>
@@ -260,22 +258,22 @@ defmodule Samen.Web.Operator.AnalyticsLive do
 
           <div id="retention-curve" style="margin-top:18px">
             <div class="gtitle">
-              <h3>Retention · 4-week curve</h3>
+              <h3>{gettext("Retention · 4-week curve")}</h3>
               <span class="n">{length(@analytics.retention)}</span>
-              <span class="lane">· weekly signup cohorts · retained % of each cohort's own actors · seed scope, W0–W4 only</span>
+              <span class="lane">{gettext("· weekly signup cohorts · retained % of each cohort's own actors · seed scope, W0–W4 only")}</span>
             </div>
             <.error_state :if={:retention in @analytics_failed} class="retention-error" body={Guard.message()} retry_event="retry_load" />
             <.empty_state
               :if={@analytics.retention == [] and :retention not in @analytics_failed}
               class="retention-empty"
               icon="▦"
-              title="No cohorts yet."
-              body="Each signup week becomes a cohort once actors have product events on the ledger; the rollup materializes offsets W0–W4."
+              title={gettext("No cohorts yet.")}
+              body={gettext("Each signup week becomes a cohort once actors have product events on the ledger; the rollup materializes offsets W0–W4.")}
             />
             <.data_table :if={@analytics.retention != [] and :retention not in @analytics_failed}>
               <:head>
-                <th>Cohort week</th>
-                <th>Size</th>
+                <th>{gettext("Cohort week")}</th>
+                <th>{gettext("Size")}</th>
                 <th :for={offset <- 0..4}>W{offset}</th>
               </:head>
               <tr :for={c <- @analytics.retention} class="retention-row" id={"retention-#{c.cohort_week}"}>
@@ -287,7 +285,7 @@ defmodule Samen.Web.Operator.AnalyticsLive do
                 <td colspan="7">
                   <div class="supp">
                     <svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                    {@retention_suppressed} cohorts below the k-anonymity floor — suppressed to prevent re-identification.
+                    {gettext("%{retention_suppressed} cohorts below the k-anonymity floor — suppressed to prevent re-identification.", retention_suppressed: @retention_suppressed)}
                   </div>
                 </td>
               </tr>
@@ -330,22 +328,22 @@ defmodule Samen.Web.Operator.AnalyticsLive do
 
   defp honest_text(result) do
     case result do
-      {:error, :empty} -> "Enter a question above."
-      {:error, :not_configured} -> "AI analytics is not configured (no provider / aggregate projection wired). No narration was produced."
-      {:error, :unauthorized} -> "This caller is not authorized for the cross-tenant aggregate read."
-      {:error, :unavailable} -> "AI analytics is unavailable right now. No narration was produced. Try again."
-      {:error, :forbidden} -> "This caller is not authorized for the cross-tenant aggregate read."
-      {:error, _reason} -> "AI analytics did not produce a narration."
-      _ -> "No result."
+      {:error, :empty} -> gettext("Enter a question above.")
+      {:error, :not_configured} -> gettext("AI analytics is not configured (no provider / aggregate projection wired). No narration was produced.")
+      {:error, :unauthorized} -> gettext("This caller is not authorized for the cross-tenant aggregate read.")
+      {:error, :unavailable} -> gettext("AI analytics is unavailable right now. No narration was produced. Try again.")
+      {:error, :forbidden} -> gettext("This caller is not authorized for the cross-tenant aggregate read.")
+      {:error, _reason} -> gettext("AI analytics did not produce a narration.")
+      _ -> gettext("No result.")
     end
   end
 
-  defp stage_label("signup"), do: "Signed in"
-  defp stage_label("first_run"), do: "First run completed"
-  defp stage_label("first_record"), do: "First record created"
-  defp stage_label(other), do: to_string(other)
+  defp stage_label("signup"), do: gettext("Signed in")
+  defp stage_label("first_run"), do: gettext("First run completed")
+  defp stage_label("first_record"), do: gettext("First record created")
+  defp stage_label(other), do: Samen.UI.Names.name(other)
 
-  defp week_label(%Date{} = d), do: Calendar.strftime(d, "%Y-%m-%d")
+  defp week_label(%Date{} = d), do: Samen.Format.date(d)
   defp week_label(other), do: to_string(other)
 
   # Token-blind cell rendering — a %Suppressed{} (or nil) renders ⊘, NEVER the value.
@@ -362,7 +360,7 @@ defmodule Samen.Web.Operator.AnalyticsLive do
     case Enum.find(weeks, &(&1.offset == offset)) do
       nil -> "—"
       %{rate: nil} -> "—"
-      %{rate: rate} -> "#{Float.round(rate * 100, 1)}%"
+      %{rate: rate} -> Samen.Format.number(rate * 100, decimals: 1) <> "%"
     end
   end
 

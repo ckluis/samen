@@ -15,6 +15,7 @@ defmodule Samen.UI.Dashboard do
   library (`CLAUDE.md`).
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI.Feedback, only: [empty_state: 1, skeleton: 1]
   import Samen.UI.State, only: [error_state: 1]
@@ -37,7 +38,7 @@ defmodule Samen.UI.Dashboard do
   attr :loading, :boolean, default: false
   attr :error, :any, default: nil
   attr :retry_event, :string, default: nil
-  attr :empty_text, :string, default: "Nothing to show yet."
+  attr :empty_text, :string, default: nil
 
   slot :tile do
     attr :title, :string
@@ -52,7 +53,7 @@ defmodule Samen.UI.Dashboard do
     else
       ~H"""
       <div :if={@tile == []} id={@id} class="dash-grid dash-empty">
-        <.empty_state class="dash-empty-state" title={@empty_text} />
+        <.empty_state class="dash-empty-state" title={@empty_text || gettext("Nothing to show yet.")} />
       </div>
       <div :if={@tile != []} id={@id} class="dash-grid">
         <section :for={tile <- @tile} class={["dash-tile", "span-#{tile[:span] || 1}"]}>

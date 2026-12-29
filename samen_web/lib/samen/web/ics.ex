@@ -1,3 +1,4 @@
+# text of this file: the form of iCalendar, which a program reads
 defmodule Samen.Web.Ics do
   @moduledoc """
   Framework `.ics` (RFC-5545 `text/calendar`) export for a Calendar `Event`
@@ -146,6 +147,7 @@ defmodule Samen.Web.Ics do
   defp maybe_line(prop, value), do: "#{prop}:#{escape(value)}\r\n"
 
   defp basic_utc(%DateTime{} = dt) do
+    # date: the form of iCalendar
     dt |> DateTime.shift_zone!("Etc/UTC") |> Calendar.strftime("%Y%m%dT%H%M%SZ")
   end
 
@@ -210,6 +212,7 @@ defmodule Samen.Web.Ics do
 
   defp two(number), do: number |> Integer.to_string() |> String.pad_leading(2, "0")
 
+  # date: the form of iCalendar
   defp basic_local(at), do: Calendar.strftime(at, "%Y%m%dT%H%M%S")
 
   # RFC 5545 §3.3.11 text escaping: backslash, comma, semicolon, then newlines.

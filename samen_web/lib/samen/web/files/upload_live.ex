@@ -59,6 +59,7 @@ defmodule Samen.Web.Files.UploadLive do
     sortable: [:inserted_at, :status, :content_type],
     filter_fields: [:status, :content_type],
     default_sort: {:inserted_at, :desc}
+  use Gettext, backend: Samen.Web.Gettext
 
   # Maximum allowed upload entries in a single request (the LiveView accept/size are
   # a UI hint; the hard enforcement is in Samen.Files.upload/3). Keep in sync with
@@ -151,11 +152,11 @@ defmodule Samen.Web.Files.UploadLive do
 
     cond do
       not writable?(mount) ->
-        {:noreply, assign(socket, upload_error: "upload not permitted on this plane")}
+        {:noreply, assign(socket, upload_error: gettext("upload not permitted on this plane"))}
 
       # Uploading is a member's (the kernel's `File` create is `RoleAtLeast :member`); the handler checks it itself.
       not TenantActor.member?(socket) ->
-        {:noreply, assign(socket, upload_error: "your role can view files but not upload them", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("your role can view files but not upload them"), upload_result: nil)}
 
       true ->
         do_upload(socket)
@@ -200,21 +201,21 @@ defmodule Samen.Web.Files.UploadLive do
          |> load(org_id)}
 
       [{:error, {:content_type_not_allowed, ct}}] ->
-        {:noreply, assign(socket, upload_error: "file type not permitted: #{ct}", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("file type not permitted: %{ct}", ct: ct), upload_result: nil)}
 
       [{:error, {:too_large, _size, max}}] ->
         max_mb = div(max, 1_048_576)
-        {:noreply, assign(socket, upload_error: "file exceeds the #{max_mb} MB size limit", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("file exceeds the %{max_mb} MB size limit", max_mb: max_mb), upload_result: nil)}
 
       [{:error, :not_configured}] ->
-        {:noreply, assign(socket, upload_error: "file storage is not configured on this deployment — nothing was saved", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("file storage is not configured on this deployment — nothing was saved"), upload_result: nil)}
 
       [{:error, _reason}] ->
         # Never `inspect(reason)`: a reason term can carry storage keys and values.
-        {:noreply, assign(socket, upload_error: "upload failed — nothing was saved. Try again.", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("upload failed — nothing was saved. Try again."), upload_result: nil)}
 
       _ ->
-        {:noreply, assign(socket, upload_error: "no file selected", upload_result: nil)}
+        {:noreply, assign(socket, upload_error: gettext("no file selected"), upload_result: nil)}
   end
   end
 
@@ -229,7 +230,7 @@ defmodule Samen.Web.Files.UploadLive do
           <.files_sidebar mount={@samen_mount} org_id={@org_id} active={:files} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Files" crumbs={crumbs(@samen_mount, @org_id)}>
+        <.topbar title={gettext("Files")} crumbs={crumbs(@samen_mount, @org_id)}>
           <:actions></:actions>
         </.topbar>
 
@@ -239,15 +240,15 @@ defmodule Samen.Web.Files.UploadLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Files" nothing="there are no files to show" />
+          <.actor_refused state={@actor_state} title={gettext("Files")} nothing={gettext("there are no files to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Files org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Files org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="wrap">
             <div id="files-upload-panel">
               <div class="gtitle">
-                <h3>Upload a file</h3>
-                <span class="lane">files are held in quarantine until scanned</span>
+                <h3>{gettext("Upload a file")}</h3>
+                <span class="lane">{gettext("files are held in quarantine until scanned")}</span>
               </div>
 
               <%= if @can_write do %>
@@ -260,7 +261,7 @@ defmodule Samen.Web.Files.UploadLive do
                     id="upload-submit"
                     disabled={Enum.empty?(@uploads[@upload_ref].entries)}
                   >
-                    Upload
+                    {gettext("Upload")}
                   </.button>
                 </form>
 
@@ -270,7 +271,7 @@ defmodule Samen.Web.Files.UploadLive do
 
                 <%= if @upload_result do %>
                   <p id="upload-success" style="color:#15803D;margin-top:8px">
-                    Uploaded — file is <strong>quarantined</strong> pending scan (id: {@upload_result.id}).
+                    <.sentence text={gettext("Uploaded — file is <strong>quarantined</strong> pending scan (id: %{id}).", id: @upload_result.id)} />
                   </p>
                 <% end %>
               <% end %>
@@ -278,38 +279,38 @@ defmodule Samen.Web.Files.UploadLive do
 
             <div id="files-list-panel" style="margin-top:24px">
               <div class="gtitle">
-                <h3>Files</h3>
-                <span class="lane">status · via PiiResolution · {plane_note(@samen_mount)}</span>
+                <h3>{gettext("Files")}</h3>
+                <span class="lane">{gettext("status · via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="files"
                 page={@page}
                 state={@list_state}
                 row_class="file-row"
-                filter_placeholder="Filter by status or content type…"
-                empty_text="No files yet."
+                filter_placeholder={gettext("Filter by status or content type…")}
+                empty_text={gettext("No files yet.")}
                 empty_icon="⊡"
-                empty_body="Upload a file above. All new files are quarantined until a scanner promotes them."
+                empty_body={gettext("Upload a file above. All new files are quarantined until a scanner promotes them.")}
               >
                 <:head>
-                  <th scope="col" style="width:36%">Filename</th>
-                  <th scope="col" style="width:16%">Type</th>
-                  <.sort_header field={:status} label="Status" sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:12%">Size</th>
-                  <.sort_header field={:inserted_at} label="Uploaded" sort={@list_state.sort} width="16%" />
-                  <th scope="col" style="width:8%"><span class="sr-only">Actions</span></th>
+                  <th scope="col" style="width:36%">{gettext("Filename")}</th>
+                  <th scope="col" style="width:16%">{gettext("Type")}</th>
+                  <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:12%">{gettext("Size")}</th>
+                  <.sort_header field={:inserted_at} label={gettext("Uploaded")} sort={@list_state.sort} width="16%" />
+                  <th scope="col" style="width:8%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={f}>
                   <td class="f-name">{f.filename || "—"}</td>
                   <td class="f-type" style="font-size:12px;color:var(--muted)">{f.content_type || "—"}</td>
                   <td class="f-status">
-                    <span class={"status-pill status-#{f.status}"}>{f.status}</span>
+                    <span class={"status-pill status-#{f.status}"}>{Samen.UI.Names.name(f.status)}</span>
                   </td>
                   <td class="f-size" style="font-size:12px;color:var(--muted)">{format_bytes(f.size_bytes)}</td>
                   <td class="f-uploaded" style="font-size:12px;color:var(--muted)">{uploaded_at(f)}</td>
                   <td class="f-actions">
                     <.link :if={f.status == :active} navigate={file_path(@samen_mount, f.id, @org_id)} id={"preview-#{f.id}"}>
-                      Preview
+                      {gettext("Preview")}
                     </.link>
                   </td>
                 </:row>
@@ -326,10 +327,10 @@ defmodule Samen.Web.Files.UploadLive do
 
   defp no_org?(socket), do: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil)
 
-  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), "Files"]
+  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), gettext("Files")]
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · masked"
-  defp plane_note(_), do: "your org in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
+  defp plane_note(_), do: gettext("your org in the clear")
 
   defp format_bytes(nil), do: "—"
   defp format_bytes(n) when n < 1_024, do: "#{n} B"
@@ -337,7 +338,7 @@ defmodule Samen.Web.Files.UploadLive do
   defp format_bytes(n), do: "#{div(n, 1_048_576)} MB"
 
   defp uploaded_at(%{inserted_at: %DateTime{} = at}),
-    do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+    do: Samen.Format.datetime(at)
 
   defp uploaded_at(_), do: "—"
 end

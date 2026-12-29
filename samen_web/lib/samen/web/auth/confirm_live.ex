@@ -35,6 +35,7 @@ defmodule Samen.Web.Auth.ConfirmLive do
   socket.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Identity.Confirm
   alias Samen.Web.Mount
@@ -77,7 +78,7 @@ defmodule Samen.Web.Auth.ConfirmLive do
 
   # Generic, no-oracle copy — an absent, expired, wrong-context, or
   # already-consumed token all collapse to the SAME message.
-  defp consume_error_code(_code), do: "This link is invalid or has expired."
+  defp consume_error_code(_code), do: gettext("This link is invalid or has expired.")
 
   defp verify_action(%Mount{} = mount, token), do: "#{Mount.label(mount, :verify_path, "/verify")}/#{token}"
 
@@ -103,16 +104,16 @@ defmodule Samen.Web.Auth.ConfirmLive do
     ~H"""
     <div id="auth-confirm" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 :if={@verified?} id="confirm-ok" style="margin:0 0 4px">Email verified</h2>
+        <h2 :if={@verified?} id="confirm-ok" style="margin:0 0 4px">{gettext("Email verified")}</h2>
         <p :if={@verified?} style="margin:0;color:var(--muted)">
-          Your email address is confirmed — you're all set.
+          {gettext("Your email address is confirmed — you're all set.")}
         </p>
         <p :if={@verified? and @no_sign_in?} id="confirm-no-sign-in" style="margin:12px 0 0">
-          Sign in with your identity provider, or set a password with "Forgot password".
+          {gettext("Sign in with your identity provider, or set a password with \"Forgot password\".")}
         </p>
 
         <h2 :if={not @verified?} id="confirm-error-title" style="margin:0 0 4px">
-          Couldn't verify this link
+          {gettext("Couldn't verify this link")}
         </h2>
         <p :if={not @verified?} id="confirm-error" style="margin:0;color:#B91C1C">{@error}</p>
       </div>

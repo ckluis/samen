@@ -40,10 +40,10 @@ defmodule Samen.UI.Gantt do
   by ordinary GET.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.UI.State
 
-  @month_abbr ~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)
 
   @doc """
   Render a `%Samen.Web.Board{}` (lanes) as a horizontal timeline / Gantt over a window.
@@ -106,9 +106,9 @@ defmodule Samen.UI.Gantt do
     ~H"""
     <div id={@id} class="gantt" role="grid" aria-label={@window_label}>
       <header class="gantt-h">
-        <.nav_arrow href={@prev_href} label="Previous window" glyph="‹" id={"#{@id}-prev"} />
+        <.nav_arrow href={@prev_href} label={gettext("Previous window")} glyph="‹" id={"#{@id}-prev"} />
         <h2 class="gantt-title" id={"#{@id}-title"}>{@window_label}</h2>
-        <.nav_arrow href={@next_href} label="Next window" glyph="›" id={"#{@id}-next"} />
+        <.nav_arrow href={@next_href} label={gettext("Next window")} glyph="›" id={"#{@id}-next"} />
       </header>
 
       <div class="gantt-axis" role="row">
@@ -152,7 +152,7 @@ defmodule Samen.UI.Gantt do
 
             <p :if={lane.rows == []} class="gantt-lane-empty">{@empty_text}</p>
 
-            <span :if={overflow(lane) > 0} class="gantt-more">+{overflow(lane)} more</span>
+            <span :if={overflow(lane) > 0} class="gantt-more">{gettext("+%{overflow} more", overflow: overflow(lane))}</span>
           </div>
         </div>
 
@@ -264,9 +264,7 @@ defmodule Samen.UI.Gantt do
   defp add_seconds(%DateTime{} = s, secs), do: DateTime.add(s, secs, :second)
   defp add_seconds(%NaiveDateTime{} = s, secs), do: NaiveDateTime.add(s, secs, :second)
 
-  defp tick_label(%Date{month: m, day: d}), do: "#{Enum.at(@month_abbr, m - 1)} #{d}"
-  defp tick_label(%DateTime{month: m, day: d}), do: "#{Enum.at(@month_abbr, m - 1)} #{d}"
-  defp tick_label(%NaiveDateTime{month: m, day: d}), do: "#{Enum.at(@month_abbr, m - 1)} #{d}"
+  defp tick_label(at), do: Samen.UI.DayNames.day(at)
 
   # -- lane helpers ------------------------------------------------------------
 
@@ -278,7 +276,7 @@ defmodule Samen.UI.Gantt do
   defp stack_height(_), do: 46
 
   defp lane_label(%{label: label}) when not is_nil(label), do: to_string(label)
-  defp lane_label(%{key: nil}), do: "All"
+  defp lane_label(%{key: nil}), do: gettext("All")
   defp lane_label(%{key: key}), do: to_string(key)
   defp lane_label(_), do: ""
 

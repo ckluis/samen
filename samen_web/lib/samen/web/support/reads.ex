@@ -32,6 +32,8 @@ defmodule Samen.Web.Support.Reads do
   through the shared chokepoint.
   """
 
+  use Gettext, backend: Samen.Web.Gettext
+
   require Ash.Query
 
   alias Samen.Web.Mount
@@ -316,6 +318,7 @@ defmodule Samen.Web.Support.Reads do
   ticket_id → the id of the agent who answered it first, for these tickets. A ticket has no agent of its own: who handles it is
   who wrote the first message of an agent in its conversations. A ticket no agent answered is not in the map. Raises; for
   use inside a guarded read.
+  use Gettext, backend: Samen.Web.Gettext
   """
   def first_agent_by_ticket(_mount, _scope, []), do: %{}
 
@@ -419,11 +422,11 @@ defmodule Samen.Web.Support.Reads do
   def expand_macro(_macro, _agents), do: ""
 
   defp agent_name_placeholder([%{full_name: full_name} | _]), do: to_string(render_agent_name_for_macro(full_name))
-  defp agent_name_placeholder(_), do: "our team"
+  defp agent_name_placeholder(_), do: gettext("our team")
 
   defp render_agent_name_for_macro(%Samen.Masked{} = m), do: m
   defp render_agent_name_for_macro(name) when is_binary(name), do: decode_macro_full_name(name) || name
-  defp render_agent_name_for_macro(_), do: "our team"
+  defp render_agent_name_for_macro(_), do: gettext("our team")
 
   defp decode_macro_full_name(name) when is_binary(name) do
     case Jason.decode(name) do

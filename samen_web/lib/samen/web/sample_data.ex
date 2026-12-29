@@ -1,3 +1,4 @@
+# text of this file: the names in sample records, which are data
 defmodule Samen.Web.SampleData do
   @moduledoc """
   The GUARDED in-app sample-data action (WS-A design §3.1 / AC-G5-3, RP-G5-3) — the seed

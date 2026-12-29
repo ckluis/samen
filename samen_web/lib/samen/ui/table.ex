@@ -8,6 +8,7 @@ defmodule Samen.UI.Table do
   `Samen.UI` re-exports each via `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI.Shell, only: [button: 1]
   import Samen.UI.Feedback, only: [empty_state: 1, skeleton: 1]
@@ -36,7 +37,7 @@ defmodule Samen.UI.Table do
   attr :loading, :boolean, default: false, doc: "render the skeleton instead of the table (F04)"
   attr :error, :any, default: nil, doc: "an error message (binary) or `true`: render the error state"
   attr :retry_event, :string, default: nil, doc: "LiveView event the error state's retry button fires"
-  attr :empty_text, :string, default: "Nothing to show.", doc: "copy shown when the body has no rows"
+  attr :empty_text, :string, default: nil, doc: "copy shown when the body has no rows"
 
   slot :head, required: true
   slot :inner_block, required: true
@@ -65,7 +66,7 @@ defmodule Samen.UI.Table do
             <%= if @empty != [] do %>
               {render_slot(@empty)}
             <% else %>
-              {@empty_text}
+              {@empty_text || gettext("Nothing to show.")}
             <% end %>
           </p>
         </div>
@@ -132,11 +133,11 @@ defmodule Samen.UI.Table do
   attr :selectable, :boolean, default: false
   attr :row_class, :string, default: nil, doc: "extra class on each row <tr> (e.g. \"contact-row\")"
   attr :bulk_actions, :list, default: []
-  attr :filter_placeholder, :string, default: "Filter…"
-  attr :empty_text, :string, default: "Nothing here yet."
+  attr :filter_placeholder, :string, default: nil
+  attr :empty_text, :string, default: nil
   attr :empty_icon, :string, default: nil
   attr :empty_body, :string, default: nil
-  attr :no_match_text, :string, default: "No matches", doc: "title when a non-blank filter matched nothing (F21)"
+  attr :no_match_text, :string, default: nil, doc: "title when a non-blank filter matched nothing (F21)"
   slot :head, required: true
   slot :row, required: true
   slot :bulk_bar
@@ -162,20 +163,20 @@ defmodule Samen.UI.Table do
             type="search"
             name="filter"
             value={@filter}
-            placeholder={@filter_placeholder}
+            placeholder={@filter_placeholder || gettext("Filter…")}
             phx-debounce="300"
             autocomplete="off"
-            aria-label="Filter list"
+            aria-label={gettext("Filter list")}
           />
         </form>
         <div
           :if={@selectable and MapSet.size(@selected) > 0}
           class="bulk-bar"
           role="toolbar"
-          aria-label="Bulk actions"
+          aria-label={gettext("Bulk actions")}
           style="display:flex;align-items:center;gap:8px"
         >
-          <span class="bulk-count">{MapSet.size(@selected)} selected</span>
+          <span class="bulk-count">{gettext("%{count} selected", count: MapSet.size(@selected))}</span>
           <%= if @bulk_bar != [] do %>
             {render_slot(@bulk_bar, @selected)}
           <% else %>
@@ -183,7 +184,7 @@ defmodule Samen.UI.Table do
               :for={action <- @bulk_actions}
               phx-click="bulk"
               phx-value-action={bulk_action_name(action)}
-              busy_text="Working…"
+              busy_text={gettext("Working…")}
             >
               {bulk_action_label(action)}
             </.button>
@@ -205,19 +206,19 @@ defmodule Samen.UI.Table do
         <% @items == [] and String.trim(@filter) != "" -> %>
           <.empty_state
             class="list-empty list-no-match"
-            title={@no_match_text}
-            body={"Nothing matches “#{@filter}”."}
+            title={@no_match_text || gettext("No matches")}
+            body={gettext("Nothing matches “%{filter}”.", filter: @filter)}
           >
             <:actions>
               <.button phx-click="filter" phx-value-filter="">
-                Clear filter
+                {gettext("Clear filter")}
               </.button>
             </:actions>
           </.empty_state>
         <% @items == [] and @empty != [] -> %>
           {render_slot(@empty)}
         <% @items == [] -> %>
-          <.empty_state class="list-empty" title={@empty_text} body={@empty_body} icon={@empty_icon}>
+          <.empty_state class="list-empty" title={@empty_text || gettext("Nothing here yet.")} body={@empty_body} icon={@empty_icon}>
             <:actions :if={@empty_actions != []}>{render_slot(@empty_actions)}</:actions>
             <:sample :if={@empty_sample != []}>{render_slot(@empty_sample)}</:sample>
           </.empty_state>
@@ -229,7 +230,7 @@ defmodule Samen.UI.Table do
                 type="checkbox"
                 phx-click="select_all"
                 checked={list_all_selected?(@items, @selected)}
-                aria-label="Select all rows on this page"
+                aria-label={gettext("Select all rows on this page")}
               />
             </th>
             {render_slot(@head)}
@@ -241,7 +242,7 @@ defmodule Samen.UI.Table do
                 phx-click="select"
                 phx-value-id={item.id}
                 checked={MapSet.member?(@selected, item.id)}
-                aria-label="Select row"
+                aria-label={gettext("Select row")}
               />
             </td>
             {render_slot(@row, item)}
@@ -253,22 +254,22 @@ defmodule Samen.UI.Table do
             phx-click="paginate"
             phx-value-dir="prev"
             disabled={not @prev?}
-            aria-label="Previous page"
+            aria-label={gettext("Previous page")}
             busy_text="…"
           >
-            ‹ Prev
+            {gettext("‹ Prev")}
           </.button>
           <.button
             phx-click="paginate"
             phx-value-dir="next"
             disabled={not @page.has_more}
-            aria-label="Next page"
+            aria-label={gettext("Next page")}
             busy_text="…"
           >
-            Next ›
+            {gettext("Next ›")}
           </.button>
           <span class="list-page-size" style="color:var(--muted);font-size:12px">
-            page size {@page.page_size}
+            {gettext("page size %{page_size}", page_size: @page.page_size)}
           </span>
         </div>
       <% end %>

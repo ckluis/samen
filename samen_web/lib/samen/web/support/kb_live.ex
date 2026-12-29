@@ -25,6 +25,7 @@ defmodule Samen.Web.Support.KbLive do
   form of an article, which a member of the organisation opens; the list shows none of them.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Support.Live, only: [assign_mount: 2, support_sidebar: 1]
@@ -147,7 +148,7 @@ defmodule Samen.Web.Support.KbLive do
   # `publish` keeps its own, stricter, kernel gate.
   def handle_event(event, _params, %{assigns: %{can_write: false}} = socket)
       when event in ~w(new_article validate_new save_new edit_article validate_edit save_edit) do
-    {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, "change articles"))}
+    {:noreply, put_flash(socket, :error, Guard.write_copy(:forbidden, gettext("change articles")))}
   end
 
   def handle_event("new_article", _params, socket) do
@@ -167,7 +168,7 @@ defmodule Samen.Web.Support.KbLive do
     case Guard.submit_form(:support_save_article, socket.assigns[:org_id], socket.assigns.new_form, with_org(params, socket)) do
       {:ok, _article} -> {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that article"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that article")))}
 
       {:error, form} -> {:noreply, assign(socket, new_form: form)}
     end
@@ -188,7 +189,7 @@ defmodule Samen.Web.Support.KbLive do
     case Guard.submit_form(:support_edit_article, socket.assigns[:org_id], socket.assigns.edit_form, operator_params(params, socket)) do
       {:ok, _article} -> {:noreply, socket |> assign(edit_id: nil, edit_form: nil) |> load(socket.assigns.org_id)}
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that article"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that article")))}
 
       {:error, form} -> {:noreply, assign(socket, edit_form: form)}
     end
@@ -203,10 +204,10 @@ defmodule Samen.Web.Support.KbLive do
     case KbReads.publish_article(socket.assigns.kb_mount, scope, id) do
       {:ok, _} -> {:noreply, load(assign(socket, save_error: nil), socket.assigns.org_id)}
       {:error, :unavailable} ->
-        {:noreply, assign(socket, save_error: "Couldn't publish this article right now. Nothing was published — try again.")}
+        {:noreply, assign(socket, save_error: gettext("Couldn't publish this article right now. Nothing was published — try again."))}
 
       {:error, _} ->
-        {:noreply, assign(socket, save_error: "Could not publish this article (admin role required).")}
+        {:noreply, assign(socket, save_error: gettext("Could not publish this article (admin role required)."))}
     end
   end
 
@@ -226,10 +227,10 @@ defmodule Samen.Web.Support.KbLive do
           <.support_sidebar mount={@samen_mount} org_id={@org_id} active={:support_kb} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Knowledge base" crumbs={crumbs(@samen_mount, @org_id)}>
+        <.topbar title={gettext("Knowledge base")} crumbs={crumbs(@samen_mount, @org_id)}>
           <:actions>
             <.button :if={@can_write and @kb_mount} variant="primary" phx-click="new_article" id="new-article">
-              New article
+              {gettext("New article")}
             </.button>
           </:actions>
         </.topbar>
@@ -240,17 +241,17 @@ defmodule Samen.Web.Support.KbLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Knowledge base" nothing="there are no articles to show" />
+          <.actor_refused state={@actor_state} title={gettext("Knowledge base")} nothing={gettext("there are no articles to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Support org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Support org: %{org_id}", org_id: @org_id)}</span>
 
           <%= if @kb_mount == nil do %>
             <div class="wrap">
               <.empty_state
                 class="kb-not-adopted"
                 icon="📚"
-                title="Knowledge base not set up."
-                body="Wire the host's CMS namespace on the Support mount via the kb_namespace: label (e.g. kb_namespace: Samen.Scopes.Cms) to enable the knowledge base here."
+                title={gettext("Knowledge base not set up.")}
+                body={gettext("Wire the host's CMS namespace on the Support mount via the kb_namespace: label (e.g. kb_namespace: Samen.Scopes.Cms) to enable the knowledge base here.")}
               />
             </div>
           <% else %>
@@ -263,7 +264,7 @@ defmodule Samen.Web.Support.KbLive do
             <div class="wrap">
               <div id="kb-articles">
                 <div class="gtitle">
-                  <h3>Articles</h3>
+                  <h3>{gettext("Articles")}</h3>
                   <span class="n">{length(@articles)}</span>
                 </div>
 
@@ -274,20 +275,20 @@ defmodule Samen.Web.Support.KbLive do
                   <.empty_state
                     class="kb-empty"
                     icon="📚"
-                    title="No articles yet."
-                    body="Author your first knowledge-base article — internal notes for agents, or public self-serve help."
+                    title={gettext("No articles yet.")}
+                    body={gettext("Author your first knowledge-base article — internal notes for agents, or public self-serve help.")}
                   >
                     <:actions :if={@can_write}>
-                      <.button variant="primary" phx-click="new_article" id="empty-new-article">New article</.button>
+                      <.button variant="primary" phx-click="new_article" id="empty-new-article">{gettext("New article")}</.button>
                     </:actions>
                   </.empty_state>
                 <% else %>
                   <.data_table>
                     <:head>
-                      <th>Title</th>
-                      <th>Status</th>
-                      <th>Visibility</th>
-                      <th :if={@can_admin}><span class="sr-only">Actions</span></th>
+                      <th>{gettext("Title")}</th>
+                      <th>{gettext("Status")}</th>
+                      <th>{gettext("Visibility")}</th>
+                      <th :if={@can_admin}><span class="sr-only">{gettext("Actions")}</span></th>
                     </:head>
                     <tr :for={a <- @articles} class="kb-article-row" id={"kb-article-#{a.id}"}>
                       <td class="kb-title">
@@ -295,10 +296,10 @@ defmodule Samen.Web.Support.KbLive do
                           {a.title}
                         </a>
                       </td>
-                      <td class="kb-status"><.pill variant={status_variant(a.status)}>{a.status}</.pill></td>
-                      <td class="kb-visibility"><.pill variant={visibility_variant(a.visibility)}>{a.visibility}</.pill></td>
+                      <td class="kb-status"><.pill variant={status_variant(a.status)}>{Samen.UI.Names.name(a.status)}</.pill></td>
+                      <td class="kb-visibility"><.pill variant={visibility_variant(a.visibility)}>{Samen.UI.Names.name(a.visibility)}</.pill></td>
                       <td :if={@can_admin} class="kb-actions">
-                        <.button :if={a.status != :published and @can_admin} phx-click="publish" phx-value-id={a.id} class="kb-publish-btn">Publish</.button>
+                        <.button :if={a.status != :published and @can_admin} phx-click="publish" phx-value-id={a.id} class="kb-publish-btn">{gettext("Publish")}</.button>
                       </td>
                     </tr>
                   </.data_table>
@@ -307,12 +308,12 @@ defmodule Samen.Web.Support.KbLive do
               </div>
             </div>
 
-            <.modal :if={@show_new and @new_form != nil and @can_write} id="new-article-modal" title="New article" on_cancel="cancel_new">
-              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@new_form} on_change="validate_new" on_submit="save_new" on_cancel="cancel_new" submit_label="Save article" />
+            <.modal :if={@show_new and @new_form != nil and @can_write} id="new-article-modal" title={gettext("New article")} on_cancel="cancel_new">
+              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@new_form} on_change="validate_new" on_submit="save_new" on_cancel="cancel_new" submit_label={gettext("Save article")} />
             </.modal>
 
-            <.modal :if={@edit_id != nil and @edit_form != nil and @can_write} id="edit-article-modal" title="Edit article" on_cancel="cancel_edit">
-              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@edit_form} on_change="validate_edit" on_submit="save_edit" on_cancel="cancel_edit" submit_label="Save changes" />
+            <.modal :if={@edit_id != nil and @edit_form != nil and @can_write} id="edit-article-modal" title={gettext("Edit article")} on_cancel="cancel_edit">
+              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@edit_form} on_change="validate_edit" on_submit="save_edit" on_cancel="cancel_edit" submit_label={gettext("Save changes")} />
               <OperatorFields.more_fields resource={Mount.resource(@kb_mount, Post)} record={@edit_form.data} />
             </.modal>
           <% end %>
@@ -332,24 +333,24 @@ defmodule Samen.Web.Support.KbLive do
   defp article_form(assigns) do
     ~H"""
     <.simple_form :let={f} for={@form} id="kb-article-form" phx-change={@on_change} phx-submit={@on_submit}>
-      <.form_field field={f[:title]} label="Title" />
-      <.form_field field={f[:body]} label="Body" type="textarea" rows="6" />
+      <.form_field field={f[:title]} label={gettext("Title")} />
+      <.form_field field={f[:body]} label={gettext("Body")} type="textarea" rows="6" />
       <.form_field
         field={f[:visibility]}
-        label="Visibility"
+        label={gettext("Visibility")}
         type="select"
-        options={[{"Internal (agents only)", "internal"}, {"Public (portal deflection)", "public"}]}
+        options={[{gettext("Internal (agents only)"), "internal"}, {gettext("Public (portal deflection)"), "public"}]}
       />
       <OperatorFields.inputs resource={@resource} form={f} />
       <:actions>
         <.button variant="primary" type="submit">{@submit_label}</.button>
-        <.button type="button" phx-click={@on_cancel}>Cancel</.button>
+        <.button type="button" phx-click={@on_cancel}>{gettext("Cancel")}</.button>
       </:actions>
     </.simple_form>
     """
   end
 
-  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), "Support", "Knowledge base"]
+  defp crumbs(mount, org_id), do: [CurrentOrg.name(mount, org_id), gettext("Support"), gettext("Knowledge base")]
 
   defp status_variant(:draft), do: "mut"
   defp status_variant(:published), do: "ok"

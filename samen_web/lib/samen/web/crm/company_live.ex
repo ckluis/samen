@@ -87,7 +87,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   # Tenant plane only in the UI; the kernel enforces OrgScope + member gate + SameOrgFk.
   # `company_id`/`org_id`/`status`/`completed_at` are server-side facts, never client input.
   def handle_event(event, _params, %{assigns: %{activity_form: nil}} = socket) when event in ["validate_activity", "log_activity"],
-    do: {:noreply, put_flash(socket, :error, "Logging activity needs the Work scope, which this app does not mount.")}
+    do: {:noreply, put_flash(socket, :error, gettext("Logging activity needs the Work scope, which this app does not mount."))}
 
   def handle_event("validate_activity", %{"activity" => params}, socket) do
     form = AshPhoenix.Form.validate(socket.assigns.activity_form, params)
@@ -129,7 +129,7 @@ defmodule Samen.Web.CRM.CompanyLive do
          )}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that activity"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that activity")))}
 
       {:error, form} ->
         {:noreply, assign(socket, activity_form: form)}
@@ -164,7 +164,7 @@ defmodule Samen.Web.CRM.CompanyLive do
         {:noreply, load(socket, socket.assigns.org_id, socket.assigns.company_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that company"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that company")))}
 
       {:error, form} ->
         {:noreply, assign(socket, edit_form: form)}
@@ -187,7 +187,7 @@ defmodule Samen.Web.CRM.CompanyLive do
         {:noreply, push_navigate(socket, to: companies_path(mount, org_id))}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this company.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this company."))}
     end
   end
 
@@ -202,7 +202,7 @@ defmodule Samen.Web.CRM.CompanyLive do
         {:noreply, load(assign(socket, link_error: nil), org_id, company_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, link_error: "Could not update the billing link.")}
+        {:noreply, assign(socket, link_error: gettext("Could not update the billing link."))}
     end
   end
 
@@ -413,15 +413,15 @@ defmodule Samen.Web.CRM.CompanyLive do
                   <path d="M19 12H5M12 5l-7 7 7 7" />
                 </svg>
               </span>
-              Back to companies
+              {gettext("Back to companies")}
             </a>
             <.button :if={@can_write and @company != nil} phx-click="edit_company" id="edit-company">
-              Edit company
+              {gettext("Edit company")}
             </.button>
             <.delete_confirm
               :if={@can_write and @company != nil}
               id="delete-company"
-              message="Delete this company? This cannot be undone."
+              message={gettext("Delete this company? This cannot be undone.")}
               phx-click="delete_company"
               phx-value-id={@company && @company.id}
             />
@@ -434,9 +434,9 @@ defmodule Samen.Web.CRM.CompanyLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Company" nothing="there is no company to show" />
+          <.actor_refused state={@actor_state} title={gettext("Company")} nothing={gettext("there is no company to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
           <div :if={StartOn.shown?(@start_on, @can_admin)} class="wrap" style="margin-bottom:0"><StartOn.start_on start_on={@start_on} admin={@can_admin} /></div>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
@@ -450,7 +450,7 @@ defmodule Samen.Web.CRM.CompanyLive do
               <%= if @load_error do %>
                 <.error_state body={@load_error} retry_event="retry_load" />
               <% else %>
-                <div class="card" style="padding:22px 20px;color:var(--muted)">Company not found.</div>
+                <div class="card" style="padding:22px 20px;color:var(--muted)">{gettext("Company not found.")}</div>
               <% end %>
             </div>
           <% else %>
@@ -477,7 +477,7 @@ defmodule Samen.Web.CRM.CompanyLive do
             <div class="wrap" style="margin-bottom:0;padding-top:10px" id="account-health-panel">
               <div class="metrics">
                 <div id="account-mrr">
-                  <.metric label="MRR" value={account_mrr_value(@account_health)} sub={account_mrr_sub(@account_health)}>
+                  <.metric label={gettext("MRR")} value={account_mrr_value(@account_health)} sub={account_mrr_sub(@account_health)}>
                     <:icon>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -486,7 +486,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                   </.metric>
                 </div>
                 <div id="account-health-score">
-                  <.metric label="Account health" value={account_health_value(@account_health)} sub={account_health_sub(@account_health)}>
+                  <.metric label={gettext("Account health")} value={account_health_value(@account_health)} sub={account_health_sub(@account_health)}>
                     <:icon>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -495,7 +495,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                   </.metric>
                 </div>
                 <div id="account-support-load">
-                  <.metric label="Open support tickets" value={account_support_value(@account_health)} sub={account_support_sub(@account_health)}>
+                  <.metric label={gettext("Open support tickets")} value={account_support_value(@account_health)} sub={account_support_sub(@account_health)}>
                     <:icon>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -520,10 +520,10 @@ defmodule Samen.Web.CRM.CompanyLive do
                   type="text"
                   name="billing_customer_id"
                   value={account_health_anchor_value(@account_health)}
-                  placeholder="Billing customer ID — paste to link (blank clears the anchor)"
+                  placeholder={gettext("Billing customer ID — paste to link (blank clears the anchor)")}
                   style="font-size:11px;padding:4px 6px;flex:1;max-width:360px"
                 />
-                <.button type="submit" id="link-billing-customer-submit">Link</.button>
+                <.button type="submit" id="link-billing-customer-submit">{gettext("Link")}</.button>
               </form>
             </div>
 
@@ -531,11 +531,11 @@ defmodule Samen.Web.CRM.CompanyLive do
                  secondary panel (see AccountHealth's "T160" moduledoc section). -->
             <div class="wrap" style="margin-bottom:0;padding-top:8px" id="portfolio-health-panel">
               <details>
-                <summary style="cursor:pointer;font-size:12px;color:var(--muted)">Portfolio view — totals across ALL of this org's customers</summary>
+                <summary style="cursor:pointer;font-size:12px;color:var(--muted)">{gettext("Portfolio view — totals across ALL of this org's customers")}</summary>
                 <div class="metrics" style="margin-top:8px">
                   <div id="portfolio-mrr">
                     <.metric
-                      label="Total MRR — all customers"
+                      label={gettext("Total MRR — all customers")}
                       value={portfolio_mrr_value(@portfolio_health)}
                       sub={portfolio_mrr_sub(@portfolio_health)}
                     >
@@ -548,7 +548,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                   </div>
                   <div id="portfolio-health-score">
                     <.metric
-                      label="Portfolio health"
+                      label={gettext("Portfolio health")}
                       value={portfolio_health_value(@portfolio_health)}
                       sub={portfolio_health_sub(@portfolio_health)}
                     >
@@ -561,7 +561,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                   </div>
                   <div id="portfolio-support-load">
                     <.metric
-                      label="Open support tickets — all customers"
+                      label={gettext("Open support tickets — all customers")}
                       value={portfolio_support_value(@portfolio_health)}
                       sub={portfolio_support_sub(@portfolio_health)}
                     >
@@ -574,16 +574,16 @@ defmodule Samen.Web.CRM.CompanyLive do
                   </div>
                 </div>
                 <div class="lane" id="portfolio-health-disclosure" style="font-size:11px;color:var(--muted);padding:4px 2px 0">
-                  org-wide totals across this org's ENTIRE customer &amp; support book (spec §I4) — NOT this specific company's numbers; link this company to a billing account above for its OWN numbers
+                  {gettext("org-wide totals across this org's ENTIRE customer & support book (spec §I4) — NOT this specific company's numbers; link this company to a billing account above for its OWN numbers")}
                 </div>
               </details>
             </div>
 
             <div class="wrap" style="margin-bottom:0;padding-top:8px">
               <.tabs>
-                <.tab label="Overview" href={"?org=#{@org_id}&tab=overview"} active={@active_tab == "overview"} />
-                <.tab label="Activity" href={"?org=#{@org_id}&tab=activity"} active={@active_tab == "activity"} />
-                <.tab label="Deals" href={"?org=#{@org_id}&tab=deals"} active={@active_tab == "deals"} />
+                <.tab label={gettext("Overview")} href={"?org=#{@org_id}&tab=overview"} active={@active_tab == "overview"} />
+                <.tab label={gettext("Activity")} href={"?org=#{@org_id}&tab=activity"} active={@active_tab == "activity"} />
+                <.tab label={gettext("Deals")} href={"?org=#{@org_id}&tab=deals"} active={@active_tab == "deals"} />
               </.tabs>
             </div>
 
@@ -594,12 +594,12 @@ defmodule Samen.Web.CRM.CompanyLive do
                 </div>
                 <div :if={:activity not in @section_errors} class="wrap" id="activity-pane">
                   <p :if={:mail_closed in @section_errors} id="mail-needs-member" class="lane" style="margin:0 0 8px">
-                    Emails of a connected mailbox are not shown: reading them needs at least the member role.
+                    {gettext("Emails of a connected mailbox are not shown: reading them needs at least the member role.")}
                   </p>
                   <div class="card" style="padding:8px 4px 12px">
                     <.timeline
                       entries={merge_timeline(timeline_entries(@activities), mail_timeline_entries(@mail))}
-                      empty="No activity yet — log the first call or note below."
+                      empty={gettext("No activity yet — log the first call or note below.")}
                     >
                       <:composer :if={composer?(@samen_mount) and not is_nil(@activity_form)}>
                         {activity_composer(assigns)}
@@ -616,21 +616,21 @@ defmodule Samen.Web.CRM.CompanyLive do
                       <.empty_state
                         class="deals-empty"
                         icon="◇"
-                        title="No deals yet."
-                        body="Deals for this company appear here — start one from the Pipeline."
+                        title={gettext("No deals yet.")}
+                        body={gettext("Deals for this company appear here — start one from the Pipeline.")}
                       />
                     <% true -> %>
                     <.data_table>
                       <:head>
-                        <th style="width:50%">Deal</th>
-                        <th style="width:22%">Stage</th>
-                        <th style="width:14%">Status</th>
-                        <th style="width:14%">Value</th>
+                        <th style="width:50%">{gettext("Deal")}</th>
+                        <th style="width:22%">{gettext("Stage")}</th>
+                        <th style="width:14%">{gettext("Status")}</th>
+                        <th style="width:14%">{gettext("Value")}</th>
                       </:head>
                       <tr :for={opp <- @deals} class="deal-row" id={"deal-#{opp.id}"}>
                         <td style="font-weight:500;color:#3a3b45">{opp.name}</td>
                         <td style="color:var(--muted)">{stage_label(opp)}</td>
-                        <td><.pill variant={opp_status_variant(opp.status)}>{opp.status}</.pill></td>
+                        <td><.pill variant={opp_status_variant(opp.status)}>{Samen.UI.Names.name(opp.status)}</.pill></td>
                         <td style="color:var(--muted)">{dollars(opp.value)}</td>
                       </tr>
                     </.data_table>
@@ -639,26 +639,26 @@ defmodule Samen.Web.CRM.CompanyLive do
               <% _ -> %>
                 <div class="wrap" id="overview-pane">
                   <div class="card" style="padding:20px">
-                    <div class="gtitle" style="margin-bottom:16px"><h3>Company details</h3></div>
+                    <div class="gtitle" style="margin-bottom:16px"><h3>{gettext("Company details")}</h3></div>
                     <table style="width:100%;font-size:13px;border-collapse:collapse">
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted);width:160px">Industry</td>
+                        <td style="padding:10px 0;color:var(--muted);width:160px">{gettext("Industry")}</td>
                         <td style="padding:10px 0">{@company.industry || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Size</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Size")}</td>
                         <td style="padding:10px 0">{@company.size || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Website</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Website")}</td>
                         <td style="padding:10px 0">{@company.website || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Domain</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Domain")}</td>
                         <td style="padding:10px 0">{Map.get(@company, :domain) || "—"}</td>
                       </tr>
                       <tr :if={company_role(@company)} style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Role</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Role")}</td>
                         <td style="padding:10px 0">{company_role(@company)}</td>
                       </tr>
                     </table>
@@ -667,12 +667,12 @@ defmodule Samen.Web.CRM.CompanyLive do
 
                     <.error_state :if={:contacts in @section_errors} body={Guard.message()} retry_event="retry_load" />
                     <%= if @contacts != [] do %>
-                      <div class="gtitle" style="margin:20px 0 12px"><h3>Contacts <small style="font-weight:400;color:var(--muted)">(🔒 PII resolved per plane)</small></h3></div>
+                      <div class="gtitle" style="margin:20px 0 12px"><h3>{gettext("Contacts")} <small style="font-weight:400;color:var(--muted)">{gettext("(🔒 PII resolved per plane)")}</small></h3></div>
                       <.data_table>
                         <:head>
-                          <th style="width:40%">Name</th>
-                          <th style="width:36%">Email</th>
-                          <th style="width:24%">Title</th>
+                          <th style="width:40%">{gettext("Name")}</th>
+                          <th style="width:36%">{gettext("Email")}</th>
+                          <th style="width:24%">{gettext("Title")}</th>
                         </:head>
                         <tr :for={p <- @contacts} class="cc-contact-row" id={"cc-contact-#{p.id}"}>
                           <td>
@@ -689,17 +689,17 @@ defmodule Samen.Web.CRM.CompanyLive do
                 </div>
             <% end %>
 
-            <.modal :if={@show_edit and @edit_form != nil and @can_write} id="edit-company-modal" title="Edit company" on_cancel="cancel_edit">
+            <.modal :if={@show_edit and @edit_form != nil and @can_write} id="edit-company-modal" title={gettext("Edit company")} on_cancel="cancel_edit">
               <.simple_form :let={f} for={@edit_form} id="edit-company-form" phx-change="validate_edit" phx-submit="save_edit">
-                <.form_field field={f[:name]} label="Name" />
-                <.form_field field={f[:industry]} label="Industry" />
-                <.form_field field={f[:size]} label="Size" />
-                <.form_field field={f[:website]} label="Website" type="url" />
-                <.form_field field={f[:notes]} label="Notes" type="textarea" />
+                <.form_field field={f[:name]} label={gettext("Name")} />
+                <.form_field field={f[:industry]} label={gettext("Industry")} />
+                <.form_field field={f[:size]} label={gettext("Size")} />
+                <.form_field field={f[:website]} label={gettext("Website")} type="url" />
+                <.form_field field={f[:notes]} label={gettext("Notes")} type="textarea" />
                 <OperatorFields.inputs resource={Mount.resource(@samen_mount, Company)} form={f} />
                 <:actions>
-                  <.button variant="primary" type="submit">Save company</.button>
-                  <.button type="button" phx-click="cancel_edit">Cancel</.button>
+                  <.button variant="primary" type="submit">{gettext("Save company")}</.button>
+                  <.button type="button" phx-click="cancel_edit">{gettext("Cancel")}</.button>
                 </:actions>
               </.simple_form>
             </.modal>
@@ -718,14 +718,14 @@ defmodule Samen.Web.CRM.CompanyLive do
       <.simple_form :let={f} for={@activity_form} id="log-activity-form" phx-change="validate_activity" phx-submit="log_activity">
         <.form_field
           field={f[:kind]}
-          label="Type"
+          label={gettext("Type")}
           type="select"
-          options={[{"Note", "note"}, {"Call", "call"}, {"Email", "email"}, {"Meeting", "meeting"}, {"Task", "task"}]}
+          options={[{gettext("Note"), "note"}, {gettext("Call"), "call"}, {gettext("Email"), "email"}, {gettext("Meeting"), "meeting"}, {gettext("Task"), "task"}]}
         />
-        <.form_field field={f[:title]} label="Subject" placeholder="Subject" />
-        <.form_field field={f[:body]} label="Details" type="textarea" rows="2" placeholder="Details…" />
+        <.form_field field={f[:title]} label={gettext("Subject")} placeholder={gettext("Subject")} />
+        <.form_field field={f[:body]} label={gettext("Details")} type="textarea" rows="2" placeholder={gettext("Details…")} />
         <:actions>
-          <.button variant="primary" type="submit">Log activity</.button>
+          <.button variant="primary" type="submit">{gettext("Log activity")}</.button>
         </:actions>
       </.simple_form>
     </div>
@@ -734,7 +734,7 @@ defmodule Samen.Web.CRM.CompanyLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", "Companies", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), gettext("Companies"), leaf]
 
   defp composer?(%Mount{plane: %{kind: :operator}}), do: false
   defp composer?(_), do: true
@@ -743,7 +743,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp contact_path(mount, org_id, id), do: "#{crm_path(mount)}/contacts/#{id}?org=#{org_id}"
   defp crm_path(mount), do: Mount.label(mount, :crm_path, "/crm")
 
-  defp company_name(nil), do: "Company"
+  defp company_name(nil), do: gettext("Company")
   defp company_name(%{name: name}), do: name
 
   defp company_initials(nil), do: "?"
@@ -773,12 +773,12 @@ defmodule Samen.Web.CRM.CompanyLive do
 
   defp account_mrr_sub(%{link_problem: :shared_domain}), do: gettext("more than one billing customer has this domain")
   defp account_mrr_sub(%{link_problem: :not_ready}), do: gettext("the billing customers cannot be found by domain yet")
-  defp account_mrr_sub(%{link_status: :unlinked}), do: "not linked to a billing account yet"
-  defp account_mrr_sub(%{billing_available?: false}), do: "billing not configured for this app"
-  defp account_mrr_sub(%{subscription_status: nil}), do: "no subscription on file for this account"
+  defp account_mrr_sub(%{link_status: :unlinked}), do: gettext("not linked to a billing account yet")
+  defp account_mrr_sub(%{billing_available?: false}), do: gettext("billing not configured for this app")
+  defp account_mrr_sub(%{subscription_status: nil}), do: gettext("no subscription on file for this account")
 
   defp account_mrr_sub(%{subscription_status: status, active_subs: n}),
-    do: "#{n} active subscription(s) · status: #{status}"
+    do: gettext("%{count} active subscription(s) · status: %{status}", count: n, status: Samen.UI.Names.name(status))
 
   defp account_mrr_sub(_), do: "—"
 
@@ -788,34 +788,30 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp account_health_value(%{health: %AccountHealth{score: score}}), do: "#{score} / 100"
   defp account_health_value(_), do: "—"
 
-  defp account_health_sub(%{link_status: :unlinked}), do: "no signal — link this company to a billing account"
-  defp account_health_sub(%{health: nil}), do: "no billing signal available"
+  defp account_health_sub(%{link_status: :unlinked}), do: gettext("no signal — link this company to a billing account")
+  defp account_health_sub(%{health: nil}), do: gettext("no billing signal available")
   defp account_health_sub(%{health: %AccountHealth{band: band}}), do: health_band_label(band)
-  defp account_health_sub(_), do: "no billing signal available"
+  defp account_health_sub(_), do: gettext("no billing signal available")
 
-  defp health_band_label(:healthy), do: "healthy"
-  defp health_band_label(:watch), do: "watch"
-  defp health_band_label(:at_risk), do: "at risk"
-  defp health_band_label(:critical), do: "critical"
-  defp health_band_label(_), do: "no signal"
+  defp health_band_label(:healthy), do: gettext("healthy")
+  defp health_band_label(:watch), do: gettext("watch")
+  defp health_band_label(:at_risk), do: gettext("at risk")
+  defp health_band_label(:critical), do: gettext("critical")
+  defp health_band_label(_), do: gettext("no signal")
 
   # Support carries NO structural per-account link in this substrate (see
   # `AccountHealth`'s moduledoc — `Ticket` has no `customer_id`/`company_id`) — the
   # per-company tile is ALWAYS honest absence, distinct copy from "not configured" so
   # it doesn't read as a bug.
   defp account_support_value(_), do: "—"
-  defp account_support_sub(_), do: "not linked to individual accounts in this build — see the portfolio view below"
+  defp account_support_sub(_), do: gettext("not linked to individual accounts in this build — see the portfolio view below")
 
   defp account_health_disclosure(%{link_status: :anchor}) do
-    "linked via a registered billing-account anchor on this company — MRR/health reflect THIS company's own " <>
-      "billing customer only. Support tickets remain portfolio-only (see below) — this substrate has no " <>
-      "per-account ticket link yet."
+    gettext("linked via a registered billing-account anchor on this company — MRR/health reflect THIS company's own billing customer only. Support tickets remain portfolio-only (see below) — this substrate has no per-account ticket link yet.")
   end
 
   defp account_health_disclosure(%{link_status: :domain}) do
-    "linked by a confident, fail-closed domain match against this org's billing customers (no anchor set yet) — " <>
-      "MRR/health reflect THIS company's own billing customer only. Support tickets remain portfolio-only " <>
-      "(see below)."
+    gettext("linked by a confident, fail-closed domain match against this org's billing customers (no anchor set yet) — MRR/health reflect THIS company's own billing customer only. Support tickets remain portfolio-only (see below).")
   end
 
   defp account_health_disclosure(%{link_problem: :shared_domain}) do
@@ -827,12 +823,10 @@ defmodule Samen.Web.CRM.CompanyLive do
   end
 
   defp account_health_disclosure(%{link_status: :unlinked}) do
-    "this company isn't linked to a billing account yet — set an anchor below, or a confident domain match will " <>
-      "link it automatically. No numbers are shown until a link is confident: never a guess, never a book-wide " <>
-      "total under this company's name."
+    gettext("this company isn't linked to a billing account yet — set an anchor below, or a confident domain match will link it automatically. No numbers are shown until a link is confident: never a guess, never a book-wide total under this company's name.")
   end
 
-  defp account_health_disclosure(_), do: "this company isn't linked to a billing account yet."
+  defp account_health_disclosure(_), do: gettext("this company isn't linked to a billing account yet.")
 
   defp account_health_anchor_value(%{link_status: :anchor, billing_customer_id: id}) when is_binary(id), do: id
   defp account_health_anchor_value(_), do: ""
@@ -855,11 +849,11 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp portfolio_mrr_value(%{mrr_cents: cents}), do: dollars(cents)
   defp portfolio_mrr_value(_), do: "—"
 
-  defp portfolio_mrr_sub(%{billing_available?: false}), do: "billing not configured for this app"
-  defp portfolio_mrr_sub(%{subscription_status: nil}), do: "no subscriptions on file across this org's customers"
+  defp portfolio_mrr_sub(%{billing_available?: false}), do: gettext("billing not configured for this app")
+  defp portfolio_mrr_sub(%{subscription_status: nil}), do: gettext("no subscriptions on file across this org's customers")
 
   defp portfolio_mrr_sub(%{subscription_status: status, active_subs: n}),
-    do: "#{n} active subscription(s) · worst status in book: #{status}"
+    do: gettext("%{count} active subscription(s) · worst status in book: %{status}", count: n, status: Samen.UI.Names.name(status))
 
   defp portfolio_mrr_sub(_), do: "—"
 
@@ -868,17 +862,17 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp portfolio_health_value(%{health: %AccountHealth{score: score}}), do: "#{score} / 100"
   defp portfolio_health_value(_), do: "—"
 
-  defp portfolio_health_sub(%{health: nil}), do: "no billing or support signal available"
+  defp portfolio_health_sub(%{health: nil}), do: gettext("no billing or support signal available")
   defp portfolio_health_sub(%{health: %AccountHealth{band: band}}), do: health_band_label(band)
-  defp portfolio_health_sub(_), do: "no billing or support signal available"
+  defp portfolio_health_sub(_), do: gettext("no billing or support signal available")
 
   defp portfolio_support_value(%{support_available?: false}), do: "—"
   defp portfolio_support_value(%{open_tickets: n}) when is_integer(n), do: n
   defp portfolio_support_value(_), do: "—"
 
-  defp portfolio_support_sub(%{support_available?: false}), do: "support not configured for this app"
-  defp portfolio_support_sub(%{breaching_sla: 0}), do: "none breaching SLA, across all customers"
-  defp portfolio_support_sub(%{breaching_sla: n}) when is_integer(n), do: "#{n} breaching SLA, across all customers"
+  defp portfolio_support_sub(%{support_available?: false}), do: gettext("support not configured for this app")
+  defp portfolio_support_sub(%{breaching_sla: 0}), do: gettext("none breaching SLA, across all customers")
+  defp portfolio_support_sub(%{breaching_sla: n}) when is_integer(n), do: gettext("%{count} breaching SLA, across all customers", count: n)
   defp portfolio_support_sub(_), do: "—"
 
   # Project the Work Task onto the EXISTING timeline entry keys (ADR-041 §6.1):
@@ -912,11 +906,11 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp opp_status_variant(_), do: "mut"
 
   # ADR-036 §4.5(3): opp.value is now the Money composite (dollars(opp.value)).
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 
   # PII renderers for the company's contacts sub-list (render %Masked{} as-is).
 

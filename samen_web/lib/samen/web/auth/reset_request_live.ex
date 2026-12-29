@@ -18,6 +18,7 @@ defmodule Samen.Web.Auth.ResetRequestLive do
   # always redirects to `?requested=1` (the uniform, no-oracle outcome), read in
   # `handle_params/3` — the email is never echoed into the URL.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -38,14 +39,14 @@ defmodule Samen.Web.Auth.ResetRequestLive do
   @impl true
   def handle_params(%{"requested" => "1"}, _uri, socket) do
     {:noreply,
-     assign(socket, requested?: true, flash_ok: "If that email has an account, check your inbox for a reset link.")}
+     assign(socket, requested?: true, flash_ok: gettext("If that email has an account, check your inbox for a reset link."))}
   end
 
   def handle_params(%{"throttled" => "1"}, _uri, socket) do
     {:noreply,
      assign(socket,
        requested?: true,
-       flash_ok: "Too many reset requests. Please wait a few minutes before trying again."
+       flash_ok: gettext("Too many reset requests. Please wait a few minutes before trying again.")
      )}
   end
 
@@ -71,9 +72,9 @@ defmodule Samen.Web.Auth.ResetRequestLive do
     ~H"""
     <div id="auth-reset-request" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Reset your password</h2>
+        <h2 style="margin:0 0 4px">{gettext("Reset your password")}</h2>
         <p :if={not @mail_none?} style="margin:0 0 18px;color:var(--muted)">
-          Enter your account email — we'll send a reset link.
+          {gettext("Enter your account email — we'll send a reset link.")}
         </p>
         <p :if={@mail_none?} id="reset-request-mail-none" style="margin:0 0 18px;color:var(--muted)">
           {MailDeclaredNone.notice()}
@@ -92,10 +93,10 @@ defmodule Samen.Web.Auth.ResetRequestLive do
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-          <.form_field field={@form[:email]} label="Email" type="email" required />
+          <.form_field field={@form[:email]} label={gettext("Email")} type="email" required />
 
           <:actions>
-            <.button type="submit" variant="primary" id="reset-request-submit">Send reset link</.button>
+            <.button type="submit" variant="primary" id="reset-request-submit">{gettext("Send reset link")}</.button>
           </:actions>
         </.simple_form>
       </div>

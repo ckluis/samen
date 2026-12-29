@@ -8,6 +8,7 @@ defmodule Samen.UI.Object do
   `defdelegate`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI.Feedback, only: [pill: 1, skeleton: 1]
   import Samen.UI.State, only: [error_state: 1]
@@ -46,7 +47,7 @@ defmodule Samen.UI.Object do
     ~H"""
     <span class="obj-card obj-card-na obj-card-unavailable" data-obj-error="unavailable">
       <span class="obj-na-icon">!</span>
-      <span class="obj-na-text">Couldn't load this object</span>
+      <span class="obj-na-text">{gettext("Couldn't load this object")}</span>
     </span>
     """
   end
@@ -57,7 +58,7 @@ defmodule Samen.UI.Object do
     ~H"""
     <span class="obj-card obj-card-na" data-obj-error={reason_text(@reason)}>
       <span class="obj-na-icon">∅</span>
-      <span class="obj-na-text">Object not available</span>
+      <span class="obj-na-text">{gettext("Object not available")}</span>
     </span>
     """
   end
@@ -91,7 +92,7 @@ defmodule Samen.UI.Object do
 
   def object_card(assigns) do
     ~H"""
-    <span class="obj-card obj-card-na"><span class="obj-na-text">Object not available</span></span>
+    <span class="obj-card obj-card-na"><span class="obj-na-text">{gettext("Object not available")}</span></span>
     """
   end
 
@@ -173,7 +174,7 @@ defmodule Samen.UI.Object do
   / `body` / `who` strings. A `%Samen.Masked{}` in any slot renders `••••` verbatim.
   """
   attr :entries, :list, default: [], doc: "nil (not loaded yet) renders the empty state"
-  attr :empty, :string, default: "No activity yet."
+  attr :empty, :string, default: nil
   attr :loading, :boolean, default: false, doc: "show a skeleton in place of the entries (F04)"
   attr :error, :any, default: nil, doc: "an error message (binary) or `true`: show the error state"
   attr :retry_event, :string, default: nil, doc: "LiveView event the error state's retry button fires"
@@ -195,7 +196,7 @@ defmodule Samen.UI.Object do
       <.skeleton :if={@loading and not @tl_error} rows={3} />
 
       <div :if={@entries == [] and not @loading and not @tl_error} class="tl-empty" style="padding:22px 20px;color:var(--muted)">
-        {@empty}
+        {@empty || gettext("No activity yet.")}
       </div>
 
       <div :if={@entries != [] and not @loading and not @tl_error} class="tl-rail">
@@ -230,12 +231,12 @@ defmodule Samen.UI.Object do
   defp timeline_type(%{type: type}), do: type
   defp timeline_type(_), do: :note
 
-  defp timeline_type_label(:call), do: "Call"
-  defp timeline_type_label(:email), do: "Email"
-  defp timeline_type_label(:meeting), do: "Meeting"
-  defp timeline_type_label(:note), do: "Note"
-  defp timeline_type_label(:task), do: "Task"
-  defp timeline_type_label(other), do: to_string(other || "note")
+  defp timeline_type_label(:call), do: gettext("Call")
+  defp timeline_type_label(:email), do: gettext("Email")
+  defp timeline_type_label(:meeting), do: gettext("Meeting")
+  defp timeline_type_label(:note), do: gettext("Note")
+  defp timeline_type_label(:task), do: gettext("Task")
+  defp timeline_type_label(other), do: Samen.UI.Names.name(other || "note")
 
   # Inline SVG glyphs matching the kit's stroke style (1.8 stroke, currentColor).
   defp timeline_glyph(:call) do
@@ -275,25 +276,23 @@ defmodule Samen.UI.Object do
   defp timeline_status_variant(:cancelled), do: "mut"
   defp timeline_status_variant(_), do: "mut"
 
-  defp timeline_status_label(:completed), do: "completed"
-  defp timeline_status_label(:pending), do: "pending"
-  defp timeline_status_label(:cancelled), do: "cancelled"
-  defp timeline_status_label(nil), do: "logged"
-  defp timeline_status_label(other), do: to_string(other)
+  defp timeline_status_label(:completed), do: gettext("completed")
+  defp timeline_status_label(:pending), do: gettext("pending")
+  defp timeline_status_label(:cancelled), do: gettext("cancelled")
+  defp timeline_status_label(nil), do: gettext("logged")
+  defp timeline_status_label(other), do: Samen.UI.Names.name(other)
 
   defp timeline_present?(%Samen.Masked{}), do: true
   defp timeline_present?(v) when is_binary(v), do: String.trim(v) != ""
   defp timeline_present?(_), do: false
 
   defp timeline_dt(%DateTime{} = dt),
-    do: "#{dt.year}-#{tl_pad(dt.month)}-#{tl_pad(dt.day)} #{tl_pad(dt.hour)}:#{tl_pad(dt.minute)} UTC"
+    do: Samen.Format.datetime(dt, zone_name: true)
 
   defp timeline_dt(_), do: "—"
-
-  defp tl_pad(n), do: String.pad_leading(to_string(n), 2, "0")
 
   # `to_string/1` raises on a tuple reason (`{:error, {:db, ...}}`). The attribute is a coarse
   # label only — a non-atom/binary reason is NOT inspected into the DOM (it could carry detail).
   defp reason_text(reason) when is_atom(reason) or is_binary(reason), do: to_string(reason)
-  defp reason_text(_), do: "error"
+  defp reason_text(_), do: gettext("error")
 end

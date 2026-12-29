@@ -16,6 +16,7 @@ defmodule Samen.Web.Auth.TotpChallengeLive do
   # actually checked, on a real HTTP response (a LiveView cannot set a cookie
   # mid-mount).
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -40,8 +41,8 @@ defmodule Samen.Web.Auth.TotpChallengeLive do
     {:noreply, assign(socket, error: error)}
   end
 
-  defp error_copy("rate_limited"), do: "Too many attempts. Please wait a minute and try again."
-  defp error_copy(_), do: "Invalid or expired code."
+  defp error_copy("rate_limited"), do: gettext("Too many attempts. Please wait a minute and try again.")
+  defp error_copy(_), do: gettext("Invalid or expired code.")
 
   @impl true
   def handle_event("verify", %{"totp" => params}, socket) do
@@ -59,14 +60,14 @@ defmodule Samen.Web.Auth.TotpChallengeLive do
     ~H"""
     <div id="auth-totp-challenge" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Two-factor verification</h2>
+        <h2 style="margin:0 0 4px">{gettext("Two-factor verification")}</h2>
         <p style="margin:0 0 12px;color:var(--muted)">
-          Enter the 6-digit code from your authenticator app, or a recovery code.
+          {gettext("Enter the 6-digit code from your authenticator app, or a recovery code.")}
         </p>
 
         <p :if={@error} id="totp-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
         <p :if={not @pending?} id="totp-no-pending" style="color:#B91C1C;margin:8px 0">
-          No pending sign-in — please sign in again.
+          {gettext("No pending sign-in — please sign in again.")}
         </p>
 
         <.simple_form
@@ -79,10 +80,10 @@ defmodule Samen.Web.Auth.TotpChallengeLive do
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-          <.form_field field={@form[:code]} label="Code" type="text" required autocomplete="one-time-code" />
+          <.form_field field={@form[:code]} label={gettext("Code")} type="text" required autocomplete="one-time-code" />
 
           <:actions>
-            <.button type="submit" variant="primary" id="totp-submit">Verify</.button>
+            <.button type="submit" variant="primary" id="totp-submit">{gettext("Verify")}</.button>
           </:actions>
         </.simple_form>
       </div>

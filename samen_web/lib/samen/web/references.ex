@@ -3,6 +3,7 @@ defmodule Samen.Web.References do
   What a screen needs for a field that points at another resource (a `ref` field of `mix samen.gen.resource`): the choices of
   its form control, and the entries that a list names. Both are read as the acting scope, so only its own organisation's.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -19,7 +20,7 @@ defmodule Samen.Web.References do
 
     current(resource, title, scope, current, listed) ++
       Enum.map(listed, &option(&1, title)) ++
-      if(more == [], do: [], else: [[key: "Only the first #{limit} are listed", value: "", disabled: true]])
+      if(more == [], do: [], else: [[key: gettext("Only the first %{limit} are listed", limit: limit), value: "", disabled: true]])
   end
 
   @doc """
@@ -46,7 +47,7 @@ defmodule Samen.Web.References do
     else
       case resource |> Ash.Query.filter(id == ^id) |> read(scope) do
         [record] -> [option(record, title)]
-        [] -> [{Samen.UI.Value.title(%{id: id}, nil) <> " (not available)", id}]
+        [] -> [{gettext("%{record} (not available)", record: Samen.UI.Value.title(%{id: id}, nil)), id}]
       end
     end
   end

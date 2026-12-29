@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Samen.Verify.Text do
 
       mix samen.verify.text                    # the check; exits 1 on any finding
       mix samen.verify.text --list             # every text outside Gettext, with its line
+      mix samen.verify.text --every            # also the strings under no telling key or name; each that a program reads needs a reason
       mix samen.verify.text --write-baseline   # an app that begins with the check, or after texts went through Gettext
 
   `--write-baseline` never raises the total. It needs no database and compiles nothing of the app.
@@ -21,12 +22,12 @@ defmodule Mix.Tasks.Samen.Verify.Text do
 
   @impl Mix.Task
   def run(argv) do
-    opts = Samen.Gen.Args.parse!(@task_name, argv, write_baseline: :boolean, list: :boolean)
+    opts = Samen.Gen.Args.parse!(@task_name, argv, write_baseline: :boolean, list: :boolean, every: :boolean)
     # The dependencies, for LiveView's parser, without compiling the app.
     Mix.Task.run("loadpaths")
 
     root = File.cwd!()
-    scan = Text.scan(root, Samen.Languages.names())
+    scan = Text.scan(root, Samen.Languages.names(), every: opts[:every] == true)
 
     cond do
       opts[:list] -> list(scan)

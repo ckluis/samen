@@ -32,6 +32,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
   # node field masks and no per-plane masking proof is required for this surface. Reads still ride
   # Ash/OrgScope.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1]
@@ -175,7 +176,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
           <.work_sidebar mount={@samen_mount} org_id={@org_id} active={:work_tree} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Tree" crumbs={crumbs(@samen_mount, @org_id, "Tree")} />
+        <.topbar title={gettext("Tree")} crumbs={crumbs(@samen_mount, @org_id, gettext("Tree"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -183,12 +184,12 @@ defmodule Samen.Web.Work.TaskTreeLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Task tree" nothing="there is no task tree to show" />
+          <.actor_refused state={@actor_state} title={gettext("Task tree")} nothing={gettext("there is no task tree to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Work org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Work org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="metrics">
-            <.metric label="Tasks in view" value={@total_nodes} sub="hierarchical, depth-bounded" error={!!@load_error}>
+            <.metric label={gettext("Tasks in view")} value={@total_nodes} sub={gettext("hierarchical, depth-bounded")} error={!!@load_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M5 4v6a2 2 0 002 2h4M5 12v4a2 2 0 002 2h4" />
@@ -199,14 +200,14 @@ defmodule Samen.Web.Work.TaskTreeLive do
 
           <div class="wrap">
             <p :if={@focus} class="tree-focus-note">
-              Viewing a sub-tree. <a href={@roots_href} rel="nofollow" class="tree-drill">↑ back to all tasks</a>
+              {gettext("Viewing a sub-tree.")} <a href={@roots_href} rel="nofollow" class="tree-drill">{gettext("↑ back to all tasks")}</a>
             </p>
 
             <.tree
               id="work-tree-view"
               tree={@tree}
-              label="Task hierarchy"
-              empty_text="No tasks"
+              label={gettext("Task hierarchy")}
+              empty_text={gettext("No tasks")}
               error={@load_error}
               retry_event="retry_load"
               expand_param="focus"
@@ -224,7 +225,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Work", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Work"), leaf]
 
   defp status_variant(:pending), do: "mut"
   defp status_variant(:in_progress), do: "info"
@@ -232,9 +233,9 @@ defmodule Samen.Web.Work.TaskTreeLive do
   defp status_variant(:cancelled), do: "bad"
   defp status_variant(_), do: "mut"
 
-  defp status_label(:pending), do: "pending"
-  defp status_label(:in_progress), do: "in progress"
-  defp status_label(:completed), do: "completed"
-  defp status_label(:cancelled), do: "cancelled"
-  defp status_label(other), do: to_string(other)
+  defp status_label(:pending), do: gettext("pending")
+  defp status_label(:in_progress), do: gettext("in progress")
+  defp status_label(:completed), do: gettext("completed")
+  defp status_label(:cancelled), do: gettext("cancelled")
+  defp status_label(other), do: Samen.UI.Names.name(other)
 end

@@ -5,10 +5,9 @@
 # TEST_FILES: test/lint/text_test.exs
 # MUST_FAIL: the subject and the bodies of a mail, a message of a validation, and a label
 diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
-index 785c7a15b..f0425b67b 100644
 --- a/samen_core/lib/samen/lint/text.ex
 +++ b/samen_core/lib/samen/lint/text.ex
-@@ -36,7 +36,7 @@ defmodule Samen.Lint.Text do
+@@ -39,7 +39,7 @@
    @wrapped @gettext ++ @noop
  
    # The keys of a keyword list or a map whose value a page or a mail shows.
@@ -16,4 +15,4 @@ index 785c7a15b..f0425b67b 100644
 +  @shown ~w(label title subtitle heading page_title placeholder prompt hint help caption confirm empty message rendered_body)a
  
    # A function or a variable with such a name, or one that ends in it (`status_label/1`, `auth_content/4`), words something for a person.
-   @worded ~w(label title subject body text message note hint caption heading sentence content)
+   @worded ~w(label title subject body text message note hint caption heading sentence content copy crumbs)

@@ -11,13 +11,12 @@ defmodule Samen.Web.Marketing.UnsubscribePage do
   A mail provider sends the requests of many people from a few addresses, so the limit (`:unsubscribe_link` of `Samen.Web.RateLimit`)
   counts per link and not per address. A link that is not valid reads nothing from the database.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
   alias Samen.Marketing.Unsubscribe
   alias Samen.Web.RateLimit
-
-  @default_labels %{title: "Unsubscribe"}
 
   @spec show(Plug.Conn.t(), term(), keyword()) :: Plug.Conn.t()
   def show(conn, token, opts) do
@@ -32,30 +31,33 @@ defmodule Samen.Web.Marketing.UnsubscribePage do
     with {:ok, claims} <- Unsubscribe.verify(opts[:domain], token),
          :ok <- RateLimit.check(:unsubscribe_link, :send, claims.send_id),
          :ok <- Unsubscribe.confirm(opts[:domain], claims) do
-      html(conn, 200, opts, "<p role=\"status\">You are unsubscribed. You will get no more of these emails.</p>" <> scope())
+      html(conn, 200, opts, paragraph(gettext("You are unsubscribed. You will get no more of these emails."), "status") <> scope())
     else
       {:error, reason} -> refused(conn, opts, reason)
     end
   end
 
   # It counts for the record the email was sent to, and the person has to know that.
-  defp scope, do: "<p>If your address is stored here more than once, another entry can still get emails. The link in those emails stops them.</p>"
+  defp scope, do: "<p>" <> escaped(gettext("If your address is stored here more than once, another entry can still get emails. The link in those emails stops them.")) <> "</p>"
 
   # The form goes to the address of the page.
   defp question do
     """
-    <p>Do you want to stop getting these emails?</p>
-    <form method="post"><button type="submit">Unsubscribe</button></form>
+    <p>#{escaped(gettext("Do you want to stop getting these emails?"))}</p>
+    <form method="post"><button type="submit">#{escaped(gettext("Unsubscribe"))}</button></form>
     """
   end
 
   defp refused(conn, opts, :invalid_link),
-    do: html(conn, 404, opts, "<p role=\"alert\">This link is not valid. Please use the link in the email, complete and unchanged.</p>")
+    do: html(conn, 404, opts, paragraph(gettext("This link is not valid. Please use the link in the email, complete and unchanged."), "alert"))
 
-  defp refused(conn, opts, :rate_limited), do: html(conn, 429, opts, "<p role=\"alert\">Too many requests. Please try again in a minute.</p>")
+  defp refused(conn, opts, :rate_limited), do: html(conn, 429, opts, paragraph(gettext("Too many requests. Please try again in a minute."), "alert"))
 
   defp refused(conn, opts, _unavailable),
-    do: html(conn, 503, opts, "<p role=\"alert\">This did not work, and you are not unsubscribed yet. Please try again later.</p>")
+    do: html(conn, 503, opts, paragraph(gettext("This did not work, and you are not unsubscribed yet. Please try again later."), "alert"))
+
+  defp paragraph(text, role), do: "<p role=\"#{role}\">" <> escaped(text) <> "</p>"
+  defp escaped(text), do: Plug.HTML.html_escape(text)
 
   defp html(conn, status, opts, body) do
     conn
@@ -65,7 +67,7 @@ defmodule Samen.Web.Marketing.UnsubscribePage do
     |> put_resp_header("x-robots-tag", "noindex, nofollow")
     |> put_resp_header("referrer-policy", "no-referrer")
     |> put_resp_header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-    |> send_resp(status, document(Map.merge(@default_labels, Map.new(opts[:labels] || %{})).title, body))
+    |> send_resp(status, document(Map.get(Map.new(opts[:labels] || %{}), :title, gettext("Unsubscribe")), body))
   end
 
   defp document(title, body) do

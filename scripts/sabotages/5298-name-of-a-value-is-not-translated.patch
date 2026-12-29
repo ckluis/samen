@@ -1,0 +1,20 @@
+# SABOTAGE: A status is shown in English in every language
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/names_test.exs
+# MUST_FAIL: in another language it is the translation, and a value no translation knows stays as it is
+diff --git a/samen_web/lib/samen/ui/names.ex b/samen_web/lib/samen/ui/names.ex
+index d003fe4db..c1df232a7 100644
+--- a/samen_web/lib/samen/ui/names.ex
++++ b/samen_web/lib/samen/ui/names.ex
+@@ -93,8 +93,7 @@ defmodule Samen.UI.Names do
+ 
+   defp shown(value, shape) when is_binary(value) do
+     case Samen.Web.Gettext.lgettext(Gettext.get_locale(Samen.Web.Gettext), "names", nil, value, %{}) do
+-      {:ok, translated} -> translated
+-      {:default, _same} -> shape.(value)
++      {_any, _text} -> shape.(value)
+     end
+   end
+ 

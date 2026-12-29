@@ -5,15 +5,14 @@
 # TEST_FILES: test/lint/text_test.exs
 # MUST_FAIL: a gettext call that runs when the module compiles is found, and no reason excuses it
 diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
-index 1aa1c0066..98cafd32a 100644
 --- a/samen_core/lib/samen/lint/text.ex
 +++ b/samen_core/lib/samen/lint/text.ex
-@@ -54,7 +54,7 @@ defmodule Samen.Lint.Text do
+@@ -63,7 +63,7 @@
      excused = excused(source, @marker)
  
      found
--    |> Enum.reject(&(&1.kind != :compile_time and (MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
-+    |> Enum.reject(&(&1.kind != :never and (MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
+-    |> Enum.reject(&(&1.kind != :compile_time and (String.match?(source, @file_marker) or MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
++    |> Enum.reject(&(&1.kind != :never and (String.match?(source, @file_marker) or MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
      |> Enum.sort_by(&{&1.line, &1.text})
    end
  

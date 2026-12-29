@@ -5,6 +5,7 @@ defmodule Samen.Web.Work.ProjectsLive do
   # Tier-0-shaped surface, same posture as `Samen.Web.Support.Live`'s Sla/Macro
   # config rows) + sanctioned create/archive.
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1]
@@ -114,7 +115,7 @@ defmodule Samen.Web.Work.ProjectsLive do
     case Guard.submit_form(:work_save_project, socket.assigns[:org_id], socket.assigns.new_form, with_org(params, socket)) do
       {:ok, _project} -> {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that project"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that project")))}
 
       {:error, form} -> {:noreply, assign(socket, new_form: form)}
     end
@@ -125,7 +126,7 @@ defmodule Samen.Web.Work.ProjectsLive do
 
     case Reads.delete_project(mount, scope, id) do
       :ok -> {:noreply, load(assign(socket, delete_error: nil), org_id)}
-      {:error, _reason} -> {:noreply, assign(socket, delete_error: "Could not archive this project.")}
+      {:error, _reason} -> {:noreply, assign(socket, delete_error: gettext("Could not archive this project."))}
     end
   end
 
@@ -152,10 +153,10 @@ defmodule Samen.Web.Work.ProjectsLive do
           <.work_sidebar mount={@samen_mount} org_id={@org_id} active={:work_projects} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Projects" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Work", "Projects"]}>
+        <.topbar title={gettext("Projects")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Work"), gettext("Projects")]}>
           <:actions>
             <.button :if={@can_write and not @no_org} variant="primary" phx-click="new_project" id="new-project">
-              New project
+              {gettext("New project")}
             </.button>
           </:actions>
         </.topbar>
@@ -166,7 +167,7 @@ defmodule Samen.Web.Work.ProjectsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Projects" nothing="there are no projects to show" />
+          <.actor_refused state={@actor_state} title={gettext("Projects")} nothing={gettext("there are no projects to show")} />
         <% true -> %>
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad,#b91c1c);font-size:12px">
@@ -177,24 +178,24 @@ defmodule Samen.Web.Work.ProjectsLive do
           <div class="wrap">
             <div id="projects-list">
               <.error_state :if={@load_error} class="projects-error" body={@load_error} retry_event="retry_load" />
-              <p :if={@projects == [] and is_nil(@load_error)} id="projects-empty" style="color:var(--muted)">No projects yet.</p>
+              <p :if={@projects == [] and is_nil(@load_error)} id="projects-empty" style="color:var(--muted)">{gettext("No projects yet.")}</p>
               <ul :if={@projects != []} style="list-style:none;padding:0;margin:0">
                 <li :for={p <- @projects} class="project-row" style="padding:10px 0;border-top:1px solid var(--line,#eee);display:flex;justify-content:space-between;align-items:center">
                   <span style="font-weight:500">{p.name}</span>
-                  <.pill variant="info">{p.status}</.pill>
+                  <.pill variant="info">{Samen.UI.Names.name(p.status)}</.pill>
                   <.delete_confirm :if={@can_write} phx-click="delete" phx-value-id={p.id} />
                 </li>
               </ul>
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-project-modal" title="New project" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-project-modal" title={gettext("New project")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-project-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Name" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Project)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save project</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save project")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>

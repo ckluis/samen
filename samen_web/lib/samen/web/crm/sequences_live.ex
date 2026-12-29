@@ -34,6 +34,7 @@ defmodule Samen.Web.CRM.SequencesLive do
   `Samen.Api.PiiResolution`/`Samen.Vault.reveal/3` — there is no vault field on this path.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
@@ -199,7 +200,7 @@ defmodule Samen.Web.CRM.SequencesLive do
 
     socket =
       if is_nil(person_id) do
-        assign(socket, enroll_notice: {:error, "Find the contact by name first, then choose one."})
+        assign(socket, enroll_notice: {:error, gettext("Find the contact by name first, then choose one.")})
       else
         # A FAILED existence check is not "not a contact" (WP6): say the check failed.
         case Samen.Web.CRM.Reads.contact_exists_result(mount, scope, person_id) do
@@ -207,10 +208,10 @@ defmodule Samen.Web.CRM.SequencesLive do
             enroll(socket, scope, sequence_id, person_id)
 
           {:error, :unavailable} ->
-            assign(socket, enroll_notice: {:error, "Could not check that contact right now — try again."})
+            assign(socket, enroll_notice: {:error, gettext("Could not check that contact right now — try again.")})
 
           _not_a_contact ->
-            assign(socket, enroll_notice: {:error, "That is not a contact in this workspace."})
+            assign(socket, enroll_notice: {:error, gettext("That is not a contact in this workspace.")})
         end
       end
 
@@ -223,7 +224,7 @@ defmodule Samen.Web.CRM.SequencesLive do
     found =
       case Samen.Web.CRM.Reads.find_contacts_result(mount, scope, text, after_id) do
         {:ok, found} -> Map.merge(found, %{text: text, error: nil})
-        {:error, _reason} -> %{@nothing_found | text: text, error: "Could not search the contacts right now. Try again."}
+        {:error, _reason} -> %{@nothing_found | text: text, error: gettext("Could not search the contacts right now. Try again.")}
       end
 
     first = with [%{id: id} | _] <- found.contacts, do: id, else: (_ -> nil)
@@ -233,11 +234,11 @@ defmodule Samen.Web.CRM.SequencesLive do
   defp enroll(socket, scope, sequence_id, person_id) do
     with %{} = sequence <- Enum.find(enrollable(socket.assigns.sequences), &(&1.id == sequence_id)),
          :ok <- Reads.enroll_person(scope, sequence, person_id) do
-      assign(socket, enroll_notice: {:ok, "Contact enrolled. The workflow is starting; its runs show each email."})
+      assign(socket, enroll_notice: {:ok, gettext("Contact enrolled. The workflow is starting; its runs show each email.")})
     else
-      nil -> assign(socket, enroll_notice: {:error, "Not enrolled: this sequence takes no contacts."})
-      {:error, nil} -> assign(socket, enroll_notice: {:error, "The contact could not be enrolled. Nothing was started."})
-      {:error, message} -> assign(socket, enroll_notice: {:error, "Not enrolled: " <> message <> "."})
+      nil -> assign(socket, enroll_notice: {:error, gettext("Not enrolled: this sequence takes no contacts.")})
+      {:error, nil} -> assign(socket, enroll_notice: {:error, gettext("The contact could not be enrolled. Nothing was started.")})
+      {:error, message} -> assign(socket, enroll_notice: {:error, gettext("Not enrolled: %{reason}.", reason: message)})
     end
   end
 
@@ -260,24 +261,24 @@ defmodule Samen.Web.CRM.SequencesLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_sequences} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Sequences" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "CRM", "Sequences"]} />
+        <.topbar title={gettext("Sequences")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("CRM"), gettext("Sequences")]} />
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
         <%= cond do %>
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Sequences" nothing="there are no sequences to show" />
+          <.actor_refused state={@actor_state} title={gettext("Sequences")} nothing={gettext("there are no sequences to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <%= if not @scope_mounted do %>
             <div class="wrap">
               <.empty_state
                 class="sequences-not-mounted"
                 icon="✦"
-                title="Sequences are not enabled for this workspace."
-                body="This host has not mounted the Outreach scope. Mount Samen.Scopes.Outreach to enroll contacts into multi-step sequences."
+                title={gettext("Sequences are not enabled for this workspace.")}
+                body={gettext("This host has not mounted the Outreach scope. Mount Samen.Scopes.Outreach to enroll contacts into multi-step sequences.")}
               />
             </div>
           <% else %>
@@ -292,10 +293,9 @@ defmodule Samen.Web.CRM.SequencesLive do
                 class="card"
                 style="padding:12px 16px;display:flex;align-items:center;gap:10px"
               >
-                <.pill variant="bad"><span id="sequences-send-badge">No sender configured</span></.pill>
+                <.pill variant="bad"><span id="sequences-send-badge">{gettext("No sender configured")}</span></.pill>
                 <span style="color:var(--muted);font-size:12px;line-height:1.5">
-                  No email provider is wired for this workspace, so an email that comes due is recorded
-                  <b>blocked</b> — never delivered. Its run waits at that step until a provider is configured.
+                  <.sentence text={gettext("No email provider is wired for this workspace, so an email that comes due is recorded <b>blocked</b> — never delivered. Its run waits at that step until a provider is configured.")} />
                 </span>
               </div>
               <div
@@ -304,7 +304,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                 data-state="configured"
                 style="font-size:12px;color:var(--muted)"
               >
-                A delivery provider is wired. An email that cannot be sent is recorded with the reason, never faked delivered.
+                {gettext("A delivery provider is wired. An email that cannot be sent is recorded with the reason, never faked delivered.")}
               </div>
 
               <%!-- Enroll flow — tenant plane only (writable?). It starts a run of the sequence's workflow. --%>
@@ -314,39 +314,39 @@ defmodule Samen.Web.CRM.SequencesLive do
                   <%!-- the sequences list below shows the error; no "create one first" advice here --%>
                 <% @sequences == [] -> %>
                   <p style="font-size:13px;color:var(--muted)">
-                    No sequences exist yet. An admin opens a workflow that sends emails to the members, and it is a sequence here.
+                    {gettext("No sequences exist yet. An admin opens a workflow that sends emails to the members, and it is a sequence here.")}
                   </p>
                 <% enrollable(@sequences) == [] -> %>
                   <p id="sequences-none-active" style="font-size:13px;color:var(--muted)">
-                    No sequence is active and has a workflow, so there is none to enroll a contact in.
+                    {gettext("No sequence is active and has a workflow, so there is none to enroll a contact in.")}
                   </p>
                 <% true -> %>
                   <form phx-submit="find_contact" id="find-contact" role="search" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                      Find a contact by name or email address
+                      {gettext("Find a contact by name or email address")}
                       <input type="search" name="text" id="find-contact-text" value={@found.text} autocomplete="off" maxlength="200" required style="min-width:260px" />
                     </label>
-                    <.button type="submit">Find</.button>
+                    <.button type="submit">{gettext("Find")}</.button>
                   </form>
                   <p :if={found_text(@found)} id="find-contact-result" role="status" style="margin:0 0 10px;font-size:12px">
                     {found_text(@found)}
-                    <.button :if={@found.next} id="find-further" phx-click="find_further">Look further</.button>
+                    <.button :if={@found.next} id="find-further" phx-click="find_further">{gettext("Look further")}</.button>
                   </p>
                   <form id="enroll-form" phx-submit="enroll" phx-change="choose" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                      Sequence
+                      {gettext("Sequence")}
                       <select name="sequence_id" id="enroll-sequence" required style="min-width:200px">
                         <option :for={s <- enrollable(@sequences)} value={s.id} selected={s.id == @chosen.sequence_id}>{name(s, @workflows)}</option>
                       </select>
                     </label>
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                      Contact
+                      {gettext("Contact")}
                       <select name="person_id" id="enroll-person-id" required style="min-width:260px">
-                        <option :if={@found.contacts == []} value="">Find a contact first</option>
+                        <option :if={@found.contacts == []} value="">{gettext("Find a contact first")}</option>
                         <option :for={c <- @found.contacts} value={c.id} selected={c.id == @chosen.person_id}>{contact_text(c)}</option>
                       </select>
                     </label>
-                    <.button variant="primary" type="submit">Enroll contact</.button>
+                    <.button variant="primary" type="submit">{gettext("Enroll contact")}</.button>
                   </form>
                   <div
                     :if={@enroll_notice}
@@ -362,18 +362,18 @@ defmodule Samen.Web.CRM.SequencesLive do
 
               <%!-- Sequences list --%>
               <section id="sequences-list">
-                <h3 style="margin:0 0 8px;font-size:13px;font-weight:600">Sequences</h3>
+                <h3 style="margin:0 0 8px;font-size:13px;font-weight:600">{gettext("Sequences")}</h3>
                 <%= cond do %>
                   <% :sequences in @read_errors -> %>
                     <.error_state body={Guard.message()} retry_event="retry_load" />
                   <% @sequences == [] -> %>
-                    <.empty_state class="sequences-empty" icon="✦" title="No sequences yet." />
+                    <.empty_state class="sequences-empty" icon="✦" title={gettext("No sequences yet.")} />
                   <% true -> %>
                   <.data_table>
                     <:head>
-                      <th style="width:50%">Sequence</th>
-                      <th style="width:25%">Status</th>
-                      <th style="width:25%">Steps</th>
+                      <th style="width:50%">{gettext("Sequence")}</th>
+                      <th style="width:25%">{gettext("Status")}</th>
+                      <th style="width:25%">{gettext("Steps")}</th>
                     </:head>
                     <tr :for={s <- @sequences} class="sequence-row" id={"sequence-#{s.id}"}>
                       <td style="font-weight:500;color:var(--ink)">
@@ -382,11 +382,11 @@ defmodule Samen.Web.CRM.SequencesLive do
                           href={Live.runs_path(@samen_mount, @org_id, s.workflow_id)}
                           class="sequence-workflow"
                           style="margin-left:8px;font-size:12px;font-weight:400"
-                          aria-label={"Runs of #{name(s, @workflows)}"}
-                        >runs</a>
+                          aria-label={gettext("Runs of %{name}", name: name(s, @workflows))}
+                        >{gettext("runs")}</a>
                       </td>
                       <td>
-                        <.pill variant={sequence_status_variant(s.status)}>{s.status}</.pill>
+                        <.pill variant={sequence_status_variant(s.status)}>{Samen.UI.Names.name(s.status)}</.pill>
                         <span class="sequence-door" style="font-size:12px;color:var(--muted)">{door(s, @workflows, @read_errors)}</span>
                       </td>
                       <td style="font-size:12px;color:var(--muted)">{workflow_steps(@workflows[s.workflow_id])}</td>
@@ -397,9 +397,9 @@ defmodule Samen.Web.CRM.SequencesLive do
 
               <%!-- The enrollments of the past + the status of each of their emails --%>
               <section :if={@enrollments != [] or :enrollments in @read_errors} id="enrollments-list">
-                <h3 style="margin:0 0 8px;font-size:13px;font-weight:600">Earlier enrollments</h3>
+                <h3 style="margin:0 0 8px;font-size:13px;font-weight:600">{gettext("Earlier enrollments")}</h3>
                 <p style="margin:0 0 8px;font-size:12px;color:var(--muted)">
-                  Contacts who went through a sequence before a workflow sent its emails. Nothing changes them any more.
+                  {gettext("Contacts who went through a sequence before a workflow sent its emails. Nothing changes them any more.")}
                 </p>
                 <%= cond do %>
                   <% :enrollments in @read_errors or :step_sends in @read_errors -> %>
@@ -407,11 +407,11 @@ defmodule Samen.Web.CRM.SequencesLive do
                   <% true -> %>
                   <.data_table>
                     <:head>
-                      <th style="width:22%">Contact</th>
-                      <th style="width:23%">Sequence</th>
-                      <th style="width:15%">Step</th>
-                      <th style="width:20%">Enrollment</th>
-                      <th style="width:20%">Send status</th>
+                      <th style="width:22%">{gettext("Contact")}</th>
+                      <th style="width:23%">{gettext("Sequence")}</th>
+                      <th style="width:15%">{gettext("Step")}</th>
+                      <th style="width:20%">{gettext("Enrollment")}</th>
+                      <th style="width:20%">{gettext("Send status")}</th>
                     </:head>
                     <tr :for={e <- @enrollments} class="enrollment-row" id={"enrollment-#{e.id}"}>
                       <td class="enrollment-contact" style="font-size:12px;color:var(--muted)">{person_chip(e.person_id)}</td>
@@ -441,8 +441,7 @@ defmodule Samen.Web.CRM.SequencesLive do
               </section>
 
               <div id="sequences-honesty-note" style="font-size:11px;color:var(--muted);line-height:1.5">
-                Send status is the real per-step outcome — a step is shown "Delivered" only when a configured
-                provider genuinely accepted it. A keyless/blocked/failed step is never faked as sent.
+                {gettext("Send status is the real per-step outcome — a step is shown \"Delivered\" only when a configured provider genuinely accepted it. A keyless/blocked/failed step is never faked as sent.")}
               </div>
             </div>
           <% end %>
@@ -462,14 +461,14 @@ defmodule Samen.Web.CRM.SequencesLive do
   # Where an enrollment stopped.
   @doc false
   def enrollment_status_label(%{status: :paused, paused_reason: reason}) when not is_nil(reason),
-    do: "Paused (#{reason})"
+    do: gettext("Paused (%{reason})", reason: reason)
 
-  def enrollment_status_label(%{status: :paused}), do: "Paused"
-  def enrollment_status_label(%{status: :active}), do: "Active"
-  def enrollment_status_label(%{status: :completed}), do: "Completed"
-  def enrollment_status_label(%{status: :stopped}), do: "Stopped"
-  def enrollment_status_label(%{status: :blocked}), do: "Blocked"
-  def enrollment_status_label(%{status: other}), do: to_string(other)
+  def enrollment_status_label(%{status: :paused}), do: gettext("Paused")
+  def enrollment_status_label(%{status: :active}), do: gettext("Active")
+  def enrollment_status_label(%{status: :completed}), do: gettext("Completed")
+  def enrollment_status_label(%{status: :stopped}), do: gettext("Stopped")
+  def enrollment_status_label(%{status: :blocked}), do: gettext("Blocked")
+  def enrollment_status_label(%{status: other}), do: Samen.UI.Names.name(other)
 
   defp enrollment_status_variant(:active), do: "ok"
   defp enrollment_status_variant(:completed), do: "ok"
@@ -483,32 +482,32 @@ defmodule Samen.Web.CRM.SequencesLive do
   # its honest, non-delivered status. A keyless send is :blocked here, NEVER faked sent.
   # Pinned by the honesty test + sabotage patch 168 (flipping :blocked → "Delivered" flips it).
   @doc false
-  def step_status_label(:delivered), do: "Delivered"
-  def step_status_label(:queued), do: "Queued"
-  def step_status_label(:handed_to_provider), do: "Being sent"
-  def step_status_label(:blocked), do: "Blocked"
-  def step_status_label(:suppressed), do: "Suppressed"
-  def step_status_label(:failed), do: "Not known whether it arrived"
-  def step_status_label(:skipped), do: "Skipped"
-  def step_status_label(other), do: to_string(other)
+  def step_status_label(:delivered), do: gettext("Delivered")
+  def step_status_label(:queued), do: gettext("Queued")
+  def step_status_label(:handed_to_provider), do: gettext("Being sent")
+  def step_status_label(:blocked), do: gettext("Blocked")
+  def step_status_label(:suppressed), do: gettext("Suppressed")
+  def step_status_label(:failed), do: gettext("Not known whether it arrived")
+  def step_status_label(:skipped), do: gettext("Skipped")
+  def step_status_label(other), do: Samen.UI.Names.name(other)
 
   # Why, in words. An old blocked row has no reason; there was only this one then.
   @doc false
   def step_reason(%{status: :blocked, reason: nil}), do: step_reason(%{status: :blocked, reason: :mail_not_configured})
   def step_reason(%{reason: nil}), do: nil
-  def step_reason(%{reason: :mail_not_configured}), do: "No sender configured"
-  def step_reason(%{reason: :provider_without_headers}), do: "The email provider cannot carry the unsubscribe header"
-  def step_reason(%{reason: :unsubscribe_not_set_up}), do: "The page to unsubscribe is not set up"
-  def step_reason(%{reason: :sender_not_verified}), do: "The sender address is not verified"
-  def step_reason(%{reason: :sender_invalid}), do: "The sender address is not valid"
-  def step_reason(%{reason: :suite_off}), do: "Outreach is switched off"
-  def step_reason(%{reason: :no_contact_resource}), do: "This app does not say who its contacts are"
-  def step_reason(%{reason: :suppression_list}), do: "The contact wants no emails, or an earlier one bounced"
-  def step_reason(%{reason: :contact_removed}), do: "The contact was removed"
-  def step_reason(%{reason: :no_address}), do: "The contact has no email address"
-  def step_reason(%{reason: :provider_error}), do: "The email provider gave an error"
-  def step_reason(%{reason: :interrupted}), do: "The server stopped while it was being sent"
-  def step_reason(%{reason: other}), do: to_string(other)
+  def step_reason(%{reason: :mail_not_configured}), do: gettext("No sender configured")
+  def step_reason(%{reason: :provider_without_headers}), do: gettext("The email provider cannot carry the unsubscribe header")
+  def step_reason(%{reason: :unsubscribe_not_set_up}), do: gettext("The page to unsubscribe is not set up")
+  def step_reason(%{reason: :sender_not_verified}), do: gettext("The sender address is not verified")
+  def step_reason(%{reason: :sender_invalid}), do: gettext("The sender address is not valid")
+  def step_reason(%{reason: :suite_off}), do: gettext("Outreach is switched off")
+  def step_reason(%{reason: :no_contact_resource}), do: gettext("This app does not say who its contacts are")
+  def step_reason(%{reason: :suppression_list}), do: gettext("The contact wants no emails, or an earlier one bounced")
+  def step_reason(%{reason: :contact_removed}), do: gettext("The contact was removed")
+  def step_reason(%{reason: :no_address}), do: gettext("The contact has no email address")
+  def step_reason(%{reason: :provider_error}), do: gettext("The email provider gave an error")
+  def step_reason(%{reason: :interrupted}), do: gettext("The server stopped while it was being sent")
+  def step_reason(%{reason: other}), do: Samen.UI.Names.name(other)
 
   defp step_status_variant(:delivered), do: "ok"
   defp step_status_variant(:queued), do: "mut"
@@ -526,19 +525,19 @@ defmodule Samen.Web.CRM.SequencesLive do
   end
 
   # An enrollment that ended before its first email.
-  defp no_send_label, do: "No email was sent"
+  defp no_send_label, do: gettext("No email was sent")
 
   # person_id is an OPAQUE uuid (no PII). Render a short, stable, non-secret chip — the
   # SAME posture the CRM dashboard leaderboard renders Task.owner_id. NEVER a vault read.
-  defp person_chip(person_id) when is_binary(person_id), do: "Contact " <> String.slice(person_id, 0, 8)
+  defp person_chip(person_id) when is_binary(person_id), do: gettext("Contact %{id}", id: String.slice(person_id, 0, 8))
   defp person_chip(other), do: to_string(other)
 
   defp found_text(%{text: "", error: nil}), do: nil
   defp found_text(%{error: error}) when error != nil, do: error
-  defp found_text(%{contacts: [], next: nil}), do: "No contact has this name or address."
-  defp found_text(%{contacts: []}), do: "Not among the contacts looked at so far."
-  defp found_text(%{more?: true, contacts: contacts}), do: "More than #{length(contacts)} contacts match. Write more of the name, or choose one below."
-  defp found_text(%{contacts: contacts}), do: "#{length(contacts)} found. Choose one below."
+  defp found_text(%{contacts: [], next: nil}), do: gettext("No contact has this name or address.")
+  defp found_text(%{contacts: []}), do: gettext("Not among the contacts looked at so far.")
+  defp found_text(%{more?: true, contacts: contacts}), do: gettext("More than %{count} contacts match. Write more of the name, or choose one below.", count: length(contacts))
+  defp found_text(%{contacts: contacts}), do: gettext("%{count} found. Choose one below.", count: length(contacts))
 
   # Two contacts can have one name: the address, or the start of the id, tells them apart.
   defp contact_text(contact) do
@@ -555,14 +554,14 @@ defmodule Samen.Web.CRM.SequencesLive do
 
   defp name(sequence, workflows), do: with(%{name: name} <- workflows[sequence.workflow_id], do: name, else: (_ -> sequence.name))
 
-  defp door(%{workflow_id: nil}, _workflows, _errors), do: "no workflow; takes no contacts"
-  defp door(%{status: status}, _workflows, _errors) when status != :active, do: "only admins start it"
+  defp door(%{workflow_id: nil}, _workflows, _errors), do: gettext("no workflow; takes no contacts")
+  defp door(%{status: status}, _workflows, _errors) when status != :active, do: gettext("only admins start it")
 
   defp door(%{workflow_id: id}, workflows, errors) do
     case workflows[id] do
-      %{status: :active, disabled_by_operator_at: nil} -> "a workflow; members enroll contacts"
-      nil -> if :workflows in errors, do: "a workflow that could not be read right now", else: "its workflow is not there"
-      _stopped -> "its workflow is stopped"
+      %{status: :active, disabled_by_operator_at: nil} -> gettext("a workflow; members enroll contacts")
+      nil -> if :workflows in errors, do: gettext("a workflow that could not be read right now"), else: gettext("its workflow is not there")
+      _stopped -> gettext("its workflow is stopped")
     end
   end
 
@@ -570,7 +569,7 @@ defmodule Samen.Web.CRM.SequencesLive do
 
   defp workflow_steps(workflow) do
     steps = List.wrap(workflow.steps)
-    "#{length(steps)} step(s), #{Enum.count(steps, &(&1["kind"] == "email"))} email(s)"
+    gettext("%{steps} step(s), %{emails} email(s)", steps: length(steps), emails: Enum.count(steps, &(&1["kind"] == "email")))
   end
 
   defp sequence_name(sequences, workflows, sequence_id) do

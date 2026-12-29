@@ -11,6 +11,7 @@ defmodule Samen.Web.Settings.Privacy do
   An export is the answer to the request that asked for it. It is not stored, mailed or linked, and without its row on the
   audit chain there is none (`Samen.Dsar.export_subject/2`).
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   alias Samen.Dsar
   alias Samen.Dsar.People
@@ -37,7 +38,7 @@ defmodule Samen.Web.Settings.Privacy do
     end
   end
 
-  defp spaced(name), do: name |> Macro.underscore() |> String.replace("_", " ") |> String.capitalize()
+  defp spaced(name), do: name |> Macro.underscore() |> Samen.UI.Names.words()
 
   defp resource(kind), do: Enum.find(People.kinds(), &(inspect(&1) == kind))
 
@@ -205,67 +206,67 @@ defmodule Samen.Web.Settings.Privacy do
 
   # -- words -----------------------------------------------------------------------
 
-  @messages %{
-    "asked" => "The erasure was asked for. It runs in the background; this page shows its state.",
-    "operator_plane" => "Exporting and erasing a person's data are tenant-plane actions.",
-    "admin_required" => "An admin role is required to export or erase a person's data.",
-    "wrong_words" => "The words did not match. Nothing was erased.",
-    "not_found" => "There is no such record in this organisation.",
-    "owner_unknown" => "This record names no organisation, so it cannot be erased from here.",
-    "not_personal" => "This record holds sign-in or signing secrets only, no data about a person.",
-    "still_member" => "This person is still a member of the organisation. Remove them on the Members page first.",
-    "already_requested" => "The erasure of this record was already asked for.",
-    "already_erased" => "This record was already erased.",
-    "needs_script" => "Searching needs JavaScript. Without it, page through the list or open a record by its id.",
-    "unavailable" => "That could not be done right now. Nothing was changed; try again."
+  defp messages, do: %{
+    "asked" => gettext("The erasure was asked for. It runs in the background; this page shows its state."),
+    "operator_plane" => gettext("Exporting and erasing a person's data are tenant-plane actions."),
+    "admin_required" => gettext("An admin role is required to export or erase a person's data."),
+    "wrong_words" => gettext("The words did not match. Nothing was erased."),
+    "not_found" => gettext("There is no such record in this organisation."),
+    "owner_unknown" => gettext("This record names no organisation, so it cannot be erased from here."),
+    "not_personal" => gettext("This record holds sign-in or signing secrets only, no data about a person."),
+    "still_member" => gettext("This person is still a member of the organisation. Remove them on the Members page first."),
+    "already_requested" => gettext("The erasure of this record was already asked for."),
+    "already_erased" => gettext("This record was already erased."),
+    "needs_script" => gettext("Searching needs JavaScript. Without it, page through the list or open a record by its id."),
+    "unavailable" => gettext("That could not be done right now. Nothing was changed; try again.")
   }
 
   @doc "The words for an outcome, or for the same as a redirect's `status` code; `nil` for anything else."
   @spec message(term()) :: String.t() | nil
-  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(@messages, Atom.to_string(code))
-  def message(code) when is_binary(code), do: Map.get(@messages, code)
+  def message(code) when is_atom(code) and not is_nil(code), do: Map.get(messages(), Atom.to_string(code))
+  def message(code) when is_binary(code), do: Map.get(messages(), code)
   def message(_code), do: nil
 
   @doc "The state of an erasure (`Samen.Erasure.Requests.states/2`) as `{short, sentence}`."
   @spec state_words(Requests.state()) :: {String.t(), String.t()}
-  def state_words(%{state: :waiting, overdue: false}), do: {"waiting", "The erasure waits for its turn in the background."}
+  def state_words(%{state: :waiting, overdue: false}), do: {gettext("waiting"), gettext("The erasure waits for its turn in the background.")}
 
   def state_words(%{state: :waiting}),
-    do: {"waiting too long", "The erasure has not started for more than 15 minutes. Background work may not be running: ask the operator of this app."}
+    do: {gettext("waiting too long"), gettext("The erasure has not started for more than 15 minutes. Background work may not be running: ask the operator of this app.")}
 
   def state_words(%{state: :unfinished}),
-    do: {"started, not finished", "The erasure started and has not finished. It is tried again by itself. The fields may be unreadable already."}
+    do: {gettext("started, not finished"), gettext("The erasure started and has not finished. It is tried again by itself. The fields may be unreadable already.")}
 
-  def state_words(%{state: :stopped}), do: {"stopped", "The erasure is not running any more and did not finish. Ask for it again."}
-  def state_words(%{state: :refused, reason: reason}), do: {"not done", "The erasure could not be done: #{refused(reason)} Then ask for it again."}
+  def state_words(%{state: :stopped}), do: {gettext("stopped"), gettext("The erasure is not running any more and did not finish. Ask for it again.")}
+  def state_words(%{state: :refused, reason: reason}), do: {gettext("not done"), gettext("The erasure could not be done: %{reason} Then ask for it again.", reason: refused(reason))}
 
   def state_words(%{state: :done, outcome: "absent"}),
-    do: {"erased, no key", "No key existed for this record, so no protected value was held. Its other personal columns were cleared."}
+    do: {gettext("erased, no key"), gettext("No key existed for this record, so no protected value was held. Its other personal columns were cleared.")}
 
   def state_words(%{state: :done, outcome: "key_lost"}),
-    do: {"erased, key lost", "The key was on record as lost before the erasure. The app can no longer read the fields. That no copy of the key exists is not known."}
+    do: {gettext("erased, key lost"), gettext("The key was on record as lost before the erasure. The app can no longer read the fields. That no copy of the key exists is not known.")}
 
-  def state_words(%{state: :done, backups: :complete}), do: {"complete", "The key is destroyed, and no backup holds it any more."}
+  def state_words(%{state: :done, backups: :complete}), do: {gettext("complete"), gettext("The key is destroyed, and no backup holds it any more.")}
 
   def state_words(%{state: :done, backups: {:pending, until}}) do
-    day = Calendar.strftime(until, "%Y-%m-%d %H:%M UTC")
-    {"erased here, backups until #{day}", "The app can no longer read the fields. Backups may still hold the key until #{day}; the erasure is complete then."}
+    day = Samen.Format.datetime(until, zone_name: true)
+    {gettext("erased here, backups until %{day}", day: day), gettext("The app can no longer read the fields. Backups may still hold the key until %{day}; the erasure is complete then.", day: day)}
   end
 
   def state_words(%{state: :done, backups: backups}),
-    do: {"erased here, end not known", "The app can no longer read the fields. When no backup holds the key any more is not known: #{unknown(backups)}"}
+    do: {gettext("erased here, end not known"), gettext("The app can no longer read the fields. When no backup holds the key any more is not known: %{reason}", reason: unknown(backups))}
 
-  defp unknown(:retention_not_declared), do: "the operator of this app has not declared how long backups are kept."
-  defp unknown(:key_folder_open), do: "the key folder the keys were imported from still exists, and the operator has to destroy it."
-  defp unknown(_cannot_say), do: "the key store could not say."
+  defp unknown(:retention_not_declared), do: gettext("the operator of this app has not declared how long backups are kept.")
+  defp unknown(:key_folder_open), do: gettext("the key folder the keys were imported from still exists, and the operator has to destroy it.")
+  defp unknown(_cannot_say), do: gettext("the key store could not say.")
 
-  defp refused("key_missing"), do: "the key store has no key for this record. The operator of this app has to look into it."
-  defp refused("key_store_mismatch"), do: "the app is connected to another key store than its database. The operator has to repair that."
-  defp refused("index_not_registered"), do: "a lookup index of the app is not registered for erasure. Its developers have to register it."
-  defp refused("file_hold_invalid"), do: "the app does not say in a valid way which files must be kept. Its developers have to correct it."
-  defp refused("reference_lost"), do: "an earlier attempt broke off, and the operator has to review what it left."
-  defp refused("attempts_used_up"), do: "every attempt failed. The operator of this app has to look into it."
-  defp refused("still_member"), do: "the person is a member of the organisation again. Remove them first."
-  defp refused("not_found"), do: "the record was not there any more."
-  defp refused(_other), do: "the operator of this app has to look into it."
+  defp refused("key_missing"), do: gettext("the key store has no key for this record. The operator of this app has to look into it.")
+  defp refused("key_store_mismatch"), do: gettext("the app is connected to another key store than its database. The operator has to repair that.")
+  defp refused("index_not_registered"), do: gettext("a lookup index of the app is not registered for erasure. Its developers have to register it.")
+  defp refused("file_hold_invalid"), do: gettext("the app does not say in a valid way which files must be kept. Its developers have to correct it.")
+  defp refused("reference_lost"), do: gettext("an earlier attempt broke off, and the operator has to review what it left.")
+  defp refused("attempts_used_up"), do: gettext("every attempt failed. The operator of this app has to look into it.")
+  defp refused("still_member"), do: gettext("the person is a member of the organisation again. Remove them first.")
+  defp refused("not_found"), do: gettext("the record was not there any more.")
+  defp refused(_other), do: gettext("the operator of this app has to look into it.")
 end

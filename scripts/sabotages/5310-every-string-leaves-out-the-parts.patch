@@ -1,0 +1,19 @@
+# SABOTAGE: The strict check does not see a string with a value in it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: every string that looks like words, under whatever name, with its reason on its own line
+diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
+index 15af15509..9ed91e014 100644
+--- a/samen_core/lib/samen/lint/text.ex
++++ b/samen_core/lib/samen/lint/text.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Lint.Text do
+   defp other({call, _, args}, found) when call in @code and is_list(args), do: {nil, found}
+   defp other({{:__block__, _, [:doc]}, _}, found), do: {nil, found}
+   defp other({sigil, _, _}, found) when sigil in [:sigil_w, :sigil_W], do: {nil, found}
+-  defp other({:<<>>, meta, parts}, found), do: {nil, add_other(expressions(plain(parts), :string, meta[:line]) ++ found, joined(parts), meta[:line])}
++  defp other({:<<>>, meta, parts}, found), do: {nil, add_other(expressions(plain(parts), :string, meta[:line]) ++ found, "", meta[:line])}
+   defp other({:__block__, meta, [text]}, found) when is_binary(text), do: {nil, add_other(found, text, meta[:line])}
+   defp other({def, _, [head | body]}, found) when def in [:def, :defp, :defmacro, :defmacrop], do: {[defaults(head) | body], found}
+   defp other({:->, meta, [heads, body]}, found), do: {{:->, meta, [without_text(heads), body]}, found}

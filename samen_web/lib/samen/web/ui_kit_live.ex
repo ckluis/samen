@@ -5,6 +5,7 @@ defmodule Samen.Web.UIKitLive do
   Promoted from driftwood-local `DriftwoodWeb.UIKitLive` (ADR-009 §7.1).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -17,65 +18,65 @@ defmodule Samen.Web.UIKitLive do
     <div id="ui-kit">
       <.app_shell>
         <:sidebar>
-          <.sidebar title="Samen.UI" subtitle="Component catalog" logo="S">
-            <.nav_group label="Kit">
-              <.nav_item label="Buttons" href="#buttons" active />
-              <.nav_item label="Pills" href="#pills" />
-              <.nav_item label="Metrics" href="#metrics" />
-              <.nav_item label="Table" href="#table" />
-              <.nav_item label="Progress" href="#progress" />
-              <.nav_item label="Banners" href="#banners" />
+          <.sidebar title={gettext("Samen.UI")} subtitle={gettext("Component catalog")} logo="S">
+            <.nav_group label={gettext("Kit")}>
+              <.nav_item label={gettext("Buttons")} href="#buttons" active />
+              <.nav_item label={gettext("Pills")} href="#pills" />
+              <.nav_item label={gettext("Metrics")} href="#metrics" />
+              <.nav_item label={gettext("Table")} href="#table" />
+              <.nav_item label={gettext("Progress")} href="#progress" />
+              <.nav_item label={gettext("Banners")} href="#banners" />
             </.nav_group>
           </.sidebar>
         </:sidebar>
 
-        <.topbar title="Samen.UI catalog" crumbs={["Framework", "UI", "Catalog"]} />
+        <.topbar title={gettext("Samen.UI catalog")} crumbs={[gettext("Framework"), gettext("UI"), gettext("Catalog")]} />
 
         <div class="wrap">
-          <div class="gtitle" id="buttons"><h3>Buttons</h3></div>
+          <div class="gtitle" id="buttons"><h3>{gettext("Buttons")}</h3></div>
           <div class="card" style="padding:18px;display:flex;gap:10px">
-            <.button>Default</.button>
-            <.button variant="primary">Primary</.button>
+            <.button>{gettext("Default")}</.button>
+            <.button variant="primary">{gettext("Primary")}</.button>
           </div>
 
-          <div class="gtitle" id="pills"><h3>Pills</h3></div>
+          <div class="gtitle" id="pills"><h3>{gettext("Pills")}</h3></div>
           <div class="card" style="padding:18px;display:flex;gap:8px;flex-wrap:wrap">
-            <.pill variant="ok">ok</.pill>
-            <.pill variant="warn">warn</.pill>
-            <.pill variant="bad">bad</.pill>
-            <.pill variant="info">info</.pill>
-            <.pill variant="mut">mut</.pill>
+            <.pill variant="ok">{gettext("ok")}</.pill>
+            <.pill variant="warn">{gettext("warn")}</.pill>
+            <.pill variant="bad">{gettext("bad")}</.pill>
+            <.pill variant="info">{gettext("info")}</.pill>
+            <.pill variant="mut">{gettext("mut")}</.pill>
           </div>
 
-          <div class="gtitle" id="metrics"><h3>Metrics</h3></div>
+          <div class="gtitle" id="metrics"><h3>{gettext("Metrics")}</h3></div>
           <div class="metrics">
-            <.metric label="MRR" value="$12,400" delta="+8%" sub="monthly recurring" spark={[40, 52, 48, 63, 58, 71, 80]} />
-            <.metric label="Tickets" value={42} />
+            <.metric label={gettext("MRR")} value="$12,400" delta="+8%" sub={gettext("monthly recurring")} spark={[40, 52, 48, 63, 58, 71, 80]} />
+            <.metric label={gettext("Tickets")} value={42} />
           </div>
 
-          <div class="gtitle" id="table"><h3>Data table</h3></div>
+          <div class="gtitle" id="table"><h3>{gettext("Data table")}</h3></div>
           <.data_table>
             <:head>
-              <th>Name</th>
-              <th>Status</th>
+              <th>{gettext("Name")}</th>
+              <th>{gettext("Status")}</th>
             </:head>
             <tr>
-              <td>Example row</td>
-              <td><.pill variant="ok">active</.pill></td>
+              <td>{gettext("Example row")}</td>
+              <td><.pill variant="ok">{gettext("active")}</.pill></td>
             </tr>
           </.data_table>
 
-          <div class="gtitle" id="progress"><h3>Progress</h3></div>
+          <div class="gtitle" id="progress"><h3>{gettext("Progress")}</h3></div>
           <div class="card" style="padding:18px">
             <.progress value={68} label="68%" />
           </div>
 
-          <div class="gtitle" id="banners"><h3>Banners</h3></div>
-          <.mask_bar chip="TTL 14:32 · reason: support">
-            <b>Masked impersonation.</b> Personal data renders •••• by default.
+          <div class="gtitle" id="banners"><h3>{gettext("Banners")}</h3></div>
+          <.mask_bar chip={gettext("TTL 14:32 · reason: support")}>
+            <.sentence text={gettext("<b>Masked impersonation.</b> Personal data renders •••• by default.")} />
           </.mask_bar>
-          <.token_blind_bar chip="no reveal path · k ≥ 5">
-            <b>Token-blind aggregate plane.</b> No pii_ column by construction.
+          <.token_blind_bar chip={gettext("no reveal path · k ≥ 5")}>
+            <.sentence text={gettext("<b>Token-blind aggregate plane.</b> No pii_ column by construction.")} />
           </.token_blind_bar>
         </div>
       </.app_shell>

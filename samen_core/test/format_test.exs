@@ -56,6 +56,16 @@ defmodule Samen.FormatTest do
     assert Format.money(Money.new(:JPY, "1234"), language: "nl") == "1.234\u00A0JPY"
   end
 
+  test "an amount in cents: the sign before it and no signs between thousands in English, the code of the currency after it elsewhere" do
+    assert Format.cents(123_450) == "$1234.50"
+    assert Format.cents(-500) == "$-5.00"
+    assert Format.cents(123_450, decimals: 0) == "$1235"
+    assert Format.cents(1200, currency: "EUR") == "€12.00"
+    assert Format.cents(1200, currency: "CHF") == "CHF\u00A012.00"
+    assert Format.cents(Money.new!(:GBP, "12.5")) == "£12.50"
+    assert Format.cents(123_450, language: "de") == "1.234,50\u00A0USD"
+  end
+
   test "a field of a form shows and reads the clock of the zone" do
     assert Format.input(@at, zone: "Asia/Tokyo") == "2026-12-27T08:05"
     assert Format.parse_input("2026-12-27T08:05", zone: "Asia/Tokyo") == {:ok, ~U[2026-12-26 23:05:00Z]}

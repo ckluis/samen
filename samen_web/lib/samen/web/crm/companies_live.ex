@@ -42,6 +42,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
     sortable: [:name, :industry, :size],
     filter_fields: [:name, :industry],
     default_sort: {:name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -143,7 +144,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
         {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
 
       {:error, kind} when is_atom(kind) ->
-        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that company"))}
+        {:noreply, put_flash(socket, :error, Guard.write_copy(kind, gettext("save that company")))}
 
       {:error, form} ->
         {:noreply, assign(socket, new_form: form)}
@@ -165,7 +166,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
         {:noreply, load(assign(socket, delete_error: nil), org_id)}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, delete_error: "Could not delete this company.")}
+        {:noreply, assign(socket, delete_error: gettext("Could not delete this company."))}
     end
   end
 
@@ -198,7 +199,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_companies} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Companies" crumbs={crumbs(@samen_mount, @org_id, "Companies")}>
+        <.topbar title={gettext("Companies")} crumbs={crumbs(@samen_mount, @org_id, gettext("Companies"))}>
           <:actions>
             <.button :if={@can_write and not @no_org} variant="primary" phx-click="new_company" id="new-company">
               <:icon>
@@ -206,7 +207,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
                   <path d="M12 3v18M3 12h18" />
                 </svg>
               </:icon>
-              New company
+              {gettext("New company")}
             </.button>
           </:actions>
         </.topbar>
@@ -217,9 +218,9 @@ defmodule Samen.Web.CRM.CompaniesLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Companies" nothing="there are no companies to show" />
+          <.actor_refused state={@actor_state} title={gettext("Companies")} nothing={gettext("there are no companies to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <div :if={@delete_error} class="wrap" style="margin-bottom:0">
             <div class="card form-error" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">
@@ -228,21 +229,21 @@ defmodule Samen.Web.CRM.CompaniesLive do
           </div>
 
           <div class="metrics">
-            <.metric label="Companies" value={@metrics && @metrics.companies || 0} error={:companies in @metric_errors}>
+            <.metric label={gettext("Companies")} value={@metrics && @metrics.companies || 0} error={:companies in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Contacts" value={@metrics && @metrics.contacts || 0} error={:contacts in @metric_errors}>
+            <.metric label={gettext("Contacts")} value={@metrics && @metrics.contacts || 0} error={:contacts in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="8" r="3.2" /><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Open opportunities" value={@metrics && @metrics.open_opps || 0} error={:open_opps in @metric_errors}>
+            <.metric label={gettext("Open opportunities")} value={@metrics && @metrics.open_opps || 0} error={:open_opps in @metric_errors}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
@@ -250,9 +251,9 @@ defmodule Samen.Web.CRM.CompaniesLive do
               </:icon>
             </.metric>
             <.metric
-              label="Pipeline value"
+              label={gettext("Pipeline value")}
               value={dollars((@metrics && @metrics.pipeline_value) || 0)}
-              sub="open opportunities"
+              sub={gettext("open opportunities")}
               error={:pipeline_value in @metric_errors}
             >
               <:icon>
@@ -266,9 +267,9 @@ defmodule Samen.Web.CRM.CompaniesLive do
           <div class="wrap">
             <div id="companies">
               <div class="gtitle">
-                <h3>Companies</h3>
+                <h3>{gettext("Companies")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· org-scoped · no PII</span>
+                <span class="lane">{gettext("· org-scoped · no PII")}</span>
               </div>
               <.list_view
                 id="companies-list"
@@ -277,21 +278,21 @@ defmodule Samen.Web.CRM.CompaniesLive do
                 error={@list_error}
                 retry_event="list_retry"
                 row_class="company-row"
-                filter_placeholder="Filter companies…"
-                empty_text="No companies yet."
+                filter_placeholder={gettext("Filter companies…")}
+                empty_text={gettext("No companies yet.")}
                 empty_icon="▣"
-                empty_body="Companies group your contacts, deals, and activity in one place."
+                empty_body={gettext("Companies group your contacts, deals, and activity in one place.")}
               >
                 <:empty_actions :if={@can_write}>
-                  <.button variant="primary" phx-click="new_company" id="empty-new-company">New company</.button>
+                  <.button variant="primary" phx-click="new_company" id="empty-new-company">{gettext("New company")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:name} label="Name" sort={@list_state.sort} width="30%" />
-                  <th scope="col" style="width:16%">Type / Role</th>
-                  <.sort_header field={:industry} label="Industry" sort={@list_state.sort} width="16%" />
-                  <.sort_header field={:size} label="Size" sort={@list_state.sort} width="14%" />
-                  <th scope="col" style="width:16%">Website</th>
-                  <th :if={@can_write} scope="col" style="width:8%"><span class="sr-only">Actions</span></th>
+                  <.sort_header field={:name} label={gettext("Name")} sort={@list_state.sort} width="30%" />
+                  <th scope="col" style="width:16%">{gettext("Type / Role")}</th>
+                  <.sort_header field={:industry} label={gettext("Industry")} sort={@list_state.sort} width="16%" />
+                  <.sort_header field={:size} label={gettext("Size")} sort={@list_state.sort} width="14%" />
+                  <th scope="col" style="width:16%">{gettext("Website")}</th>
+                  <th :if={@can_write} scope="col" style="width:8%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={c}>
                   <td class="c-name">
@@ -303,7 +304,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
                     </a>
                   </td>
                   <td class="c-role">
-                    <.pill variant={role_variant(company_role(c))}>{company_role(c)}</.pill>
+                    <.pill variant={role_variant(company_role(c))}>{company_role(c) || gettext("company")}</.pill>
                   </td>
                   <td class="c-industry" style="color:var(--muted)">{c.industry || "—"}</td>
                   <td class="c-size" style="color:var(--muted)">{c.size || "—"}</td>
@@ -316,17 +317,17 @@ defmodule Samen.Web.CRM.CompaniesLive do
             </div>
           </div>
 
-          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-company-modal" title="New company" on_cancel="cancel_new">
+          <.modal :if={@show_new and @new_form != nil and @can_write} id="new-company-modal" title={gettext("New company")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-company-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:name]} label="Name" />
-              <.form_field field={f[:industry]} label="Industry" />
-              <.form_field field={f[:size]} label="Size" />
-              <.form_field field={f[:website]} label="Website" type="url" />
-              <.form_field field={f[:notes]} label="Notes" type="textarea" />
+              <.form_field field={f[:name]} label={gettext("Name")} />
+              <.form_field field={f[:industry]} label={gettext("Industry")} />
+              <.form_field field={f[:size]} label={gettext("Size")} />
+              <.form_field field={f[:website]} label={gettext("Website")} type="url" />
+              <.form_field field={f[:notes]} label={gettext("Notes")} type="textarea" />
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Company)} form={f} />
               <:actions>
-                <.button variant="primary" type="submit">Save company</.button>
-                <.button type="button" phx-click="cancel_new">Cancel</.button>
+                <.button variant="primary" type="submit">{gettext("Save company")}</.button>
+                <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
               </:actions>
             </.simple_form>
           </.modal>
@@ -339,7 +340,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
   # -- helpers -----------------------------------------------------------------
 
   defp crumbs(mount, org_id, leaf) do
-    [CurrentOrg.name(mount, org_id), "CRM", leaf]
+    [CurrentOrg.name(mount, org_id), gettext("CRM"), leaf]
   end
 
   defp company_path(mount, org_id, id),
@@ -356,7 +357,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
   end
 
   defp company_role(company) do
-    get_in(company.custom || %{}, ["company_role"]) || "company"
+    get_in(company.custom || %{}, ["company_role"])
   end
 
   defp role_variant("carrier"), do: "info"
@@ -364,9 +365,9 @@ defmodule Samen.Web.CRM.CompaniesLive do
   defp role_variant(_), do: "mut"
 
   # ADR-036 §4.5(3): the CRM pipeline-value metric is now a Money composite sum.
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 end

@@ -33,6 +33,7 @@ defmodule Samen.Web.CRM.ContactsGalleryLive do
   proof.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
@@ -171,7 +172,7 @@ defmodule Samen.Web.CRM.ContactsGalleryLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_contacts} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Contacts — Gallery" crumbs={crumbs(@samen_mount, @org_id, "Gallery")} />
+        <.topbar title={gettext("Contacts — Gallery")} crumbs={crumbs(@samen_mount, @org_id, gettext("Gallery"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -179,9 +180,9 @@ defmodule Samen.Web.CRM.ContactsGalleryLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Contacts" nothing="there are no contacts to show" />
+          <.actor_refused state={@actor_state} title={gettext("Contacts")} nothing={gettext("there are no contacts to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="wrap">
             <.gallery
@@ -191,8 +192,8 @@ defmodule Samen.Web.CRM.ContactsGalleryLive do
               next_href={@next_href}
               error={@page_error}
               retry_event="retry_load"
-              empty_text="No contacts yet."
-              empty_body="Contacts you add will appear here as cards."
+              empty_text={gettext("No contacts yet.")}
+              empty_body={gettext("Contacts you add will appear here as cards.")}
             >
               <:media :let={person}>
                 <div class="gcard-mono" aria-hidden="true">{monogram(person)}</div>
@@ -211,7 +212,7 @@ defmodule Samen.Web.CRM.ContactsGalleryLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", "Contacts", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), gettext("Contacts"), leaf]
 
   # A monogram from the NON-PII display_name only (never the vaulted full_name) — a leading-
   # letters avatar that carries no secret.

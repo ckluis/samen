@@ -338,6 +338,7 @@ defmodule Samen.Web.SavedViews.Params do
   defp scalar(nil), do: nil
   defp scalar(v), do: to_string(v)
 
+  # date: a parameter of the address
   defp iso(%Date{} = d), do: Date.to_iso8601(d)
   defp iso(s) when is_binary(s), do: if(match?({:ok, _}, Date.from_iso8601(s)), do: s, else: nil)
   defp iso(_), do: nil

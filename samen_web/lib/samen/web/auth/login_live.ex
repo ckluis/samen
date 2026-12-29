@@ -15,6 +15,7 @@ defmodule Samen.Web.Auth.LoginLive do
   none; the JS-on and JS-off paths are the same request.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -39,14 +40,14 @@ defmodule Samen.Web.Auth.LoginLive do
 
   # The controller redirects with `?error=rate_limited` for an over-limit caller and
   # `?error=1` for a bad credential (one generic message — no account-existence oracle).
-  defp error_copy("rate_limited"), do: "Too many sign-in attempts. Please wait a minute and try again."
+  defp error_copy("rate_limited"), do: gettext("Too many sign-in attempts. Please wait a minute and try again.")
   defp error_copy("oidc_unconfirmed"),
-    do: "Confirm your email address first: sign in with your password and enter the code we send you."
+    do: gettext("Confirm your email address first: sign in with your password and enter the code we send you.")
 
   defp error_copy("email_unverified"),
-    do: "Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator."
+    do: gettext("Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator.")
 
-  defp error_copy(_), do: "Invalid email or password."
+  defp error_copy(_), do: gettext("Invalid email or password.")
 
   defp blank_form, do: to_form(%{}, as: :login)
 
@@ -59,7 +60,7 @@ defmodule Samen.Web.Auth.LoginLive do
     ~H"""
     <div id="auth-login" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 style="margin:0 0 4px">Sign in</h2>
+        <h2 style="margin:0 0 4px">{gettext("Sign in")}</h2>
 
         <p :if={@error} id="login-error" style="color:#B91C1C;margin:8px 0">{@error}</p>
 
@@ -71,16 +72,16 @@ defmodule Samen.Web.Auth.LoginLive do
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
 
-          <.form_field field={@form[:email]} label="Email" type="email" required />
-          <.form_field field={@form[:password]} label="Password" type="password" required />
+          <.form_field field={@form[:email]} label={gettext("Email")} type="email" required />
+          <.form_field field={@form[:password]} label={gettext("Password")} type="password" required />
 
           <div class="field" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
             <input type="checkbox" id="login-remember-me" name="login[remember_me]" value="true" />
-            <label for="login-remember-me" style="font-size:13px">Remember me for 60 days</label>
+            <label for="login-remember-me" style="font-size:13px">{gettext("Remember me for 60 days")}</label>
           </div>
 
           <:actions>
-            <.button type="submit" variant="primary" id="login-submit">Sign in</.button>
+            <.button type="submit" variant="primary" id="login-submit">{gettext("Sign in")}</.button>
           </:actions>
         </.simple_form>
       </div>

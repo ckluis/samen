@@ -32,6 +32,7 @@ defmodule Samen.Web.Files.PreviewLive do
   controller) handles byte delivery.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Files.Live, only: [assign_mount: 2, files_sidebar: 1, file_bytes_path: 3]
@@ -112,14 +113,14 @@ defmodule Samen.Web.Files.PreviewLive do
           <.files_sidebar mount={@samen_mount} org_id={@org_id} active={:files} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="File Preview" crumbs={crumbs(@samen_mount, @org_id, @file)}>
+        <.topbar title={gettext("File Preview")} crumbs={crumbs(@samen_mount, @org_id, @file)}>
           <:actions></:actions>
         </.topbar>
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
         <%= if @actor_state in [:denied, :unavailable] do %>
-          <.actor_refused state={@actor_state} title="Files" nothing="there is no file to show" />
+          <.actor_refused state={@actor_state} title={gettext("Files")} nothing={gettext("there is no file to show")} />
         <% else %>
         <%= if @load_error do %>
           <div class="wrap">
@@ -128,10 +129,10 @@ defmodule Samen.Web.Files.PreviewLive do
         <% else %>
         <%= if @not_found do %>
           <div id="file-not-found" class="empty-state">
-            <p>File not found or not accessible.</p>
+            <p>{gettext("File not found or not accessible.")}</p>
           </div>
         <% else %>
-          <span id="org-banner" style="display:none">Files org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Files org: %{org_id}", org_id: @org_id)}</span>
           <div class="wrap">
             <div id="file-preview-panel">
               <%= if @file do %>
@@ -141,29 +142,27 @@ defmodule Samen.Web.Files.PreviewLive do
                 </div>
 
                 <dl id="file-metadata" style="margin:16px 0">
-                  <dt>Status</dt>
+                  <dt>{gettext("Status")}</dt>
                   <dd>
-                    <span class={"status-pill status-#{@file.status}"} id="file-status">{@file.status}</span>
+                    <span class={"status-pill status-#{@file.status}"} id="file-status">{Samen.UI.Names.name(@file.status)}</span>
                   </dd>
-                  <dt>Content type</dt>
+                  <dt>{gettext("Content type")}</dt>
                   <dd id="file-content-type">{@file.content_type || "—"}</dd>
-                  <dt>Size</dt>
+                  <dt>{gettext("Size")}</dt>
                   <dd id="file-size">{format_bytes(@file.size_bytes)}</dd>
-                  <dt>Uploaded</dt>
+                  <dt>{gettext("Uploaded")}</dt>
                   <dd id="file-uploaded">{uploaded_at(@file)}</dd>
                 </dl>
 
                 <%= cond do %>
                   <% @file.status == :quarantined -> %>
                     <div id="preview-quarantined" style="border:1px solid #F59E0B;padding:12px;border-radius:6px;margin-top:16px">
-                      <strong>Quarantined</strong> — this file is held pending a virus scan.
-                      Preview and download are refused until the file is promoted to :active.
+                      <.sentence text={gettext("<strong>Quarantined</strong> — this file is held pending a virus scan. Preview and download are refused until the file is promoted to :active.")} />
                     </div>
 
                   <% operator_plane?(@samen_mount) -> %>
                     <div id="preview-operator-refused" style="border:1px solid #B91C1C;padding:12px;border-radius:6px;margin-top:16px">
-                      Byte download refused on the operator plane — bytes have no partial reveal
-                      representation. To view the file, use the tenant plane.
+                      {gettext("Byte download refused on the operator plane — bytes have no partial reveal representation. To view the file, use the tenant plane.")}
                     </div>
 
                   <% true -> %>
@@ -185,7 +184,7 @@ defmodule Samen.Web.Files.PreviewLive do
                       <% end %>
                       <%= if not previewable_image?(@file) and not previewable_text?(@file) do %>
                         <a href={file_bytes_path(@samen_mount, @file.id, @org_id)} target="_blank" id="download-link">
-                          Download file
+                          {gettext("Download file")}
                         </a>
                       <% end %>
                     </div>
@@ -222,15 +221,15 @@ defmodule Samen.Web.Files.PreviewLive do
   end
 
   defp crumbs(mount, org_id, nil),
-    do: [CurrentOrg.name(mount, org_id), "Files", "Preview"]
+    do: [CurrentOrg.name(mount, org_id), gettext("Files"), gettext("Preview")]
 
   defp crumbs(mount, org_id, file) do
-    name = if is_struct(file.filename, Samen.Masked), do: "••••", else: (file.filename || "File")
-    [CurrentOrg.name(mount, org_id), "Files", name]
+    name = if is_struct(file.filename, Samen.Masked), do: "••••", else: (file.filename || gettext("File"))
+    [CurrentOrg.name(mount, org_id), gettext("Files"), name]
   end
 
-  defp plane_note(%Mount{plane: %{kind: :operator}}), do: "operator plane · filename masked"
-  defp plane_note(_), do: "your org · filename in the clear"
+  defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · filename masked")
+  defp plane_note(_), do: gettext("your org · filename in the clear")
 
   defp operator_plane?(%Mount{plane: %{kind: :operator}}), do: true
   defp operator_plane?(_), do: false
@@ -253,7 +252,7 @@ defmodule Samen.Web.Files.PreviewLive do
   defp format_bytes(n), do: "#{div(n, 1_048_576)} MB"
 
   defp uploaded_at(%{inserted_at: %DateTime{} = at}),
-    do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
+    do: Samen.Format.datetime(at)
 
   defp uploaded_at(_), do: "—"
 end

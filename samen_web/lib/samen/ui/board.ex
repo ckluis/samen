@@ -41,6 +41,7 @@ defmodule Samen.UI.Board do
   board struct itself is never mutated here; the component is pure render.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI.Feedback, only: [empty_state: 1]
 
@@ -67,7 +68,7 @@ defmodule Samen.UI.Board do
   attr :loading, :boolean, default: false, doc: "render the skeleton instead of the columns (F04)"
   attr :error, :any, default: nil, doc: "an error message (binary) or `true`: render the error state"
   attr :retry_event, :string, default: nil, doc: "LiveView event the error state's retry button fires"
-  attr :empty_text, :string, default: "Nothing here yet.", doc: "shown when the board has no columns"
+  attr :empty_text, :string, default: nil, doc: "shown when the board has no columns"
   slot :card, required: true, doc: "renders one card from a row (:let={row})"
   slot :col_header, doc: "optional custom column header (:let={group})"
 
@@ -87,7 +88,7 @@ defmodule Samen.UI.Board do
   defp board_body(%{groups: []} = assigns) do
     ~H"""
     <div id={@id} class="board board-empty">
-      <.empty_state class="board-empty-state" title={@empty_text} />
+      <.empty_state class="board-empty-state" title={@empty_text || gettext("Nothing here yet.")} />
     </div>
     """
   end
@@ -114,16 +115,16 @@ defmodule Samen.UI.Board do
           </div>
 
           <footer :if={group.has_more} class="bcol-more">
-            <span class="bcol-more-n">+{remaining(group)} more</span>
+            <span class="bcol-more-n">{gettext("+%{remaining} more", remaining: remaining(group))}</span>
             <button
               :if={@load_more_event}
               type="button"
               class="btn bcol-more-btn"
               phx-click={@load_more_event}
-              phx-disable-with="Loading…"
+              phx-disable-with={gettext("Loading…")}
               phx-value-key={col_key(group.key)}
             >
-              Load more
+              {gettext("Load more")}
             </button>
           </footer>
         </section>

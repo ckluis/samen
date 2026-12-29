@@ -1,0 +1,19 @@
+# SABOTAGE: A form shows a term that may hold what somebody typed
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/names_test.exs
+# MUST_FAIL: never shows an unknown term
+diff --git a/samen_web/lib/samen/ui/errors.ex b/samen_web/lib/samen/ui/errors.ex
+index f5878ed95..70d0c5454 100644
+--- a/samen_web/lib/samen/ui/errors.ex
++++ b/samen_web/lib/samen/ui/errors.ex
+@@ -82,7 +82,7 @@ defmodule Samen.UI.Errors do
+   def text(message) when is_binary(message), do: translated(message, [])
+   def text(%{message: message}) when is_binary(message), do: translated(message, [])
+   def text(atom) when is_atom(atom) and not is_nil(atom), do: Samen.UI.Names.name(atom)
+-  def text(_other), do: gettext("is invalid")
++  def text(other), do: inspect(other)
+ 
+   # Each place `%{min}` is given itself as its value: `text/1` fills it, in a translation as in a message that has none.
+   defp translated(message, vars) do

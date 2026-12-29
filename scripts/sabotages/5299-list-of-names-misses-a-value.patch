@@ -1,0 +1,19 @@
+# SABOTAGE: A value of a framework list has no place in the translations
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/ui/names_test.exs
+# MUST_FAIL: the list holds every value and every named field of the framework's resources, and every reason a run fails for
+diff --git a/samen_web/lib/samen/ui/names.ex b/samen_web/lib/samen/ui/names.ex
+index d003fe4db..af0e390ee 100644
+--- a/samen_web/lib/samen/ui/names.ex
++++ b/samen_web/lib/samen/ui/names.ex
+@@ -34,7 +34,7 @@ defmodule Samen.UI.Names do
+     mount neq new no_address no_automation_module no_contact_resource no_org no_owner_attribute no_recipient no_recipients
+     no_rule no_subject_record no_tag_surface no_webhook_secret nobody_reached noop normal not_authorized not_configured
+     not_found not_implemented not_in note notify_failed notify_unwired nxdomain off ok on on_hold onboarding one_time open
+-    opened operator operator_staff orange other outbound outreach owner owner_unavailable paid params password_reset past_due
++    opened operator operator_staff orange other outbound outreach owner owner_unavailable paid params password_reset
+     paused pending pink price_change priority_support processing product_updates proposal proposed provider_error
+     provider_failing provider_without_headers public published pull purple push qualified quarantined queued raised
+     rate_tripped reactivation read recipient_unresolved recommend record record.created record_not_found red referral rejected

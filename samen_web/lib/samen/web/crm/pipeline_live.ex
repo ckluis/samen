@@ -41,6 +41,7 @@ defmodule Samen.Web.CRM.PipelineLive do
   no per-plane masking proof is required for this surface. Reads still ride Ash/OrgScope.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
@@ -225,7 +226,7 @@ defmodule Samen.Web.CRM.PipelineLive do
              (no UI create/move flow — T51 defers move to the governed Opportunity :update
              action). A primary button with no phx-click is the exact decorative-CTA defect
              AC-G1-1 eliminates (gate WSA-GATE2-P2-01). --%>
-        <.topbar title="Pipeline" crumbs={crumbs(@samen_mount, @org_id, "Pipeline")} />
+        <.topbar title={gettext("Pipeline")} crumbs={crumbs(@samen_mount, @org_id, gettext("Pipeline"))} />
 
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
@@ -233,26 +234,26 @@ defmodule Samen.Web.CRM.PipelineLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Pipeline" nothing="there is no pipeline to show" />
+          <.actor_refused state={@actor_state} title={gettext("Pipeline")} nothing={gettext("there is no pipeline to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">CRM org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("CRM org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="metrics">
-            <.metric label="Pipeline stages" value={length(@board.groups)} error={@board_error != nil}>
+            <.metric label={gettext("Pipeline stages")} value={length(@board.groups)} error={@board_error != nil}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M5 3v18M12 6v15M19 9v12" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Opportunities" value={@total_opps} error={@board_error != nil}>
+            <.metric label={gettext("Opportunities")} value={@total_opps} error={@board_error != nil}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Pipeline value" value={dollars(@total_value_cents)} sub="all stages" error={@value_error}>
+            <.metric label={gettext("Pipeline value")} value={dollars(@total_value_cents)} sub={gettext("all stages")} error={@value_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -263,22 +264,22 @@ defmodule Samen.Web.CRM.PipelineLive do
 
           <div class="wrap">
             <.error_state :if={@board_error} body={@board_error} retry_event="retry_load" />
-            <.error_state :if={@more_error and @board_error == nil} title="Couldn't load more" body={Guard.message()} />
+            <.error_state :if={@more_error and @board_error == nil} title={gettext("Couldn't load more")} body={Guard.message()} />
             <%= if @board_error == nil and @board.groups == [] do %>
               <.empty_state
                 class="pipeline-empty"
                 icon="◇"
-                title="No pipeline stages yet."
-                body="Stages appear here once your pipeline has stages configured and opportunities in flight."
+                title={gettext("No pipeline stages yet.")}
+                body={gettext("Stages appear here once your pipeline has stages configured and opportunities in flight.")}
               />
             <% end %>
             <%= if @board_error == nil and @board.groups != [] do %>
-              <.board id="pipeline" board={@board} load_more_event="board_load_more" empty_col_text="No opportunities">
+              <.board id="pipeline" board={@board} load_more_event="board_load_more" empty_col_text={gettext("No opportunities")}>
                 <:col_header :let={group}>
                   <h3 class="bcol-t" id={"stage-#{stage_dom(group.key)}"}>{group.label}</h3>
                   <span class="bcol-n">{group.count}</span>
                   <.pill variant={stage_variant(stage_type(@stage_meta, group.key))}>
-                    {stage_type(@stage_meta, group.key)}
+                    {Samen.UI.Names.name(stage_type(@stage_meta, group.key))}
                   </.pill>
                 </:col_header>
                 <:card :let={opp}>
@@ -288,10 +289,10 @@ defmodule Samen.Web.CRM.PipelineLive do
                     </div>
                     <div class="opp-meta">
                       <span class="opp-value mono num">{dollars(opp.value)}</span>
-                      <.pill variant={status_variant(opp.status)}>{opp.status}</.pill>
+                      <.pill variant={status_variant(opp.status)}>{Samen.UI.Names.name(opp.status)}</.pill>
                     </div>
                     <div class="opp-close" style="color:var(--muted);font-size:12px">
-                      {opp.close_date || "—"} · {(opp.value && opp.value.currency) || "USD"}
+                      {opp.close_date || "—"} · {(opp.value && opp.value.currency) || gettext("USD")}
                     </div>
                   </div>
                 </:card>
@@ -306,7 +307,7 @@ defmodule Samen.Web.CRM.PipelineLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "CRM", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("CRM"), leaf]
 
   defp stage_dom(nil), do: "none"
   defp stage_dom(key), do: key |> to_string() |> String.replace(~r/[^A-Za-z0-9_-]/, "-")
@@ -333,10 +334,10 @@ defmodule Samen.Web.CRM.PipelineLive do
   defp status_variant(_), do: "mut"
 
   # ADR-036 §4.5(3): opp.value is now the Money composite (dollars(opp.value)).
-  defp dollars(%Money{} = money), do: dollars(Samen.Type.Money.cents(money))
+  defp dollars(%Money{} = money), do: Samen.Format.cents(money)
 
   defp dollars(cents) when is_integer(cents),
-    do: "$#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
+    do: Samen.Format.cents(cents)
 
-  defp dollars(_), do: "$0.00"
+  defp dollars(_), do: Samen.Format.cents(0)
 end

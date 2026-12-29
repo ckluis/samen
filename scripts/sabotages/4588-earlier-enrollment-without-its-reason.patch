@@ -5,15 +5,14 @@
 # TEST_FILES: test/samen/web/crm_sequences_test.exs
 # MUST_FAIL: an earlier enrollment shows where it ended and why, and offers nothing to press
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index f1c357127..e5cdd19ee 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -456,7 +456,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+@@ -461,7 +461,7 @@
    # Where an enrollment stopped.
    @doc false
    def enrollment_status_label(%{status: :paused, paused_reason: reason}) when not is_nil(reason),
--    do: "Paused (#{reason})"
-+    do: "Paused" <> String.slice("#{reason}", 0, 0)
+-    do: gettext("Paused (%{reason})", reason: reason)
++    do: gettext("Paused") <> String.slice("#{reason}", 0, 0)
  
-   def enrollment_status_label(%{status: :paused}), do: "Paused"
-   def enrollment_status_label(%{status: :active}), do: "Active"
+   def enrollment_status_label(%{status: :paused}), do: gettext("Paused")
+   def enrollment_status_label(%{status: :active}), do: gettext("Active")

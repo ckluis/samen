@@ -36,6 +36,7 @@ defmodule Samen.Web.Operator.DeskDetailLive do
   it truthfully rather than inventing a draft.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live
@@ -99,10 +100,10 @@ defmodule Samen.Web.Operator.DeskDetailLive do
 
     cond do
       not writable?(mount) ->
-        {:noreply, assign(socket, reply_error: "This operator mount is read-only.")}
+        {:noreply, assign(socket, reply_error: gettext("This operator mount is read-only."))}
 
       body == "" ->
-        {:noreply, assign(socket, reply_error: "A reply body is required.")}
+        {:noreply, assign(socket, reply_error: gettext("A reply body is required."))}
 
       true ->
         scope = Operator.scope(mount)
@@ -113,10 +114,10 @@ defmodule Samen.Web.Operator.DeskDetailLive do
 
           # An outage is not a refusal: the reply was NOT posted, and it is safe to try again.
           {:error, :unavailable} ->
-            {:noreply, assign(socket, reply_error: "We couldn't post the reply right now — nothing was posted. Try again.")}
+            {:noreply, assign(socket, reply_error: gettext("We couldn't post the reply right now — nothing was posted. Try again."))}
 
           {:error, _reason} ->
-            {:noreply, assign(socket, reply_error: "Could not post the reply.")}
+            {:noreply, assign(socket, reply_error: gettext("Could not post the reply."))}
         end
     end
   end
@@ -126,8 +127,8 @@ defmodule Samen.Web.Operator.DeskDetailLive do
     mount = socket.assigns.samen_mount
     attrs = %{
       to_subscriber_id: requester_subscriber_id(socket.assigns.ticket),
-      instruction:
-        "Draft a concise, friendly support reply for the ticket " <>
+      # text: what the model reads
+      instruction: "Draft a concise, friendly support reply for the ticket " <>
           inspect(socket.assigns.ticket && socket.assigns.ticket.subject) <> "."
     }
 
@@ -166,16 +167,16 @@ defmodule Samen.Web.Operator.DeskDetailLive do
   defp requester_subscriber_id(_), do: "operator-desk"
 
   defp honest_ai_error(:not_configured),
-    do: "AI drafting is not configured for this host (no provider wired). No draft was produced."
+    do: gettext("AI drafting is not configured for this host (no provider wired). No draft was produced.")
 
   defp honest_ai_error({:persist_unavailable, :not_adopted}),
-    do: "This host has not adopted the AI draft domain. No draft was produced or saved."
+    do: gettext("This host has not adopted the AI draft domain. No draft was produced or saved.")
 
   defp honest_ai_error(:unavailable),
-    do: "AI drafting is unavailable right now. No draft was produced. Try again."
+    do: gettext("AI drafting is unavailable right now. No draft was produced. Try again.")
 
   # Any other reason (a refusal, a denial): fixed copy only — the reason term is never printed.
-  defp honest_ai_error(_reason), do: "AI drafting did not produce a draft. No draft was produced."
+  defp honest_ai_error(_reason), do: gettext("AI drafting did not produce a draft. No draft was produced.")
 
   # -- render ------------------------------------------------------------------
 
@@ -188,59 +189,59 @@ defmodule Samen.Web.Operator.DeskDetailLive do
           <.operator_sidebar mount={@samen_mount} active={:desk} />
         </:sidebar>
 
-        <.topbar title="Ticket" crumbs={["Operator plane", "Desk", "Ticket"]}>
+        <.topbar title={gettext("Ticket")} crumbs={[gettext("Operator plane"), gettext("Desk"), gettext("Ticket")]}>
           <:actions>
-            <a href="/operator/desk" id="back-to-desk" class="btn">Back to Desk</a>
+            <a href="/operator/desk" id="back-to-desk" class="btn">{gettext("Back to Desk")}</a>
           </:actions>
         </.topbar>
 
         <%= cond do %>
           <% @no_org -> %>
             <div class="wrap">
-              <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">No operator org resolved.</div>
+              <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">{gettext("No operator org resolved.")}</div>
             </div>
           <% @load_error -> %>
             <div class="wrap" id="ticket-load-error">
               <.error_state
-                title={if @load_error == :forbidden, do: "Not permitted"}
+                title={if @load_error == :forbidden, do: gettext("Not permitted")}
                 body={Samen.Web.Reads.Guard.message(@load_error)}
                 retry_event={if @load_error != :forbidden, do: "retry_load"}
               />
             </div>
           <% is_nil(@ticket) -> %>
             <div class="wrap">
-              <div class="card" id="ticket-not-found" style="padding:22px 20px;color:var(--muted)">Ticket not found.</div>
+              <div class="card" id="ticket-not-found" style="padding:22px 20px;color:var(--muted)">{gettext("Ticket not found.")}</div>
             </div>
           <% true -> %>
             <div class="wrap">
               <div class="card" id="ticket-header" style="padding:18px 20px">
                 <div class="gtitle" style="margin:0">
                   <h3 class="t-subject">{@ticket.subject}</h3>
-                  <.pill variant={priority_variant(@ticket.priority)}>{@ticket.priority}</.pill>
-                  <.pill :if={@ticket.breached} variant="bad">SLA breached</.pill>
-                  <.pill :if={not @ticket.breached} variant={status_variant(@ticket.status)}>{@ticket.status}</.pill>
+                  <.pill variant={priority_variant(@ticket.priority)}>{Samen.UI.Names.name(@ticket.priority)}</.pill>
+                  <.pill :if={@ticket.breached} variant="bad">{gettext("SLA breached")}</.pill>
+                  <.pill :if={not @ticket.breached} variant={status_variant(@ticket.status)}>{Samen.UI.Names.name(@ticket.status)}</.pill>
                 </div>
                 <div class="t-parties" style="color:var(--muted);font-size:13px;margin-top:8px">
-                  Requester (tenant-admin): <b class="t-requester">{requester_name(@ticket.__requester__)}</b>
+                  {gettext("Requester (tenant-admin):")} <b class="t-requester">{requester_name(@ticket.__requester__)}</b>
                   <span :if={requester_email(@ticket.__requester__) != "—"} class="t-requester-email">· {requester_email(@ticket.__requester__)}</span>
-                  · Assignee: <span class="t-agent">{agent_name(@ticket.__agent__)}</span>
+                  {gettext("· Assignee:")} <span class="t-agent">{agent_name(@ticket.__agent__)}</span>
                 </div>
               </div>
 
               <div id="conversation" style="margin-top:16px">
-                <div class="gtitle"><h3>Conversation</h3><span class="n">{message_count(@ticket)}</span></div>
+                <div class="gtitle"><h3>{gettext("Conversation")}</h3><span class="n">{message_count(@ticket)}</span></div>
 
                 <div :if={@ticket.__conversations__ == []} class="card" id="no-conversation" style="padding:16px 20px;color:var(--muted)">
-                  No conversation yet — post the first reply below.
+                  {gettext("No conversation yet — post the first reply below.")}
                 </div>
 
                 <div :for={conv <- @ticket.__conversations__} class="conv-thread" id={"conv-#{conv.id}"}>
                   <div :if={Map.get(conv, :earlier_hidden)} class="earlier-messages-hidden" style="padding:8px 0;color:var(--muted);font-size:12px">
-                    Earlier messages are not shown — this is the latest part of the conversation.
+                    {gettext("Earlier messages are not shown — this is the latest part of the conversation.")}
                   </div>
                   <div :for={m <- conv.messages} class={"msg msg-#{m.sender_type}"} id={"msg-#{m.id}"} style="padding:12px 16px;border:1px solid var(--line,#E5E7EB);border-radius:10px;margin-bottom:10px">
                     <div class="msg-meta" style="font-size:12px;color:var(--muted);margin-bottom:4px">
-                      <span class="msg-sender">{sender_label(m)}</span> · <span class="msg-kind">{m.message_type}</span>
+                      <span class="msg-sender">{sender_label(m)}</span> · <span class="msg-kind">{Samen.UI.Names.name(m.message_type)}</span>
                     </div>
                     <div class="msg-body">{m.body}</div>
                   </div>
@@ -248,7 +249,7 @@ defmodule Samen.Web.Operator.DeskDetailLive do
               </div>
 
               <div id="reply-box" class="card" style="padding:16px 20px;margin-top:8px">
-                <div class="gtitle" style="margin:0 0 8px"><h3>Reply</h3></div>
+                <div class="gtitle" style="margin:0 0 8px"><h3>{gettext("Reply")}</h3></div>
 
                 <div :if={@reply_error} id="reply-error" class="form-error" style="color:var(--bad,#b91c1c);font-size:12px;margin-bottom:8px">
                   {@reply_error}
@@ -260,10 +261,10 @@ defmodule Samen.Web.Operator.DeskDetailLive do
                   <%!-- PP-15: a keyless/deterministic (SIMULATED) draft ALWAYS carries the loud
                         honesty badge — never laundered as a genuine model reply. --%>
                   <div :if={@ai_draft.simulated} class="ai-draft-simulated" style="margin-bottom:6px">
-                    <.pill variant="warn"><span id="ai-draft-badge">SIMULATED — not a real model</span></.pill>
-                    <span style="margin-left:6px;font-size:12px">keyless/deterministic draft; wire a provider for a real model result</span>
+                    <.pill variant="warn"><span id="ai-draft-badge">{gettext("SIMULATED — not a real model")}</span></.pill>
+                    <span style="margin-left:6px;font-size:12px">{gettext("keyless/deterministic draft; wire a provider for a real model result")}</span>
                   </div>
-                  <b>AI-drafted reply (queued for human approval<span :if={@ai_draft.approval_id}> · approval {@ai_draft.approval_id}</span>):</b>
+                  <b>{gettext("AI-drafted reply (queued for human approval")}<span :if={@ai_draft.approval_id}> {gettext("· approval %{approval_id}", approval_id: @ai_draft.approval_id)}</span>):</b>
                   <div class="ai-draft-text" style="margin-top:6px;white-space:pre-wrap">{@ai_draft.text}</div>
                 </div>
                 <div :if={@ai_error} id="ai-error" style="color:var(--muted);font-size:12px;margin-bottom:10px">
@@ -271,15 +272,15 @@ defmodule Samen.Web.Operator.DeskDetailLive do
                 </div>
 
                 <form phx-submit="reply" id="reply-form" :if={writable?(@samen_mount)}>
-                  <textarea name="reply[body]" id="reply-body" rows="4" placeholder="Type your reply…"
+                  <textarea name="reply[body]" id="reply-body" rows="4" placeholder={gettext("Type your reply…")}
                     style="width:100%;padding:10px;border:1px solid #D0D5DD;border-radius:8px;font-size:13px"></textarea>
                   <div style="display:flex;gap:8px;margin-top:10px">
-                    <.button variant="primary" type="submit" id="post-reply">Post reply</.button>
-                    <.button type="button" phx-click="draft_ai" id="draft-ai-reply">Draft AI reply</.button>
+                    <.button variant="primary" type="submit" id="post-reply">{gettext("Post reply")}</.button>
+                    <.button type="button" phx-click="draft_ai" id="draft-ai-reply">{gettext("Draft AI reply")}</.button>
                   </div>
                 </form>
                 <div :if={not writable?(@samen_mount)} class="read-only-note" style="color:var(--muted);font-size:12px">
-                  Read-only mount — no reply affordance.
+                  {gettext("Read-only mount — no reply affordance.")}
                 </div>
               </div>
             </div>
@@ -296,10 +297,10 @@ defmodule Samen.Web.Operator.DeskDetailLive do
 
   defp message_count(_), do: 0
 
-  defp sender_label(%{sender_type: :agent, __agent__: %{} = agent}), do: "SaaS agent · #{agent_name(agent)}"
-  defp sender_label(%{sender_type: :agent}), do: "SaaS agent"
-  defp sender_label(%{sender_type: :customer}), do: "Requester"
-  defp sender_label(%{sender_type: :system}), do: "System"
+  defp sender_label(%{sender_type: :agent, __agent__: %{} = agent}), do: gettext("SaaS agent · %{agent_name}", agent_name: agent_name(agent))
+  defp sender_label(%{sender_type: :agent}), do: gettext("SaaS agent")
+  defp sender_label(%{sender_type: :customer}), do: gettext("Requester")
+  defp sender_label(%{sender_type: :system}), do: gettext("System")
   defp sender_label(_), do: "—"
 
   defp requester_name(nil), do: "—"
@@ -310,9 +311,9 @@ defmodule Samen.Web.Operator.DeskDetailLive do
   defp requester_email(%{emails: emails}), do: render_email(emails)
   defp requester_email(_), do: "—"
 
-  defp agent_name(nil), do: "unassigned"
+  defp agent_name(nil), do: gettext("unassigned")
   defp agent_name(%{full_name: name}), do: render_name(name)
-  defp agent_name(_), do: "unassigned"
+  defp agent_name(_), do: gettext("unassigned")
 
   defp priority_variant(:urgent), do: "bad"
   defp priority_variant(:high), do: "warn"

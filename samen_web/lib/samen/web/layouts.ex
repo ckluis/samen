@@ -41,6 +41,7 @@ defmodule Samen.Web.Layouts do
   that resolves no value (ADR-042 §6 / C6). See `docs/adr/ADR-042-liveview-client-adoption.md`.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
@@ -80,10 +81,12 @@ defmodule Samen.Web.Layouts do
   the top namespace segment with a trailing `Web` stripped
   (`DriftwoodWeb.Layouts` → `"Driftwood"`).
   """
+  # text: part of a module name
   def default_title(module) do
     module
     |> Module.split()
     |> List.first()
+    # text: part of a module name
     |> String.replace_suffix("Web", "")
   end
 

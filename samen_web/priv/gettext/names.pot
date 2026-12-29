@@ -1,0 +1,2727 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ach"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "action_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "active"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "activity"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "adapter_unconfigured"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "address"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "address_unreadable"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "admin"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "admin_added"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "advanced_reporting"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "agent"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "allow"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "already_open"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "amount_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "amount_due_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "amount_paid_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "analytics"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "analyze"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "annual"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "api"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "api_access"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "api_calls"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "approved"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "archived"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "archived_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "attachments"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "attendees"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "audience_after"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "audience_read_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "audio"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "audit_log"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "auth_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "automation"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "awaiting_approval"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "backfill_snapshot"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "bank_transfer"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "basic"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "beta"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "billing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "billing_email"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "billing_name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "blank"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "blocked"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "blue"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "board"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "body"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "body_html"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "body_template"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "body_text"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "bounced"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "breached"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "budget_exhausted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "calendar"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "call"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "callout"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cancel_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cancelled"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cancelled_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "card"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "category"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "channel"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "chart"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "chat"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "chat_mention"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "churn"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "classify"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "click"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "clicked"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "clock"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "close_date"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "closed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "closed_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cold_outreach"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "comments"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "complained"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "complete"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "completed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "completed_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "component_event"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "conditions_unmet"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "confirm_code"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "confirm_code_account"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "connected"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "connected_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "consent_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "consent_withdrawn"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "contact_removed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "contacted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "content_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "context_exhausted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "contraction"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "converted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "counterparty_address"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "crash"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "create"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "created"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "created_via"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "credential"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "crm"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cross_plane"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "currency"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "current_period_end"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "current_period_start"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "current_step"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "cursor"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "custom_domains"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "custom_metric"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "customer"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "daily"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "dashboard"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "default"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deleted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deletion"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deliverability"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "delivered"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "delivery_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deny"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deprecated"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "depth_exceeded"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "deregistered"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "description"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "destroy"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "destroyed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "direction"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "discarded"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "disclosure_mode"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "disconnected"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "display_name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "disqualified"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "document"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "domain"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "done"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "draft"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "due_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "due_date"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ed25519"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "email"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "email_bidx"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "email_change"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "email_verify"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "emails"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "embed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "embedded"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "enabled"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ends_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "engine"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "enrolled_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "eq"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "error"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "escalate_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "escalate_unwired"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "escalating"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "escalation"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "escalation_step"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "event"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "event_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "events"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "exhausted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "exit"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "expansion"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "experiment"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "expired"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "expires_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "expose_identity_to_support"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "extract"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "failure_code"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "failure_reason"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "feature"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "features"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "file_name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "filename"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "filter_criteria"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "first_response_minutes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "first_run.completed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "flag.assignment"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "fleet_heartbeat"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "fleet_probe"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "footer"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "from_address"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "from_name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "from_status"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "full_name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ga"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "gallery"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "gantt"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "gave_up"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "generate"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "generic"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "google"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "granted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "gray"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "green"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "handed_to_provider"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "handle"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "health_index"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "health_status"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "heartbeat"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "hero"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "high"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "hosted_invoice_url"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "hosted_receipt_url"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "https_required"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "idempotency_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "identity"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "identity_shared"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "image"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "import"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "in"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "in_app"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "in_progress"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "inactive"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "inbound"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "incomplete_request"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "industry"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "info"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ingested_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "initiator_opt_in"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "internal"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "internal_error"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "interrupted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "interval"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_args"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_assigns"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_at_attribute"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_attribute"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_attrs"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_chain"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_conditions"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_config"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_deadline_minutes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_definition"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_event_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_id"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_include"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_limit"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_offset_minutes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_query"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_recipient"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_resource"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_schedule"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_scheme"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_tag"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_tag_scope_config"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_template_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_to"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_url"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invalid_user_id"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invoice.open"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "invoice.paid"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "is"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "job_title"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "join"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "kanban"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "killed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "kind"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "label"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "language"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "last4"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "last_error"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "last_synced_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "leave"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "limit"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "line_items"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "location"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "loop"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "lost"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "low"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "macro"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "mail_not_configured"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "main"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "manual"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "marketing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "marketing.send.blocked"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "marketing.send.failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "masked"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "max_concurrent_sessions"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "meeting"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "member"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "message"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "message_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "messages"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "metadata"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "metric"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "missing_resource_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "missing_schedule"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "missing_send_id"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "monthly"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "mount"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "mrr_after_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "mrr_before_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "mrr_delta_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "name"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "neq"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "new"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "next_send_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_address"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_automation_module"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_contact_resource"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_org"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_owner_attribute"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_recipient"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_recipients"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_rule"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_subject_record"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_tag_surface"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "no_webhook_secret"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "nobody_reached"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "noop"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "normal"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "not_authorized"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "not_configured"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "not_found"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "not_implemented"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "not_in"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "note"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "notes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "notify_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "notify_unwired"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "nxdomain"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "occurred_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "off"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ok"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "on"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "on_hold"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "onboarded_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "onboarding"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "one_time"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "open"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "opened"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "operator"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "operator_staff"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "orange"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "other"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "outbound"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "outreach"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "owner"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "owner_unavailable"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "paid"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "paid_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "params"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "party"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "password_reset"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "past_due"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "paused"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "paused_reason"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "payment_method_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "pending"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "period_end"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "period_start"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "phones"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "pink"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "plan"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "price_change"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "principal_kind"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "priority"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "priority_support"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "probability"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "processing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "product_updates"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "proposal"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "proposed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "provider"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "provider_error"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "provider_failing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "provider_without_headers"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "public"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "published"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "pull"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "purple"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "purpose"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "push"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "qualified"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "quantity"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "quarantined"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "queued"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "queued_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "raised"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "rate_tripped"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reactivation"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "read"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "read_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reason"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "recipient_unresolved"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "recommend"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "record"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "record.created"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "record_not_found"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "recurrence"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "red"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "referral"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "refs"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "rejected"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reminder_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reminder_unwired"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "render"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "rendered_body"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "replied"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reply"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reply_cutoff_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reported_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "reported_quantity"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "requires_action"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "resolution"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "resolve_minutes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "resolved"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "resolved_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "resource_event"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "responded_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "richtext"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "role"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "rollout_out"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "run"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "running"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "schedule"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "scheduled"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "scheduled_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "score"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "search"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "search.used"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "seats"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "secure_body"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "segment_missing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "self"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "send_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sender_invalid"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sender_not_verified"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sender_party"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sender_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sending"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sent"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sent_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sepa"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "session"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "session.signed_in"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "shared_secret"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "shutdown"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sidebar"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sink_in_production"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "size"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "size_bytes"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "skipped"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sla_breach"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sla_breach_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "slug"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sms"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "socket_closed_remotely"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "source"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "sso"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "ssrf_blocked"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "stage_order"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "stage_type"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "started_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "starts_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "status"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "status_change"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "step_index"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "steps"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "stopped"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "storage_gb"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "storage_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subject"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subject_hash"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subject_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subject_line"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subscriber_removed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "succeeded"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suite_off"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "summarize"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "supervisor"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "support"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suppressed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suppressed_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suppression_list"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suspended"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "system"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "table"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tag_create_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tagging_create_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tags"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "taken_at"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "targeted"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "task"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tax_amount_cents"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tax_lines"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "teal"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "template_disabled"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "template_missing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tenant"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tenant_internal"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tenant_wide"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "testimonial"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "thread_key"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "time_zone"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "timeline"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "timeout"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "timezone"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "title"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "to_status"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "too_many_moves"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "too_many_open_runs"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tool_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "totp_pending"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "transactional"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "tree"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "trial_end"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "trialing"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "truncated"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unauthorized"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unavailable"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "uncollectible"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unit_amount"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unknown_action_kind"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unknown_resource"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unlimited_seats"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unpaid"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unreachable"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unsubscribe_not_set_up"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "unsubscribed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "update"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "updated"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "urgent"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "user"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "utility"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "value"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "video"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "viewer"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "visit"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "void"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "waiting"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "web"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "webhook"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "webhook_address_gone"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "website"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "weekly"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "withdrawn"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "won"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "work"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "workflow.fired"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "workflow_decision"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "write"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "write_failed"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "yellow"
+msgstr ""

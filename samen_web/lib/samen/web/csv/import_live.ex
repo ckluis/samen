@@ -21,6 +21,7 @@ defmodule Samen.Web.Csv.ImportLive do
   row-by-row by the kernel guards regardless.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
@@ -131,15 +132,15 @@ defmodule Samen.Web.Csv.ImportLive do
         {:error, {:bad_mapping, cols}} ->
           assign(socket,
             report: nil,
-            import_error: "rejected: column(s) not importable: #{Enum.join(cols, ", ")}"
+            import_error: gettext("rejected: column(s) not importable: %{cols}", cols: Enum.join(cols, ", "))
           )
 
         {:error, reason} ->
-          assign(socket, report: nil, import_error: "import failed: #{inspect(reason)}")
+          assign(socket, report: nil, import_error: gettext("import failed: %{reason}", reason: inspect(reason)))
       end
     else
-      {:error, :plane} -> assign(socket, import_error: "import not permitted on this plane")
-      {:error, :unknown_resource} -> assign(socket, import_error: "unknown resource")
+      {:error, :plane} -> assign(socket, import_error: gettext("import not permitted on this plane"))
+      {:error, :unknown_resource} -> assign(socket, import_error: gettext("unknown resource"))
     end
   end
 
@@ -153,12 +154,12 @@ defmodule Samen.Web.Csv.ImportLive do
         <:sidebar>
           <div class="side-min">
             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
-            <span>Import</span>
+            <span>{gettext("Import")}</span>
             <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
           </div>
         </:sidebar>
 
-        <.topbar title={"Import #{@resource_name} CSV"} crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Import"]}>
+        <.topbar title={gettext("Import %{resource_name} CSV", resource_name: @resource_name)} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Import")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -168,13 +169,13 @@ defmodule Samen.Web.Csv.ImportLive do
         <% CurrentOrg.no_org?(@samen_mount, nil) and is_nil(@org_id) -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Import" nothing="there is nothing to import into" />
+          <.actor_refused state={@actor_state} title={gettext("Import")} nothing={gettext("there is nothing to import into")} />
         <% true -> %>
           <div class="wrap">
             <div id="csv-import-panel">
               <div class="gtitle">
-                <h3>Import {@resource_name} rows</h3>
-                <span class="lane">every row through the governed create — bad mappings are rejected whole-file</span>
+                <h3>{gettext("Import %{resource_name} rows", resource_name: @resource_name)}</h3>
+                <span class="lane">{gettext("every row through the governed create — bad mappings are rejected whole-file")}</span>
               </div>
 
               <%= if @can_write do %>
@@ -187,12 +188,12 @@ defmodule Samen.Web.Csv.ImportLive do
                     id="csv-import-submit"
                     disabled={Enum.empty?(@uploads.csv_upload.entries)}
                   >
-                    Import
+                    {gettext("Import")}
                   </.button>
                 </form>
               <% else %>
                 <p id="csv-import-refused" style="color:var(--muted)">
-                  Import is a tenant-plane action.
+                  {gettext("Import is a tenant-plane action.")}
                 </p>
               <% end %>
 
@@ -203,23 +204,19 @@ defmodule Samen.Web.Csv.ImportLive do
               <%= if @report do %>
                 <div id="csv-import-report" style="margin-top:12px">
                   <p id="csv-import-created" style="color:#15803D">
-                    Imported <strong>{@report.created}</strong> of {@report.total} row(s).
+                    <.sentence text={gettext("Imported <strong>%{created}</strong> of %{total} row(s).", created: @report.created, total: @report.total)} />
                   </p>
                   <%= if @report.stopped do %>
                     <p id="csv-import-stopped" role="alert" style="color:#B91C1C;margin-top:8px">
-                      The import stopped at row {@report.stopped.at_row} because we couldn't save right now.
-                      {@report.created} of {@report.total} row(s) were imported before it stopped; row
-                      {@report.stopped.at_row} and the rows after it were not attempted. Try again with
-                      only those rows — re-uploading the whole file would import the first
-                      {@report.created} again.
+                      {gettext("The import stopped at row %{at_row} because we couldn't save right now. %{created} of %{total} row(s) were imported before it stopped; row %{at_row} and the rows after it were not attempted. Try again with only those rows — re-uploading the whole file would import the first %{created} again.", at_row: @report.stopped.at_row, created: @report.created, total: @report.total)}
                     </p>
                   <% end %>
                   <%= if @report.errors != [] do %>
                     <table id="csv-import-errors" class="tbl" style="margin-top:8px">
                       <thead>
                         <tr>
-                          <th scope="col" style="width:12%">Row</th>
-                          <th scope="col">Error</th>
+                          <th scope="col" style="width:12%">{gettext("Row")}</th>
+                          <th scope="col">{gettext("Error")}</th>
                         </tr>
                       </thead>
                       <tbody>

@@ -38,6 +38,7 @@ defmodule Samen.Web.Onboarding do
   PII"). This module never calls `Samen.Vault.reveal/3` and has no
   `%Samen.Masked{}` branch; it owes no `Samen.MaskingCase` proof.
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
 
@@ -123,7 +124,7 @@ defmodule Samen.Web.Onboarding do
 
   @doc "The exact fail-honest copy the plan-selection empty state renders (INV-4 — asserted verbatim by the wizard test, never paraphrased)."
   @spec no_plans_copy() :: String.t()
-  def no_plans_copy, do: "No plans configured yet — billing is not set up for this workspace."
+  def no_plans_copy, do: gettext("No plans configured yet — billing is not set up for this workspace.")
 
   @doc """
   Step 2 — the plan-selection HOOK. `{:ok, [%{key:, label:}, ...]}` when the

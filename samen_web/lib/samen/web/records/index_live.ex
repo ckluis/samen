@@ -40,6 +40,7 @@ defmodule Samen.Web.Records.IndexLive do
     sortable: [:inserted_at],
     default_sort: {:inserted_at, :desc},
     page_size: 25
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -55,10 +56,10 @@ defmodule Samen.Web.Records.IndexLive do
   end
 
   # The outcome code the POST fallback redirects with (`RecordsController`).
-  defp status_notice(socket, "saved"), do: assign(socket, notice: "Record saved.", form_errors: [])
+  defp status_notice(socket, "saved"), do: assign(socket, notice: gettext("Record saved."), form_errors: [])
 
   defp status_notice(socket, "invalid"),
-    do: assign(socket, notice: nil, form_errors: ["Some values were not accepted. Check the form and try again."])
+    do: assign(socket, notice: nil, form_errors: [gettext("Some values were not accepted. Check the form and try again.")])
 
   defp status_notice(socket, _nothing), do: socket
 
@@ -147,13 +148,13 @@ defmodule Samen.Web.Records.IndexLive do
 
     case Records.create(mount, org_id, scope, params) do
       {:ok, _record} ->
-        {:noreply, socket |> assign(form_errors: [], notice: "Record saved.") |> load(org_id)}
+        {:noreply, socket |> assign(form_errors: [], notice: gettext("Record saved.")) |> load(org_id)}
 
       {:error, {:invalid, messages}} ->
         {:noreply, assign(socket, form_errors: messages, notice: nil)}
 
       {:error, kind} ->
-        {:noreply, assign(socket, form_errors: [Samen.Web.Reads.Guard.write_copy(kind, "save that record")], notice: nil)}
+        {:noreply, assign(socket, form_errors: [Samen.Web.Reads.Guard.write_copy(kind, gettext("save that record"))], notice: nil)}
     end
   end
 
@@ -167,13 +168,13 @@ defmodule Samen.Web.Records.IndexLive do
         Samen.Web.ListLive.handle_list_event("list_retry", %{}, assign_focus(assign(socket, form_errors: [], notice: nil)))
 
       {:error, kind} ->
-        what = if which == :archive, do: "archive that record", else: "restore that record"
+        what = if which == :archive, do: gettext("archive that record"), else: gettext("restore that record")
         {:noreply, assign(socket, form_errors: [Samen.Web.Reads.Guard.write_copy(kind, what)], notice: nil)}
     end
   end
 
   def handle_event(event, _params, socket) when event in ["create", "archive_record", "restore_record"] do
-    {:noreply, assign(socket, form_errors: ["You don't have permission to change records."], notice: nil)}
+    {:noreply, assign(socket, form_errors: [gettext("You don't have permission to change records.")], notice: nil)}
   end
 
   # -- render ------------------------------------------------------------------------------------------------------
@@ -188,12 +189,12 @@ defmodule Samen.Web.Records.IndexLive do
         <:sidebar>
           <div class="side-min">
             <b>{CurrentOrg.name(@samen_mount, @org_id)}</b>
-            <span>Records</span>
+            <span>{gettext("Records")}</span>
             <.account_footer mount={@samen_mount} org_id={@org_id} initials="S" />
           </div>
         </:sidebar>
 
-        <.topbar title="Records" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Records"]}>
+        <.topbar title={gettext("Records")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("Records")]}>
           <:actions></:actions>
         </.topbar>
 
@@ -203,9 +204,9 @@ defmodule Samen.Web.Records.IndexLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Records" nothing="there are no records to show" />
+          <.actor_refused state={@actor_state} title={gettext("Records")} nothing={gettext("there are no records to show")} />
         <% not @resource_ok? -> %>
-          <div class="wrap"><div class="gtitle"><h3>Records unavailable</h3><span class="lane">This screen has no record type mounted.</span></div></div>
+          <div class="wrap"><div class="gtitle"><h3>{gettext("Records unavailable")}</h3><span class="lane">{gettext("This screen has no record type mounted.")}</span></div></div>
         <% true -> %>
           <div class="wrap">
             <div :if={@notice} id="records-notice" class="card" style="padding:10px 14px;font-size:12px">{@notice}</div>
@@ -217,8 +218,8 @@ defmodule Samen.Web.Records.IndexLive do
               <%= case @focus do %>
                 <% {:ok, %{record: record, archived?: archived?}} -> %>
                   <div class="gtitle">
-                    <h3>Record <span class="mono">{record.id}</span></h3>
-                    <span :if={archived?} class="lane">Archived</span>
+                    <h3>{gettext("Record")} <span class="mono">{record.id}</span></h3>
+                    <span :if={archived?} class="lane">{gettext("Archived")}</span>
                   </div>
                   <dl>
                     <div :for={c <- @columns} style="margin-bottom:6px">
@@ -227,7 +228,7 @@ defmodule Samen.Web.Records.IndexLive do
                     </div>
                   </dl>
                 <% {:error, :not_found} -> %>
-                  <p>The record this link names is not in this organisation.</p>
+                  <p>{gettext("The record this link names is not in this organisation.")}</p>
                 <% {:error, _} -> %>
                   <p>{Samen.Web.Reads.Guard.message()}</p>
               <% end %>
@@ -235,7 +236,7 @@ defmodule Samen.Web.Records.IndexLive do
             <StartOn.start_on start_on={@start_on} admin={@can_admin} />
 
             <div :if={@can_write} id="records-create" class="card" style="padding:14px 16px;margin-bottom:14px">
-              <div class="gtitle"><h3>New record</h3></div>
+              <div class="gtitle"><h3>{gettext("New record")}</h3></div>
               <form id="record-form" method="post" action={@post_path} phx-submit="create">
                 <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(@post_path)} />
                 <div :for={f <- @fields} style="margin-bottom:8px">
@@ -254,15 +255,15 @@ defmodule Samen.Web.Records.IndexLive do
                   <% end %>
                 </div>
                 <OperatorFields.inputs resource={@resource} form={@operator_form} />
-                <.button type="submit" variant="primary" id="record-submit">Save record</.button>
+                <.button type="submit" variant="primary" id="record-submit">{gettext("Save record")}</.button>
               </form>
             </div>
 
             <div class="gtitle">
-              <h3>Records</h3>
+              <h3>{gettext("Records")}</h3>
               <span class="n">{length(@page.items)}</span>
               <.button :if={@archivable?} type="button" phx-click="toggle_archived" id="toggle-archived">
-                {if @list_state.show_archived, do: "Show current", else: "Show archived"}
+                {if @list_state.show_archived, do: gettext("Show current"), else: gettext("Show archived")}
               </.button>
             </div>
             <.list_view
@@ -272,25 +273,25 @@ defmodule Samen.Web.Records.IndexLive do
               error={@list_error}
               retry_event="list_retry"
               row_class="record-row"
-              filter_placeholder="Filter records…"
-              empty_text="No records yet."
+              filter_placeholder={gettext("Filter records…")}
+              empty_text={gettext("No records yet.")}
               empty_icon="□"
-              empty_body="Records you save appear here, newest first."
+              empty_body={gettext("Records you save appear here, newest first.")}
             >
               <:head>
                 <th :for={c <- @columns} scope="col">{c.label}</th>
-                <th scope="col"><span class="sr-only">Actions</span></th>
+                <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
               </:head>
               <:row :let={record}>
                 <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(c, record)}</td>
                 <td>
-                  <a href={focus_path(@samen_mount, @org_id, record.id)} class="btn" style="text-decoration:none">Open</a>
+                  <a href={focus_path(@samen_mount, @org_id, record.id)} class="btn" style="text-decoration:none">{gettext("Open")}</a>
                   <%= cond do %>
                     <% not (@can_write and @archivable?) -> %>
                     <% @list_state.show_archived -> %>
-                      <.button type="button" phx-click="restore_record" phx-value-id={record.id}>Restore</.button>
+                      <.button type="button" phx-click="restore_record" phx-value-id={record.id}>{gettext("Restore")}</.button>
                     <% true -> %>
-                      <.button type="button" phx-click="archive_record" phx-value-id={record.id}>Archive</.button>
+                      <.button type="button" phx-click="archive_record" phx-value-id={record.id}>{gettext("Archive")}</.button>
                   <% end %>
                 </td>
               </:row>

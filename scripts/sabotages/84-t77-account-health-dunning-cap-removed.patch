@@ -24,9 +24,9 @@
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
-@@ -459,9 +459,6 @@
+@@ -471,9 +471,6 @@
          scoring_status in [:cancelled, :canceled] ->
-           {0.0, "at least one customer subscription is cancelled — treat as churn risk in this book"}
+           {0.0, gettext("at least one customer subscription is cancelled — treat as churn risk in this book")}
  
 -        dunning?(scoring_status, pd) ->
 -          {dunning_value(pd), dunning_explanation(scoring_status, pd)}

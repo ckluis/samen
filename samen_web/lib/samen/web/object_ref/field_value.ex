@@ -108,11 +108,11 @@ defmodule Samen.Web.ObjectRef.FieldValue do
   def generic(value) when is_binary(value), do: maybe_decode_pii(value)
   def generic(value) when is_atom(value), do: humanize_atom(value)
   def generic(value) when is_integer(value), do: Integer.to_string(value)
-  def generic(value) when is_float(value), do: Float.to_string(value)
+  def generic(value) when is_float(value), do: Samen.Format.number(value)
 
-  def generic(%Date{} = d), do: Date.to_iso8601(d)
-  def generic(%DateTime{} = dt), do: dt |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-  def generic(%NaiveDateTime{} = dt), do: NaiveDateTime.to_iso8601(dt)
+  def generic(%Date{} = d), do: Samen.Format.date(d)
+  def generic(%DateTime{} = dt), do: Samen.Format.datetime(dt, zone_name: true)
+  def generic(%NaiveDateTime{} = dt), do: Samen.Format.datetime(dt, zone_name: true)
 
   def generic(%Samen.Type.Emails{} = e), do: email(e)
   def generic(%Samen.Type.Phones{} = p), do: phone(p)
@@ -148,7 +148,7 @@ defmodule Samen.Web.ObjectRef.FieldValue do
   end
 
   defp humanize_atom(value) do
-    value |> Atom.to_string() |> String.replace("_", " ")
+    Samen.UI.Names.lower(value)
   end
 
   defp first_map_value([%{"address" => addr} | _]), do: addr

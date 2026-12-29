@@ -40,6 +40,7 @@ defmodule Samen.Web.Files.BytesController do
   The route is driven through a real router in `Samen.Web.FilesCsvRouterTest`.
   """
   use Phoenix.Controller, formats: [:html]
+  use Gettext, backend: Samen.Web.Gettext
 
   import Plug.Conn
 
@@ -83,16 +84,16 @@ defmodule Samen.Web.Files.BytesController do
   defp ref_id(_), do: nil
 
   defp serve_bytes(conn, nil, _org_id, _file_id, _actor, _ref) do
-    conn |> put_status(503) |> text("no mount")
+    conn |> put_status(503) |> text(gettext("no mount"))
   end
 
   defp serve_bytes(conn, _mount, nil, _file_id, _actor, _ref) do
-    conn |> put_status(404) |> text("no org")
+    conn |> put_status(404) |> text(gettext("no org"))
   end
 
   defp serve_bytes(conn, mount, org_id, file_id, :denied, ref) do
     audit_refusal(mount, org_id, file_id, ref_id(ref), :denied)
-    conn |> put_status(403) |> text("no access")
+    conn |> put_status(403) |> text(gettext("no access"))
   end
 
   defp serve_bytes(conn, _mount, _org_id, _file_id, {:error, :unavailable}, _ref),
@@ -108,7 +109,7 @@ defmodule Samen.Web.Files.BytesController do
     else
       case Reads.get_file_result(mount, scope, file_id) do
         {:error, :not_found} ->
-          conn |> put_status(404) |> text("not found")
+          conn |> put_status(404) |> text(gettext("not found"))
 
         # A failed read is a 503 (retryable), never a 404.
         {:error, :unavailable} ->
@@ -164,7 +165,7 @@ defmodule Samen.Web.Files.BytesController do
         # The body is fixed, value-free copy: a storage reason can carry a path, a key or a bucket.
         # The kind (atom / exception module) is logged for the operator; nothing else.
         Logger.error("[Samen.Web.Files] storage read failed kind=#{reason_kind(reason)}")
-        conn |> put_status(500) |> text("storage error")
+        conn |> put_status(500) |> text(gettext("storage error"))
     end
   end
 

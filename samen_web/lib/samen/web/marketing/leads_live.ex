@@ -48,6 +48,7 @@ defmodule Samen.Web.Marketing.LeadsLive do
     sortable: [:display_name, :job_title],
     filter_fields: [:display_name, :job_title],
     default_sort: {:display_name, :asc}
+  use Gettext, backend: Samen.Web.Gettext
 
   @impl true
   def mount(params, session, socket) do
@@ -149,9 +150,9 @@ defmodule Samen.Web.Marketing.LeadsLive do
           <.marketing_sidebar mount={@samen_mount} org_id={@org_id} active={:marketing_leads} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Leads" crumbs={crumbs(@samen_mount, @org_id, "Leads")}>
+        <.topbar title={gettext("Leads")} crumbs={crumbs(@samen_mount, @org_id, gettext("Leads"))}>
           <:actions>
-            <a href={segments_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">Segments</a>
+            <a href={segments_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">{gettext("Segments")}</a>
           </:actions>
         </.topbar>
 
@@ -161,32 +162,32 @@ defmodule Samen.Web.Marketing.LeadsLive do
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable] -> %>
-          <.actor_refused state={@actor_state} title="Leads" nothing="there are no leads to show" />
+          <.actor_refused state={@actor_state} title={gettext("Leads")} nothing={gettext("there are no leads to show")} />
         <% true -> %>
-          <span id="org-banner" style="display:none">Marketing org: {@org_id}</span>
+          <span id="org-banner" style="display:none">{gettext("Marketing org: %{org_id}", org_id: @org_id)}</span>
 
           <div class="wrap">
             <div id="leads">
               <div class="gtitle">
-                <h3>Leads</h3>
+                <h3>{gettext("Leads")}</h3>
                 <span class="n">{length(@page.items)}</span>
-                <span class="lane">· lifecycle lead / mql / sql · name+email via PiiResolution · {marketing_plane_note(@samen_mount)}</span>
+                <span class="lane">{gettext("· lifecycle lead / mql / sql · name+email via PiiResolution · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
               <.list_view
                 id="leads-list"
                 page={@page}
                 state={@list_state}
                 row_class="lead-row"
-                filter_placeholder="Filter leads…"
-                empty_text="No leads in the early funnel yet."
+                filter_placeholder={gettext("Filter leads…")}
+                empty_text={gettext("No leads in the early funnel yet.")}
                 empty_icon="➤"
-                empty_body="This lens surfaces contacts in the lead / MQL / SQL lifecycle stages — set a contact's lifecycle stage in CRM and it appears here."
+                empty_body={gettext("This lens surfaces contacts in the lead / MQL / SQL lifecycle stages — set a contact's lifecycle stage in CRM and it appears here.")}
               >
                 <:head>
-                  <.sort_header field={:display_name} label="Name" sort={@list_state.sort} width="30%" />
-                  <th scope="col" style="width:28%">Email</th>
-                  <.sort_header field={:job_title} label="Title" sort={@list_state.sort} width="20%" />
-                  <th scope="col" style="width:22%">Stage</th>
+                  <.sort_header field={:display_name} label={gettext("Name")} sort={@list_state.sort} width="30%" />
+                  <th scope="col" style="width:28%">{gettext("Email")}</th>
+                  <.sort_header field={:job_title} label={gettext("Title")} sort={@list_state.sort} width="20%" />
+                  <th scope="col" style="width:22%">{gettext("Stage")}</th>
                 </:head>
                 <:row :let={p}>
                   <td class="lead-name" style="font-weight:500">{render_full_name(p.full_name, p.display_name)}</td>
@@ -203,7 +204,7 @@ defmodule Samen.Web.Marketing.LeadsLive do
     """
   end
 
-  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Marketing", leaf]
+  defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), gettext("Marketing"), leaf]
 
   defp segments_path(mount, org_id), do: "#{marketing_path(mount)}/segments?org=#{org_id}"
 

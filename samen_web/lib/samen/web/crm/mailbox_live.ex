@@ -155,14 +155,14 @@ defmodule Samen.Web.CRM.MailboxLive do
           <.crm_sidebar mount={@samen_mount} org_id={@org_id} active={:crm_mailbox} return_to={@return_to} />
         </:sidebar>
 
-        <.topbar title="Mailbox" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "CRM", "Mailbox"]} />
+        <.topbar title={gettext("Mailbox")} crumbs={[CurrentOrg.name(@samen_mount, @org_id), gettext("CRM"), gettext("Mailbox")]} />
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
         <%= cond do %>
         <% @no_org -> %>
           <.no_org_card mount={@samen_mount} />
         <% @actor_state in [:denied, :unavailable, :below_role] -> %>
-          <.actor_refused state={@actor_state} title="Mailbox" nothing="there are no mailboxes to show" />
+          <.actor_refused state={@actor_state} title={gettext("Mailbox")} nothing={gettext("there are no mailboxes to show")} />
         <% true -> %>
           <div class="wrap">
             <%= cond do %>
@@ -170,12 +170,11 @@ defmodule Samen.Web.CRM.MailboxLive do
                 <.empty_state
                   class="mailbox-not-configured"
                   icon="✉"
-                  title="Mailbox sync is not configured."
+                  title={gettext("Mailbox sync is not configured.")}
                   body={not_configured_body(@scope_mounted)}
                 />
                 <div id="mailbox-honesty-note" style="padding:8px 20px;font-size:11px;color:var(--muted)">
-                  No provider is wired, so nothing has been synced and nothing can be. This is not an empty
-                  inbox — see docs/guides/mailbox-seam.md for the adapter callbacks a real connector implements.
+                  {gettext("No provider is wired, so nothing has been synced and nothing can be. This is not an empty inbox — see docs/guides/mailbox-seam.md for the adapter callbacks a real connector implements.")}
                 </div>
               <% @connections_error -> %>
                 <.error_state body={Guard.message()} retry_event="retry_load" />
@@ -183,11 +182,11 @@ defmodule Samen.Web.CRM.MailboxLive do
                 <.empty_state
                   class="mailbox-none-connected"
                   icon="✉"
-                  title="No mailbox connected yet."
-                  body="Connect your mailbox to thread email onto the right contact and company timelines."
+                  title={gettext("No mailbox connected yet.")}
+                  body={gettext("Connect your mailbox to thread email onto the right contact and company timelines.")}
                 />
                 <div :if={writable?(@samen_mount)} id="mailbox-connect" style="padding:0 20px 16px">
-                  <.button id="mailbox-connect-button" phx-click="connect">Connect mailbox</.button>
+                  <.button id="mailbox-connect-button" phx-click="connect">{gettext("Connect mailbox")}</.button>
                   <div
                     :if={@connect_notice}
                     id="mailbox-connect-notice"
@@ -214,20 +213,20 @@ defmodule Samen.Web.CRM.MailboxLive do
                 </p>
                 <.data_table>
                   <:head>
-                    <th style="width:40%">Mailbox</th>
-                    <th style="width:20%">Provider</th>
-                    <th style="width:20%">Status</th>
-                    <th style="width:20%">Last synced</th>
+                    <th style="width:40%">{gettext("Mailbox")}</th>
+                    <th style="width:20%">{gettext("Provider")}</th>
+                    <th style="width:20%">{gettext("Status")}</th>
+                    <th style="width:20%">{gettext("Last synced")}</th>
                   </:head>
                   <tr :for={c <- @connections} class="mailbox-row" id={"mailbox-#{c.id}"}>
                     <td class="mailbox-address" style="font-weight:500;color:var(--ink)">{c.address}</td>
                     <td style="font-size:12px;color:var(--muted)">{c.provider}</td>
-                    <td><.pill variant={status_variant(c.status)}>{c.status}</.pill><span :if={c.last_error} class="mailbox-error" style="font-size:12px;color:var(--muted)"> {error_text(c.last_error)}</span></td>
+                    <td><.pill variant={status_variant(c.status)}>{Samen.UI.Names.name(c.status)}</.pill><span :if={c.last_error} class="mailbox-error" style="font-size:12px;color:var(--muted)"> {error_text(c.last_error)}</span></td>
                     <td style="font-size:12px;color:var(--muted)">{synced_at(c.last_synced_at)}</td>
                   </tr>
                 </.data_table>
                 <div style="padding:6px 20px 0;font-size:11px;color:var(--muted)">
-                  · mailbox address via PiiResolution
+                  {gettext("· mailbox address via PiiResolution")}
                 </div>
             <% end %>
           </div>
@@ -255,30 +254,25 @@ defmodule Samen.Web.CRM.MailboxLive do
   end
 
   defp connect_notice do
-    "Connect needs the HOST to complete the provider handshake — this framework surface " <>
-      "holds no mailbox credentials and mints no redirect. Call Samen.Mailbox.connect/2 " <>
-      "from your host's OAuth callback (or IMAP credential form); the connected mailbox " <>
-      "then appears here. See docs/guides/mailbox-seam.md."
+    gettext("Connect needs the HOST to complete the provider handshake — this framework surface holds no mailbox credentials and mints no redirect. Call Samen.Mailbox.connect/2 from your host's OAuth callback (or IMAP credential form); the connected mailbox then appears here. See docs/guides/mailbox-seam.md.")
   end
 
   defp not_configured_body(true),
     do:
-      "The Mailbox scope is mounted, but no mailbox provider is wired for this host. " <>
-        "Wire one with config :samen_core, :mailbox_provider, {MyAdapter.Provider, %{...}}."
+      gettext("The Mailbox scope is mounted, but no mailbox provider is wired for this host. Wire one with config :samen_core, :mailbox_provider, {MyAdapter.Provider, %{config}}.", config: "%{...}")
 
   defp not_configured_body(false),
     do:
-      "This host has not mounted the Mailbox scope and no mailbox provider is wired. " <>
-        "Mount Samen.Scopes.Mailbox and wire a provider to enable two-way email sync."
+      gettext("This host has not mounted the Mailbox scope and no mailbox provider is wired. Mount Samen.Scopes.Mailbox and wire a provider to enable two-way email sync.")
 
-  defp error_text(:auth_failed), do: "the mail provider did not accept the sign-in"
-  defp error_text(:unreachable), do: "the mail provider could not be reached"
-  defp error_text(_not_set_up), do: "the mail provider is not set up"
+  defp error_text(:auth_failed), do: gettext("the mail provider did not accept the sign-in")
+  defp error_text(:unreachable), do: gettext("the mail provider could not be reached")
+  defp error_text(_not_set_up), do: gettext("the mail provider is not set up")
 
   defp status_variant(:connected), do: "ok"
   defp status_variant(:error), do: "bad"
   defp status_variant(_), do: "mut"
 
-  defp synced_at(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
-  defp synced_at(_), do: "never"
+  defp synced_at(%DateTime{} = at), do: Samen.Format.datetime(at)
+  defp synced_at(_), do: gettext("never")
 end

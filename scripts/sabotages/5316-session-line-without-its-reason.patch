@@ -1,0 +1,19 @@
+# SABOTAGE: The line about a session of support leaves out the reason
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator/session_line_test.exs
+# MUST_FAIL: each value stands where the sentence names it, and what an operator typed is escaped
+diff --git a/samen_web/lib/samen/web/operator/session_line.ex b/samen_web/lib/samen/web/operator/session_line.ex
+index 4414ac21d..56830ef0b 100644
+--- a/samen_web/lib/samen/web/operator/session_line.ex
++++ b/samen_web/lib/samen/web/operator/session_line.ex
+@@ -13,7 +13,7 @@ defmodule Samen.Web.Operator.SessionLine do
+     <Samen.UI.sentence text={@text}>
+       <:tag :let={words} name="b"><b style="color:inherit">{words}</b></:tag>
+       <:tag name="operator"><span class="mono">{@info.operator_id}</span></:tag>
+-      <:tag name="reason"><span id="session-reason">{@info.reason}</span></:tag>
++      <:tag name="reason"><span id="session-reason"></span></:tag>
+       <:tag name="expires"><span id="session-expiry">{Samen.UI.Value.show(@info.expires_at)}</span></:tag>
+     </Samen.UI.sentence>
+     """

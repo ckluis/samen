@@ -72,6 +72,7 @@ defmodule Samen.Web.AI.AgentLive do
   `mount`/`load` with no socket; cancel/approve/reject are `phx-click` writes.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -167,10 +168,10 @@ defmodule Samen.Web.AI.AgentLive do
   defp act("cancel", %{"id" => run_id}, socket) do
     outcome =
       case AgentReads.cancel(socket.assigns[:samen_mount], socket.assigns[:org_id], run_id) do
-        {:ok, _run} -> {:ok, "Stopping after the current step."}
-        {:error, :already_terminal} -> {:info, "That run has already finished."}
-        {:error, :unavailable} -> {:error, "That run could not be cancelled right now. Try again."}
-        {:error, _} -> {:error, "That run could not be cancelled."}
+        {:ok, _run} -> {:ok, gettext("Stopping after the current step.")}
+        {:error, :already_terminal} -> {:info, gettext("That run has already finished.")}
+        {:error, :unavailable} -> {:error, gettext("That run could not be cancelled right now. Try again.")}
+        {:error, _} -> {:error, gettext("That run could not be cancelled.")}
       end
 
     {:noreply, load(socket, socket.assigns[:org_id], run_id: socket.assigns[:run_id], outcome: outcome)}
@@ -199,10 +200,10 @@ defmodule Samen.Web.AI.AgentLive do
         # An unauthenticated session is refused HERE, before the engine — and told which
         # rule refused it. `nil` is never handed on as an actor (A6/R-A5-3 fail-closed).
         {:principal, _} ->
-          {:error, "You must be signed in as a member of this org to decide a proposal."}
+          {:error, gettext("You must be signed in as a member of this org to decide a proposal.")}
 
         _ ->
-          {:error, "That proposal is no longer pending for this run."}
+          {:error, gettext("That proposal is no longer pending for this run.")}
       end
 
     {:noreply, load(socket, org_id, run_id: run_id, outcome: outcome)}
@@ -236,15 +237,15 @@ defmodule Samen.Web.AI.AgentLive do
 
   # Every refusal is reported HONESTLY and specifically — an approver who was refused
   # must never see "approved" (ADR-014), and must be told which rule refused them.
-  defp classify(:approve, {:ok, _}), do: {:ok, "Approved — the write executed as you, inside the decision."}
-  defp classify(:reject, {:ok, _}), do: {:ok, "Rejected — the run stopped and nothing was executed."}
-  defp classify(_action, {:error, :self_approval}), do: {:error, "The requester of a proposal can never approve it."}
-  defp classify(_action, {:error, :not_authorized}), do: {:error, "You are not a member of this org, so you cannot decide this proposal."}
-  defp classify(_action, {:error, :approver_unresolvable}), do: {:error, "Approvals are not wired on this host — nothing was executed."}
-  defp classify(_action, {:error, :not_pending}), do: {:error, "That proposal has already been decided."}
-  defp classify(_action, {:error, {:tool_failed, kind}}), do: {:error, "The approved write failed (#{kind}) — the decision was rolled back and the proposal is still pending."}
-  defp classify(_action, {:error, :proposal_mismatch}), do: {:error, "The proposal no longer matches what was approved — nothing was executed."}
-  defp classify(_action, {:error, _}), do: {:error, "That decision could not be completed — nothing was executed."}
+  defp classify(:approve, {:ok, _}), do: {:ok, gettext("Approved — the write executed as you, inside the decision.")}
+  defp classify(:reject, {:ok, _}), do: {:ok, gettext("Rejected — the run stopped and nothing was executed.")}
+  defp classify(_action, {:error, :self_approval}), do: {:error, gettext("The requester of a proposal can never approve it.")}
+  defp classify(_action, {:error, :not_authorized}), do: {:error, gettext("You are not a member of this org, so you cannot decide this proposal.")}
+  defp classify(_action, {:error, :approver_unresolvable}), do: {:error, gettext("Approvals are not wired on this host — nothing was executed.")}
+  defp classify(_action, {:error, :not_pending}), do: {:error, gettext("That proposal has already been decided.")}
+  defp classify(_action, {:error, {:tool_failed, kind}}), do: {:error, gettext("The approved write failed (%{kind}) — the decision was rolled back and the proposal is still pending.", kind: kind)}
+  defp classify(_action, {:error, :proposal_mismatch}), do: {:error, gettext("The proposal no longer matches what was approved — nothing was executed.")}
+  defp classify(_action, {:error, _}), do: {:error, gettext("That decision could not be completed — nothing was executed.")}
 
   # ---------------------------------------------------------------------------
 
@@ -253,22 +254,22 @@ defmodule Samen.Web.AI.AgentLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:agents} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · Agent runs" crumbs={["AI", "Agent runs"]} />
+      <.topbar title={gettext("AI · Agent runs")} crumbs={[gettext("AI"), gettext("Agent runs")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:agents} base={ai_base(@samen_mount)} />
 
       <%= if is_nil(@org_id) do %>
         <.no_org_card mount={@samen_mount} />
       <% end %>
-      <.actor_refused :if={@org_id && @actor_state != :ok} state={@actor_state} title="Agent runs" nothing="there are no agent runs to show" />
+      <.actor_refused :if={@org_id && @actor_state != :ok} state={@actor_state} title={gettext("Agent runs")} nothing={gettext("there are no agent runs to show")} />
       <%= if @org_id && @actor_state == :ok do %>
         <div class="pane" id="ai-agents" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <.outcome_card :if={@outcome} outcome={@outcome} />
@@ -305,9 +306,9 @@ defmodule Samen.Web.AI.AgentLive do
   defp outcome_variant(:error), do: "bad"
   defp outcome_variant(_), do: "info"
 
-  defp outcome_label(:ok), do: "Done"
-  defp outcome_label(:error), do: "Refused"
-  defp outcome_label(_), do: "Noted"
+  defp outcome_label(:ok), do: gettext("Done")
+  defp outcome_label(:error), do: gettext("Refused")
+  defp outcome_label(_), do: gettext("Noted")
 
   attr :runs, :list, required: true
   attr :runs_error, :boolean, default: false
@@ -316,25 +317,25 @@ defmodule Samen.Web.AI.AgentLive do
   defp run_list(assigns) do
     ~H"""
     <div class="card" id="agent-run-list" style="padding:16px">
-      <h3 style="margin:0 0 8px;font-size:14px">Agent runs</h3>
+      <h3 style="margin:0 0 8px;font-size:14px">{gettext("Agent runs")}</h3>
 
       <.error_state :if={@runs_error} class="agent-runs-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
 
       <%= if @runs == [] and not @runs_error do %>
         <.empty_state
-          title="No agent runs yet"
-          body="An agent run appears here as soon as one starts. Runs are multi-step, budgeted, and every write is proposed for a human to approve — never executed by the agent."
+          title={gettext("No agent runs yet")}
+          body={gettext("An agent run appears here as soon as one starts. Runs are multi-step, budgeted, and every write is proposed for a human to approve — never executed by the agent.")}
           icon="◎"
         />
       <% else %>
         <ul style="list-style:none;margin:0;padding:0">
           <li :for={r <- @runs} class="agent-run-row" id={"agent-run-#{r.id}"} style="padding:8px 0;border-bottom:1px solid var(--line,#222)">
-            <.pill variant={state_variant(r.state)}><span class="agent-run-state">{r.state}</span></.pill>
+            <.pill variant={state_variant(r.state)}><span class="agent-run-state">{Samen.UI.Names.name(r.state)}</span></.pill>
             <span class="agent-run-name" style="margin-left:8px">{r.agent}</span>
             <span style="margin-left:8px;color:var(--muted);font-size:12px">
-              turn {r.current_turn}/{r.max_turns} · tools {r.tool_calls_used}/{r.max_tool_calls}
+              {gettext("turn %{current_turn}/%{max_turns} · tools %{tool_calls_used}/%{max_tool_calls}", current_turn: r.current_turn, max_turns: r.max_turns, tool_calls_used: r.tool_calls_used, max_tool_calls: r.max_tool_calls)}
             </span>
-            <a href={"#{@base}/agents/#{r.id}"} id={"agent-open-#{r.id}"} style="margin-left:8px;font-size:12px">Open →</a>
+            <a href={"#{@base}/agents/#{r.id}"} id={"agent-open-#{r.id}"} style="margin-left:8px;font-size:12px">{gettext("Open →")}</a>
           </li>
         </ul>
       <% end %>
@@ -351,23 +352,22 @@ defmodule Samen.Web.AI.AgentLive do
     ~H"""
     <div class="card" id="agent-run-detail" data-state={@run.state} style="padding:16px">
       <div style="display:flex;align-items:center;gap:8px">
-        <.pill variant={state_variant(@run.state)}><span id="agent-detail-state">{@run.state}</span></.pill>
+        <.pill variant={state_variant(@run.state)}><span id="agent-detail-state">{Samen.UI.Names.name(@run.state)}</span></.pill>
         <b>{@run.agent}</b>
         <span style="color:var(--muted);font-size:12px">
-          turn {@run.current_turn}/{@run.max_turns} · tool calls {@run.tool_calls_used}/{@run.max_tool_calls}
-          · tokens {@run.input_tokens_used}/{@run.output_tokens_used}<span :if={Map.get(@run, :cached_input_tokens_used, 0) > 0} class="agent-cached-tokens"> (+{Map.get(@run, :cached_input_tokens_used, 0)} cached)</span>
+          {gettext("turn %{turn}/%{max_turns} · tool calls %{calls}/%{max_calls} · tokens %{input}/%{output}", turn: @run.current_turn, max_turns: @run.max_turns, calls: @run.tool_calls_used, max_calls: @run.max_tool_calls, input: @run.input_tokens_used, output: @run.output_tokens_used)}<span :if={Map.get(@run, :cached_input_tokens_used, 0) > 0} class="agent-cached-tokens"> {gettext("(+%{get} cached)", get: Map.get(@run, :cached_input_tokens_used, 0))}</span>
         </span>
-        <a href={"#{@base}/agents"} id="agent-back" style="margin-left:auto;font-size:12px">← All runs</a>
+        <a href={"#{@base}/agents"} id="agent-back" style="margin-left:auto;font-size:12px">{gettext("← All runs")}</a>
       </div>
 
       <.honesty_note run={@run} />
 
       <div :if={@run.state in [:queued, :running]} style="margin-top:10px">
         <.button variant="secondary" phx-click="cancel" phx-value-id={@run.id} id="agent-cancel">
-          Stop after the current step
+          {gettext("Stop after the current step")}
         </.button>
         <span style="margin-left:8px;color:var(--muted);font-size:12px">
-          Cancellation is honoured at the next turn boundary — an in-flight step finishes.
+          {gettext("Cancellation is honoured at the next turn boundary — an in-flight step finishes.")}
         </span>
       </div>
 
@@ -375,10 +375,9 @@ defmodule Samen.Web.AI.AgentLive do
       <.decision_card :if={@detail.approval} approval={@detail.approval} provenance={@detail.provenance} />
 
       <div id="agent-transcript" style="margin-top:16px">
-        <h4 style="margin:0 0 6px;font-size:13px">Transcript</h4>
+        <h4 style="margin:0 0 6px;font-size:13px">{gettext("Transcript")}</h4>
         <p style="margin:0 0 8px;color:var(--muted);font-size:12px">
-          Vault-routed. An agent run is masked-only toward the model on every plane
-          (ADR-047 §4.4) — this panel resolves on YOUR plane.
+          {gettext("Vault-routed. An agent run is masked-only toward the model on every plane (ADR-047 §4.4) — this panel resolves on YOUR plane.")}
         </p>
         <pre id="agent-transcript-goal" style="white-space:pre-wrap;margin:0 0 8px">{@detail.goal}</pre>
         <ol style="margin:0;padding-left:18px">
@@ -387,32 +386,32 @@ defmodule Samen.Web.AI.AgentLive do
       </div>
 
       <div id="agent-turn-log" style="margin-top:16px">
-        <h4 style="margin:0 0 6px;font-size:13px">Turns</h4>
+        <h4 style="margin:0 0 6px;font-size:13px">{gettext("Turns")}</h4>
         <.error_state :if={Map.get(@detail, :turns_failed, false)} class="agent-turns-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
         <.data_table :if={@detail.turns != []}>
           <:head>
             <th>#</th>
-            <th>Status</th>
-            <th>Tool</th>
-            <th>Arg keys</th>
-            <th>Error</th>
-            <th>Tokens</th>
-            <th>Provider</th>
+            <th>{gettext("Status")}</th>
+            <th>{gettext("Tool")}</th>
+            <th>{gettext("Arg keys")}</th>
+            <th>{gettext("Error")}</th>
+            <th>{gettext("Tokens")}</th>
+            <th>{gettext("Provider")}</th>
           </:head>
           <tr :for={t <- @detail.turns} class="agent-turn-row" id={"agent-turn-#{t.id}"}>
             <td>{t.turn_index}</td>
-            <td class="t-status">{t.status}</td>
+            <td class="t-status">{Samen.UI.Names.name(t.status)}</td>
             <td class="t-tool">{t.tool_kind || "—"}</td>
             <td class="t-argkeys mono">{Enum.join(t.arg_keys, ", ")}</td>
             <td class="t-error" style="color:#B42318">{t.error_kind || ""}</td>
-            <td>{t.input_tokens}/{t.output_tokens}<span :if={Map.get(t, :cached_input_tokens, 0) > 0} class="t-cached"> +{Map.get(t, :cached_input_tokens, 0)} cached</span></td>
+            <td>{t.input_tokens}/{t.output_tokens}<span :if={Map.get(t, :cached_input_tokens, 0) > 0} class="t-cached"> {gettext("+%{count} cached", count: Map.get(t, :cached_input_tokens, 0))}</span></td>
             <td>
               {t.provider || "—"}
-              <.pill :if={t.simulated} variant="warn"><span class="agent-sim-badge">SIMULATED — not a real model</span></.pill>
+              <.pill :if={t.simulated} variant="warn"><span class="agent-sim-badge">{gettext("SIMULATED — not a real model")}</span></.pill>
             </td>
           </tr>
         </.data_table>
-        <.empty_state :if={@detail.turns == [] and not Map.get(@detail, :turns_failed, false)} title="No turns yet" body="The first turn will appear once the run starts." icon="·" />
+        <.empty_state :if={@detail.turns == [] and not Map.get(@detail, :turns_failed, false)} title={gettext("No turns yet")} body={gettext("The first turn will appear once the run starts.")} icon="·" />
       </div>
     </div>
     """
@@ -424,10 +423,9 @@ defmodule Samen.Web.AI.AgentLive do
   defp honesty_note(%{run: %{state: :budget_exhausted}} = assigns) do
     ~H"""
     <div class="card" id="agent-honesty" data-state="budget_exhausted" style="padding:10px;margin-top:10px">
-      <.pill variant="warn">Stopped at a budget</.pill>
+      <.pill variant="warn">{gettext("Stopped at a budget")}</.pill>
       <span style="margin-left:8px;font-size:13px">
-        Stopped at the turn/token budget — <b>this is not a partial answer</b>. Nothing below is being
-        offered as a result ({@run.error_kind}).
+        <.sentence text={gettext("Stopped at the turn/token budget — <b>this is not a partial answer</b>. Nothing below is being offered as a result (%{reason}).", reason: @run.error_kind)} />
       </span>
     </div>
     """
@@ -436,10 +434,9 @@ defmodule Samen.Web.AI.AgentLive do
   defp honesty_note(%{run: %{state: :expired}} = assigns) do
     ~H"""
     <div class="card" id="agent-honesty" data-state="expired" style="padding:10px;margin-top:10px">
-      <.pill variant="warn">Proposal expired</.pill>
+      <.pill variant="warn">{gettext("Proposal expired")}</.pill>
       <span style="margin-left:8px;font-size:13px">
-        The write proposal's deadline passed with no decision. The pending approval was withdrawn and
-        <b>nothing was executed</b>.
+        <.sentence text={gettext("The write proposal's deadline passed with no decision. The pending approval was withdrawn and <b>nothing was executed</b>.")} />
       </span>
     </div>
     """
@@ -448,8 +445,8 @@ defmodule Samen.Web.AI.AgentLive do
   defp honesty_note(%{run: %{state: :rejected}} = assigns) do
     ~H"""
     <div class="card" id="agent-honesty" data-state="rejected" style="padding:10px;margin-top:10px">
-      <.pill variant="warn">Proposal rejected</.pill>
-      <span style="margin-left:8px;font-size:13px">A reviewer refused the proposed write. Nothing was executed.</span>
+      <.pill variant="warn">{gettext("Proposal rejected")}</.pill>
+      <span style="margin-left:8px;font-size:13px">{gettext("A reviewer refused the proposed write. Nothing was executed.")}</span>
     </div>
     """
   end
@@ -457,9 +454,11 @@ defmodule Samen.Web.AI.AgentLive do
   defp honesty_note(%{run: %{state: :failed}} = assigns) do
     ~H"""
     <div class="card" id="agent-honesty" data-state="failed" style="padding:10px;margin-top:10px">
-      <.pill variant="bad">Failed</.pill>
+      <.pill variant="bad">{gettext("Failed")}</.pill>
       <span style="margin-left:8px;font-size:13px">
-        The run stopped: <span id="agent-error-kind">{@run.error_kind}</span>. No answer is shown (payload-free, EG6).
+        <.sentence text={gettext("The run stopped: <reason/>. No answer is shown (payload-free, EG6).")}>
+          <:tag name="reason"><span id="agent-error-kind">{Samen.UI.Names.name(@run.error_kind)}</span></:tag>
+        </.sentence>
       </span>
     </div>
     """
@@ -468,8 +467,8 @@ defmodule Samen.Web.AI.AgentLive do
   defp honesty_note(%{run: %{state: :cancelled}} = assigns) do
     ~H"""
     <div class="card" id="agent-honesty" data-state="cancelled" style="padding:10px;margin-top:10px">
-      <.pill variant="mut">Cancelled</.pill>
-      <span style="margin-left:8px;font-size:13px">Stopped at a turn boundary. The in-flight step was allowed to finish.</span>
+      <.pill variant="mut">{gettext("Cancelled")}</.pill>
+      <span style="margin-left:8px;font-size:13px">{gettext("Stopped at a turn boundary. The in-flight step was allowed to finish.")}</span>
     </div>
     """
   end
@@ -487,33 +486,32 @@ defmodule Samen.Web.AI.AgentLive do
     ~H"""
     <div class="card" id="agent-decision-card" data-approval={@approval.id} style="padding:14px;margin-top:14px;border-color:#F0B429">
       <div style="display:flex;align-items:center;gap:8px">
-        <.pill variant="warn"><span id="agent-decision-badge">Awaiting your decision</span></.pill>
+        <.pill variant="warn"><span id="agent-decision-badge">{gettext("Awaiting your decision")}</span></.pill>
         <span style="color:var(--muted);font-size:12px">
-          The agent PROPOSED this write. It has not run, and it cannot run without a decision from a
-          person who is not the requester (ADR-043 §6.2).
+          {gettext("The agent PROPOSED this write. It has not run, and it cannot run without a decision from a person who is not the requester (ADR-043 §6.2).")}
         </span>
       </div>
 
       <dl :if={@provenance} id="agent-decision-provenance" style="margin:10px 0 0;font-size:13px">
-        <div><dt style="display:inline;color:var(--muted)">tool:</dt> <dd style="display:inline;margin:0" id="prov-tool">{@provenance.tool_kind}</dd></div>
-        <div><dt style="display:inline;color:var(--muted)">turn:</dt> <dd style="display:inline;margin:0" id="prov-turn">{@provenance.turn_index}</dd></div>
-        <div><dt style="display:inline;color:var(--muted)">arg keys:</dt> <dd style="display:inline;margin:0" id="prov-argkeys" class="mono">{Enum.join(@provenance.arg_keys, ", ")}</dd></div>
-        <div><dt style="display:inline;color:var(--muted)">args digest:</dt> <dd style="display:inline;margin:0" id="prov-digest" class="mono">{@provenance.args_digest}</dd></div>
+        <div><dt style="display:inline;color:var(--muted)">{gettext("tool:")}</dt> <dd style="display:inline;margin:0" id="prov-tool">{@provenance.tool_kind}</dd></div>
+        <div><dt style="display:inline;color:var(--muted)">{gettext("turn:")}</dt> <dd style="display:inline;margin:0" id="prov-turn">{@provenance.turn_index}</dd></div>
+        <div><dt style="display:inline;color:var(--muted)">{gettext("arg keys:")}</dt> <dd style="display:inline;margin:0" id="prov-argkeys" class="mono">{Enum.join(@provenance.arg_keys, ", ")}</dd></div>
+        <div><dt style="display:inline;color:var(--muted)">{gettext("args digest:")}</dt> <dd style="display:inline;margin:0" id="prov-digest" class="mono">{@provenance.args_digest}</dd></div>
       </dl>
 
       <p style="margin:8px 0 0;color:var(--muted);font-size:12px">
-        Only key NAMES and a digest are recorded on the approval — never argument values (INV-1).
-        Approving executes the write <b>as you</b>, once, inside the decision; the digest binds it to
-        exactly this proposal. Deadline: <span id="agent-decision-deadline">{@approval.deadline_at}</span>.
+        <.sentence text={gettext("Only key NAMES and a digest are recorded on the approval — never argument values (INV-1). Approving executes the write <b>as you</b>, once, inside the decision; the digest binds it to exactly this proposal. Deadline: <deadline/>.")}>
+          <:tag name="deadline"><span id="agent-decision-deadline">{@approval.deadline_at && Samen.Format.datetime(@approval.deadline_at, zone_name: true)}</span></:tag>
+        </.sentence>
       </p>
 
       <div style="margin-top:10px;display:flex;gap:8px">
         <.button variant="primary" phx-click="approve" phx-value-id={@approval.id} id="agent-approve"
-          data-confirm="Approve this write? It will execute once, as you.">
-          Approve + execute
+          data-confirm={gettext("Approve this write? It will execute once, as you.")}>
+          {gettext("Approve + execute")}
         </.button>
         <.button variant="secondary" phx-click="reject" phx-value-id={@approval.id} id="agent-reject">
-          Reject
+          {gettext("Reject")}
         </.button>
       </div>
     </div>

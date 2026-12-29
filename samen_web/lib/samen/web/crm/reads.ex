@@ -23,6 +23,7 @@ defmodule Samen.Web.CRM.Reads do
   reaches the LiveView if the PiiResolution resolver already resolved it through the shared
   chokepoint. A resolver failure keeps `%Masked{}` (no plaintext downgrade).
   """
+  use Gettext, backend: Samen.Web.Gettext
 
   require Ash.Query
   import Ash.Expr
@@ -664,7 +665,7 @@ defmodule Samen.Web.CRM.Reads do
       opps_by_stage =
         Enum.group_by(opps, fn opp ->
           case Map.get(stage_by_id, opp.pipeline_id) do
-            nil -> %{name: "unknown", label: "Unknown", stage_order: 99}
+            nil -> %{name: "unknown", label: gettext("Unknown"), stage_order: 99}
             stage -> stage
           end
         end)
@@ -869,7 +870,7 @@ defmodule Samen.Web.CRM.Reads do
   end
 
   # The bounded Opportunity status domain (blueprint `one_of`) → dashboard slice labels.
-  @opp_statuses [{:open, "Open"}, {:won, "Won"}, {:lost, "Lost"}, {:on_hold, "On hold"}]
+  defp opp_statuses, do: [{:open, gettext("Open")}, {:won, gettext("Won")}, {:lost, gettext("Lost")}, {:on_hold, gettext("On hold")}]
 
   @doc """
   Build the CRM DASHBOARD aggregates (T56, G8 — the FIRST client of the generic
@@ -909,11 +910,11 @@ defmodule Samen.Web.CRM.Reads do
   `opts`:
 
     * `:months` — the trailing window length for `:closing_over_time` (default `6`).
-    * `:today` — the window anchor `Date` (default `Date.utc_today/0`).
+    * `:today` — the window anchor `Date` (default: today in the reader's time zone).
   """
   def crm_dashboard(mount, scope, opts \\ []) do
     months = Keyword.get(opts, :months, 6)
-    today = Keyword.get(opts, :today, Date.utc_today())
+    today = Keyword.get_lazy(opts, :today, &Samen.TimeZones.today/0)
     range_start = today |> Date.beginning_of_month() |> add_months(-(months - 1))
     range_end = today |> Date.beginning_of_month() |> add_months(1)
 
@@ -1204,7 +1205,7 @@ defmodule Samen.Web.CRM.Reads do
   def opportunities_by_status_result(mount, scope) do
     Guard.run(:crm_opportunities_by_status, scope, fn ->
       Mount.resource(mount, Opportunity)
-      |> Samen.Web.Reads.aggregate_by!(:status, scope: scope, groups: @opp_statuses)
+      |> Samen.Web.Reads.aggregate_by!(:status, scope: scope, groups: opp_statuses())
     end)
   end
 
@@ -1250,7 +1251,8 @@ defmodule Samen.Web.CRM.Reads do
   identically. Returns the module, or `nil` if no Work scope is mounted for this host.
   """
   @spec work_task_resource(Mount.t()) :: module() | nil
-  def work_task_resource(%Mount{namespace: ns}), do: Names.sibling(ns, ["Work", "WorkScope"], "Task")
+  # text: the name of a module
+  def work_task_resource(%Mount{namespace: ns}), do: Names.sibling(ns, ~w(Work WorkScope), "Task")
 
   # -- Mailbox-scope bridge (spec §I1 CRM two-way email sync, T74) --------------
   #
@@ -1263,6 +1265,7 @@ defmodule Samen.Web.CRM.Reads do
   the Mailbox scope is not mounted for this host.
   """
   @spec mailbox_message_resource(Mount.t()) :: module() | nil
+  # text: the name of a module
   def mailbox_message_resource(mount), do: mailbox_resource(mount, "MailMessage")
 
   @doc """
@@ -1270,9 +1273,10 @@ defmodule Samen.Web.CRM.Reads do
   the Mailbox scope is not mounted for this host.
   """
   @spec mailbox_connection_resource(Mount.t()) :: module() | nil
+  # text: the name of a module
   def mailbox_connection_resource(mount), do: mailbox_resource(mount, "Connection")
 
-  defp mailbox_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ["Mailbox", "MailboxScope"], name)
+  defp mailbox_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ~w(Mailbox MailboxScope), name)
 
   defp mailbox_resource(_mount, _name), do: nil
 

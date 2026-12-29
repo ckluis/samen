@@ -6,6 +6,7 @@ defmodule Samen.Web.Files.Live do
   #
   # Host-agnostic: title/glyph come from `mount.labels` with neutral defaults.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CurrentOrg, only: [switcher: 1]
@@ -52,7 +53,7 @@ defmodule Samen.Web.Files.Live do
     ~H"""
     <.sidebar
       title={CurrentOrg.name(@mount, @org_id)}
-      subtitle="Files"
+      subtitle={gettext("Files")}
       logo={Mount.label(@mount, :glyph, "S")}
       logo_style={Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#B45309,#F59E0B)")}
     >

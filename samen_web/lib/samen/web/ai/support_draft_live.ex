@@ -12,6 +12,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
   client params; the draft LIST is org-scoped (patch 142).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
@@ -56,7 +57,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
           %{
             to_subscriber_id: present(params["to_subscriber_id"]),
             inbound_ref: present(params["inbound_ref"]),
-            body: present(params["instruction"]) || "Draft a reply."
+            body: present(params["instruction"]) || gettext("Draft a reply.")
           }
           |> Enum.reject(fn {_k, v} -> is_nil(v) end)
           |> Map.new()
@@ -77,21 +78,21 @@ defmodule Samen.Web.AI.SupportDraftLive do
 
   # A draft compose returns {:ok, %{draft, approval}} on a host that adopted the domain;
   # otherwise a fail-honest error term — surfaced truthfully (never "saved" on failure).
-  defp classify_outcome({:ok, _}), do: {:saved, "Draft persisted; a pending approval was opened (no send)."}
+  defp classify_outcome({:ok, _}), do: {:saved, gettext("Draft persisted; a pending approval was opened (no send).")}
   defp classify_outcome({:error, :not_configured}), do: {:not_configured, Server.configuration_hint()}
   # The ONE not-adopted case: this host never configured the AI draft domain (decided structurally).
   defp classify_outcome({:error, {:persist_unavailable, :not_adopted}}),
-    do: {:unavailable, "This host has not adopted the AI draft domain — nothing was persisted."}
+    do: {:unavailable, gettext("This host has not adopted the AI draft domain — nothing was persisted.")}
 
   # A real failure (an outage): value-free, and it is safe to try again.
   defp classify_outcome({:error, :unavailable}),
-    do: {:unavailable, "Draft could not be saved — nothing was saved. Try again."}
+    do: {:unavailable, gettext("Draft could not be saved — nothing was saved. Try again.")}
 
   # A real denial: say so — it is not an outage and retrying will not help.
   defp classify_outcome({:error, :forbidden}),
-    do: {:denied, "You are not allowed to compose a support draft here — nothing was saved."}
+    do: {:denied, gettext("You are not allowed to compose a support draft here — nothing was saved.")}
 
-  defp classify_outcome({:error, _}), do: {:unavailable, "Draft could not be persisted — nothing was saved."}
+  defp classify_outcome({:error, _}), do: {:unavailable, gettext("Draft could not be persisted — nothing was saved.")}
 
   defp present(nil), do: nil
   defp present(""), do: nil
@@ -102,15 +103,15 @@ defmodule Samen.Web.AI.SupportDraftLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title={name(@samen_mount, @org_id)} subtitle="AI" logo={Mount.label(@samen_mount, :glyph, "AI")}>
+        <.sidebar title={name(@samen_mount, @org_id)} subtitle={gettext("AI")} logo={Mount.label(@samen_mount, :glyph, gettext("AI"))}>
           <.ai_sidebar_nav active={:support} base={ai_base(@samen_mount)} />
           <:footer>
-            <.account_footer mount={@samen_mount} org_id={@org_id} initials="AI" />
+            <.account_footer mount={@samen_mount} org_id={@org_id} initials={gettext("AI")} />
           </:footer>
         </.sidebar>
       </:sidebar>
 
-      <.topbar title="AI · Support draft" crumbs={["AI", "Support draft"]} />
+      <.topbar title={gettext("AI · Support draft")} crumbs={[gettext("AI"), gettext("Support draft")]} />
       <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
       <.ai_tabs active={:support} base={ai_base(@samen_mount)} />
 
@@ -119,33 +120,33 @@ defmodule Samen.Web.AI.SupportDraftLive do
       <% else %>
         <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <form phx-submit="compose" class="card" style="display:flex;flex-direction:column;gap:10px;padding:16px">
-            <label style="font-size:13px;font-weight:600">Recipient subscriber id (token)</label>
-            <input type="text" name="to_subscriber_id" id="ai-support-subscriber" value={@to_subscriber_id} placeholder="subscriber UUID" />
+            <label style="font-size:13px;font-weight:600">{gettext("Recipient subscriber id (token)")}</label>
+            <input type="text" name="to_subscriber_id" id="ai-support-subscriber" value={@to_subscriber_id} placeholder={gettext("subscriber UUID")} />
 
-            <label style="font-size:13px;font-weight:600">Inbound ref (object-ref, optional)</label>
+            <label style="font-size:13px;font-weight:600">{gettext("Inbound ref (object-ref, optional)")}</label>
             <input type="text" name="inbound_ref" id="ai-support-inbound" value={@inbound_ref} />
 
-            <label style="font-size:13px;font-weight:600">Draft instruction</label>
+            <label style="font-size:13px;font-weight:600">{gettext("Draft instruction")}</label>
             <textarea name="instruction" id="ai-support-instruction" rows="3">{@instruction}</textarea>
 
-            <div><.button variant="primary" type="submit">Compose draft (never sends)</.button></div>
+            <div><.button variant="primary" type="submit">{gettext("Compose draft (never sends)")}</.button></div>
           </form>
 
           <.compose_outcome :if={@outcome} outcome={@outcome} />
 
           <div class="card" id="ai-support-drafts" style="padding:16px">
-            <h3 style="margin:0 0 8px;font-size:14px">Drafts in this org</h3>
+            <h3 style="margin:0 0 8px;font-size:14px">{gettext("Drafts in this org")}</h3>
             <.error_state :if={@drafts_error} class="ai-drafts-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
             <%= if @drafts == [] and not @drafts_error do %>
-              <.empty_state title="No drafts yet" body="Compose one above. Drafts are human-approved before any send." icon="✎" />
+              <.empty_state title={gettext("No drafts yet")} body={gettext("Compose one above. Drafts are human-approved before any send.")} icon="✎" />
             <% else %>
               <ul style="list-style:none;margin:0;padding:0">
                 <li :for={d <- @drafts} class="ai-draft-row" id={"ai-draft-#{d.id}"} data-simulated={to_string(draft_simulated?(d))} style="padding:8px 0;border-bottom:1px solid var(--line,#222)">
-                  <.pill variant={status_variant(d.status)}>{d.status}</.pill>
+                  <.pill variant={status_variant(d.status)}>{Samen.UI.Names.name(d.status)}</.pill>
                   <%!-- PP-16: a stored keyless/deterministic (SIMULATED) draft carries the loud
                         honesty badge from the persisted `:simulated` provenance — never laundered
                         as a genuine model reply. --%>
-                  <.pill :if={draft_simulated?(d)} variant="warn"><span class="ai-draft-badge">SIMULATED — not a real model</span></.pill>
+                  <.pill :if={draft_simulated?(d)} variant="warn"><span class="ai-draft-badge">{gettext("SIMULATED — not a real model")}</span></.pill>
                   <span style="margin-left:8px">{draft_body(d)}</span>
                 </li>
               </ul>
@@ -164,7 +165,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
 
     ~H"""
     <div class="card" id="ai-support-outcome" data-state="saved" style="padding:12px">
-      <.pill variant="ok">Draft saved</.pill>
+      <.pill variant="ok">{gettext("Draft saved")}</.pill>
       <span style="margin-left:8px;color:var(--muted);font-size:13px">{@msg}</span>
     </div>
     """
@@ -175,7 +176,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
 
     ~H"""
     <div class="card" id="ai-support-outcome" data-state="not_configured" style="padding:12px">
-      <.pill variant="bad">No AI provider wired</.pill>
+      <.pill variant="bad">{gettext("No AI provider wired")}</.pill>
       <pre id="ai-support-hint" style="white-space:pre-wrap;margin:8px 0 0;font-size:12px">{@hint}</pre>
     </div>
     """
@@ -186,7 +187,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
 
     ~H"""
     <div class="card" id="ai-support-outcome" data-state="unavailable" style="padding:12px">
-      <.pill variant="warn">Not persisted</.pill>
+      <.pill variant="warn">{gettext("Not persisted")}</.pill>
       <span style="margin-left:8px;color:var(--muted);font-size:13px">{@msg}</span>
     </div>
     """
@@ -197,7 +198,7 @@ defmodule Samen.Web.AI.SupportDraftLive do
 
     ~H"""
     <div class="card" id="ai-support-outcome" data-state="denied" style="padding:12px">
-      <.pill variant="bad">Not allowed</.pill>
+      <.pill variant="bad">{gettext("Not allowed")}</.pill>
       <span style="margin-left:8px;color:var(--muted);font-size:13px">{@msg}</span>
     </div>
     """

@@ -13,6 +13,7 @@ defmodule Samen.Web.Automation.Live do
   # UI guard alongside the kernel's own `OrgScope` + `RoleAtLeast :member` enforcement)
   # even though the only mount this framework ships is already tenant.
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   @doc "Read the mount out of the session (see `Samen.Web.Live.assign_mount/2`)."
   defdelegate assign_mount(socket, session), to: Samen.Web.Live
@@ -108,7 +109,7 @@ defmodule Samen.Web.Automation.Live do
     ~H"""
     <Samen.UI.sidebar
       title={Samen.Web.CurrentOrg.name(@mount, @org_id)}
-      subtitle="Settings"
+      subtitle={gettext("Settings")}
       logo={Samen.Web.Mount.label(@mount, :glyph, "S")}
       logo_style={Samen.Web.Mount.label(@mount, :crm_logo_style, "background:linear-gradient(150deg,#3B4CCA,#5B6EE8)")}
     >
@@ -116,9 +117,9 @@ defmodule Samen.Web.Automation.Live do
         <Samen.Web.CurrentOrg.switcher mount={@mount} org_id={@org_id} return_to={@return_to} compact />
       </:switcher>
 
-      <Samen.UI.nav_group label="Settings">
+      <Samen.UI.nav_group label={gettext("Settings")}>
         <Samen.UI.nav_item
-          label="Automation"
+          label={gettext("Automation")}
           href={path(@mount)}
           active={@active == :automation}
         >
@@ -128,12 +129,12 @@ defmodule Samen.Web.Automation.Live do
             </svg>
           </:icon>
         </Samen.UI.nav_item>
-        <Samen.UI.nav_item label="Runs" href={runs_path(@mount, @org_id)} active={@active == :automation_runs}>
+        <Samen.UI.nav_item label={gettext("Runs")} href={runs_path(@mount, @org_id)} active={@active == :automation_runs}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 12h14M5 18h9" /></svg>
           </:icon>
         </Samen.UI.nav_item>
-        <Samen.UI.nav_item label="My decisions" href={decisions_path(@mount, @org_id)} active={@active == :automation_decisions}>
+        <Samen.UI.nav_item label={gettext("My decisions")} href={decisions_path(@mount, @org_id)} active={@active == :automation_decisions}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
           </:icon>
