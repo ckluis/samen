@@ -415,6 +415,7 @@ defmodule Samen.Web.Reads do
     read = fn -> page_read!(pinned, state, opts, scope: scope, authorize?: false) end
 
     if Keyword.get(opts, :include_unfiled, false),
+      # text: for whoever reads the code
       do: RowSecurity.across("the accounts of the operator", read),
       else: RowSecurity.with_org(account_scope, read)
   end

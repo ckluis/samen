@@ -116,6 +116,7 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec resolve(Mount.t() | nil, map(), map()) :: String.t() | nil
   def resolve(mount, params, session) do
+    # text: for whoever reads the code
     RowSecurity.across("who is signed in, and for which organizations", fn -> find(mount, params, session) end) |> Rows.of_org(mount)
   end
 
@@ -642,6 +643,7 @@ defmodule Samen.Web.CurrentOrg do
 
   # what `opts` asks of the directory: `limit:` the first so many by name, `ids:` these. A directory that takes no options answers with
   # all it has, and the rest is left out here.
+  # text: for whoever reads the code
   defp directory(%Mount{} = mount, opts), do: RowSecurity.across("the names of the organizations to choose from", fn -> read_directory(mount, opts) end)
   defp directory(_mount, _opts), do: {:ok, []}
 

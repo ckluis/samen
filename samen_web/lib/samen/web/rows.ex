@@ -10,6 +10,7 @@ defmodule Samen.Web.Rows do
 
   @doc "The console of the operator works across organizations. Any other page names its own when it is resolved."
   @spec of_mount(Mount.t() | nil) :: :ok
+  # text: for whoever reads the code
   def of_mount(%Mount{scope_kind: kind}) when kind in [:operator, :aggregate], do: RowSecurity.put_across("the console of the operator")
   def of_mount(_mount), do: :ok
 

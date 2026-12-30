@@ -80,11 +80,12 @@ defmodule Samen.RowSecurity.Check do
   defp user_text(repo, unbound) do
     [[user]] = repo.query!("SELECT current_user::text").rows
 
-    "The database user #{user} is not bound by the policies of #{length(unbound)} tables: it is a superuser, has BYPASSRLS or owns them. " <>
-      "Serve with a user of its own (`DATABASE_URL`) and migrate with the owner (`DATABASE_OWNER_URL`)."
+    # text: for whoever runs the app: the log and the refused start
+    "The database user #{user} is not bound by the policies of #{length(unbound)} tables: it is a superuser, has BYPASSRLS or owns them. Serve with a user of its own (`DATABASE_URL`) and migrate with the owner (`DATABASE_OWNER_URL`)."
   end
 
   defp refuse!(text) do
+    # text: for whoever runs the app: the log and the refused start
     message = "Row-level security is on (`config :samen_core, Samen.RowSecurity`), and this database does not hold it. #{text} See #{@guide}."
     Logger.error(message)
     raise Samen.Schema.NotReady, message: message

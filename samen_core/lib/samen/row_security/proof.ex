@@ -112,6 +112,7 @@ defmodule Samen.RowSecurity.Proof do
     case result do
       {:ok, _} -> true
       # refused by the policy, and by nothing else
+      # text: Postgres's own message
       {:error, %{postgres: %{code: :insufficient_privilege, message: "new row violates row-level security policy" <> _}}} -> false
       {:error, error} -> raise error
     end

@@ -107,6 +107,7 @@ defmodule Samen.Web.Operator.AccountActions do
   """
   @spec run(Mount.t(), term(), String.t() | nil, String.t(), String.t(), map()) :: {:ok, String.t()} | {:error, String.t()}
   def run(mount, role, operator_id, id, what, form) when what in @writes do
+    # text: for whoever reads the code
     RowSecurity.across("the operator works on an account, which is an organization of its own", fn ->
       with :ok <- if(may?(role, what), do: :ok, else: {:error, :forbidden}),
            :ok <- if(is_binary(operator_id) and operator_id != "", do: :ok, else: {:error, :no_operator}),

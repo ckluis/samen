@@ -249,6 +249,7 @@ defmodule Samen.Web.Operator.Authz do
   # The operator's organisation also holds a user row for each customer's contact (the accounts list shows them): such a
   # row is never one of the operator's own people. A failed read is "no".
   defp team_member?(user, user_id) do
+    # text: for whoever reads the code
     RowSecurity.across("the operator organization's own people", fn ->
       user
       |> Ash.Query.filter(id == ^user_id)
