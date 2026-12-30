@@ -1,0 +1,19 @@
+# SABOTAGE: A policy on a table without row security does nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: a named organization finds its own rows, an unnamed process none, and work across organizations all
+diff --git a/samen_core/lib/samen/row_security/migration.ex b/samen_core/lib/samen/row_security/migration.ex
+index a0a0e0b8a..a0cee76ea 100644
+--- a/samen_core/lib/samen/row_security/migration.ex
++++ b/samen_core/lib/samen/row_security/migration.ex
+@@ -125,7 +125,7 @@ defmodule Samen.RowSecurity.Migration do
+     [
+       "DROP POLICY IF EXISTS #{@policy} ON #{name}",
+       "CREATE POLICY #{@policy} ON #{name} USING (#{rule}) WITH CHECK (#{rule})",
+-      "ALTER TABLE #{name} ENABLE ROW LEVEL SECURITY"
++      "ALTER TABLE #{name} DISABLE ROW LEVEL SECURITY"
+     ]
+   end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: The policy would let an organization write a row of another
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: an organization cannot write a row of another, nor move one of its own there
+diff --git a/samen_core/lib/samen/row_security/migration.ex b/samen_core/lib/samen/row_security/migration.ex
+index a0a0e0b8a..f325d9bd0 100644
+--- a/samen_core/lib/samen/row_security/migration.ex
++++ b/samen_core/lib/samen/row_security/migration.ex
+@@ -124,7 +124,7 @@ defmodule Samen.RowSecurity.Migration do
+ 
+     [
+       "DROP POLICY IF EXISTS #{@policy} ON #{name}",
+-      "CREATE POLICY #{@policy} ON #{name} USING (#{rule}) WITH CHECK (#{rule})",
++      "CREATE POLICY #{@policy} ON #{name} USING (#{rule}) WITH CHECK (true)",
+       "ALTER TABLE #{name} ENABLE ROW LEVEL SECURITY"
+     ]
+   end

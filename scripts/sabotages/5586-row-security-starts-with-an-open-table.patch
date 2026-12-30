@@ -1,0 +1,19 @@
+# SABOTAGE: An app would start while a table has no policy
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: is refused while a table has no policy, in every environment
+diff --git a/samen_core/lib/samen/row_security/check.ex b/samen_core/lib/samen/row_security/check.ex
+index 0635db608..dd4a96f54 100644
+--- a/samen_core/lib/samen/row_security/check.ex
++++ b/samen_core/lib/samen/row_security/check.ex
+@@ -64,7 +64,7 @@ defmodule Samen.RowSecurity.Check do
+ 
+   defp table_problems(repo) do
+     known = for table <- Migration.tables(repo), do: table.name
+-    bare = for %{on: false, name: name} <- covered(repo), do: name
++    bare = for %{on: nil, name: name} <- covered(repo), do: name
+     unknown = RowSecurity.excepted() -- known
+ 
+     said(known == [], "This database has no table with an organization column.") ++

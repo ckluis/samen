@@ -1,0 +1,19 @@
+# SABOTAGE: A generated table would have no policy, and the app would not start
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: a resource made in an app that has the switch on gets the policy in the migration that makes its table
+diff --git a/samen_core/lib/samen/gen/post.ex b/samen_core/lib/samen/gen/post.ex
+index a7a004b8e..23c1d6cd0 100644
+--- a/samen_core/lib/samen/gen/post.ex
++++ b/samen_core/lib/samen/gen/post.ex
+@@ -531,7 +531,7 @@ defmodule Samen.Gen.Post do
+         ),
+       # ADR-066: in an app with the second lock on, the new table gets the policy in the migration that makes it
+       "row_security_migration_lines" =>
+-        if(Samen.RowSecurity.enabled?(),
++        if(false,
+           do: "\n\n        # ---- ADR-066: the second lock covers the new table ----\n        flush()\n        Samen.RowSecurity.Migration.up(repo())",
+           else: ""
+         ),

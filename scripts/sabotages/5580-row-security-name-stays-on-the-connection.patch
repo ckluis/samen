@@ -1,0 +1,19 @@
+# SABOTAGE: The name would stay on a connection of the pool, for whoever gets it next
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: the name ends with the transaction: the next user of the connection finds none
+diff --git a/samen_core/lib/samen/row_security/repo.ex b/samen_core/lib/samen/row_security/repo.ex
+index 8fc8e96e7..fc45d95c9 100644
+--- a/samen_core/lib/samen/row_security/repo.ex
++++ b/samen_core/lib/samen/row_security/repo.ex
+@@ -15,7 +15,7 @@ defmodule Samen.RowSecurity.Repo do
+   alias Samen.RowSecurity.Report
+ 
+   @applied {__MODULE__, :applied}
+-  @name_rows "SELECT set_config('samen.org_id', $1, true), set_config('samen.across', $2, true)"
++  @name_rows "SELECT set_config('samen.org_id', $1, false), set_config('samen.across', $2, false)"
+ 
+   # these statements are not the app's: they are in no log and in no count of its queries
+   @unseen [log: false, telemetry_event: nil]

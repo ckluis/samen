@@ -1,0 +1,19 @@
+# SABOTAGE: With the lock on, a named organization would find the rows of every other
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: a named organization finds its own rows, an unnamed process none, and work across organizations all
+diff --git a/samen_core/lib/samen/row_security/repo.ex b/samen_core/lib/samen/row_security/repo.ex
+index 8fc8e96e7..996d71f5a 100644
+--- a/samen_core/lib/samen/row_security/repo.ex
++++ b/samen_core/lib/samen/row_security/repo.ex
+@@ -186,7 +186,7 @@ defmodule Samen.RowSecurity.Repo do
+     end
+   end
+ 
+-  defp settings({:org, org_id}), do: [org_id, ""]
++  defp settings({:org, org_id}), do: [org_id, "on"]
+   defp settings({:across, _why}), do: ["", "on"]
+   defp settings(:none), do: ["", ""]
+ 

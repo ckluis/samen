@@ -1,0 +1,17 @@
+# SABOTAGE: The gate would print an open table and pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: passes with the switch off, fails on a table without the policy and names it, and passes when all have one
+diff --git a/samen_core/lib/mix/tasks/samen.verify.row_security.ex b/samen_core/lib/mix/tasks/samen.verify.row_security.ex
+index 33250008b..ce88bf8b6 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.row_security.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.row_security.ex
+@@ -44,6 +44,5 @@ defmodule Mix.Tasks.Samen.Verify.RowSecurity do
+ 
+   defp report(_repo, problems) do
+     for problem <- problems, do: Mix.shell().error("#{@task_name}: #{problem}")
+-    Mix.raise("#{@task_name}: FAILED")
+   end
+ end

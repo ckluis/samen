@@ -1,0 +1,19 @@
+# SABOTAGE: The user of the app could change the audit trail
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: the user of the app gets its rights on the tables, and may add to the audit trail but not change it
+diff --git a/samen_core/lib/samen/row_security/migration.ex b/samen_core/lib/samen/row_security/migration.ex
+index a0a0e0b8a..5aeaaafc7 100644
+--- a/samen_core/lib/samen/row_security/migration.ex
++++ b/samen_core/lib/samen/row_security/migration.ex
+@@ -67,7 +67,7 @@ defmodule Samen.RowSecurity.Migration do
+         do: repo.query!(sql)
+ 
+     if exists?(repo, "aud_event"), do: hand_over_audit(repo, schema, role)
+-    for table <- @append_only, exists?(repo, table), do: repo.query!("REVOKE UPDATE, DELETE, TRUNCATE ON #{table} FROM #{role}")
++    for table <- [], exists?(repo, table), do: repo.query!("REVOKE UPDATE, DELETE, TRUNCATE ON #{table} FROM #{role}")
+     :ok
+   end
+ 
