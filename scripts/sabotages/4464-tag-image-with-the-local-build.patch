@@ -5,15 +5,15 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: an app that takes Samen by its tag names no path, and its image is built from the app alone
 diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
-index 2f28d6114..d2c88c89b 100644
+index 415c88720..0963f3a51 100644
 --- a/samen_core/lib/samen/gen/templates.ex
 +++ b/samen_core/lib/samen/gen/templates.ex
-@@ -242,7 +242,7 @@ defmodule Samen.Gen.Templates do
-   sits between `@@samen-path@@` and `@@samen-tag@@` marker lines. An image built from the app alone needs a `.dockerignore`.
-   """
-   def files(web?, api?, deploy?, key_store, source) when key_store in [:file, :database] and source in [:path, :tag] do
+@@ -253,7 +253,7 @@ defmodule Samen.Gen.Templates do
+ 
+   @doc "As `files/5`, for an app with or without the second lock of the database (ADR-066): the `@@row-security@@` marker lines and two files."
+   def files(web?, api?, deploy?, key_store, source, row_security?) when key_store in [:file, :database] and source in [:path, :tag] do
 -    ignore = if deploy? and source == :tag, do: [{".dockerignore", @dockerignore}], else: []
 +    ignore = if deploy? and source == :none, do: [{".dockerignore", @dockerignore}], else: []
  
-     for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ ignore do
+     for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ row_security_files(row_security?) ++ ignore do
        {path,

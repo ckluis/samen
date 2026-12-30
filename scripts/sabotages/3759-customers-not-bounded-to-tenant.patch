@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/billing/platform_test.exs
 # MUST_FAIL: GREEN: the buyer has the subscription and the plan's features; RED: another organisation has neither
 diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
-index 20f1a086..0d6c7990 100644
+index 165d4763e..5dbdeef57 100644
 --- a/samen_core/lib/samen/billing/platform.ex
 +++ b/samen_core/lib/samen/billing/platform.ex
-@@ -218,7 +218,7 @@ defmodule Samen.Billing.Platform do
-     query =
-       if linked?(customer),
-         do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
--        else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
-+        else: Ash.Query.filter(customer, ^tenant_org_id == ^tenant_org_id)
+@@ -247,7 +247,7 @@ defmodule Samen.Billing.Platform do
+       query =
+         if linked?(customer),
+           do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
+-          else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
++          else: Ash.Query.filter(customer, ^tenant_org_id == ^tenant_org_id)
  
-     query
-     |> Ash.Query.filter(org_id == ^operator)
+       query
+       |> Ash.Query.filter(org_id == ^operator)

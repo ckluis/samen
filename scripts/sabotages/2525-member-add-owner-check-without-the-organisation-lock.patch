@@ -13,7 +13,7 @@ index be9eaa1a..a48e69f9 100644
    defp locked_for_owner(mods, org, :owner, opts, io, fun) do
      mods.repo.checkout(fn ->
        # the try form: another command that holds the organisation's lock is told so, never waited for
--      %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
+-      %{rows: [[got?]]} = mods.repo.query!("SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
 +      got? = (_ = org; true)
  
        if got? do
