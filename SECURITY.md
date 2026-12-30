@@ -6,8 +6,7 @@
 
 Report privately through GitHub's
 [private vulnerability reporting](https://github.com/ckluis/samen/security/advisories/new)
-(the repository **Security** tab → *"Report a vulnerability"*). If that channel is
-unavailable, email **ckluis@gmail.com** with the details and a way to reach you.
+(the repository **Security** tab → *"Report a vulnerability"*).
 
 Expect a best-effort acknowledgement within a few days. Samen is a small, solo-maintained
 foundry (see the authorship note in the [README](README.md)), so response times are
