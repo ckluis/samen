@@ -21,6 +21,36 @@ defmodule Samen.RowSecurityTest do
     defdelegate query!(sql), to: SamenCore.TestRepo
   end
 
+  defmodule Org do
+    @moduledoc false
+    use Ash.Resource, domain: Samen.RowSecurityTest.Domain, data_layer: AshPostgres.DataLayer, authorizers: [Ash.Policy.Authorizer]
+
+    postgres do
+      table("zrc_org")
+      repo(SamenCore.TestRepo)
+    end
+
+    attributes do
+      uuid_primary_key(:id, source: :zrc_id)
+      attribute(:org_id, :uuid, source: :zrc_org_id)
+    end
+
+    policies do
+      policy always() do
+        authorize_if(Samen.Policy.OrgIsSelf)
+      end
+    end
+  end
+
+  defmodule Domain do
+    @moduledoc false
+    use Ash.Domain, validate_config_inclusion?: false
+
+    resources do
+      resource(Samen.RowSecurityTest.Org)
+    end
+  end
+
   @tables ~w(zra_thing zrb_note)
 
   setup do
@@ -41,8 +71,8 @@ defmodule Samen.RowSecurityTest do
   end
 
   # only the two tables of the test are covered: the other tables of the suite's database are named as left out
-  defp switch(on?) do
-    others = for table <- Migration.tables(Repo), table.name not in @tables, do: table.name
+  defp switch(on?, tables \\ @tables) do
+    others = for table <- Migration.tables(Repo), table.name not in tables, do: table.name
     Application.put_env(:samen_core, RowSecurity, enabled: on?, except: others)
   end
 
@@ -77,6 +107,58 @@ defmodule Samen.RowSecurityTest do
       locked()
       assert notes() == ["nobody"]
       assert RowSecurity.with_org(a, &notes/0) == ["a", "nobody"]
+    end
+
+    test "in the table of the organizations a row belongs to the organization it is", %{a: a, b: b} do
+      domains = Application.get_env(:samen_core, :host_domains)
+      on_exit(fn -> Application.put_env(:samen_core, :host_domains, domains) end)
+      Application.put_env(:samen_core, :host_domains, [Domain | domains])
+
+      Repo.query!("CREATE TABLE zrc_org (zrc_id uuid PRIMARY KEY, zrc_org_id uuid)")
+      Repo.query!("INSERT INTO zrc_org (zrc_id) VALUES ($1::text::uuid), ($2::text::uuid)", [a, b])
+      switch(true, ["zrc_org"])
+      Migration.up(Repo)
+      as_bound_user()
+      Repo.query!("RESET ROLE")
+      Repo.query!("GRANT SELECT ON zrc_org TO zr_app")
+      Repo.query!("SET LOCAL ROLE zr_app")
+
+      orgs = fn -> Repo.query!("SELECT zrc_id::text FROM zrc_org").rows end
+      assert RowSecurity.with_org(a, orgs) == [[a]]
+      assert RowSecurity.with_org(b, orgs) == [[b]]
+      assert orgs.() == []
+    end
+
+    test "work across organizations says why" do
+      assert_raise FunctionClauseError, fn -> RowSecurity.put_across("") end
+      assert_raise FunctionClauseError, fn -> RowSecurity.across("", fn -> :ran end) end
+    end
+
+    test "a statement that names no rows is in the log once when the app asks for the report, and one that names them is not", %{a: a} do
+      locked()
+      assert capture_log(&things/0) == ""
+
+      settings = Application.get_env(:samen_core, RowSecurity)
+      Application.put_env(:samen_core, RowSecurity, Keyword.put(settings, :report, true))
+      # the list of the covered tables is kept for the life of the app
+      kept = {{Samen.RowSecurity.Report, :tables}, Repo}
+      before = :persistent_term.get(kept, nil)
+      :persistent_term.erase(kept)
+      on_exit(fn -> if before, do: :persistent_term.put(kept, before), else: :persistent_term.erase(kept) end)
+
+      assert capture_log(fn -> RowSecurity.with_org(a, &things/0) end) == ""
+      assert capture_log(&notes/0) =~ "zrb_note is read or written without naming whose rows"
+    end
+
+    test "naming the rows is in no log of the app's statements", %{a: a} do
+      switch(true)
+      level = Logger.level()
+      on_exit(fn -> Logger.configure(level: level) end)
+      Logger.configure(level: :debug)
+
+      log = capture_log(fn -> RowSecurity.with_org(a, fn -> Repo.query!("SELECT 'of the app'", [], log: :debug) end) end)
+      assert log =~ "of the app"
+      refute log =~ "set_config"
     end
 
     test "an organization cannot write a row of another, nor move one of its own there", %{a: a, b: b} do
@@ -138,6 +220,8 @@ defmodule Samen.RowSecurityTest do
       assert RowSecurity.with_org(a, &things/0) == ["a", "b"]
       as_bound_user()
       assert RowSecurity.with_org(a, &things/0) == []
+      setting = fn -> Repo.query!("SELECT NULLIF(current_setting('samen.org_id', true), '')").rows end
+      assert RowSecurity.with_org(a, fn -> Repo.transaction(setting) end) == {:ok, [[nil]]}
     end
   end
 
@@ -162,6 +246,35 @@ defmodule Samen.RowSecurityTest do
         assert things() == ["a"]
       end)
     end
+
+    test "all for a trigger of a resource, and none for a name that only looks like one" do
+      # a resource of a domain the app does not register, and one of a domain it does
+      assert in_job(%{}, "SamenCore.Support.ApprovalsFixture.Approval.ExpireScanWorker") == ["a", "b"]
+      assert in_job(%{}, "Samen.AI.Agent.Run.AgentTurnDueScheduler") == ["a", "b"]
+
+      assert in_job(%{}, "SamenCore.Support.ApprovalsFixture.Approval.SomethingElse") == []
+      assert in_job(%{}, "Samen.RowSecurity.Jobs.Worker") == []
+    end
+
+    test "the triggers are looked for once, and a job of which that cannot be told gets none" do
+      kept = {Jobs, :triggers}
+      before = :persistent_term.get(kept, MapSet.new())
+      on_exit(fn -> :persistent_term.put(kept, before) end)
+
+      :persistent_term.put(kept, MapSet.new(["Some.Found.Trigger"]))
+      assert in_job(%{}, "Some.Found.Trigger") == ["a", "b"]
+
+      :persistent_term.put(kept, :not_a_set)
+      capture_log(fn -> assert in_job(%{}, "Some.Found.Trigger") == [] end)
+    end
+
+    test "the process is in a job from its start to its end" do
+      refute Jobs.in_a_job?()
+      Jobs.handle_event([:oban, :job, :start], %{}, %{job: %{args: %{}, worker: "Some.Worker"}}, nil)
+      assert Jobs.in_a_job?()
+      Jobs.handle_event([:oban, :job, :exception], %{}, %{}, nil)
+      refute Jobs.in_a_job?()
+    end
   end
 
   describe "the start of an app" do
@@ -184,6 +297,15 @@ defmodule Samen.RowSecurityTest do
 
       assert log =~ "Row-level security is on"
       assert Check.describe(Repo) =~ "NOT READY"
+    end
+
+    test "is refused while a table has the policy and does not ask it" do
+      switch(true)
+      Migration.up(Repo)
+      Repo.query!("ALTER TABLE zra_thing DISABLE ROW LEVEL SECURITY")
+      assert [problem] = Check.problems(Repo)
+      assert problem =~ "zra_thing"
+      refute problem =~ "zrb_note"
     end
 
     test "asks for the lock among the checks that run before anything serves" do
@@ -214,6 +336,7 @@ defmodule Samen.RowSecurityTest do
     test "names a repo that does not name rows, and a table in `except:` that is not there" do
       switch(true)
       Migration.up(Repo)
+      assert Repo.__row_security__()
       assert [problem] = Check.problems(PlainRepo)
       assert problem =~ "use Samen.RowSecurity.Repo"
 
@@ -271,6 +394,14 @@ defmodule Samen.RowSecurityTest do
       assert_raise ArgumentError, ~r/zrz_gone/, fn -> Migration.up(Repo, only: ["zrz_gone"]) end
     end
 
+    test "ask for a missing organization only where the column may be empty" do
+      switch(true)
+      Migration.up(Repo)
+      rule = fn table -> Repo.query!("SELECT qual FROM pg_policies WHERE tablename = $1", [table]).rows |> hd() |> hd() end
+      assert rule.("zrb_note") =~ "IS NULL"
+      refute rule.("zra_thing") =~ "IS NULL"
+    end
+
     test "the user of the app gets its rights on the tables, and may add to the audit trail but not change it" do
       Repo.query!("CREATE ROLE zr_app NOSUPERUSER NOBYPASSRLS")
       Migration.grant(Repo, "zr_app")
@@ -279,6 +410,8 @@ defmodule Samen.RowSecurityTest do
       for right <- ~w(SELECT INSERT UPDATE DELETE), do: assert(may.("zra_thing", right))
       for table <- ~w(aud_event aud_chain), right <- ~w(SELECT INSERT), do: assert(may.(table, right))
       for table <- ~w(aud_event aud_chain), right <- ~w(UPDATE DELETE TRUNCATE), do: refute(may.(table, right))
+      # a superuser keeps its rights on what it hands over, and joins nothing
+      assert Repo.query!("SELECT count(*) FROM pg_auth_members WHERE roleid = 'zr_app'::regrole AND member = current_user::regrole").rows == [[0]]
       assert_raise ArgumentError, fn -> Migration.grant(Repo, "zr_app; DROP TABLE x") end
     end
   end
