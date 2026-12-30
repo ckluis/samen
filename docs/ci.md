@@ -381,6 +381,13 @@ needed), and prints the time of each phase and whether the site was down in it. 
 `samen_core/test/upgrade_rehearsal_test.exs` until `scripts/upgrade_rehearsal/first.py` or `scripts/upgrade_rehearsal/flow.py` does it, or `NOT_HERE` says why it does not apply.
 `SAMEN_REHEARSAL_KEEP=1` keeps the directory of a run.
 
+## 5g. The suites with row-level security on
+
+An app may let Postgres hold the line between organizations too (ADR-066). It is off unless asked for, so the gates run with it off, and the suites run once more with it on: `rows_demo`, `rows_driftwood` and `rows_pawchart` in `pr`,
+`rows_samen_web` and `rows_samen_core` in `full`. By hand, in the app's directory: `SAMEN_ROW_SECURITY=1 mix test`. The database user is then one the policies bind. A test itself reads and writes the rows of every organization; what it
+calls of the app does not, so a page or a job that does not say whose rows it works on finds none, and the log has a line `row security: <table> is read or written without naming whose rows` with the place in the code.
+A line that says "gives only those without an organization" may be right: those rows belong to nobody.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,

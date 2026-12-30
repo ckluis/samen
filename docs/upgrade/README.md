@@ -49,6 +49,7 @@ the step, so a step stays on the list after it is done. It finds a missing migra
 |---|---|---|
 | `v0.1.0` | [from-v0.1.0.md](from-v0.1.0.md), to 0.9.0 | [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md) |
 | `v0.9.0` | [from-v0.9.0.md](from-v0.9.0.md), to 1.0.0 | [prompts/from-v0.9.0.md](prompts/from-v0.9.0.md) |
+| `v1.0.0` | [from-v1.0.0.md](from-v1.0.0.md), to the next release, which is not out yet | [prompts/from-v1.0.0.md](prompts/from-v1.0.0.md) |
 
 ## How to use them
 

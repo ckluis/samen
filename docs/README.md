@@ -32,6 +32,7 @@ record, not as instructions.
 | [cookbook.md](guides/cookbook.md) | Task-shaped recipes, each citing the exact generator command / framework macro and the shipped file it's verified against. |
 | [generators.md](guides/generators.md) | How `mix samen.gen.app` / `gen.scope` / `gen.resource` work, the `--modules` mountable-surface menu, the abbrev registry coupling, and the generator's own red paths. |
 | [languages.md](guides/languages.md) | A second language in an app: how to write a text, the files to translate, and what to do after an update. |
+| [row-security.md](guides/row-security.md) | A second lock in the database: Postgres gives a query the rows of one organization. How to turn it on, the two database users, what it costs. |
 | [scope-authoring.md](guides/scope-authoring.md) | The fan-out template for authoring a new universal scope (or a vertical scope) — the pattern Identity established and every other scope copies. |
 | [llm-grounding.md](guides/llm-grounding.md) | How an LLM agent (or a human driving one) authors a resource on Samen, grounded in the machine-readable catalog. |
 | [gate-failures.md](guides/gate-failures.md) | Error message → which verifier fired → what it means → the fix, for every `samen.verify.*` task plus the drift check. |

@@ -36,14 +36,14 @@ defmodule Samen.AuditChainConcurrencyTest do
   setup_all do
     base = Application.fetch_env!(:samen_core, SamenCore.TestRepo) |> Keyword.drop([:pool, :pool_size, :queue_target, :queue_interval])
 
+    # over what the repo has there itself in a run with the second lock on (`Samen.RowSecurity.TestRows`)
     opts =
-      base ++
-        [
-          name: Repo,
-          pool_size: @writers + 4,
-          log: false,
-          after_connect: {Postgrex, :query!, ["SET search_path TO #{@schema}, public", []]}
-        ]
+      Keyword.merge(base,
+        name: Repo,
+        pool_size: @writers + 4,
+        log: false,
+        after_connect: {Postgrex, :query!, ["SET search_path TO #{@schema}, public", []]}
+      )
 
     admin = fn sql ->
       {:ok, conn} = Postgrex.start_link(Keyword.take(base, [:username, :password, :hostname, :database]))

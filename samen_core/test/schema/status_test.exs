@@ -56,6 +56,12 @@ defmodule Samen.Schema.StatusTest do
   end
 
   setup do
+    # the scratch database is of an app that has the second lock off (ADR-066), also in a run of this suite with it on
+    if locked = Application.get_env(:samen_core, Samen.RowSecurity) do
+      Application.delete_env(:samen_core, Samen.RowSecurity)
+      on_exit(fn -> Application.put_env(:samen_core, Samen.RowSecurity, locked) end)
+    end
+
     Scratch.reset!()
   end
 

@@ -110,6 +110,25 @@ defmodule Samen.RowSecurityTest do
       assert RowSecurity.with_org(a, fn -> Task.await(Task.async(&things/0)) end) == ["a"]
     end
 
+    test "the name ends with the transaction: the next user of the connection finds none", %{a: a} do
+      switch(true)
+      # a pool of one real connection, and not the sandbox of the tests
+      config = Application.get_env(:samen_core, Repo)
+      on_exit(fn -> Application.put_env(:samen_core, Repo, config) end)
+      Application.put_env(:samen_core, Repo, Keyword.delete(config, :pool))
+      {:ok, pool} = Repo.start_link(name: nil, pool_size: 1)
+      Repo.put_dynamic_repo(pool)
+
+      setting = fn -> Repo.query!("SELECT NULLIF(current_setting('samen.org_id', true), ''), NULLIF(current_setting('samen.across', true), '')").rows end
+      assert RowSecurity.with_org(a, setting) == [[a, nil]]
+      assert setting.() == [[nil, nil]]
+      assert RowSecurity.across("a test", setting) == [[nil, "on"]]
+      assert setting.() == [[nil, nil]]
+
+      Repo.put_dynamic_repo(Repo)
+      Supervisor.stop(pool)
+    end
+
     test "with the switch off the policies are there, and no organization is named", %{a: a} do
       switch(true)
       Migration.up(Repo)
@@ -165,6 +184,14 @@ defmodule Samen.RowSecurityTest do
 
       assert log =~ "Row-level security is on"
       assert Check.describe(Repo) =~ "NOT READY"
+    end
+
+    test "asks for the lock among the checks that run before anything serves" do
+      switch(true)
+
+      capture_log(fn ->
+        assert_raise Samen.Schema.NotReady, ~r/zra_thing, zrb_note/, fn -> Samen.Schema.Status.start_checks(Repo, env_reader: fn -> :dev end) end
+      end)
     end
 
     test "is refused in production for a user the policies do not bind, and said in the log in development" do
