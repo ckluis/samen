@@ -5,12 +5,12 @@
 # TEST_FILES: test/org_id_pinned_guard_test.exs
 # MUST_FAIL: a query issued from a Task the build started is seen
 diff --git a/samen_core/lib/samen/org_id_pinned_guard.ex b/samen_core/lib/samen/org_id_pinned_guard.ex
-index ae81d26e..10638e29 100644
+index 7a341eb..7463b69 100644
 --- a/samen_core/lib/samen/org_id_pinned_guard.ex
 +++ b/samen_core/lib/samen/org_id_pinned_guard.ex
 @@ -128,7 +128,7 @@ defmodule Samen.OrgIdPinnedGuard do
            id,
-           events,
+           [[:samen, :row_security, :transaction] | events],
            fn _event, _measurements, meta, _config ->
 -            if self() == walker or walker in List.wrap(Process.get(:"$callers")),
 +            if self() == walker,

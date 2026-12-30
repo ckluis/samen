@@ -5,7 +5,7 @@
 # TEST_FILES: test/suites/suites_test.exs
 # MUST_FAIL: by the start of the app and by the building of the schedules
 diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
-index 19c6272..4873845 100644
+index 7a0116c..f698af8 100644
 --- a/samen_core/lib/samen/schema/status.ex
 +++ b/samen_core/lib/samen/schema/status.ex
 @@ -185,7 +185,7 @@ defmodule Samen.Schema.Status do
@@ -15,5 +15,5 @@ index 19c6272..4873845 100644
 -    Samen.Suites.boot_check!()
 +    Samen.Suites.off()
      boot_check!(repo)
-     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
-     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
+     # the second lock, where the app has it switched on, holds for its tables and its database user (ADR-066)
+     Samen.RowSecurity.Check.boot_check!(repo, Keyword.take(opts, [:env_reader]))
