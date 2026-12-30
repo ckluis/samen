@@ -188,7 +188,7 @@ nav a:not(.logo):hover{text-decoration:underline}
 
 /* proof */
 .proof{background:var(--red)}
-.big{font-size:clamp(100px,24vw,340px);font-weight:800;font-stretch:118%;letter-spacing:-.065em;line-height:.8;margin:0 0 clamp(26px,3.4vw,48px) -.04em}
+.big{font-size:min(24vw,340px);font-weight:800;font-stretch:118%;letter-spacing:-.065em;line-height:.8;margin:0 0 clamp(26px,3.4vw,48px) -.04em}
 .lab{background:#fff;border:2px solid var(--ink)}
 .lab header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:2px solid var(--ink);font-weight:700}
 .lab pre{padding:18px}
@@ -300,6 +300,7 @@ footer p+p{margin-top:12px}
   .nums{grid-template-columns:repeat(2,minmax(0,1fr))}.lims{columns:1}
   .board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>div:nth-child(3){display:none}
   .win table{font-size:14px}.win td,.win th{padding-inline:5px}
+  .term{padding-inline:12px}.term pre,.lab pre{font-size:min(12px,3.4vw);white-space:pre-wrap;overflow-wrap:break-word}
   .ratio div{height:60px}.ratio dl{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
@@ -410,7 +411,7 @@ footer p+p{margin-top:12px}
 <section class="band map" id="map"><div class="in">
   <div class="head">
     <h2>It knows where the personal data is.</h2>
-    <p class="lead">Each square is a table in the freight app. The 24 pink ones hold personal or secret fields, and Samen keeps that list itself, from the code. Pick a pink one.</p>
+    <p class="lead">Each square is a table in the freight app. The 24 pink ones hold personal or secret fields, and Samen keeps that list itself, from the code. Your customers can download theirs. Pick a pink one.</p>
   </div>
   <div class="cells" id="cells"></div><div class="tab" id="tab" aria-live="polite"></div>
 </div></section>
@@ -468,30 +469,34 @@ end</pre></div>
 <section class="band" id="later"><div class="in">
   <div class="head">
     <h2>Then it has to last.</h2>
-    <p class="lead">One customer gets very large. A new version comes out. Both were tried here first, on apps full of data.</p>
+    <p class="lead">One customer gets very large. A new version comes out. Both were tried here first, on apps full of data. What you build on 1.0 <a href="https://github.com/ckluis/samen/blob/main/docs/compatibility.md">keeps working in every 1.x</a>.</p>
   </div>
   <div class="two">
     <div><h3>One customer with 200,000 contacts</h3><p>And 100,000 tickets, 100,000 invoices and 50,000 deals, beside 200 smaller customers. This is how long the server took to build each page.</p>
       <dl class="ms">
-        <div><dt>One company, with its deals and invoices</dt><dd>954 ms</dd><i style="--w:100"></i></div>
-        <div><dt>Dashboard</dt><dd>546 ms</dd><i style="--w:57"></i></div>
-        <div><dt>Deals by stage</dt><dd>211 ms</dd><i style="--w:22"></i></div>
-        <div><dt>Ticket list</dt><dd>182 ms</dd><i style="--w:19"></i></div>
-        <div><dt>Contact list</dt><dd>153 ms</dd><i style="--w:16"></i></div>
+        <div><dt>Invoices</dt><dd>243 ms</dd><i style="--w:100"></i></div>
+        <div><dt>Dashboard</dt><dd>157 ms</dd><i style="--w:65"></i></div>
+        <div><dt>One company, with its deals and invoices</dt><dd>145 ms</dd><i style="--w:60"></i></div>
+        <div><dt>Deals by stage</dt><dd>107 ms</dd><i style="--w:44"></i></div>
+        <div><dt>Contact list</dt><dd>93 ms</dd><i style="--w:38"></i></div>
+        <div><dt>Ticket list</dt><dd>82 ms</dd><i style="--w:34"></i></div>
       </dl>
-      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first two are the slowest in the freight app; every other page took less than half a second. <code>scripts/scale_report.sh</code> repeats it.</p></div>
+      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first one is the slowest page of the freight app. <code>scripts/scale_report.sh</code> repeats it.</p></div>
     <div><h3>An upgrade is a list, made for your app</h3><p>The command reads your code and names the steps that concern it.</p>
-      <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.1.0 \
+      <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.9.0 \
     --app ../driftwood</mark>
   …
-  B4  Reveal actions must have the probe shape
-        lib/driftwood/aggregate.ex:41
-  B7  Oban: install the default queues and cron
-        lib/driftwood/application.ex:38
-  B18  Declare how long the key directory’s
-       backups are kept  [a person has a part]
+  A1  Let 0.9.0 finish its own
+    work  [a person]
+    lib/driftwood/seeds.ex:1360
+  D102  The time zone of a person,
+    an organization and a schedule
+    [a person has a part]
+  D103  Code that calls the
+    machinery of samen
+    lib/driftwood/directory.ex:9
   …</pre></div>
-      <p class="note">Every night, two old apps with data in them follow that guide to the newest version, and go back again. Releases are git tags; <code>v0.9.0</code> is the first one an app can take. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
+      <p class="note">Every night, two old apps with data in them are upgraded to 0.9 and taken back again, and one of them goes on to the newest version. Releases are git tags; samen isn’t on Hex. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
   </div>
 </div></section>
 
@@ -526,19 +531,21 @@ end</pre></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
-    <div><dt>Payments are untested with a live key</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has only met fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
+    <div><dt>Payments and email are untried live</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has met stand-ins, never Stripe itself. Email goes out through Postmark once you add a token; so far only Postmark’s test token was used. Production won’t start until you set email up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
-    <div><dt>Version 0.9, not yet 1.0</dt><dd>An app takes a release by its git tag; the first is <code>v0.9.0</code>. Until 1.0, names and functions can still change, and each change is in the upgrade guide. It isn’t on Hex.</dd></div>
+    <div><dt>No translations included</dt><dd>Each person picks a language and a time zone, and gets pages and mail in them. The words are English until you translate them: one command writes the files.</dd></div>
   </dl>
 </div></section>
 
 <section class="band start" id="start"><div class="in">
   <div class="head"><h2>Generate an app and check it yourself.</h2><p class="lead">You need Elixir 1.20.4, OTP 29.1.1 and a local PostgreSQL with pgvector. No API keys and no accounts.</p></div>
   <div class="two">
-    <div class="term"><pre id="cmd">git clone https://github.com/ckluis/samen
+    <div class="term"><pre id="cmd">git clone --branch v1.0.0 \
+  https://github.com/ckluis/samen
 cd samen/samen_core
 mix deps.get
-mix samen.gen.app --module Harbor \
+mix samen.gen.app \
+  --module Harbor \
   --prefix hb --abbrev hrb
 cd ../harbor
 MIX_ENV=test bash ci.sh</pre><p class="done">Then all 19 checks pass, before you change a line.</p><button id="copy">Copy commands</button></div>
@@ -781,8 +788,8 @@ const groups=[
  ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. One flag writes the page where your customers pick your plan, and its Stripe webhook.","mix samen.gen.app --billing stripe"],
  ["Notifications","Preferences",T(["Event","In the app","Email"],[["Support deadline missed","On","On"],["Invoice paid","On","Off"],["Marketing send blocked","Off","Off"]]),"An inbox and per-event settings. An event someone switches off is never stored.","samen_notifications_routes(…)"],
  ["Feature flags","Flags",T(["Flag","Rollout","State"],[["ai_reply_drafts","25%","On"],["new_dispatch_board","100%","On"],["bulk_import","0%","Stopped"]]),"Roll out to a share of customers. Raising the percentage only adds customers, and never moves one who already has it.","samen_operator_routes(…)"],
- ["Audit trail","Security",T(["Event","By","Reason"],[["Session opened","op_5c1e","Ticket 7781"],["Reveal approved","Customer admin","Ticket 7781"],["Reveal expired","System","15 minutes"]]),"Customers read their own log on their Security page, without asking you for it.","samen_settings_routes(…)"],
- ["Admin console for your staff","Accounts",T(["Account","Health","Monthly"],[["Blue Ridge Logistics","Watch","$190"],["Laurel Fork Freight","Healthy","$640"],["Cedar Hollow Vets","Healthy","$49"]]),"Accounts with a health score that explains itself, revenue, your own help desk, email problems and failed webhooks.","samen_operator_routes(…)"],
+ ["Own account and audit log","Security",T(["Event","By","Reason"],[["Session opened","op_5c1e","Ticket 7781"],["Reveal approved","Customer admin","Ticket 7781"],["Reveal expired","System","15 minutes"]]),"People change the address they sign in with and delete their own account. Customers read their own log here, without asking you for it.","samen_settings_routes(…)"],
+ ["Admin console for your staff","Accounts",T(["Account","Health","Monthly"],[["Blue Ridge Logistics","Watch","$190"],["Laurel Fork Freight","Healthy","$640"],["Cedar Hollow Vets","Healthy","$49"]]),"Suspend an account, change its plan, give money back and write notes: each leaves an audit entry. With health scores, revenue, your own help desk and failed webhooks.","samen_operator_routes(…)"],
  ["Public JSON API","GET /api/v1/drivers",T(["Field","Value"],[["full_name",P("Marcus Vale")],["cdl_number",P("D4471-8820")],["cdl_state","IL"]]),"Fields are hidden unless you list them, and a committed contract fails the build when one disappears. Staff keys get personal fields masked or left out.","/api/v1"]]],
 ["One flag on the generator","Add <code>--modules files,search,csv,settings</code>.",[
  ["Files","Files",T(["File","Size","State"],[[P("rate-con-BR-4471.pdf"),"212 KB","Quarantined"],[P("yard-photo.jpg"),"1.4 MB","Ready"],[P("reefer-log.csv"),"38 KB","Ready"]]),"Uploads wait in quarantine until the scanner you connect clears them. Staff can’t see the file name or open the file.","samen_files_routes(:files, …)"],
@@ -791,7 +798,7 @@ const groups=[
  ["Settings and API keys","API keys",T(["Key","May","Made by"],[["9f3c2a71…","Read, write all","Admin"],["4be0d18c…","Read CRM","Member"]]),"A key is shown once and stored only as a digest. It can never do more than the person who made it.","samen_settings_routes(:settings, …)"]]],
 ["A line in the config each","Name it, run one migration, add its routes. <code style=\"white-space:nowrap\">off: [:chat]</code> switches one off again, and its data stays.",[
  ["CRM","Pipeline",`<div class="board">${[["Qualified",["Shenandoah Cold","$64,000"],["Tidewater Paper","$27,900"]],["Proposal",["Blue Ash Foods","$96,000"],["Piedmont Glass","$31,000"]],["Won",["Harlan Ridge","$22,000"],["Overmountain Co-op","$17,000"]]].map(([s,...d],i)=>`<div><b>${s}</b>${d.map(([a,b],j)=>`<div>${a}<br>${P([["Lena Hartmann","Owen Reyes"],["Ada Whitfield","Kofi Mensah"],["Ida Holt","June Park"]][i][j])}<em>${b}</em></div>`).join("")}</div>`).join("")}</div>`,"Companies, contacts, deals, email sequences and a dashboard. A contact’s name, email and phone are encrypted from the first row.","samen_module_routes(:crm, …)"],
- ["Support desk","Tickets",T(["Subject","From","Left"],[["Reefer alarm on BR-4471",P("Ada Whitfield"),"38 min"],["Wrong rate on invoice",P("Lena Hartmann"),"3 h"],["Add a second yard",P("Owen Reyes"),"1 day"]]),"Tickets with response deadlines, a knowledge base, a public help center and a survey when a ticket closes.","samen_module_routes(:support, …)"],
+ ["Support desk","Tickets",T(["Subject","From","Left"],[["Reefer alarm on BR-4471",P("Ada Whitfield"),"38 min"],["Wrong rate on invoice",P("Lena Hartmann"),"3 h"],["Add a second yard",P("Owen Reyes"),"1 day"]]),"Tickets with response deadlines, a knowledge base, a public help center, and a page where customers tell you what your app is missing.","samen_module_routes(:support, …)"],
  ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Stopped address, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe stops the address, so the same address on another contact gets nothing either. The list holds fingerprints, never addresses.","samen_module_routes(:marketing, …)"],
  ["Tasks and timeline","This week",T(["Task","Kind","Due"],[["Q1 reefer contracts","Project","In 3 days"],["Call about Tidewater","Call","Today"],["Yard audit, Roanoke","Task","Overdue"]]),"Tasks, calls, meetings and milestones are one kind of record, in a list or on a timeline.","samen_module_routes(:work, …)"],
  ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …), Samen.Web.Chat.Presence"],
