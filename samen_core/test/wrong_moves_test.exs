@@ -359,7 +359,7 @@ defmodule SamenCore.WrongMovesTest do
         def b(repo, q), do: repo.query!(q)
         def c(q), do: repo().all(q)
         def d(q), do: @repo.delete_all(q)
-        def e(sql), do: Ecto.Adapters.SQL.query!(MyApp.Repo, sql, [])
+        def e(sql), do: MyApp.Repo.query!(sql, [])
         def f(rows), do: MyApp.Repo.insert_all("inv_invoice", rows)
         def g(rows), do: Enum.map(rows, &MyApp.Repo.preload(&1, :lines))
         defp repo, do: MyApp.Repo

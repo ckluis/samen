@@ -623,6 +623,8 @@ function Samen.Web.Replay.Access.authorize/2
 function Samen.Web.Replay.Access.authorize/3
 function Samen.Web.Replay.Access.operator_mount?/1
 function Samen.Web.ReturnPath.safe/2
+function Samen.Web.Rows.of_mount/1
+function Samen.Web.Rows.of_org/2
 function Samen.Web.SampleData.enabled?/0
 function Samen.Web.SampleData.load/3
 function Samen.Web.SampleData.offer?/1
@@ -918,6 +920,7 @@ module Samen.Web.References
 module Samen.Web.Replay.Access
 module Samen.Web.ReturnPath
 module Samen.Web.Router
+module Samen.Web.Rows
 module Samen.Web.SampleData
 module Samen.Web.SavedViews
 module Samen.Web.SavedViews.Params

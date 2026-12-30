@@ -25,6 +25,8 @@ defmodule Samen.Suites.RegistryCallersTest do
     "samen_core/lib/samen/no_plaintext_pii/context.ex" => "checks every table",
     "samen_core/lib/samen/pii/lookup.ex" => "the table an app needs and the fingerprints of every record, whatever is switched off today",
     "samen_core/lib/samen/pii_reads/registry.ex" => "checks every resource",
+    "samen_core/lib/samen/row_security/jobs.ex" => "the jobs of every trigger, whatever is switched off today",
+    "samen_core/lib/samen/row_security/migration.ex" => "which table holds the organizations themselves",
     "samen_core/lib/samen/schema/v09.ex" => "whether the app has what the step is for",
     "samen_core/lib/samen/scope/api_key_reach.ex" => "what the scopes of the API keys open, whatever is switched off today",
     "samen_core/lib/samen/suite/names.ex" => "which module owns a table",

@@ -428,7 +428,7 @@ defmodule Samen.Web.FleetIngressTest do
 
     defp break_table!(resource_name) do
       table = AshPostgres.DataLayer.Info.table(Module.concat(@ns, resource_name))
-      Ecto.Adapters.SQL.query!(TestRepo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+      TestRepo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
     end
 
     defp signed_heartbeat_conn(app_id, priv, opts \\ []) do

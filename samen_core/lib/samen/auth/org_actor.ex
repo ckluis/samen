@@ -23,6 +23,8 @@ defmodule Samen.Auth.OrgActor do
   require Ash.Query
   require Logger
 
+  alias Samen.RowSecurity
+
   @type mods :: %{required(:user) => module(), required(:membership) => module()}
 
   @typedoc "A failed lookup is `{:error, :unavailable}`: neither \"the credential has no org\" nor \"it has one\" is known."
@@ -44,17 +46,19 @@ defmodule Samen.Auth.OrgActor do
   end
 
   defp fetch_org_ids(%{} = mods, credential_id) when is_binary(credential_id) do
-    mods.user
-    |> Ash.Query.filter(credential_id == ^credential_id)
-    |> Ash.Query.ensure_selected([:id, :org_id])
-    # authz-scope: authorization-boundary read — enumerates the org ids this credential holds
-    # live User rows in (unique credential key; deny-on-empty). This read BUILDS the
-    # :authorized_orgs set everything else scopes by
-    |> Ash.read(authorize?: false)
-    |> case do
-      {:ok, users} -> active_org_ids(mods, users)
-      {:error, reason} -> {:error, reason}
-    end
+    RowSecurity.across("the organizations of an account", fn ->
+      mods.user
+      |> Ash.Query.filter(credential_id == ^credential_id)
+      |> Ash.Query.ensure_selected([:id, :org_id])
+      # authz-scope: authorization-boundary read — enumerates the org ids this credential holds
+      # live User rows in (unique credential key; deny-on-empty). This read BUILDS the
+      # :authorized_orgs set everything else scopes by
+      |> Ash.read(authorize?: false)
+      |> case do
+        {:ok, users} -> active_org_ids(mods, users)
+        {:error, reason} -> {:error, reason}
+      end
+    end)
   end
 
   defp fetch_org_ids(_mods, _credential_id), do: {:ok, []}
@@ -98,14 +102,16 @@ defmodule Samen.Auth.OrgActor do
 
   defp fetch_actor(%{} = mods, credential_id, org_id)
        when is_binary(credential_id) and is_binary(org_id) do
-    with {:ok, users} <- find_user(mods, credential_id, org_id),
-         [user] <- users,
-         {:ok, membership} <- active_membership(mods.membership, user.id, org_id) do
-      {:ok, %{user_id: user.id, role: membership.role, org_id: org_id}}
-    else
-      {:error, reason} -> {:error, reason}
-      _ -> :error
-    end
+    RowSecurity.with_org(org_id, fn ->
+      with {:ok, users} <- find_user(mods, credential_id, org_id),
+           [user] <- users,
+           {:ok, membership} <- active_membership(mods.membership, user.id, org_id) do
+        {:ok, %{user_id: user.id, role: membership.role, org_id: org_id}}
+      else
+        {:error, reason} -> {:error, reason}
+        _ -> :error
+      end
+    end)
   end
 
   defp fetch_actor(_mods, _credential_id, _org_id), do: :error

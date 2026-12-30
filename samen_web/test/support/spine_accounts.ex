@@ -141,7 +141,7 @@ defmodule Samen.WebTest.SpineAccounts do
   def own_connection(fun) do
     Task.async(fn ->
       Process.delete(:"$callers")
-      fun.()
+      Samen.RowSecurity.across("a test", fun)
     end)
   end
 

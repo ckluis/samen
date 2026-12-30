@@ -106,9 +106,7 @@ defmodule Driftwood.DriverPiiMaskingTest do
     driver = create_driver()
 
     %{rows: [[raw]]} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
+      Driftwood.Repo.query!("SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
         [Ecto.UUID.dump!(to_string(driver.id))]
       )
 

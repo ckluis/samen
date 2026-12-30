@@ -56,6 +56,9 @@ defmodule SamenCore.Application do
     :ok = Samen.TimeZones.validate!()
     mcp_children = [Samen.AI.Mcp.RateLimit]
 
+    # whose rows a job works on, for the second lock of the database (off unless the app turns it on)
+    :ok = Samen.RowSecurity.Jobs.attach()
+
     children =
       kms_children ++
         flag_cache_children ++ mcp_children ++ mail_ring_children ++ mail_task_children ++ kms_task_children ++ repo_children ++ oban_children

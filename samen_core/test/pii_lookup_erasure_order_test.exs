@@ -17,6 +17,8 @@ defmodule Samen.Pii.LookupErasureOrderTest do
   alias SamenCore.TestRepo, as: Repo
 
   setup do
+    # the tasks below work on rows of an organization, as the page that starts one would have named (ADR-066)
+    Samen.RowSecurity.put_across("a test")
     Samen.TestSandbox.auto!(Repo)
     org = Ash.UUID.generate()
     ada = Person |> Ash.Changeset.for_create(:create, %{org_id: org, display_name: "Ada", full_name: %{first: "Ada", last: "Contact"}, emails: emails("ada@example.test")}) |> Ash.create!(authorize?: false)

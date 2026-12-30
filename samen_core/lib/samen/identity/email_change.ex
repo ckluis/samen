@@ -37,6 +37,7 @@ defmodule Samen.Identity.EmailChange do
   alias Samen.Auth.{BlindIndex, OrgActor, TokenConsume, TokenMint}
   alias Samen.Delivery.AuthMailer
   alias Samen.Identity.{Confirm, MailRecipient}
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.{Audit, Notify}
   alias Samen.Type.Emails
 
@@ -65,27 +66,29 @@ defmodule Samen.Identity.EmailChange do
   """
   @spec ask(mods(), map(), String.t()) :: {:ok, question()} | {:error, term()}
   def ask(mods, %{id: credential_id}, address) when is_binary(address) do
-    address = String.trim(address)
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      address = String.trim(address)
 
-    with :ok <- plausible(address),
-         {:ok, bidx} <- BlindIndex.compute(address),
-         current = index_of(mods, credential_id),
-         :ok <- if(current == bidx, do: {:error, :same_address}, else: :ok),
-         rows = user_rows(mods, credential_id),
-         {:ok, holder} <- holder(mods, rows),
-         :ok <- empty(rows),
-         {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_change]) do
-      case holder_of(mods, bidx) do
-        nil ->
-          with {:ok, _row} <- write(holder, %{new_email: one(address)}),
-               {:ok, _token, raw} <- TokenMint.mint(mods.auth_token, credential_id, :email_change, bidx, @ttl_seconds) do
-            {:ok, {:link, raw}}
-          end
+      with :ok <- plausible(address),
+           {:ok, bidx} <- BlindIndex.compute(address),
+           current = index_of(mods, credential_id),
+           :ok <- if(current == bidx, do: {:error, :same_address}, else: :ok),
+           rows = user_rows(mods, credential_id),
+           {:ok, holder} <- holder(mods, rows),
+           :ok <- empty(rows),
+           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_change]) do
+        case holder_of(mods, bidx) do
+          nil ->
+            with {:ok, _row} <- write(holder, %{new_email: one(address)}),
+                 {:ok, _token, raw} <- TokenMint.mint(mods.auth_token, credential_id, :email_change, bidx, @ttl_seconds) do
+              {:ok, {:link, raw}}
+            end
 
-        other_id ->
-          {:ok, {:has_account, other_id}}
+          other_id ->
+            {:ok, {:has_account, other_id}}
+        end
       end
-    end
+    end)
   end
 
   @doc """
@@ -94,17 +97,19 @@ defmodule Samen.Identity.EmailChange do
   """
   @spec asked(mods(), String.t(), question(), keyword()) :: :ok
   def asked(mods, credential_id, question, opts \\ []) do
-    Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
 
-    # the notice first: its address is read here, and once the link is used that is the new one
-    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
+      # the notice first: its address is read here, and once the link is used that is the new one
+      AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
 
-    case question do
-      {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)
-      {:has_account, other_id} -> if Keyword.get(opts, :exists_mail?, fn -> true end).(), do: AuthMailer.dispatch_later(:account_exists, credential_id: other_id, mods: mods)
-    end
+      case question do
+        {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)
+        {:has_account, other_id} -> if Keyword.get(opts, :exists_mail?, fn -> true end).(), do: AuthMailer.dispatch_later(:account_exists, credential_id: other_id, mods: mods)
+      end
 
-    :ok
+      :ok
+    end)
   end
 
   @doc "Is the link with `raw_token` still good? Reads only."
@@ -117,24 +122,26 @@ defmodule Samen.Identity.EmailChange do
   """
   @spec confirm(mods(), String.t()) :: {:ok, String.t()} | {:error, :invalid_token | :address_taken | term()}
   def confirm(mods, raw_token) when is_binary(raw_token) do
-    digest = TokenMint.digest(raw_token)
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      digest = TokenMint.digest(raw_token)
 
-    with [%{credential_id: credential_id}] <- TokenConsume.live_rows(mods.auth_token, :email_change, {:digest, digest}),
-         {:ok, replaced} <- in_transaction(mods, fn -> change(mods, credential_id, digest) end) do
-      Audit.auth_event(mods.repo, event: "auth.email_changed", subject_id: credential_id, actor_id: credential_id)
+      with [%{credential_id: credential_id}] <- TokenConsume.live_rows(mods.auth_token, :email_change, {:digest, digest}),
+           {:ok, replaced} <- in_transaction(mods, fn -> change(mods, credential_id, digest) end) do
+        Audit.auth_event(mods.repo, event: "auth.email_changed", subject_id: credential_id, actor_id: credential_id)
 
-      Notify.notify_credential(mods.user, credential_id, "email_changed", fn ->
-        gettext("The address you sign in with was changed. If this wasn't you, contact support immediately.")
-      end)
+        Notify.notify_credential(mods.user, credential_id, "email_changed", fn ->
+          gettext("The address you sign in with was changed. If this wasn't you, contact support immediately.")
+        end)
 
-      AuthMailer.dispatch_later(:email_changed_notice, credential_id: credential_id, mods: mods, to: replaced)
+        AuthMailer.dispatch_later(:email_changed_notice, credential_id: credential_id, mods: mods, to: replaced)
 
-      {:ok, credential_id}
-    else
-      [] -> {:error, :invalid_token}
-      # the unique index says it when an account got the address since `change/3` looked
-      {:error, reason} -> {:error, if(at_the_index?(reason), do: :address_taken, else: reason)}
-    end
+        {:ok, credential_id}
+      else
+        [] -> {:error, :invalid_token}
+        # the unique index says it when an account got the address since `change/3` looked
+        {:error, reason} -> {:error, if(at_the_index?(reason), do: :address_taken, else: reason)}
+      end
+    end)
   end
 
   # A write the unique index on the address refused, however the data layer names it.

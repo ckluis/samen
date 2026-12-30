@@ -37,6 +37,9 @@ end
 # ADR-055: this host goes through the same boot door as every generated app (its kernel delegate migration ran in the setup)
 :ok = Samen.Schema.Status.boot_check!(Samen.WebTest.Repo)
 
+# The suite with the second lock on (ADR-066): SAMEN_ROW_SECURITY=1
+if System.get_env("SAMEN_ROW_SECURITY") == "1", do: Samen.RowSecurity.TestRows.on!(Samen.WebTest.Repo)
+
 Ecto.Adapters.SQL.Sandbox.mode(Samen.WebTest.Repo, :manual)
 
 # T41 (ADR-039 §7): the `Samen.WebTest.Automation.Escalation` AshOban due-scan

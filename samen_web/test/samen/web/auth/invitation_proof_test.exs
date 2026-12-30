@@ -158,7 +158,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
           {"DELETE FROM #{table(Identity.Credential)} WHERE #{col(Identity.Credential, :id)} = ANY($1)", [credentials]},
           {"DELETE FROM #{table(Identity.Org)} WHERE #{col(Identity.Org, :id)} = ANY($1)", [orgs]}
         ] do
-      Ecto.Adapters.SQL.query!(Repo, sql, params)
+      Repo.query!(sql, params)
     end
 
     :ok
@@ -825,7 +825,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       sql =
         "SELECT #{id_column()} FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column()} = $1 FOR NO KEY UPDATE NOWAIT"
 
-      case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+      case Repo.query(sql, [Ecto.UUID.dump!(id)]) do
         {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> true
         {:ok, _} -> false
       end
@@ -898,7 +898,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       row_probe = fn id ->
         sql = "SELECT #{col(Identity.Invitation, :id)} FROM #{table(Identity.Invitation)} WHERE #{col(Identity.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
 
-        case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+        case Repo.query(sql, [Ecto.UUID.dump!(id)]) do
           {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
           {:ok, _} -> :free
         end
@@ -931,7 +931,7 @@ defmodule Samen.Web.Auth.InvitationProofTest do
       probe = fn id ->
         sql = "SELECT #{col(Identity.Invitation, :id)} FROM #{table(Identity.Invitation)} WHERE #{col(Identity.Invitation, :id)} = $1 FOR UPDATE NOWAIT"
 
-        case Ecto.Adapters.SQL.query(Repo, sql, [Ecto.UUID.dump!(id)]) do
+        case Repo.query(sql, [Ecto.UUID.dump!(id)]) do
           {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> :locked
           {:ok, _} -> :free
         end

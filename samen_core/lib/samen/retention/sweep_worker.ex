@@ -26,17 +26,21 @@ defmodule Samen.Retention.SweepWorker do
 
   require Logger
 
+  alias Samen.RowSecurity
+
   @impl Oban.Worker
   def perform(%Oban.Job{id: job_id}) do
-    specs = Application.get_env(:samen_core, :retention_specs, [])
+    RowSecurity.across("the retention rules hold for every organization", fn ->
+      specs = Application.get_env(:samen_core, :retention_specs, [])
 
-    report = Samen.Retention.sweep(specs)
+      report = Samen.Retention.sweep(specs)
 
-    Logger.info(
-      "[Samen.Retention.SweepWorker] job_id=#{job_id} swept=#{report.swept} " <>
-        "specs=#{length(specs)}"
-    )
+      Logger.info(
+        "[Samen.Retention.SweepWorker] job_id=#{job_id} swept=#{report.swept} " <>
+          "specs=#{length(specs)}"
+      )
 
-    :ok
+      :ok
+    end)
   end
 end

@@ -10,6 +10,8 @@ defmodule Samen.WebTest.Repo do
     adapter: Ecto.Adapters.Postgres,
     warn_on_missing_ash_functions?: false
 
+  use Samen.RowSecurity.Repo
+
   def installed_extensions do
     # AshMoney.AshPostgresExtension (ADR-036 D1/D7; ADR-037 §5.2): installs the
     # money_with_currency composite type the mounted CRM Opportunity / Billing

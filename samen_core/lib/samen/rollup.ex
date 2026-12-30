@@ -445,8 +445,8 @@ defmodule Samen.Rollup do
   def refresh(repo, %Spec{rebuild_sql: {delete_sql, insert_sql}} = _spec) when is_atom(repo) do
     {:ok, count} =
       repo.transaction(fn ->
-        Ecto.Adapters.SQL.query!(repo, delete_sql, [])
-        %{num_rows: n} = Ecto.Adapters.SQL.query!(repo, insert_sql, [])
+        repo.query!(delete_sql, [])
+        %{num_rows: n} = repo.query!(insert_sql, [])
         n
       end)
 
@@ -512,7 +512,7 @@ defmodule Samen.Rollup do
   # sanctioned erasure path over a resource that exposes no mutation surface.
   defp domain_rebuild_arm(subject_id, repo, %Spec{subject_delete_sql: del_sql} = s) do
     %{num_rows: domain_rows_deleted} =
-      Ecto.Adapters.SQL.query!(repo, del_sql, [subject_id])
+      repo.query!(del_sql, [subject_id])
 
     # Recompute the rollup from the now subject-free domain table.
     {:ok, _n} = refresh(repo, s)
@@ -560,7 +560,7 @@ defmodule Samen.Rollup do
       "UPDATE #{table} SET #{suppressed_col} = TRUE " <>
         "WHERE #{subject_col}::text = $1 AND (#{suppressed_col} IS DISTINCT FROM TRUE)"
 
-    %{num_rows: n} = Ecto.Adapters.SQL.query!(repo, sql, [subject_id])
+    %{num_rows: n} = repo.query!(sql, [subject_id])
 
     %{"rollup" => to_string(s.name), "arm" => "suppress", "source" => "aud_event", "rows_affected" => n}
   end
@@ -587,9 +587,7 @@ defmodule Samen.Rollup do
 
       :error ->
         %{rows: [[count]]} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            "SELECT COUNT(*) FROM aud_event WHERE aud_subject_id = $1",
+          repo.query!("SELECT COUNT(*) FROM aud_event WHERE aud_subject_id = $1",
             [subject_id]
           )
 
@@ -611,18 +609,16 @@ defmodule Samen.Rollup do
   defp delete_subject_raw_events(subject_id, repo) do
     # Disable triggers for this session so the append-only trigger does not block
     # the lawful erasure DELETE. Scoped to the transaction.
-    Ecto.Adapters.SQL.query!(repo, "SET LOCAL session_replication_role = replica", [])
+    repo.query!("SET LOCAL session_replication_role = replica", [])
 
     %{num_rows: n} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "DELETE FROM aud_event WHERE aud_subject_id = $1",
+      repo.query!("DELETE FROM aud_event WHERE aud_subject_id = $1",
         [subject_id]
       )
 
     # Restore trigger firing for the rest of the transaction (defence in depth:
     # any further writes in this tx see the append-only guarantee again).
-    Ecto.Adapters.SQL.query!(repo, "SET LOCAL session_replication_role = origin", [])
+    repo.query!("SET LOCAL session_replication_role = origin", [])
 
     n
   end

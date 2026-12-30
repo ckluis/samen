@@ -10,9 +10,7 @@ defmodule Driftwood.CsatTokenDigestUniqueTest do
 
   # `mode: :savepoint` rolls the refused statement back to a savepoint, so the sandbox transaction stays usable.
   defp insert(%{table: table, prefix: p}, ticket_id, digest) do
-    Ecto.Adapters.SQL.query(
-      Driftwood.Repo,
-      "INSERT INTO #{table} (#{p}_token_digest, #{p}_expires_at, #{p}_ticket_id, #{p}_org_id, #{p}_inserted_at, #{p}_updated_at) " <>
+    Driftwood.Repo.query("INSERT INTO #{table} (#{p}_token_digest, #{p}_expires_at, #{p}_ticket_id, #{p}_org_id, #{p}_inserted_at, #{p}_updated_at) " <>
         "VALUES ($1, now() + interval '1 day', $2, gen_random_uuid(), now(), now())",
       [digest, Ecto.UUID.dump!(ticket_id)],
       mode: :savepoint

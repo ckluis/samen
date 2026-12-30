@@ -15,6 +15,7 @@ defmodule Samen.Auth.SessionResolve do
 
   alias Samen.Auth.TokenMint
   alias Samen.Identity.Confirm
+  alias Samen.RowSecurity
 
   # Best-effort `last_seen_at` touch is THROTTLED to at most once per window —
   # it never gates auth (a resolve never fails because a touch was skipped),
@@ -43,7 +44,7 @@ defmodule Samen.Auth.SessionResolve do
     |> Ash.Query.limit(1)
     # authz-scope: session AUTH-STEP resolve keyed on the unique token digest — no actor exists
     # until this row resolves (unknown/revoked/expired collapse to the same :error, fail closed)
-    |> Ash.read!(authorize?: false)
+    |> then(&RowSecurity.across("a session is found by its token", fn -> Ash.read!(&1, authorize?: false) end))
     |> case do
       [session] -> {:ok, session}
       [] -> :error

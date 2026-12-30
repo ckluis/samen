@@ -11,6 +11,7 @@ defmodule Samen.Replay.Store do
   require Logger
 
   alias Samen.Replay.{FrameSchema, Frame, Session}
+  alias Samen.RowSecurity
 
   @doc """
   Persist `meta` + buffered `frames` (+ a final `:exit` frame). `counters` carries
@@ -28,8 +29,7 @@ defmodule Samen.Replay.Store do
 
     repo = AshPostgres.DataLayer.Info.repo(Session, :mutate)
 
-    result =
-      repo.transaction(fn ->
+    record = fn ->
         session =
           Session
           |> Ash.Changeset.for_create(:record, session_attrs(meta, counters, valid, rejected))
@@ -55,9 +55,9 @@ defmodule Samen.Replay.Store do
           )
 
         session
-      end)
+      end
 
-    case result do
+    case RowSecurity.with_org(meta.org_id, fn -> repo.transaction(record) end) do
       {:ok, session} -> {:ok, session}
       {:error, _} -> {:error, :persist_failed}
     end

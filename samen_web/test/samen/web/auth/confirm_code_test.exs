@@ -181,7 +181,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       assert Ash.Resource.Info.attribute(AuthToken, :inserted_at).type == Ash.Type.UtcDatetimeUsec
 
       %{rows: [[precision]]} =
-        Ecto.Adapters.SQL.query!(Repo, "SELECT datetime_precision FROM information_schema.columns WHERE table_name = 'wot_auth_token' AND column_name = 'wot_inserted_at'")
+        Repo.query!("SELECT datetime_precision FROM information_schema.columns WHERE table_name = 'wot_auth_token' AND column_name = 'wot_inserted_at'")
 
       assert precision == 6
     end
@@ -512,7 +512,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
 
       instant = DateTime.utc_now() |> DateTime.add(-30, :second)
 
-      Ecto.Adapters.SQL.query!(Repo, "UPDATE wot_auth_token SET wot_inserted_at = $1 WHERE wot_id = ANY($2)", [
+      Repo.query!("UPDATE wot_auth_token SET wot_inserted_at = $1 WHERE wot_id = ANY($2)", [
         instant,
         [Ecto.UUID.dump!(lower.id), Ecto.UUID.dump!(higher.id)]
       ])
@@ -694,7 +694,7 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
     delete = fn resource, id ->
       table = AshPostgres.DataLayer.Info.table(resource)
       column = Ash.Resource.Info.attribute(resource, :id).source |> to_string()
-      Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{table} WHERE #{column} = $1", [Ecto.UUID.dump!(id)])
+      Repo.query!("DELETE FROM #{table} WHERE #{column} = $1", [Ecto.UUID.dump!(id)])
     end
 
     Repo.delete_all(from(t in "wot_auth_token", where: t.wot_credential_id == type(^credential.id, Ecto.UUID)))

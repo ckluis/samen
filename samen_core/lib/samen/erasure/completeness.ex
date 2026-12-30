@@ -298,7 +298,7 @@ defmodule Samen.Erasure.Completeness do
       AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
     """
 
-    with {:ok, %{rows: rows}} <- Ecto.Adapters.SQL.query(repo, sql, []) do
+    with {:ok, %{rows: rows}} <- repo.query(sql, []) do
       {:ok, Enum.group_by(rows, &hd/1, &List.last/1)}
     end
   end

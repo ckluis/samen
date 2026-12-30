@@ -57,6 +57,7 @@ defmodule Samen.Reveal.Grants do
 
   alias Samen.Reveal.{RevealRequest, RevealGrant, RevealAudit, AutoRevokeWorker}
   alias Samen.Reveal.Context
+  alias Samen.RowSecurity
 
   import Ecto.Query, only: [from: 2]
 
@@ -110,67 +111,71 @@ defmodule Samen.Reveal.Grants do
   # write (fail-closed default), so subject PII never enters a channel a later
   # crypto-shred cannot reach.
   defp do_request(r, attrs, now) do
-    changeset =
-      %RevealRequest{}
-      |> Ecto.Changeset.cast(
-        %{
-          subject_id: fetch!(attrs, :subject_id),
-          requestor_id: fetch!(attrs, :requestor_id),
-          reason: fetch!(attrs, :reason),
-          resource: attrs[:resource] && to_string(attrs[:resource]),
-          action: attrs[:action] && to_string(attrs[:action]),
-          status: "pending",
-          # The org the engine approval below is filed under, persisted so a queue read can find the request again
-          # and re-open a missing approval. A value that is not a UUID is no org the engine could file under either
-          # (its `org_id` is a uuid), so it stays NULL rather than failing the request (T35: never blocks).
-          org_id: cast_org(attrs[:org_id]),
-          inserted_at: now,
-          updated_at: now
-        },
-        [:subject_id, :requestor_id, :reason, :resource, :action, :status, :org_id, :inserted_at, :updated_at]
-      )
-      |> Ecto.Changeset.validate_required([:subject_id, :requestor_id, :reason])
+    org_id = cast_org(attrs[:org_id])
 
-    # Atomic with its audit entry: a request the chain never saw is not recorded (the audit is `strict`).
-    persisted =
-      r.transaction(fn ->
-        with {:ok, req} <- r.insert(changeset),
-             {:ok, _} <-
-               write_audit(
-                r,
-                %{
-                event: "requested",
-                subject_id: req.subject_id,
-                actor_id: req.requestor_id,
-                request_id: req.id,
-                detail: req.reason,
-                # PP-11 (T150): ride the SUBJECT'S TENANT org chain, so the "who requested to unmask what,
-                # when, why" event is visible on THAT tenant's `Settings.SecurityLive` ledger. The org is the
-                # request's STORED one (canonical UUID), the same value `approve` and `revoke` read back, so
-                # the three events share one chain however the caller spelled the org. A request with no org
-                # falls to the reserved `__global__` operator chain (`write_audit/2` / ADR-002 §2.1).
-                org_id: req.org_id
-              },
-                strict: true
-              )  do
-          req
-        else
-          {:error, reason} -> r.rollback(reason)
-        end
-      end)
+    RowSecurity.with_org(org_id, fn ->
+      changeset =
+        %RevealRequest{}
+        |> Ecto.Changeset.cast(
+          %{
+            subject_id: fetch!(attrs, :subject_id),
+            requestor_id: fetch!(attrs, :requestor_id),
+            reason: fetch!(attrs, :reason),
+            resource: attrs[:resource] && to_string(attrs[:resource]),
+            action: attrs[:action] && to_string(attrs[:action]),
+            status: "pending",
+            # The org the engine approval below is filed under, persisted so a queue read can find the request again
+            # and re-open a missing approval. A value that is not a UUID is no org the engine could file under either
+            # (its `org_id` is a uuid), so it stays NULL rather than failing the request (T35: never blocks).
+            org_id: org_id,
+            inserted_at: now,
+            updated_at: now
+          },
+          [:subject_id, :requestor_id, :reason, :resource, :action, :status, :org_id, :inserted_at, :updated_at]
+        )
+        |> Ecto.Changeset.validate_required([:subject_id, :requestor_id, :reason])
 
-    with {:ok, req} <- persisted do
-      # T35 §4.7: additionally open a `pii_reveal` Approval through the T34 engine —
-      # dual truth, per the ADR. The `RevealRequest` row (just written above) STAYS the
-      # domain intent record; this is a best-effort parallel governance record so an
-      # approval surface can see the pending decision even before `approve/2` is called.
-      # Never blocks/fails the reveal request itself: an unwired host, an unregistered
-      # kind, or any other engine hiccup here must not regress `request/1`'s pre-T35
-      # contract (RevealRequest write + `requested` audit, unconditionally).
-      _ = open_engine_approval(req, attrs[:org_id], r, [])
+      # Atomic with its audit entry: a request the chain never saw is not recorded (the audit is `strict`).
+      persisted =
+        r.transaction(fn ->
+          with {:ok, req} <- r.insert(changeset),
+               {:ok, _} <-
+                 write_audit(
+                  r,
+                  %{
+                  event: "requested",
+                  subject_id: req.subject_id,
+                  actor_id: req.requestor_id,
+                  request_id: req.id,
+                  detail: req.reason,
+                  # PP-11 (T150): ride the SUBJECT'S TENANT org chain, so the "who requested to unmask what,
+                  # when, why" event is visible on THAT tenant's `Settings.SecurityLive` ledger. The org is the
+                  # request's STORED one (canonical UUID), the same value `approve` and `revoke` read back, so
+                  # the three events share one chain however the caller spelled the org. A request with no org
+                  # falls to the reserved `__global__` operator chain (`write_audit/2` / ADR-002 §2.1).
+                  org_id: req.org_id
+                },
+                  strict: true
+                )  do
+            req
+          else
+            {:error, reason} -> r.rollback(reason)
+          end
+        end)
 
-      {:ok, req}
-    end
+      with {:ok, req} <- persisted do
+        # T35 §4.7: additionally open a `pii_reveal` Approval through the T34 engine —
+        # dual truth, per the ADR. The `RevealRequest` row (just written above) STAYS the
+        # domain intent record; this is a best-effort parallel governance record so an
+        # approval surface can see the pending decision even before `approve/2` is called.
+        # Never blocks/fails the reveal request itself: an unwired host, an unregistered
+        # kind, or any other engine hiccup here must not regress `request/1`'s pre-T35
+        # contract (RevealRequest write + `requested` audit, unconditionally).
+        _ = open_engine_approval(req, attrs[:org_id], r, [])
+
+        {:ok, req}
+      end
+    end)
   end
 
   defp cast_org(org_id) when is_binary(org_id) do
@@ -1293,14 +1298,16 @@ defmodule Samen.Reveal.Grants do
 
   # The org a grant belongs to, as the chain files it: its request's stored `rvq_org_id`, or nil.
   defp request_org_of(r, %RevealGrant{request_id: request_id}) do
-    case r.get(RevealRequest, request_id) do
-      %RevealRequest{org_id: org} ->
-        org
+    RowSecurity.across("the request says which organization a grant is of", fn ->
+      case r.get(RevealRequest, request_id) do
+        %RevealRequest{org_id: org} ->
+          org
 
-      nil ->
-        Samen.Observability.Failure.report_write(:reveal_chain_event_org, nil, :request_not_found)
-        nil
-    end
+        nil ->
+          Samen.Observability.Failure.report_write(:reveal_chain_event_org, nil, :request_not_found)
+          nil
+      end
+    end)
   end
 
   # The org a grant belongs to: its request's `rvq_org_id`, never the caller's word. A caller that names an org must
@@ -1308,25 +1315,27 @@ defmodule Samen.Reveal.Grants do
   # for want of an org: a request that is gone, or that was filed with no org, still revokes, chained under the
   # `__global__` operator chain, and says so (reported by name).
   defp grant_org(r, %RevealGrant{request_id: request_id}, named) do
-    own =
-      case r.get(RevealRequest, request_id) do
-        %RevealRequest{org_id: org} when is_binary(org) ->
-          org
+    RowSecurity.across("the request says which organization a grant is of", fn ->
+      own =
+        case r.get(RevealRequest, request_id) do
+          %RevealRequest{org_id: org} when is_binary(org) ->
+            org
 
-        %RevealRequest{} ->
-          Samen.Observability.Failure.report_write(:reveal_revoke_org, nil, :request_without_org)
-          nil
+          %RevealRequest{} ->
+            Samen.Observability.Failure.report_write(:reveal_revoke_org, nil, :request_without_org)
+            nil
 
-        nil ->
-          Samen.Observability.Failure.report_write(:reveal_revoke_org, nil, :request_not_found)
-          nil
+          nil ->
+            Samen.Observability.Failure.report_write(:reveal_revoke_org, nil, :request_not_found)
+            nil
+        end
+
+      cond do
+        is_nil(named) -> {:ok, own}
+        own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
+        true -> {:error, :not_found}
       end
-
-    cond do
-      is_nil(named) -> {:ok, own}
-      own != nil and Ecto.UUID.cast(named) == {:ok, own} -> {:ok, own}
-      true -> {:error, :not_found}
-    end
+    end)
   end
 
   # ==========================================================================

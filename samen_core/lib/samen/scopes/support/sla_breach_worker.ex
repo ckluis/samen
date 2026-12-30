@@ -81,24 +81,28 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
 
   require Logger
 
+  alias Samen.RowSecurity
+
   @default_abbrev "stk"
   @batch 500
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
-    repo = resolve_repo(args)
+    RowSecurity.across("the late tickets of every organization", fn ->
+      repo = resolve_repo(args)
 
-    case repo do
-      nil ->
-        Logger.error(
-          "[SlaBreachWorker] no repo configured — " <>
-            "set config :samen_core, :support_sla_breach_repo, MyApp.Repo"
-        )
-        {:error, :no_repo_configured}
+      case repo do
+        nil ->
+          Logger.error(
+            "[SlaBreachWorker] no repo configured — " <>
+              "set config :samen_core, :support_sla_breach_repo, MyApp.Repo"
+          )
+          {:error, :no_repo_configured}
 
-      repo ->
-        with {:ok, last} <- scan_and_mark_breached(repo, resolve_abbrev(args), args["after"]), do: go_on(args, last)
-    end
+        repo ->
+          with {:ok, last} <- scan_and_mark_breached(repo, resolve_abbrev(args), args["after"]), do: go_on(args, last)
+      end
+    end)
   end
 
   defp batch, do: Application.get_env(:samen_core, :support_sla_batch, @batch)

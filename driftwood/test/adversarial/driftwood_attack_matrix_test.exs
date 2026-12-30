@@ -108,9 +108,7 @@ defmodule Driftwood.Adversarial.AttackMatrixTest do
     d = compliant_driver(@org_a)
 
     %{rows: [[raw]]} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
+      Driftwood.Repo.query!("SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
         [Ecto.UUID.dump!(to_string(d.id))]
       )
 

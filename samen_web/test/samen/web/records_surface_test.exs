@@ -154,7 +154,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
     [%{id: id}] = notes(org_id)
 
     %{rows: [[raw]]} =
-      Ecto.Adapters.SQL.query!(Repo, "SELECT pii_wrr_secret FROM wrr_item WHERE wrr_id = $1", [Ecto.UUID.dump!(id)])
+      Repo.query!("SELECT pii_wrr_secret FROM wrr_item WHERE wrr_id = $1", [Ecto.UUID.dump!(id)])
 
     assert String.starts_with?(raw, "vt_")
     refute raw == @secret

@@ -38,6 +38,7 @@ defmodule Samen.AI.Agent.TurnWorker do
   require Logger
 
   alias Samen.AI.Agent
+  alias Samen.RowSecurity
 
   @doc "Enqueue a turn-batch job for `run_id`. Best-effort: never raises."
   @spec enqueue(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
@@ -51,9 +52,9 @@ defmodule Samen.AI.Agent.TurnWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"run_id" => run_id}}) do
-    case Agent.fetch_run(run_id) do
+    case RowSecurity.across("a run is found by its id", fn -> Agent.fetch_run(run_id) end) do
       {:ok, run} ->
-        case Agent.execute_batch(run) do
+        case RowSecurity.with_org(run.org_id, fn -> Agent.execute_batch(run) end) do
           {:continue, run} ->
             # Batch boundary: re-arm. A failed insert is logged loudly, never an error
             # to Oban — the run's in-flight watchdog window guarantees recovery

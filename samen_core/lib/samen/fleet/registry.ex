@@ -650,7 +650,7 @@ defmodule Samen.Fleet.Registry do
     key = :erlang.phash2(lock_parts)
 
     case repo.transaction(fn ->
-           Ecto.Adapters.SQL.query!(repo, "SELECT pg_advisory_xact_lock($1)", [key])
+           repo.query!("SELECT pg_advisory_xact_lock($1)", [key])
            fun.()
          end) do
       {:ok, result} -> result

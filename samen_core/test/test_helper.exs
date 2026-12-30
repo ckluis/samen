@@ -70,6 +70,9 @@ Samen.AuditEvent.PartitionManager.ensure_contiguous_partitions(TestRepo, Date.ut
 # and tests drain the :reveal queue explicitly.
 {:ok, _} = Oban.start_link(Application.fetch_env!(:samen_core, Oban))
 
+# The suite with the second lock on (ADR-066): SAMEN_ROW_SECURITY=1
+if System.get_env("SAMEN_ROW_SECURITY") == "1", do: Samen.RowSecurity.TestRows.on!(TestRepo)
+
 Ecto.Adapters.SQL.Sandbox.mode(TestRepo, :manual)
 
 # L4 (T90) multi-node Oban proof is OPT-IN: it boots real BEAM peer nodes against

@@ -136,7 +136,7 @@ defmodule Samen.Web.Operator.AnalyticsReads do
     LIMIT #{@funnel_row_limit}
     """
 
-    case Ecto.Adapters.SQL.query(repo, sql, []) do
+    case repo.query(sql, []) do
       {:ok, %{rows: []}} ->
         []
 
@@ -177,7 +177,7 @@ defmodule Samen.Web.Operator.AnalyticsReads do
     LIMIT #{@retention_row_limit}
     """
 
-    case Ecto.Adapters.SQL.query(repo, sql, []) do
+    case repo.query(sql, []) do
       {:ok, %{rows: rows}} ->
         cohort_rows =
           rows

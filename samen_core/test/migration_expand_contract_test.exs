@@ -623,6 +623,9 @@ defmodule Samen.MigrationExpandContractTest do
       try do
         Postgrex.query!(a, "DROP TABLE IF EXISTS nn_live", [])
         Postgrex.query!(a, "CREATE TABLE nn_live (id serial PRIMARY KEY, a text)", [])
+        # with row-level security on, the user of the tests is another one than the one of this connection
+        [[tests]] = Repo.query!("SELECT current_user::text").rows
+        Postgrex.query!(a, ~s(ALTER TABLE nn_live OWNER TO "#{tests}"), [])
         Postgrex.query!(a, "INSERT INTO nn_live (a) VALUES ('x')", [])
 
         holder = spawn_lock_holder(b, "nn_live")

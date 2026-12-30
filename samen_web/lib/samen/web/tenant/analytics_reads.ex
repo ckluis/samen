@@ -133,7 +133,7 @@ defmodule Samen.Web.Tenant.AnalyticsReads do
     LIMIT #{@funnel_row_limit}
     """
 
-    case Ecto.Adapters.SQL.query(repo, sql, [org_uuid!(org_id)]) do
+    case repo.query(sql, [org_uuid!(org_id)]) do
       {:ok, %{rows: []}} ->
         []
 

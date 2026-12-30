@@ -53,6 +53,7 @@ defmodule Samen.Identity.AccountCommand do
   alias Samen.Identity.AccountCreate
   alias Samen.Identity.AccountRef
   alias Samen.Identity.Reset
+  alias Samen.RowSecurity
 
   @demo_email "demo@example.com"
   @demo_name "Demo Owner"
@@ -254,7 +255,7 @@ defmodule Samen.Identity.AccountCommand do
   defp locked_for_owner(mods, org, :owner, opts, io, fun) do
     mods.repo.checkout(fn ->
       # the try form: another command that holds the organisation's lock is told so, never waited for
-      %{rows: [[got?]]} = Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
+      %{rows: [[got?]]} = mods.repo.query!("SELECT pg_try_advisory_lock(hashtextextended($1, 2))", [org.id])
 
       if got? do
         try do
@@ -265,7 +266,7 @@ defmodule Samen.Identity.AccountCommand do
 
           fun.()
         after
-          Ecto.Adapters.SQL.query!(mods.repo, "SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
+          mods.repo.query!("SELECT pg_advisory_unlock(hashtextextended($1, 2))", [org.id])
         end
       else
         refuse(io, "another member.add is giving a role to this organisation right now; run this one again in a moment; nothing was changed")
@@ -288,39 +289,43 @@ defmodule Samen.Identity.AccountCommand do
   defp find_org(_mods, ref) when ref in [nil, ""], do: {:error, :org_required}
 
   defp find_org(mods, ref) do
-    require Ash.Query
-    ref = String.trim(ref)
+    RowSecurity.across("a command names the organization by its address", fn ->
+      require Ash.Query
+      ref = String.trim(ref)
 
-    query =
-      case AccountRef.uuid(ref) do
-        nil -> Ash.Query.filter(mods.org, slug == ^ref)
-        id -> Ash.Query.filter(mods.org, id == ^id)
+      query =
+        case AccountRef.uuid(ref) do
+          nil -> Ash.Query.filter(mods.org, slug == ^ref)
+          id -> Ash.Query.filter(mods.org, id == ^id)
+        end
+
+      # authz-scope: server command, keyed on the one organisation the operator names (<=1 row)
+      case query |> Ash.Query.limit(1) |> Ash.read(authorize?: false) do
+        {:ok, [org]} -> {:ok, org}
+        {:ok, []} -> {:error, :org_not_found}
+        {:error, _} -> {:error, :unavailable}
       end
-
-    # authz-scope: server command, keyed on the one organisation the operator names (<=1 row)
-    case query |> Ash.Query.limit(1) |> Ash.read(authorize?: false) do
-      {:ok, [org]} -> {:ok, org}
-      {:ok, []} -> {:error, :org_not_found}
-      {:error, _} -> {:error, :unavailable}
-    end
+    end)
   end
 
   # No actor out-ranks `owner` (`Samen.Policy.ManageRole`): it is granted by a server command only, and only to an
   # organisation with no active owner.
   defp owner_rule(:owner, org, mods) do
-    require Ash.Query
-    org_id = org.id
+    RowSecurity.across("a command works on the organization it names", fn ->
+      require Ash.Query
+      org_id = org.id
 
-    mods.membership
-    |> Ash.Query.filter(org_id == ^org_id and role == :owner and status == "active")
-    |> Ash.Query.ensure_selected([:id])
-    |> Ash.Query.limit(1)
-    # authz-scope: server command, the organisation the operator named (<=1 row)
-    |> Ash.read!(authorize?: false)
-    |> case do
-      [] -> :ok
-      [_owner] -> {:error, :owner_exists}
-    end
+      mods.membership
+      |> Ash.Query.filter(org_id == ^org_id and role == :owner and status == "active")
+      |> Ash.Query.ensure_selected([:id])
+      |> Ash.Query.limit(1)
+      # authz-scope: server command, the organisation the operator named (<=1 row)
+      |> Ash.read!(authorize?: false)
+      |> case do
+        [] -> :ok
+        [_owner] -> {:error, :owner_exists}
+      end
+    end)
   end
 
   defp owner_rule(_role, _org, _mods), do: :ok

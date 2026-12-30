@@ -642,15 +642,11 @@ defmodule Samen.AI.AgentDurabilityTest do
       {:ok, b_pk} = Ecto.UUID.dump(run_b.id)
 
       %{rows: [[token_b]]} =
-        Ecto.Adapters.SQL.query!(
-          TestRepo,
-          "SELECT pii_arn_transcript FROM ai_agent_run WHERE arn_id = $1",
+        TestRepo.query!("SELECT pii_arn_transcript FROM ai_agent_run WHERE arn_id = $1",
           [b_pk]
         )
 
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "UPDATE ai_agent_run SET pii_arn_transcript = $1 WHERE arn_id = $2",
+      TestRepo.query!("UPDATE ai_agent_run SET pii_arn_transcript = $1 WHERE arn_id = $2",
         [token_b, a_pk]
       )
 

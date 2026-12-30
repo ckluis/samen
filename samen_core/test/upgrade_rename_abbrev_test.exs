@@ -53,7 +53,15 @@ defmodule Samen.UpgradeRenameAbbrevTest do
 
   defp state(abbrev), do: {names("#{abbrev}_visit_count"), catalog("#{abbrev}_visit_count"), TestRepo.query!("SELECT * FROM #{abbrev}_visit_count").rows}
 
-  defp run(migration, direction), do: Ecto.Migration.Runner.run(TestRepo, TestRepo.config(), 1, migration, :forward, direction, direction, log: false)
+  # a migration runs as the owner of the tables, whom row-level security leaves alone (ADR-066); the user of the tests is bound by it
+  defp run(migration, direction) do
+    {:ok, result} =
+      Samen.RowSecurity.across("a migration", fn ->
+        TestRepo.transaction(fn -> Ecto.Migration.Runner.run(TestRepo, TestRepo.config(), 1, migration, :forward, direction, direction, log: false) end)
+      end)
+
+    result
+  end
 
   defp names(table) do
     list = fn sql -> TestRepo.query!(sql).rows |> List.flatten() |> Enum.sort() end

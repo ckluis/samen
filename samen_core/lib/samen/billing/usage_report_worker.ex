@@ -40,24 +40,27 @@ defmodule Samen.Billing.UsageReportWorker do
   use Oban.Worker, queue: :default, max_attempts: 20, unique: [period: 60]
 
   alias Samen.Billing.UsageReporter
+  alias Samen.RowSecurity
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    with {:ok, provider, provider_config} <- billing_provider(),
-         {:ok, usage_mirror, usage_mirror_ref} <- billing_usage_mirror() do
-      case UsageReporter.report_pending(
-             provider: provider,
-             provider_config: provider_config,
-             usage_mirror: usage_mirror,
-             usage_mirror_ref: usage_mirror_ref
-           ) do
-        {:ok, _result} -> :ok
-        {:error, :not_configured} -> :ok
-        {:error, reason} -> {:error, reason}
+    RowSecurity.across("the usage of every organization", fn ->
+      with {:ok, provider, provider_config} <- billing_provider(),
+           {:ok, usage_mirror, usage_mirror_ref} <- billing_usage_mirror() do
+        case UsageReporter.report_pending(
+               provider: provider,
+               provider_config: provider_config,
+               usage_mirror: usage_mirror,
+               usage_mirror_ref: usage_mirror_ref
+             ) do
+          {:ok, _result} -> :ok
+          {:error, :not_configured} -> :ok
+          {:error, reason} -> {:error, reason}
+        end
+      else
+        :not_configured -> :ok
       end
-    else
-      :not_configured -> :ok
-    end
+    end)
   end
 
   defp billing_provider do

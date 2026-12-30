@@ -287,7 +287,7 @@ defmodule Samen.OperatorPlaneMigrationTest do
   # ---------------------------------------------------------------------------
 
   defp query!(sql, params \\ []) do
-    Ecto.Adapters.SQL.query!(ScratchRepo, sql, params)
+    ScratchRepo.query!(sql, params)
   end
 
   defp table_exists?(name) do

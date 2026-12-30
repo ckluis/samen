@@ -12,7 +12,7 @@ defmodule Demo.ApiKeyLookupUnavailableTest do
   import ExUnit.CaptureLog
 
   defp break_lookup!,
-    do: Ecto.Adapters.SQL.query!(Demo.Repo, "ALTER TABLE key_api_key RENAME COLUMN key_token_digest TO key_token_digest_renamed", [])
+    do: Demo.Repo.query!("ALTER TABLE key_api_key RENAME COLUMN key_token_digest TO key_token_digest_renamed", [])
 
   setup do
     org = mk_org("Acme")
@@ -45,7 +45,7 @@ defmodule Demo.ApiKeyLookupUnavailableTest do
   test "a key that RESOLVES but whose membership load FAILS is 503 too, reported once under its own name", %{raw: raw} do
     # the lookup itself (key_api_key) is intact: only the membership table the actor is built from is broken
     table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
-    Ecto.Adapters.SQL.query!(Demo.Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+    Demo.Repo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
 
     log = capture_log(fn -> send(self(), {:conn, api_get("/contacts", raw)}) end)
     assert_received {:conn, conn}

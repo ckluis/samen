@@ -647,9 +647,7 @@ defmodule Samen.Web.MailboxSyncTest do
     {:ok, _} = Mailbox.sync(connection, cfg)
 
     %{rows: [[subject_col, body_col, addr_col]]} =
-      Ecto.Adapters.SQL.query!(
-        Samen.WebTest.Repo,
-        "select pii_wmm_subject, pii_wmm_body, pii_wmm_counterparty_address from wmm_mail_message",
+      Samen.WebTest.Repo.query!("select pii_wmm_subject, pii_wmm_body, pii_wmm_counterparty_address from wmm_mail_message",
         []
       )
 
@@ -664,7 +662,7 @@ defmodule Samen.Web.MailboxSyncTest do
 
     # …and the connection's own mailbox address is vaulted the same way.
     %{rows: [[connection_addr]]} =
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "select pii_mwc_address from mwc_connection", [])
+      Samen.WebTest.Repo.query!("select pii_mwc_address from mwc_connection", [])
 
     assert String.starts_with?(connection_addr, "vt_")
     refute connection_addr =~ "rep@ourco.test"

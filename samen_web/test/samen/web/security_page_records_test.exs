@@ -228,7 +228,7 @@ defmodule Samen.Web.SecurityPageRecordsTest do
   test "when the operators cannot be looked up the ledger is still listed and says so", ctx do
     approve!(request!(ctx.org_id, ctx.record.id), ctx)
     # inside the test's sandbox transaction, so the rename is rolled back with it: the read fails for real
-    Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE rvq_reveal_request RENAME TO rvq_held")
+    Repo.query!("ALTER TABLE rvq_reveal_request RENAME TO rvq_held")
     row = ctx |> security() |> row!("Reveal granted")
     assert row["reveal-operator"] == "temporarily unavailable"
     assert row["reveal-record"] == ctx.record.id

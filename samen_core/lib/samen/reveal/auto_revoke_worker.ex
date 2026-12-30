@@ -19,19 +19,22 @@ defmodule Samen.Reveal.AutoRevokeWorker do
   use Oban.Worker, queue: :reveal, max_attempts: 5
 
   alias Samen.Reveal.Grants
+  alias Samen.RowSecurity
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"grant_id" => grant_id}}) do
-    # Idempotent: a grant already revoked (a manual revoke won the race) writes no second record; a grant that is gone
-    # (e.g. subject fully erased) has nothing to revoke. It is the SAME mechanism as `Grants.revoke/2`: the revoke
-    # commits in a transaction that does not touch the audit chain, and its `expired` event is then written to the
-    # grant's own org chain (an event the chain could not take is chained by `Samen.Reveal.ExpirySweepWorker`). A lock
-    # timeout is `{:error, :unavailable}`, retried by Oban. `expires_at` is never touched (clause (e)). A job that is
-    # discarded leaves nothing unreconciled: the sweep revokes every expired grant that is still unrevoked.
-    case Grants.auto_revoke(grant_id) do
-      {:ok, _grant} -> :ok
-      {:error, :not_found} -> :ok
-      {:error, _reason} = err -> err
-    end
+    RowSecurity.across("a grant is found by its id, and its request says the organization", fn ->
+      # Idempotent: a grant already revoked (a manual revoke won the race) writes no second record; a grant that is gone
+      # (e.g. subject fully erased) has nothing to revoke. It is the SAME mechanism as `Grants.revoke/2`: the revoke
+      # commits in a transaction that does not touch the audit chain, and its `expired` event is then written to the
+      # grant's own org chain (an event the chain could not take is chained by `Samen.Reveal.ExpirySweepWorker`). A lock
+      # timeout is `{:error, :unavailable}`, retried by Oban. `expires_at` is never touched (clause (e)). A job that is
+      # discarded leaves nothing unreconciled: the sweep revokes every expired grant that is still unrevoked.
+      case Grants.auto_revoke(grant_id) do
+        {:ok, _grant} -> :ok
+        {:error, :not_found} -> :ok
+        {:error, _reason} = err -> err
+      end
+    end)
   end
 end

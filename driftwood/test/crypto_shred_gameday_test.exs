@@ -55,9 +55,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
   describe "SESSION REPLAY — the driver's recorded replay after the shred" do
     defp replay_text do
       %{rows: rows} =
-        Ecto.Adapters.SQL.query!(
-          @repo,
-          "SELECT rpf_payload::text FROM replay_frame UNION ALL SELECT row_to_json(s)::text FROM replay_session s"
+        @repo.query!("SELECT rpf_payload::text FROM replay_frame UNION ALL SELECT row_to_json(s)::text FROM replay_session s"
         )
 
       rows |> List.flatten() |> Enum.join("\n")
@@ -108,9 +106,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
       s = GD.seed_driver_across_tiers(repo: @repo)
       {:ok, _} = Erasure.shred(s.driver_id, repo: @repo, org_id: s.org_id)
 
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        "INSERT INTO replay_frame (rpf_session_id, rpf_org_id, rpf_seq, rpf_kind, rpf_at_ms, rpf_payload, " <>
+      @repo.query!("INSERT INTO replay_frame (rpf_session_id, rpf_org_id, rpf_seq, rpf_kind, rpf_at_ms, rpf_payload, " <>
           "rpf_inserted_at, rpf_updated_at) VALUES ($1, $2, 90, 'render', 1, $3, now(), now())",
         [
           Ecto.UUID.dump!(s.replay_session_id),
@@ -173,7 +169,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
       assert {:ok, :no_plaintext} = Vault.scan_no_plaintext(d, @repo)
 
       %{rows: [[raw]]} =
-        Ecto.Adapters.SQL.query!(@repo, "SELECT drv_driver::text FROM drv_driver WHERE drv_id = $1", [
+        @repo.query!("SELECT drv_driver::text FROM drv_driver WHERE drv_id = $1", [
           Ecto.UUID.dump!(d)
         ])
 
@@ -184,9 +180,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
       assert %{"arm" => "rebuild"} = Enum.find(report.tiers["rollups"], &(&1["arm"] == "rebuild"))
 
       %{rows: [[post_count]]} =
-        Ecto.Adapters.SQL.query!(
-          @repo,
-          "SELECT COALESCE(SUM(drl_load_count),0) FROM drl_driver_load_count WHERE drl_subject_id = $1",
+        @repo.query!("SELECT COALESCE(SUM(drl_load_count),0) FROM drl_driver_load_count WHERE drl_subject_id = $1",
           [d]
         )
 
@@ -203,9 +197,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
       assert %{"arm" => "suppress"} = Enum.find(report.tiers["rollups"], &(&1["arm"] == "suppress"))
 
       %{rows: [[suppressed]]} =
-        Ecto.Adapters.SQL.query!(
-          @repo,
-          "SELECT bool_and(drl_suppressed) FROM drl_driver_load_count WHERE drl_subject_id = $1",
+        @repo.query!("SELECT bool_and(drl_suppressed) FROM drl_driver_load_count WHERE drl_subject_id = $1",
           [d]
         )
 
@@ -241,9 +233,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
 
       # The erasure event survives on the WORM aud_event tier.
       %{rows: [[erasures]]} =
-        Ecto.Adapters.SQL.query!(
-          @repo,
-          "SELECT count(*) FROM aud_event WHERE aud_subject_id = $1 AND aud_event_type = 'erasure'",
+        @repo.query!("SELECT count(*) FROM aud_event WHERE aud_subject_id = $1 AND aud_event_type = 'erasure'",
           [d]
         )
 
@@ -251,9 +241,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
 
       # Chain entries carry NO plaintext driver PII.
       %{rows: [[dump]]} =
-        Ecto.Adapters.SQL.query!(
-          @repo,
-          "SELECT COALESCE(string_agg(COALESCE(ach_detail,'') || ' ' || COALESCE(ach_subject_id,''),' '),'') FROM aud_chain WHERE ach_subject_id = $1",
+        @repo.query!("SELECT COALESCE(string_agg(COALESCE(ach_detail,'') || ' ' || COALESCE(ach_subject_id,''),' '),'') FROM aud_chain WHERE ach_subject_id = $1",
           [d]
         )
 
@@ -283,7 +271,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
       {:ok, _} = Erasure.shred(s.driver_id, repo: @repo)
 
       # Put plaintext back into the non_pii! column (redaction arm did not run).
-      Ecto.Adapters.SQL.query!(@repo, "UPDATE drv_driver SET drv_cdl_state = 'TX' WHERE drv_id = $1", [
+      @repo.query!("UPDATE drv_driver SET drv_cdl_state = 'TX' WHERE drv_id = $1", [
         Ecto.UUID.dump!(s.driver_id)
       ])
 
@@ -324,7 +312,7 @@ defmodule Driftwood.CryptoShredGamedayTest do
 
       # domain row: no plaintext CDL.
       %{rows: [[raw]]} =
-        Ecto.Adapters.SQL.query!(@repo, "SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1", [
+        @repo.query!("SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1", [
           Ecto.UUID.dump!(d)
         ])
 

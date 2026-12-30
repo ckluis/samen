@@ -26,9 +26,7 @@ defmodule Samen.Web.TenantAnalyticsTest do
   alias Samen.Web.Tenant.AnalyticsReads
 
   defp insert_paf!(org_id, stage, actor_count) do
-    Ecto.Adapters.SQL.query!(
-      Samen.WebTest.Repo,
-      """
+    Samen.WebTest.Repo.query!("""
       INSERT INTO paf_product_event_rollup (paf_org_id, paf_kind, paf_stage, paf_actor_count)
       VALUES ($1, 'funnel', $2, $3)
       """,

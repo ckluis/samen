@@ -24,6 +24,7 @@ defmodule Samen.Identity.PasswordChange do
   alias Samen.Auth.SessionRevoke
   alias Samen.Auth.TokenConsume
   alias Samen.Identity.Reauth
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -38,32 +39,34 @@ defmodule Samen.Identity.PasswordChange do
           {:ok, Reauth.proof()} | {:error, refusal()}
   def run(mods, credential_id, session_id, %{current: current, new: new, code: code})
       when is_binary(credential_id) and is_binary(session_id) do
-    change = fn credential ->
-      with :ok <- Reauth.password(credential, current),
-           :ok <- PasswordPolicy.validate(new),
-           :ok <- differs(current, new),
-           {:ok, proof} <- second_factor(mods, credential, code),
-           {:ok, _} <- write(credential, new),
-           digests = SessionRevoke.live_token_digests(mods.session, credential_id, except: session_id),
-           :ok <- SessionRevoke.revoke_others(mods.session, credential_id, session_id),
-           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:password_reset, :totp_pending, :email_change]) do
-        {:ok, {proof, digests}}
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      change = fn credential ->
+        with :ok <- Reauth.password(credential, current),
+             :ok <- PasswordPolicy.validate(new),
+             :ok <- differs(current, new),
+             {:ok, proof} <- second_factor(mods, credential, code),
+             {:ok, _} <- write(credential, new),
+             digests = SessionRevoke.live_token_digests(mods.session, credential_id, except: session_id),
+             :ok <- SessionRevoke.revoke_others(mods.session, credential_id, session_id),
+             {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:password_reset, :totp_pending, :email_change]) do
+          {:ok, {proof, digests}}
+        end
       end
-    end
 
-    with {:ok, {proof, digests}} <- Reauth.locked(mods, credential_id, change) do
-      SessionRevoke.notify_revoked(mods, digests)
-      Audit.auth_event(mods.repo, event: "auth.password_changed", subject_id: credential_id, actor_id: credential_id)
+      with {:ok, {proof, digests}} <- Reauth.locked(mods, credential_id, change) do
+        SessionRevoke.notify_revoked(mods, digests)
+        Audit.auth_event(mods.repo, event: "auth.password_changed", subject_id: credential_id, actor_id: credential_id)
 
-      Notify.notify_credential(
-        mods.user,
-        credential_id,
-        "password_changed",
-        fn -> gettext("Your password was changed and every other session was signed out. If this wasn't you, reset your password from the sign-in page.") end
-      )
+        Notify.notify_credential(
+          mods.user,
+          credential_id,
+          "password_changed",
+          fn -> gettext("Your password was changed and every other session was signed out. If this wasn't you, reset your password from the sign-in page.") end
+        )
 
-      {:ok, proof}
-    end
+        {:ok, proof}
+      end
+    end)
   end
 
   defp differs(same, same), do: {:error, :same_password}

@@ -51,6 +51,7 @@ defmodule Samen.Web.Operator.Authz do
   require Ash.Query
 
   alias Samen.OperatorPlane.Actor
+  alias Samen.RowSecurity
   alias Samen.Suite.Names
   alias Samen.Web.{Auth, Mount}
   alias Samen.Web.Reads.Guard
@@ -248,15 +249,17 @@ defmodule Samen.Web.Operator.Authz do
   # The operator's organisation also holds a user row for each customer's contact (the accounts list shows them): such a
   # row is never one of the operator's own people. A failed read is "no".
   defp team_member?(user, user_id) do
-    user
-    |> Ash.Query.filter(id == ^user_id)
-    |> Ash.Query.ensure_selected([:handle])
-    |> Ash.Query.limit(1)
-    |> Ash.read(authorize?: false)
-    |> case do
-      {:ok, [row]} -> not Samen.Web.Operator.Reads.contact_handle?(row.handle)
-      _ -> false
-    end
+    RowSecurity.across("the operator organization's own people", fn ->
+      user
+      |> Ash.Query.filter(id == ^user_id)
+      |> Ash.Query.ensure_selected([:handle])
+      |> Ash.Query.limit(1)
+      |> Ash.read(authorize?: false)
+      |> case do
+        {:ok, [row]} -> not Samen.Web.Operator.Reads.contact_handle?(row.handle)
+        _ -> false
+      end
+    end)
   end
 
   defp operator_role(role) do

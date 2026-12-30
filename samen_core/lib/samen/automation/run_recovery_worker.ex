@@ -19,13 +19,16 @@ defmodule Samen.Automation.RunRecoveryWorker do
 
   alias Samen.Automation
   alias Samen.Automation.RunRecord
+  alias Samen.RowSecurity
 
   @batch 500
 
   @impl Oban.Worker
   def perform(_job) do
-    if run_module = Samen.Suites.on?(:automation) && Automation.run_module(), do: Enum.each(lost(run_module), &finish/1)
-    :ok
+    RowSecurity.across("the runs of every organization that stopped part way", fn ->
+      if run_module = Samen.Suites.on?(:automation) && Automation.run_module(), do: Enum.each(lost(run_module), &finish/1)
+      :ok
+    end)
   end
 
   defp lost(run_module) do

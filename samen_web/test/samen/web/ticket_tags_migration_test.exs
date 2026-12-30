@@ -173,6 +173,7 @@ defmodule Samen.Web.TicketTagsMigrationTest do
   # false` — a single test process is the only migrator.
   defp run_real_migration! do
     version = 90_000_000_000_000 + System.unique_integer([:positive])
-    Ecto.Migrator.run(Repo, [{version, @migration}], :up, all: true, log: false, migration_lock: false)
+    # a migration runs as the owner of the tables, whom row-level security does not bind
+    Samen.RowSecurity.across("a migration", fn -> Ecto.Migrator.run(Repo, [{version, @migration}], :up, all: true, log: false, migration_lock: false) end)
   end
 end

@@ -15,6 +15,7 @@ defmodule Samen.Dsar.Records do
 
   alias Samen.Erasure.Completeness
   alias Samen.Masked
+  alias Samen.RowSecurity
 
   @type organization :: %{
           checked: boolean(),
@@ -55,17 +56,19 @@ defmodule Samen.Dsar.Records do
   """
   @spec locate(String.t(), String.t(), Ecto.Repo.t(), [module()]) :: {:ok, located()} | {:error, :subject_not_in_org}
   def locate(subject_id, org_id, repo, resources) do
-    holders = Enum.filter(resources, &holds_protected_fields?/1)
-    found = Enum.flat_map(holders, &find(&1, subject_id, repo))
-    orgs = Enum.map(found, & &1.org_id)
+    RowSecurity.across("to refuse a person of another organization", fn ->
+      holders = Enum.filter(resources, &holds_protected_fields?/1)
+      found = Enum.flat_map(holders, &find(&1, subject_id, repo))
+      orgs = Enum.map(found, & &1.org_id)
 
-    cond do
-      Enum.any?(orgs, &(&1 != nil and &1 != org_id)) -> {:error, :subject_not_in_org}
-      org_id in orgs -> {:ok, located(found, nil)}
-      holders == [] -> {:ok, located(found, :no_registered_resources)}
-      found == [] -> {:ok, located(found, :no_record)}
-      true -> {:ok, located(found, :record_without_organization)}
-    end
+      cond do
+        Enum.any?(orgs, &(&1 != nil and &1 != org_id)) -> {:error, :subject_not_in_org}
+        org_id in orgs -> {:ok, located(found, nil)}
+        holders == [] -> {:ok, located(found, :no_registered_resources)}
+        found == [] -> {:ok, located(found, :no_record)}
+        true -> {:ok, located(found, :record_without_organization)}
+      end
+    end)
   end
 
   # the reader of the export sees rows the app shows nowhere
@@ -122,25 +125,27 @@ defmodule Samen.Dsar.Records do
   """
   @spec not_included(String.t(), String.t(), Ecto.Repo.t(), [module()], located()) :: [map()]
   def not_included(subject_id, org_id, repo, resources, located) do
-    residues = Completeness.discover(resources: Enum.filter(resources, &postgres?/1))
+    RowSecurity.with_org(org_id, fn ->
+      residues = Completeness.discover(resources: Enum.filter(resources, &postgres?/1))
 
-    Enum.concat([
-      unknown_resources(resources),
-      record_columns(located.modules, residues),
-      lookup_indexes(located.modules, residues),
-      custom_fields(residues),
-      files(residues, subject_id, org_id, repo),
-      reviewed_columns(repo),
-      transcripts(residues),
-      [
-        %{
-          kind: :other_records,
-          note:
-            "This export covers one record. Other records about the same person, in this organisation or another, have " <>
-              "their own ids and are exported one by one."
-        }
-      ]
-    ])
+      Enum.concat([
+        unknown_resources(resources),
+        record_columns(located.modules, residues),
+        lookup_indexes(located.modules, residues),
+        custom_fields(residues),
+        files(residues, subject_id, org_id, repo),
+        reviewed_columns(repo),
+        transcripts(residues),
+        [
+          %{
+            kind: :other_records,
+            note:
+              "This export covers one record. Other records about the same person, in this organisation or another, have " <>
+                "their own ids and are exported one by one."
+          }
+        ]
+      ])
+    end)
   end
 
   defp unknown_resources([]) do

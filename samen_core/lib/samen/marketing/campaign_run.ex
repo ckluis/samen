@@ -22,6 +22,7 @@ defmodule Samen.Marketing.CampaignRun do
   alias Samen.Delivery.Claim
   alias Samen.Marketing.{Campaigns, Email, Mount}
   alias Samen.Observability.Failure
+  alias Samen.RowSecurity
 
   # So many emails in a row that did not leave stop the campaign: the next ones would fail as well.
   @streak 10
@@ -220,17 +221,19 @@ defmodule Samen.Marketing.CampaignRun do
   @spec take(ref(), String.t()) ::
           {:ok, {:send, Ash.Resource.Record.t()} | {:refused, atom()} | :gone} | {:error, :stopped | :lists_unreadable}
   def take(ref, id) do
-    may_go = fn row ->
-      case Email.mailable(ref.mount, ref.org_id, row.subscriber_id) do
-        {:ok, subscriber} -> {:send, subscriber}
-        {:refuse, reason} -> {:refuse, reason}
-        {:error, :unavailable} -> {:stop, :lists_unreadable}
+    RowSecurity.with_org(ref.org_id, fn ->
+      may_go = fn row ->
+        case Email.mailable(ref.mount, ref.org_id, row.subscriber_id) do
+          {:ok, subscriber} -> {:send, subscriber}
+          {:refuse, reason} -> {:refuse, reason}
+          {:error, :unavailable} -> {:stop, :lists_unreadable}
+        end
       end
-    end
 
-    # the campaign first: whoever pauses it holds its row and then waits for no email
-    still_sending = fn -> with {:ok, _campaign} <- running(ref, :share), do: :ok end
-    Claim.take(claim(ref), id, may_go, still_sending)
+      # the campaign first: whoever pauses it holds its row and then waits for no email
+      still_sending = fn -> with {:ok, _campaign} <- running(ref, :share), do: :ok end
+      Claim.take(claim(ref), id, may_go, still_sending)
+    end)
   end
 
   # The emails this campaign queued itself. One that somebody queued by hand has no run and a job of its own.

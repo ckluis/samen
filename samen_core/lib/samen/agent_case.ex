@@ -191,7 +191,7 @@ defmodule Samen.AgentCase do
     {:ok, run_pk} = Ecto.UUID.dump(run.id)
 
     %{columns: columns, rows: [row]} =
-      Ecto.Adapters.SQL.query!(repo, "SELECT * FROM ai_agent_run WHERE arn_id = $1", [run_pk])
+      repo.query!("SELECT * FROM ai_agent_run WHERE arn_id = $1", [run_pk])
 
     raw = Enum.zip(columns, row)
     {_col, transcript} = Enum.find(raw, fn {col, _} -> col == "pii_arn_transcript" end)

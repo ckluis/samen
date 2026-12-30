@@ -17,46 +17,49 @@ defmodule Samen.Impersonation.ExpireWorker do
   use Oban.Worker, queue: :maintenance, max_attempts: 5
 
   alias Samen.Impersonation.{Session, Sessions}
+  alias Samen.RowSecurity
 
   import Ecto.Query, only: [from: 2]
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"session_id" => session_id}}) do
-    repo = Sessions.repo()
-    now = DateTime.utc_now()
+    RowSecurity.across("a session is found by its id", fn ->
+      repo = Sessions.repo()
+      now = DateTime.utc_now()
 
-    case repo.get(Session, session_id) do
-      nil ->
-        # Session gone (e.g. org erased) — nothing to close. Idempotent.
-        :ok
+      case repo.get(Session, session_id) do
+        nil ->
+          # Session gone (e.g. org erased) — nothing to close. Idempotent.
+          :ok
 
-      %Session{closed_at: closed_at} = session when is_nil(closed_at) ->
-        # Flip to closed only if still open. UPDATE that only touches closed_at /
-        # close_cause (NOT expires_at — no renew-in-place) and only where closed_at is
-        # still NULL, so a concurrent manual close is safe.
-        {count, _} =
-          repo.update_all(
-            from(s in Session,
-              where: s.id == ^session_id and is_nil(s.closed_at)
-            ),
-            set: [closed_at: now, close_cause: "expired", updated_at: now]
-          )
+        %Session{closed_at: closed_at} = session when is_nil(closed_at) ->
+          # Flip to closed only if still open. UPDATE that only touches closed_at /
+          # close_cause (NOT expires_at — no renew-in-place) and only where closed_at is
+          # still NULL, so a concurrent manual close is safe.
+          {count, _} =
+            repo.update_all(
+              from(s in Session,
+                where: s.id == ^session_id and is_nil(s.closed_at)
+              ),
+              set: [closed_at: now, close_cause: "expired", updated_at: now]
+            )
 
-        if count == 1 do
-          Sessions.emit_event(repo, "expired", %{
-            org_id: session.org_id,
-            operator_id: "system:auto_expire",
-            session_id: session.id,
-            reason: session.reason,
-            detail: "auto-closed at expires_at=#{DateTime.to_iso8601(session.expires_at)}"
-          })
-        end
+          if count == 1 do
+            Sessions.emit_event(repo, "expired", %{
+              org_id: session.org_id,
+              operator_id: "system:auto_expire",
+              session_id: session.id,
+              reason: session.reason,
+              detail: "auto-closed at expires_at=#{DateTime.to_iso8601(session.expires_at)}"
+            })
+          end
 
-        :ok
+          :ok
 
-      %Session{} ->
-        # Already closed (manual close won the race) — idempotent no-op.
-        :ok
-    end
+        %Session{} ->
+          # Already closed (manual close won the race) — idempotent no-op.
+          :ok
+      end
+    end)
   end
 end

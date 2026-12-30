@@ -126,7 +126,7 @@ defmodule Samen.OrgIdPinnedGuard do
       :ok =
         :telemetry.attach_many(
           id,
-          events,
+          [[:samen, :row_security, :transaction] | events],
           fn _event, _measurements, meta, _config ->
             if self() == walker or walker in List.wrap(Process.get(:"$callers")),
               do: send(walker, {:org_pin_walk_query, meta[:query]})

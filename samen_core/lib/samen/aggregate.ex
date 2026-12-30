@@ -77,6 +77,7 @@ defmodule Samen.Aggregate do
   """
 
   alias Samen.Aggregate.{Actor, CohortSpec, Dp, Privacy, QueryBudget, Suppressed}
+  alias Samen.RowSecurity
 
   @doc """
   Read every row of an aggregate-plane resource with the singleton token-blind
@@ -111,7 +112,7 @@ defmodule Samen.Aggregate do
       actor = Keyword.get(opts, :actor, Actor.new())
       query = Keyword.get(opts, :query, resource)
 
-      case Ash.read(query, actor: actor, authorize?: true) do
+      case RowSecurity.across("totals of every organization, for the aggregate actor", fn -> Ash.read(query, actor: actor, authorize?: true) end) do
         {:ok, rows} ->
           # The read passed the default-deny policy (so the actor IS the aggregate
           # actor). Now route the rows through the output-privacy pipeline:

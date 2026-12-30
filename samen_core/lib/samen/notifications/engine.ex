@@ -64,6 +64,7 @@ defmodule Samen.Notifications.Engine do
   require Logger
 
   alias Samen.Identity.Reader
+  alias Samen.RowSecurity
   alias Samen.Scopes.Primitives.Audit
 
   @doc """
@@ -99,40 +100,42 @@ defmodule Samen.Notifications.Engine do
   @spec notify(map(), keyword()) ::
           {:ok, struct()} | {:ok, :suppressed} | {:error, term()}
   def notify(request, opts \\ []) when is_map(request) do
-    notification_mod = opt(opts, :notification_module)
-    preference_mod = opt(opts, :preference_module)
-    repo = opt(opts, :repo)
-    broadcaster = opt(opts, :broadcaster) || Samen.Notifications.LogBroadcaster
+    RowSecurity.with_org(fetch(request, :org_id), fn ->
+      notification_mod = opt(opts, :notification_module)
+      preference_mod = opt(opts, :preference_module)
+      repo = opt(opts, :repo)
+      broadcaster = opt(opts, :broadcaster) || Samen.Notifications.LogBroadcaster
 
-    org_id = fetch(request, :org_id)
-    recipient_id = fetch(request, :recipient_id)
-    event_type = fetch(request, :event_type)
-    channel = Map.get(request, :channel, :in_app)
+      org_id = fetch(request, :org_id)
+      recipient_id = fetch(request, :recipient_id)
+      event_type = fetch(request, :event_type)
+      channel = Map.get(request, :channel, :in_app)
 
-    cond do
-      is_nil(notification_mod) ->
-        {:error, :no_notification_module}
+      cond do
+        is_nil(notification_mod) ->
+          {:error, :no_notification_module}
 
-      is_nil(org_id) or is_nil(recipient_id) or is_nil(event_type) ->
-        {:error, :incomplete_request}
+        is_nil(org_id) or is_nil(recipient_id) or is_nil(event_type) ->
+          {:error, :incomplete_request}
 
-      suppressed?(preference_mod, org_id, recipient_id, event_type, channel) ->
-        # RED PATH: a suppressed event type creates NO record — nothing is written,
-        # nothing is dispatched, nothing is broadcast. The engine is provably silent.
-        {:ok, :suppressed}
+        suppressed?(preference_mod, org_id, recipient_id, event_type, channel) ->
+          # RED PATH: a suppressed event type creates NO record — nothing is written,
+          # nothing is dispatched, nothing is broadcast. The engine is provably silent.
+          {:ok, :suppressed}
 
-      true ->
-        create_and_dispatch(
-          notification_mod,
-          repo,
-          broadcaster,
-          org_id,
-          recipient_id,
-          event_type,
-          channel,
-          request
-        )
-    end
+        true ->
+          create_and_dispatch(
+            notification_mod,
+            repo,
+            broadcaster,
+            org_id,
+            recipient_id,
+            event_type,
+            channel,
+            request
+          )
+      end
+    end)
   end
 
   @doc """

@@ -10,6 +10,7 @@ defmodule Samen.Delivery.StoppedAddress.People do
 
   alias Samen.Api.PiiResolution
   alias Samen.Identity.MailRecipient
+  alias Samen.RowSecurity
   alias Samen.{Marketing, Sequences}
   alias Samen.Observability.Failure
 
@@ -44,7 +45,9 @@ defmodule Samen.Delivery.StoppedAddress.People do
 
   defp read(repo, resource, field, org_id, person_id) do
     # authz-scope: the framework's own work; one record by id, bounded to its organization
-    case repo.one(from(p in resource, where: p.id == ^person_id and p.org_id == ^org_id)) do
+    query = from(p in resource, where: p.id == ^person_id and p.org_id == ^org_id)
+
+    case RowSecurity.with_org(org_id, fn -> repo.one(query) end) do
       nil -> {:ok, []}
       person -> person |> List.wrap() |> PiiResolution.resolve(resource, %{plane: :tenant}, repo: repo) |> hd() |> Map.fetch!(field) |> told(person_id, repo)
     end

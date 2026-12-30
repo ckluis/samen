@@ -180,9 +180,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
 
   defp audit_events(subject_ref) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT ach_event_type, ach_actor_id FROM aud_chain WHERE ach_subject_id = $1",
+      Driftwood.Repo.query!("SELECT ach_event_type, ach_actor_id FROM aud_chain WHERE ach_subject_id = $1",
         [subject_ref]
       )
 

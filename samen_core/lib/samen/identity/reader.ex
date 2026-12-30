@@ -17,6 +17,7 @@ defmodule Samen.Identity.Reader do
 
   require Ash.Query
 
+  alias Samen.RowSecurity
   alias Samen.{Languages, TimeZones}
   alias Samen.Identity.ActiveMember
   alias Samen.Observability.Failure
@@ -76,7 +77,9 @@ defmodule Samen.Identity.Reader do
   end
 
   defp read(org_id, stored) do
-    stored.()
+    RowSecurity.across("the organizations of an account", fn ->
+      stored.()
+    end)
   rescue
     e ->
       Failure.report(:person_language, org_id, e)

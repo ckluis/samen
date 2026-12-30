@@ -579,7 +579,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       :ok
     end
 
-    defp ddl!(sql), do: Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, sql, [])
+    defp ddl!(sql), do: Samen.WebTest.Repo.query!(sql, [])
 
     test "revenue: a missing mrr_revenue_rollup is the honest empty, logged once as not-adopted, never an error", %{
       mount: mount
@@ -1089,7 +1089,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       socket = dlq(:operator_admin)
       # A REAL insert failure inside the replay transaction (a CHECK no job row can satisfy; it rolls back with the
       # sandbox). A DROP TABLE would disconnect the pooled connection on the type reload, not just fail the insert.
-      Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE oban_jobs ADD CONSTRAINT zz_p3_no_jobs CHECK (false) NOT VALID", [])
+      Repo.query!("ALTER TABLE oban_jobs ADD CONSTRAINT zz_p3_no_jobs CHECK (false) NOT VALID", [])
 
       socket = failing(fn -> event(WebhookDlqLive, socket, "replay", %{"id" => dead.id}) end)
 
@@ -1208,9 +1208,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       # POSITIVE CONTROL first: the same call with a healthy table opens.
       assert {:ok, _actor, _info} = Impersonation.gate(operator_id, org_id, nil)
 
-      Ecto.Adapters.SQL.query!(
-        Samen.WebTest.Repo,
-        "ALTER TABLE imp_impersonation_session RENAME COLUMN imp_operator_id TO imp_operator_id_renamed",
+      Samen.WebTest.Repo.query!("ALTER TABLE imp_impersonation_session RENAME COLUMN imp_operator_id TO imp_operator_id_renamed",
         []
       )
 
@@ -1290,9 +1288,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
 
       column = display_name_column(Person)
 
-      Ecto.Adapters.SQL.query!(
-        Samen.WebTest.Repo,
-        "ALTER TABLE #{table} ADD CONSTRAINT zz_csv_outage CHECK (position('Boom' in #{column}) = 0) NOT VALID",
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} ADD CONSTRAINT zz_csv_outage CHECK (position('Boom' in #{column}) = 0) NOT VALID",
         []
       )
 

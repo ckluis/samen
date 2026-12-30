@@ -7,18 +7,22 @@ defmodule Samen.Jobs.OverdueReportWorker do
 
   require Logger
 
+  alias Samen.RowSecurity
+
   @impl Oban.Worker
   def perform(_job) do
-    for %{held: held} = scan when held > 0 <- Samen.Jobs.Overdue.report() do
-      metadata = %{resource: inspect(scan.resource), trigger: scan.trigger}
-      :telemetry.execute([:samen, :jobs, :overdue_held], %{count: held}, metadata)
+    RowSecurity.across("the overdue rows of every organization", fn ->
+      for %{held: held} = scan when held > 0 <- Samen.Jobs.Overdue.report() do
+        metadata = %{resource: inspect(scan.resource), trigger: scan.trigger}
+        :telemetry.execute([:samen, :jobs, :overdue_held], %{count: held}, metadata)
 
-      Logger.warning(
-        "[Samen.Jobs] #{held} overdue row(s) held by #{metadata.resource} #{scan.trigger}: " <>
-          "release or drop them with mix samen.jobs.overdue"
-      )
-    end
+        Logger.warning(
+          "[Samen.Jobs] #{held} overdue row(s) held by #{metadata.resource} #{scan.trigger}: " <>
+            "release or drop them with mix samen.jobs.overdue"
+        )
+      end
 
-    :ok
+      :ok
+    end)
   end
 end

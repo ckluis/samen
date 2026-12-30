@@ -13,6 +13,7 @@ defmodule Samen.Identity.Suspended do
   require Ash.Query
 
   alias Samen.Identity.ActiveMember
+  alias Samen.RowSecurity
   alias Samen.Suite.Names
 
   @doc """
@@ -23,19 +24,21 @@ defmodule Samen.Identity.Suspended do
   def among(_membership, []), do: {:ok, []}
 
   def among(membership, org_ids) do
-    if org = with_suspension(membership) do
-      org
-      |> Ash.Query.filter(id in ^org_ids and not is_nil(suspended_at))
-      |> Ash.Query.select([:id])
-      # authz-scope: authorization-boundary read, which of the organizations a person or key asks about are closed to everybody
-      |> Ash.read(authorize?: false)
-      |> case do
-        {:ok, rows} -> {:ok, Enum.map(rows, & &1.id)}
-        {:error, reason} -> {:error, reason}
+    RowSecurity.across("which of these organizations are suspended", fn ->
+      if org = with_suspension(membership) do
+        org
+        |> Ash.Query.filter(id in ^org_ids and not is_nil(suspended_at))
+        |> Ash.Query.select([:id])
+        # authz-scope: authorization-boundary read, which of the organizations a person or key asks about are closed to everybody
+        |> Ash.read(authorize?: false)
+        |> case do
+          {:ok, rows} -> {:ok, Enum.map(rows, & &1.id)}
+          {:error, reason} -> {:error, reason}
+        end
+      else
+        {:ok, []}
       end
-    else
-      {:ok, []}
-    end
+    end)
   end
 
   @doc false

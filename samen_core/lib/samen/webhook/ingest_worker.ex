@@ -36,27 +36,30 @@ defmodule Samen.Webhook.IngestWorker do
 
   use Oban.Worker, queue: :webhooks_in, max_attempts: 20
 
+  alias Samen.RowSecurity
   alias Samen.Webhook.{Dispatch, Event}
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args} = job) do
-    repo = resolve_repo(args)
-    event_id = Map.get(args, "event_id") || Map.get(args, :event_id)
+    RowSecurity.across("an event from outside is found by its id", fn ->
+      repo = resolve_repo(args)
+      event_id = Map.get(args, "event_id") || Map.get(args, :event_id)
 
-    case repo && event_id && Event.get(repo, event_id) do
-      nil when is_nil(repo) and not is_nil(event_id) ->
-        # An event to process but no repo to read it from (unconfigured or unresolvable): acknowledging would strand a
-        # verified inbound envelope unprocessed for good. A retried, reported error instead.
-        Samen.Observability.Failure.report(:webhook_ingest_repo, nil, :unresolved_repo)
-        {:error, :repo_unavailable}
+      case repo && event_id && Event.get(repo, event_id) do
+        nil when is_nil(repo) and not is_nil(event_id) ->
+          # An event to process but no repo to read it from (unconfigured or unresolvable): acknowledging would strand a
+          # verified inbound envelope unprocessed for good. A retried, reported error instead.
+          Samen.Observability.Failure.report(:webhook_ingest_repo, nil, :unresolved_repo)
+          {:error, :repo_unavailable}
 
-      nil ->
-        # No id, or the row is gone — nothing to do, acknowledge.
-        :ok
+        nil ->
+          # No id, or the row is gone — nothing to do, acknowledge.
+          :ok
 
-      %Event{} = event ->
-        process(repo, event, job)
-    end
+        %Event{} = event ->
+          process(repo, event, job)
+      end
+    end)
   end
 
   @doc """

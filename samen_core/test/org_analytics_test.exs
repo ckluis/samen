@@ -40,9 +40,7 @@ defmodule Samen.OrgAnalyticsTest do
   # Seed one cohort row for an org via raw SQL (the projection is read-only — rows arrive
   # from a rollup refresh in production; here we plant them directly).
   defp seed(org_id, kind, subject_count, metric) do
-    Ecto.Adapters.SQL.query!(
-      Repo,
-      "INSERT INTO oea_org_metric (oea_org_id, oea_kind, oea_subject_count, oea_metric) VALUES ($1, $2, $3, $4)",
+    Repo.query!("INSERT INTO oea_org_metric (oea_org_id, oea_kind, oea_subject_count, oea_metric) VALUES ($1, $2, $3, $4)",
       [Ecto.UUID.dump!(org_id), kind, subject_count, metric]
     )
   end

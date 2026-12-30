@@ -30,9 +30,7 @@ defmodule Driftwood.BrokerRollup do
 
     {:ok, result} =
       repo.transaction(fn ->
-        Ecto.Adapters.SQL.query!(
-          repo,
-          "DELETE FROM dbs_broker_summary WHERE dbs_org_id = $1",
+        repo.query!("DELETE FROM dbs_broker_summary WHERE dbs_org_id = $1",
           [org_bin]
         )
 
@@ -42,9 +40,7 @@ defmodule Driftwood.BrokerRollup do
         # fop_value is now the money_with_currency composite — sum its minor units
         # directly ((composite).amount * 100).
         %{num_rows: status_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO dbs_broker_summary
               (dbs_org_id, dbs_status, dbs_load_count, dbs_gross_cents,
                dbs_settlement_count, dbs_net_payable_cents, dbs_refreshed_at)
@@ -66,9 +62,7 @@ defmodule Driftwood.BrokerRollup do
         # Single SETTLEMENT-total row for this org. net_payable = max(gross - advances
         # - trunc(gross*bps/10000) - claims, 0), gross = linehaul + fuel + accessorial
         # — the Driftwood.Context reshape, reproduced exactly (OR-5 truncation).
-        Ecto.Adapters.SQL.query!(
-          repo,
-          """
+        repo.query!("""
           INSERT INTO dbs_broker_summary
             (dbs_org_id, dbs_status, dbs_load_count, dbs_gross_cents,
              dbs_settlement_count, dbs_net_payable_cents, dbs_refreshed_at)
@@ -109,9 +103,7 @@ defmodule Driftwood.BrokerRollup do
     org_bin = Ecto.UUID.dump!(to_string(org_id))
 
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        """
+      repo.query!("""
         SELECT dbs_status, dbs_load_count, dbs_gross_cents, dbs_settlement_count, dbs_net_payable_cents
         FROM dbs_broker_summary
         WHERE dbs_org_id = $1

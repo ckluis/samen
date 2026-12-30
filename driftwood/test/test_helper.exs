@@ -24,6 +24,9 @@ Samen.AuditEvent.PartitionManager.ensure_contiguous_partitions(Repo, Date.utc_to
 
 {:ok, _} = Oban.start_link(Application.fetch_env!(:samen_core, Oban))
 
+# The suite with the second lock on (ADR-066): SAMEN_ROW_SECURITY=1
+if System.get_env("SAMEN_ROW_SECURITY") == "1", do: Samen.RowSecurity.TestRows.on!(Repo)
+
 Ecto.Adapters.SQL.Sandbox.mode(Repo, :manual)
 
 # The adversarial suite (test/adversarial/, tagged :adversarial) is EXCLUDED from

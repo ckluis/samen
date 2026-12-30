@@ -35,9 +35,7 @@ defmodule Driftwood.CdlVaultTest do
     # Read the RAW physical column straight from the DB (bypassing Ash), so we see
     # exactly what landed on disk.
     %{rows: [[raw]]} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
+      Driftwood.Repo.query!("SELECT pii_drv_cdl_number FROM drv_driver WHERE drv_id = $1",
         [Ecto.UUID.dump!(to_string(driver.id))]
       )
 
@@ -66,9 +64,7 @@ defmodule Driftwood.CdlVaultTest do
     driver = create_driver("CDL-VAULTED")
 
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT vault_name, field_name, state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
+      Driftwood.Repo.query!("SELECT vault_name, field_name, state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
         [to_string(driver.id), "pii_cdl"]
       )
 
@@ -81,9 +77,7 @@ defmodule Driftwood.CdlVaultTest do
     {:ok, _attestation} = Samen.Erasure.shred(to_string(driver.id), repo: Driftwood.Repo)
 
     %{rows: [[state]]} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
+      Driftwood.Repo.query!("SELECT state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
         [to_string(driver.id), "pii_cdl"]
       )
 

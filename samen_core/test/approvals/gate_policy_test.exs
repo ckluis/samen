@@ -139,8 +139,9 @@ defmodule Samen.Approvals.GatePolicyTest do
       approver = Ecto.UUID.generate()
       refute approver == requester.id
 
+      # across: the refusal looked at here is the app's own, not that of row-level security, which would hide the record (ADR-066)
       assert {:error, {:gate_action_failed, %Ash.Error.Forbidden{}}} =
-               Approvals.approve(approval.id, approver)
+               Samen.RowSecurity.across("a test", fn -> Approvals.approve(approval.id, approver) end)
 
       # The write did NOT happen: approval is consent, not privilege.
       published = reload(doc)

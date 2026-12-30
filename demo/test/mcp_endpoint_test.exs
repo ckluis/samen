@@ -83,7 +83,7 @@ defmodule Demo.McpEndpointTest do
 
       log =
         capture_log(fn ->
-          Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+          Repo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
           send(self(), {:conn, post(rpc("ping"), raw)})
         end)
 

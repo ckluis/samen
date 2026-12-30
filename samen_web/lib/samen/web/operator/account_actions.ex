@@ -20,6 +20,7 @@ defmodule Samen.Web.Operator.AccountActions do
 
   alias Samen.Billing.{Platform, PlatformWrites}
   alias Samen.Identity.{AccountRef, AuditAccountWrite}
+  alias Samen.RowSecurity
   alias Samen.Scopes.Support.AccountNote
   alias Samen.Type.Money, as: Cents
   alias Samen.Web.{Mount, Operator}
@@ -106,15 +107,17 @@ defmodule Samen.Web.Operator.AccountActions do
   """
   @spec run(Mount.t(), term(), String.t() | nil, String.t(), String.t(), map()) :: {:ok, String.t()} | {:error, String.t()}
   def run(mount, role, operator_id, id, what, form) when what in @writes do
-    with :ok <- if(may?(role, what), do: :ok, else: {:error, :forbidden}),
-         :ok <- if(is_binary(operator_id) and operator_id != "", do: :ok, else: {:error, :no_operator}),
-         {:ok, org} <- account(mount, id),
-         {:ok, reason} <- reason(what, form["reason"]),
-         {:ok, code} <- write(what, %{mount: mount, org: org, tenant: AccountRef.of(org), who: %{actor_id: operator_id, reason: reason}}, form) do
-      {:ok, code}
-    else
-      {:error, reason} -> {:error, code(reason)}
-    end
+    RowSecurity.across("the operator works on an account, which is an organization of its own", fn ->
+      with :ok <- if(may?(role, what), do: :ok, else: {:error, :forbidden}),
+           :ok <- if(is_binary(operator_id) and operator_id != "", do: :ok, else: {:error, :no_operator}),
+           {:ok, org} <- account(mount, id),
+           {:ok, reason} <- reason(what, form["reason"]),
+           {:ok, code} <- write(what, %{mount: mount, org: org, tenant: AccountRef.of(org), who: %{actor_id: operator_id, reason: reason}}, form) do
+        {:ok, code}
+      else
+        {:error, reason} -> {:error, code(reason)}
+      end
+    end)
   end
 
   def run(_mount, _role, _operator_id, _id, _what, _form), do: {:error, "unknown"}

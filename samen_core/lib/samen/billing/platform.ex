@@ -21,6 +21,7 @@ defmodule Samen.Billing.Platform do
   require Ecto.Query
 
   alias Samen.Observability.Failure
+  alias Samen.RowSecurity
 
   @type platform :: %{required(:namespace) => module(), required(:repo) => module(), optional(atom()) => term()}
   @type plan_spec :: %{
@@ -111,17 +112,19 @@ defmodule Samen.Billing.Platform do
   """
   @spec plans(platform()) :: {:ok, [%{plan: struct(), price: struct() | nil}]} | {:error, term()}
   def plans(platform) do
-    with {:ok, operator} <- operator_org_id(platform),
-         {:ok, plans} <-
-           platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and enabled == true) |> Ash.read(authorize?: false),
-         {:ok, prices} <- active_prices(platform, operator) do
-      by_plan = Enum.group_by(prices, & &1.plan_id)
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator} <- operator_org_id(platform),
+           {:ok, plans} <-
+             platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and enabled == true) |> Ash.read(authorize?: false),
+           {:ok, prices} <- active_prices(platform, operator) do
+        by_plan = Enum.group_by(prices, & &1.plan_id)
 
-      {:ok,
-       plans
-       |> Enum.map(&%{plan: &1, price: by_plan |> Map.get(&1.id, []) |> newest()})
-       |> Enum.sort_by(&{cents(&1.price), &1.plan.name})}
-    end
+        {:ok,
+         plans
+         |> Enum.map(&%{plan: &1, price: by_plan |> Map.get(&1.id, []) |> newest()})
+         |> Enum.sort_by(&{cents(&1.price), &1.plan.name})}
+      end
+    end)
   end
 
   defp active_prices(platform, operator) do
@@ -157,22 +160,24 @@ defmodule Samen.Billing.Platform do
   """
   @spec subscription(platform(), String.t()) :: {:ok, map() | nil} | {:error, term()}
   def subscription(platform, tenant_org_id) do
-    with {:ok, operator} <- operator_org_id(platform),
-         {:ok, customers} <- customers(platform, operator, tenant_org_id),
-         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)) do
-      case subscriptions do
-        [] ->
-          {:ok, nil}
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator} <- operator_org_id(platform),
+           {:ok, customers} <- customers(platform, operator, tenant_org_id),
+           {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)) do
+        case subscriptions do
+          [] ->
+            {:ok, nil}
 
-        rows ->
-          row = Enum.max_by(rows, &{live?(&1), &1.inserted_at, &1.id}, &before?/2)
+          rows ->
+            row = Enum.max_by(rows, &{live?(&1), &1.inserted_at, &1.id}, &before?/2)
 
-          with {:ok, plan} <- plan(platform, operator, row.plan_id) do
-            customer = Enum.find(customers, &(&1.id == row.customer_id))
-            {:ok, %{subscription: row, plan: plan, customer_ref: customer.provider_customer_ref, live?: live?(row)}}
-          end
+            with {:ok, plan} <- plan(platform, operator, row.plan_id) do
+              customer = Enum.find(customers, &(&1.id == row.customer_id))
+              {:ok, %{subscription: row, plan: plan, customer_ref: customer.provider_customer_ref, live?: live?(row)}}
+            end
+        end
       end
-    end
+    end)
   end
 
   defp before?({live, at, id}, {live, other_at, other_id}), do: later?({at, id}, {other_at, other_id})
@@ -183,9 +188,11 @@ defmodule Samen.Billing.Platform do
   @doc "The provider's customer id of the organisation `tenant_org_id`, or `nil`: a second checkout is made for the same customer."
   @spec customer_ref(platform(), String.t()) :: {:ok, String.t() | nil} | {:error, term()}
   def customer_ref(platform, tenant_org_id) do
-    with {:ok, operator} <- operator_org_id(platform), {:ok, customers} <- customers(platform, operator, tenant_org_id) do
-      {:ok, Enum.find_value(customers, & &1.provider_customer_ref)}
-    end
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator} <- operator_org_id(platform), {:ok, customers} <- customers(platform, operator, tenant_org_id) do
+        {:ok, Enum.find_value(customers, & &1.provider_customer_ref)}
+      end
+    end)
   end
 
   @doc """
@@ -194,14 +201,16 @@ defmodule Samen.Billing.Platform do
   """
   @spec entitled?(platform(), String.t(), atom()) :: boolean()
   def entitled?(platform, tenant_org_id, feature) when is_atom(feature) do
-    with {:ok, operator, ids} <- subscription_ids(platform, tenant_org_id),
-         {:ok, granted?} <- granted?(platform, operator, ids, feature) do
-      granted?
-    else
-      {:error, reason} ->
-        Failure.report(:platform_entitlement, tenant_org_id, reason)
-        false
-    end
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator, ids} <- subscription_ids(platform, tenant_org_id),
+           {:ok, granted?} <- granted?(platform, operator, ids, feature) do
+        granted?
+      else
+        {:error, reason} ->
+          Failure.report(:platform_entitlement, tenant_org_id, reason)
+          false
+      end
+    end)
   end
 
   defp granted?(_platform, _operator, [], _feature), do: {:ok, false}
@@ -221,27 +230,31 @@ defmodule Samen.Billing.Platform do
   @doc false
   # the operator organisation, and its subscriptions that stand for one organisation
   def subscription_ids(platform, tenant_org_id) do
-    with {:ok, operator} <- operator_org_id(platform),
-         {:ok, customers} <- customers(platform, operator, tenant_org_id),
-         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
-         do: {:ok, operator, for(row <- subscriptions, row.status in @access_statuses, do: row.id)}
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator} <- operator_org_id(platform),
+           {:ok, customers} <- customers(platform, operator, tenant_org_id),
+           {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
+           do: {:ok, operator, for(row <- subscriptions, row.status in @access_statuses, do: row.id)}
+    end)
   end
 
   @doc false
   # The operator's customers that stand for one organisation, oldest first. No personal field is selected.
   def customers(platform, operator, tenant_org_id) when is_binary(tenant_org_id) do
-    customer = resource(platform, Customer)
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      customer = resource(platform, Customer)
 
-    query =
-      if linked?(customer),
-        do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
-        else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
+      query =
+        if linked?(customer),
+          do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
+          else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
 
-    query
-    |> Ash.Query.filter(org_id == ^operator)
-    |> Ash.Query.select([:id, :org_id, :provider_customer_ref, link_field(customer), :inserted_at])
-    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
-    |> Ash.read(authorize?: false)
+      query
+      |> Ash.Query.filter(org_id == ^operator)
+      |> Ash.Query.select([:id, :org_id, :provider_customer_ref, link_field(customer), :inserted_at])
+      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+      |> Ash.read(authorize?: false)
+    end)
   end
 
   def customers(_platform, _operator, _tenant_org_id), do: {:error, :no_tenant_org}
@@ -260,7 +273,9 @@ defmodule Samen.Billing.Platform do
   def plan(_platform, _operator, nil), do: {:ok, nil}
 
   def plan(platform, operator, plan_id) do
-    platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and id == ^plan_id) |> Ash.read_one(authorize?: false)
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and id == ^plan_id) |> Ash.read_one(authorize?: false)
+    end)
   end
 
   # --- the plans of the app, written to the operator's book --------------------------------------------------------
@@ -280,13 +295,15 @@ defmodule Samen.Billing.Platform do
   @spec sync_plans(platform(), [plan_spec()]) ::
           {:ok, %{created: non_neg_integer(), updated: non_neg_integer(), unchanged: non_neg_integer()}} | {:error, term()}
   def sync_plans(platform, specs) do
-    with {:ok, operator} <- operator_org_id(platform), :ok <- check_specs(platform, specs) do
-      platform.repo.transaction(fn ->
-        declare_tenant_field(platform, operator)
-        done = for spec <- specs, do: platform |> sync_plan(operator, spec) |> written!(platform.repo)
-        Map.merge(%{created: 0, updated: 0, unchanged: 0}, Enum.frequencies(done))
-      end)
-    end
+    RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+      with {:ok, operator} <- operator_org_id(platform), :ok <- check_specs(platform, specs) do
+        platform.repo.transaction(fn ->
+          declare_tenant_field(platform, operator)
+          done = for spec <- specs, do: platform |> sync_plan(operator, spec) |> written!(platform.repo)
+          Map.merge(%{created: 0, updated: 0, unchanged: 0}, Enum.frequencies(done))
+        end)
+      end
+    end)
   end
 
   @doc """

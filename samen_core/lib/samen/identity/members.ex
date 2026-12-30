@@ -42,6 +42,7 @@ defmodule Samen.Identity.Members do
   alias Samen.Identity.Confirm
   alias Samen.Identity.Invite
   alias Samen.Identity.MembershipWrite
+  alias Samen.RowSecurity
   alias Samen.Scope.Role
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
@@ -159,7 +160,7 @@ defmodule Samen.Identity.Members do
   @doc false
   @spec lock_org(map(), String.t()) :: :ok
   def lock_org(mods, org_id) do
-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
+    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
     :ok
   end
 
@@ -170,13 +171,14 @@ defmodule Samen.Identity.Members do
          {:ok, id} <- cast(membership_id) do
       ctx = %{mods: mods, actor: actor, id: id, org_id: actor.org_id, from: from, removal?: opts[:removal?] == true}
 
-      mods.repo.transaction(fn ->
+      change = fn ->
         case in_transaction(ctx, write) do
           {:ok, done} -> done
           {:error, reason} -> mods.repo.rollback(reason)
         end
-      end)
-      |> case do
+      end
+
+      case RowSecurity.with_org(ctx.org_id, fn -> mods.repo.transaction(change) end) do
         {:ok, done} -> {:ok, finish(mods, ctx, done)}
         {:error, %Ash.Changeset{errors: errors}} -> {:error, refusal(Ash.Error.to_error_class(errors))}
         {:error, reason} -> {:error, refusal(reason)}

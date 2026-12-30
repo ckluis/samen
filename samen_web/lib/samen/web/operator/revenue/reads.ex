@@ -120,7 +120,7 @@ defmodule Samen.Web.Operator.RevenueReads do
     """
 
     with {:ok, org_uuid} <- Ecto.UUID.dump(operator_org_id),
-         {:ok, %{rows: rows}} <- Ecto.Adapters.SQL.query(repo, sql, [org_uuid]) do
+         {:ok, %{rows: rows}} <- repo.query(sql, [org_uuid]) do
       Enum.map(rows, fn [month, kind, delta, count] ->
         %{period_month: month, kind: kind, delta_cents: delta, count: count}
       end)

@@ -14,7 +14,7 @@ defmodule Samen.Web.OperatorAnalyticsZeroAshReadTest do
 
     * **ZERO Ash** — AnalyticsReads contains no `Ash.*` / `Ash.Query.*` call and no
       `Mount.resource/2` resolution. Its ONLY reads are the explicit-LIMIT SQL
-      reads over the `paf` rollup raw table (`Ecto.Adapters.SQL.query/3` — the mrr
+      reads over the `paf` rollup raw table (`repo.query/2` — the mrr
       precedent: never a live `pae` scan).
     * **Non-vacuity** — the scan must actually SEE both rollup SQL reads and a
       realistic module body; a parse/matcher regression that sees nothing cannot
@@ -98,7 +98,7 @@ defmodule Samen.Web.OperatorAnalyticsZeroAshReadTest do
             {n, %{acc | nodes: acc.nodes + 1}}
           end
 
-        {{:., _, [{:__aliases__, _, [:Ecto, :Adapters, :SQL]}, :query]}, _, _} = n, acc ->
+        {{:., _, [{:repo, _, _}, :query]}, _, _} = n, acc ->
           {n, %{acc | sql_reads: acc.sql_reads + 1, nodes: acc.nodes + 1}}
 
         n, acc ->

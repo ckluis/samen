@@ -28,7 +28,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
 
   # -- harness -----------------------------------------------------------------------------------
 
-  defp ddl!(sql), do: Ecto.Adapters.SQL.query!(PawChart.Repo, sql, [])
+  defp ddl!(sql), do: PawChart.Repo.query!(sql, [])
   defp break_select!(table, column), do: ddl!("ALTER TABLE #{table} RENAME COLUMN #{column} TO #{column}_renamed")
   defp break_writes!(table), do: ddl!("ALTER TABLE #{table} ADD CONSTRAINT zz_p4_broken CHECK (false) NOT VALID")
   defp quiet(fun), do: fun |> with_log() |> elem(0)
@@ -550,7 +550,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
       assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == orgs + 4
 
       %{rows: [[tickets]]} =
-        Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT count(*) FROM vsa_ticket WHERE vsa_custom->>'requester_org_id' = '#{@last_tenant}'", [])
+        PawChart.Repo.query!("SELECT count(*) FROM vsa_ticket WHERE vsa_custom->>'requester_org_id' = '#{@last_tenant}'", [])
 
       assert tickets == 1
     end

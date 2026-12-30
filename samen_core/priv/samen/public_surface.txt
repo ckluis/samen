@@ -1735,6 +1735,7 @@ config samen_core Samen.Marketing.Unsubscribe
 config samen_core Samen.Notifications.EmailDispatchWorker
 config samen_core Samen.Notifications.Engine
 config samen_core Samen.Replay
+config samen_core Samen.RowSecurity
 config samen_core Samen.Scopes.Marketing.SendWorker
 config samen_core Samen.Sequences.MailboxReplyCheck
 config samen_core Samen.Sequences.ReplyCheck
@@ -4010,6 +4011,20 @@ function Samen.Rollup.spec/1
 function Samen.Rollup.spec/2
 function Samen.Rollup.specs/0
 function Samen.Rollup.specs/1
+function Samen.RowSecurity.Migration.down/1
+function Samen.RowSecurity.Migration.down/2
+function Samen.RowSecurity.Migration.grant/2
+function Samen.RowSecurity.Migration.policy/0
+function Samen.RowSecurity.Migration.tables/1
+function Samen.RowSecurity.Migration.up/1
+function Samen.RowSecurity.Migration.up/2
+function Samen.RowSecurity.TestRows.on!/1
+function Samen.RowSecurity.across/2
+function Samen.RowSecurity.enabled?/0
+function Samen.RowSecurity.put_across/1
+function Samen.RowSecurity.put_org/1
+function Samen.RowSecurity.rows/0
+function Samen.RowSecurity.with_org/2
 function Samen.Schema.Status.append_only_limitation/1
 function Samen.Schema.Status.boot_check!/1
 function Samen.Schema.Status.boot_check!/2
@@ -5089,6 +5104,12 @@ module Samen.Revenue.Metrics.Waterfall
 module Samen.Revenue.RollupMigration
 module Samen.Rollup
 module Samen.Rollup.Spec
+module Samen.RowSecurity
+module Samen.RowSecurity.Jobs
+module Samen.RowSecurity.Migration
+module Samen.RowSecurity.Repo
+module Samen.RowSecurity.Report
+module Samen.RowSecurity.TestRows
 module Samen.Schema
 module Samen.Schema.AdoptionError
 module Samen.Schema.Irreversible

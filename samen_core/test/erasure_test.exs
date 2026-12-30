@@ -242,9 +242,7 @@ defmodule Samen.ErasureTest do
 
       now = DateTime.utc_now()
 
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        "INSERT INTO pat_patient " <>
+      @repo.query!("INSERT INTO pat_patient " <>
           "(pat_id, pat_org_id, pat_subject_id, pat_care_note, pat_inserted_at, pat_updated_at) " <>
           "VALUES ($1, $2, $3, $4, $5, $6)",
         [
@@ -343,9 +341,7 @@ defmodule Samen.ErasureTest do
 
   defp read_note(pat_id) do
     %{rows: [[note]]} =
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        "SELECT pat_care_note FROM pat_patient WHERE pat_id = $1",
+      @repo.query!("SELECT pat_care_note FROM pat_patient WHERE pat_id = $1",
         [Ecto.UUID.dump!(pat_id)]
       )
 
