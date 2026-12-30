@@ -25,6 +25,7 @@ defmodule Samen.Gen.AppTest do
       api: Keyword.get(opts, :api, web?),
       deploy: Keyword.get(opts, :deploy, false),
       key_store: opts[:key_store],
+      row_security: opts[:row_security],
       modules: Keyword.get(opts, :modules),
       billing: Keyword.get(opts, :billing),
       port: Keyword.get(opts, :port, 4050),
@@ -259,6 +260,30 @@ defmodule Samen.Gen.AppTest do
 
       assert Samen.Gen.Templates.files(true, true, true) == Samen.Gen.Templates.files(true, true, true, :file)
       assert_raise FunctionClauseError, fn -> Samen.Gen.Templates.files(true, true, true, String.to_atom("other")) end
+    end
+  end
+
+  describe "the second lock (ADR-066)" do
+    @files ["priv/repo/migrations/20261230120000_row_security.exs", "test/row_security_test.exs"]
+
+    test "is off unless it is asked for, and then nothing of the app speaks of it but the code that waits for the switch" do
+      assert spec().row_security? == false
+      assert spec(row_security: true).row_security? == true
+
+      for web? <- [true, false] do
+        off = Samen.Gen.Templates.files(web?, web?, web?, :file, :path)
+        on = Samen.Gen.Templates.files(web?, web?, web?, :file, :path, true)
+
+        assert Enum.map(on, &elem(&1, 0)) -- Enum.map(off, &elem(&1, 0)) == @files
+        waiting = ["lib/<%= otp_app %>/repo.ex" | if(web?, do: ["lib/<%= otp_app %>_web/api/key_auth_plug.ex"], else: [])]
+        assert Enum.sort(for {path, text} <- off, text =~ ~r/row.?security/i, do: path) == waiting
+        for {_, text} <- on ++ off, do: refute(text =~ "@@row-security")
+
+        on = Map.new(on)
+        assert on["config/config.exs"] =~ "config :samen_core, Samen.RowSecurity, enabled: true"
+        assert on["ci.sh"] =~ "\nmix samen.verify.row_security\n"
+        if web?, do: assert(on["lib/<%= otp_app %>/release.ex"] =~ "Samen.RowSecurity.Owner.run(")
+      end
     end
   end
 

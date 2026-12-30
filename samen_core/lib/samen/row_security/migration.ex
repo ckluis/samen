@@ -6,13 +6,16 @@ defmodule Samen.RowSecurity.Migration do
       def down, do: Samen.RowSecurity.Migration.down(repo())
 
   `up/2` covers each table that has an organization column (`<abbrev>_org_id`), and can run again: a table that has the
-  policy gets it anew. `only:` and `except:` take table names, for an app that turns it on table by table.
+  policy gets it anew. `only:` and `except:` take table names, for an app that turns it on table by table; the tables named
+  in `except:` of `config :samen_core, Samen.RowSecurity` go without in any case. A migration that makes a table with an
+  organization column runs it again (`mix samen.verify.row_security` finds the one that does not).
 
   A policy on its own changes nothing for the owner of a table, which is the user that migrates and makes backups. It
   binds the user the app serves with; `grant/2` gives that user what it needs.
   """
 
   alias Samen.Policy.OrgIsSelf
+  alias Samen.RowSecurity
 
   @policy "samen_rows"
 
@@ -41,7 +44,13 @@ defmodule Samen.RowSecurity.Migration do
     :ok
   end
 
-  @doc "Give `role`, the user the app serves with, the rights it needs on what is there and on what the owner makes later."
+  @doc """
+  Give `role`, the user the app serves with, the rights it needs on what is there and on what the owner makes later.
+
+  The app itself makes the monthly parts of the audit trail (`Samen.AuditEvent.PartitionManager`), and Postgres lets only
+  the owner of `aud_event` do that, so that one table goes to `role`, without the right to change or delete a row. The user
+  that migrates becomes a member of `role`, and so keeps its rights on it.
+  """
   @spec grant(module(), String.t()) :: :ok
   def grant(repo, role) do
     role = role!(role)
@@ -57,8 +66,20 @@ defmodule Samen.RowSecurity.Migration do
         ],
         do: repo.query!(sql)
 
+    if exists?(repo, "aud_event"), do: hand_over_audit(repo, schema, role)
     for table <- @append_only, exists?(repo, table), do: repo.query!("REVOKE UPDATE, DELETE, TRUNCATE ON #{table} FROM #{role}")
     :ok
+  end
+
+  defp hand_over_audit(repo, schema, role) do
+    if repo.query!("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").rows == [[false]],
+      do: repo.query!("GRANT #{role} TO CURRENT_USER")
+
+    repo.query!("GRANT CREATE ON SCHEMA #{schema} TO #{role}")
+
+    for [table] <- repo.query!("SELECT relid::text FROM pg_partition_tree('aud_event')").rows,
+        sql <- ["ALTER TABLE #{table} OWNER TO #{role}", "REVOKE UPDATE, DELETE, TRUNCATE ON #{table} FROM #{role}"],
+        do: repo.query!(sql)
   end
 
   @doc "The tables with an organization column: name, that column, its type, the key when the row is an organization, and whether the policy is on."
@@ -86,6 +107,7 @@ defmodule Samen.RowSecurity.Migration do
   end
 
   defp chosen(tables, opts) do
+    tables = Enum.reject(tables, &(&1.name in RowSecurity.excepted()))
     except = Keyword.get(opts, :except, [])
     only = Keyword.get(opts, :only)
     names = Enum.map(tables, & &1.name)
@@ -117,11 +139,12 @@ defmodule Samen.RowSecurity.Migration do
   #
   # The rule is a CASE because of the planner. It takes a comparison here as one more filter next to the query's own
   # `org_id = …`, thinks that almost no row is left, and sorts where it should walk the index. A CASE it does not estimate.
+  # What was named is asked in a sub-select, which Postgres runs once for a statement and not again for each row.
   defp rule(%{type: type, column: column, key: key, required: required}) do
-    named = "NULLIF(current_setting('samen.org_id', true), '')" <> if(type == "uuid", do: "::uuid", else: "")
+    named = "(SELECT NULLIF(current_setting('samen.org_id', true), '')" <> if(type == "uuid", do: "::uuid)", else: ")")
     own = Enum.map_join(Enum.reject([column, key], &is_nil/1), " ", &"WHEN #{quoted(&1)} = #{named} THEN true")
     of_none = if required or key, do: "", else: " WHEN #{quoted(column)} IS NULL THEN true"
-    "CASE #{own}#{of_none} ELSE COALESCE(current_setting('samen.across', true), '') = 'on' END"
+    "CASE #{own}#{of_none} ELSE (SELECT COALESCE(current_setting('samen.across', true), '') = 'on') END"
   end
 
   # the table of the organizations themselves: a row belongs to the organization it is

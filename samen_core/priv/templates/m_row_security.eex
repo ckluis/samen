@@ -1,0 +1,10 @@
+defmodule <%= module %>.Repo.Migrations.RowSecurity do
+  @moduledoc """
+  The second lock (ADR-066): Postgres gives a query the rows of the organisation it is about, and of no other. A later migration
+  that makes a table with an organisation column calls `up/1` again (`mix samen.verify.row_security` finds one that does not).
+  """
+  use Ecto.Migration
+
+  def up, do: Samen.RowSecurity.Migration.up(repo())
+  def down, do: Samen.RowSecurity.Migration.down(repo())
+end

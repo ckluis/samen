@@ -89,6 +89,14 @@ listed only when the key's scopes and role allow its route. It is read-only, and
 client generators. The committed `openapi.v1.json` describes the whole API, with every protected field as masked; the
 gate's `samen.verify.openapi` step fails when it and the API differ.<%= payments_readme %>
 
+# @@row-security-begin@@
+## The second lock
+
+Postgres itself limits each query to the rows of one organisation (`config :samen_core, Samen.RowSecurity`), behind the framework's own
+policies. In production the app serves with a database user that does not own the tables, and it refuses to start with another.
+`test/row_security_test.exs` proves the lock for each table.
+
+# @@row-security-end@@
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh

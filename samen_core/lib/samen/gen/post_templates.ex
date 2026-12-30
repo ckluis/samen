@@ -319,7 +319,7 @@ defmodule Samen.Gen.PostTemplates do
         create_org_keyset_indexes(@resources)
 
         # ---- catalog the resource in THIS transaction ----
-        catalog_sync(@resources)
+        catalog_sync(@resources)<%= row_security_migration_lines %>
       end
 
       def down do

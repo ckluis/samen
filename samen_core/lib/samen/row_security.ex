@@ -6,7 +6,9 @@ defmodule Samen.RowSecurity do
       config :samen_core, Samen.RowSecurity, enabled: true
 
   and one migration (`Samen.RowSecurity.Migration`) that puts the policies on the tables. The repo of the app carries
-  `use Samen.RowSecurity.Repo`, which names the rows before each statement. With the switch off nothing here runs.
+  `use Samen.RowSecurity.Repo`, which names the rows before each statement. With the switch off nothing here runs. With it on,
+  an app that lacks one of the three does not start (`Samen.RowSecurity.Check`). `except: ["abc_table"]` next to `enabled: true`
+  names the tables that go without, for an app that turns it on table by table.
 
   ## Whose rows
 
@@ -36,6 +38,10 @@ defmodule Samen.RowSecurity do
   @doc "Whether this app has the second lock on."
   @spec enabled?() :: boolean()
   def enabled?, do: :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:enabled, false) == true
+
+  @doc "The tables this app leaves without the second lock: `except:` of its configuration."
+  @spec excepted() :: [String.t()]
+  def excepted, do: :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:except, [])
 
   @doc "Name the organization whose rows this process works on from here. `nil` names none."
   @spec put_org(String.t() | nil) :: :ok

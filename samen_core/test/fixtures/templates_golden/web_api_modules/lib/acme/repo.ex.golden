@@ -5,6 +5,9 @@ defmodule Acme.Repo do
     adapter: Ecto.Adapters.Postgres,
     warn_on_missing_ash_functions?: false
 
+  # the second lock of the database (ADR-066); without `config :samen_core, Samen.RowSecurity, enabled: true` it does nothing
+  use Samen.RowSecurity.Repo
+
   def installed_extensions, do: ["uuid-ossp", "citext"]
 
   def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}

@@ -64,6 +64,11 @@ defmodule Mix.Tasks.Samen.Gen.App do
       key store (`Samen.Kms.DatabaseBacked`); no volume, the master key is `SAMEN_KMS_MASTER_KEYS`, a database backup holds the keys
       in encrypted form until it expires, and after a restore the erasures made since the backup are applied again. An app changes
       stores later with `mix samen.kms.import` (docs/upgrade/from-v0.1.0.md, step D42).
+    * `--row-security` (default: OFF, ADR-066) — Postgres itself also limits each query to the rows of one organisation, as a second
+      lock behind the framework's own policies. It emits the switch in `config/config.exs`, the migration with the policies and a test
+      that proves them table by table. A production database then has two users, one that owns the tables and migrates and one the app
+      serves with (the runbook of `--deploy` makes them), and each statement outside a transaction takes three more round trips.
+      Another app turns it on later (`docs/guides/row-security.md`).
     * `--modules` (optional, default: none) — a comma-separated selection of the framework
       END-USER surfaces to ALSO mount over the generated app's existing mounts, at ≈0
       authored LOC (WS-E). Known surfaces: `files`, `search`, `csv`, `settings`, `billing`, `chat`.
@@ -152,6 +157,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
     deploy: :boolean,
     headless: :boolean,
     key_store: :string,
+    row_security: :boolean,
     modules: :string,
     billing: :string,
     port: :integer,
@@ -216,6 +222,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         api: api?,
         deploy: deploy?,
         key_store: Keyword.get(opts, :key_store),
+        row_security: Keyword.get(opts, :row_security, false),
         modules: Keyword.get(opts, :modules),
         billing: Keyword.get(opts, :billing),
         port: Keyword.get(opts, :port, 4050),

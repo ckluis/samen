@@ -187,6 +187,8 @@ defmodule Samen.Schema.Status do
   defp checks!(repo, opts) do
     Samen.Suites.boot_check!()
     boot_check!(repo)
+    # the second lock, where the app has it switched on, holds for its tables and its database user (ADR-066)
+    Samen.RowSecurity.Check.boot_check!(repo, Keyword.take(opts, [:env_reader]))
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
     # a key store kept in the database says here whether its keys can be opened (`Samen.Kms.start_check!/1`)

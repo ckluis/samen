@@ -34,6 +34,9 @@ defmodule Samen.RowSecurity.Repo do
       @before_compile Samen.RowSecurity.Repo
       def on_transaction_begin(reason), do: Samen.RowSecurity.action_begins(reason)
       defoverridable on_transaction_begin: 1
+
+      @doc false
+      def __row_security__, do: true
     end
   end
 
