@@ -272,6 +272,19 @@ if part?.("drill") do
       end
     end
 
+    # /readyz can answer before the line the endpoint writes has come through the pipe: read on until it is there
+    listened = fn listened, said, left ->
+      if said =~ "Web.Endpoint with" or left == 0 do
+        said
+      else
+        receive do
+          {^server, {:data, more}} -> listened.(listened, said <> more, left)
+        after
+          250 -> listened.(listened, said, left - 1)
+        end
+      end
+    end
+
     wait = fn wait, said, left ->
       receive do
         {^server, {:data, more}} -> wait.(wait, said <> more, left)
@@ -279,7 +292,7 @@ if part?.("drill") do
       after
         250 ->
           cond do
-            ready?.() -> {:serving, said, fn -> kill.(); receive do {^server, {:exit_status, _}} -> :ok after 10_000 -> :ok end end}
+            ready?.() -> {:serving, listened.(listened, said, 40), fn -> kill.(); receive do {^server, {:exit_status, _}} -> :ok after 10_000 -> :ok end end}
             left == 0 -> kill.(); {:silent, 0, said}
             true -> wait.(wait, said, left - 1)
           end
