@@ -403,7 +403,8 @@ defmodule Samen.Web.Operator.AccountActionsTest do
       assert {"refused", %{}} = refund(ctx, sold, given(status))
       assert [%{detail: detail} | _] = rows(ctx.id, "account_refund_refused")
       assert detail =~ "answer=#{status}"
-      refute detail =~ "550"
+      # as a field: the random key and invoice id in the line may hold the digits
+      refute detail =~ ~r/=550\b/
     end
 
     for status <- ["pending", "requires_action"] do
