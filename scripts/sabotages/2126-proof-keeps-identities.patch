@@ -13,6 +13,6 @@ diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/ide
  
 -    with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
 +    with {:ok, identities} <- {:ok, 0},
-          # read after the identities are gone: a sign-in that held an identity row committed its session before the
-          # removal could proceed, so the notice names it as well as the revoke
+          # read under the claim lock: a sign-in that held the credential (`SessionCreate`, `OidcLink.with_live_identity/4`)
+          # committed its session before the claim could proceed, so the notice names it as well as the revoke
           digests = SessionRevoke.live_token_digests(mods.session, cid),

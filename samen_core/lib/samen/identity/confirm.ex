@@ -469,8 +469,8 @@ defmodule Samen.Identity.Confirm do
     cid = credential.id
 
     with {:ok, identities} <- OidcLink.remove_identities(mods, cid),
-         # read after the identities are gone: a sign-in that held an identity row committed its session before the
-         # removal could proceed, so the notice names it as well as the revoke
+         # read under the claim lock: a sign-in that held the credential (`SessionCreate`, `OidcLink.with_live_identity/4`)
+         # committed its session before the claim could proceed, so the notice names it as well as the revoke
          digests = SessionRevoke.live_token_digests(mods.session, cid),
          :ok <- SessionRevoke.revoke_all(mods.session, cid),
          {:ok, pending} <- TokenConsume.revoke_all_unused(mods.auth_token, cid, [:totp_pending]),
