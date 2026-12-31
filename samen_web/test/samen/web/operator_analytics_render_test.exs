@@ -38,9 +38,7 @@ defmodule Samen.Web.OperatorAnalyticsRenderTest do
   # -- fixtures -----------------------------------------------------------------
 
   defp insert_paf!(attrs) do
-    Ecto.Adapters.SQL.query!(
-      Samen.WebTest.Repo,
-      """
+    Samen.WebTest.Repo.query!("""
       INSERT INTO paf_product_event_rollup
         (paf_org_id, paf_kind, paf_stage, paf_cohort_week, paf_week_offset, paf_actor_count)
       VALUES ($1, $2, $3, $4, $5, $6)

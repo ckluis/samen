@@ -46,7 +46,7 @@ defmodule Samen.Auth.BlindIndexErasureTest do
     # (Postgrex cannot encode a string into a uuid-typed bind param). The arm compares
     # `subject_column::text = $2`, so it treats uuid and text principal keys identically
     # — the real Credential's `id` is uuid; this fixture exercises the same code path.
-    Ecto.Adapters.SQL.query!(@repo, """
+    @repo.query!("""
     CREATE TABLE IF NOT EXISTS #{@table} (
       id text PRIMARY KEY,
       email_bidx text NOT NULL UNIQUE,
@@ -58,16 +58,14 @@ defmodule Samen.Auth.BlindIndexErasureTest do
   end
 
   defp insert_principal(id, email_bidx) do
-    Ecto.Adapters.SQL.query!(
-      @repo,
-      "INSERT INTO #{@table} (id, email_bidx) VALUES ($1, $2)",
+    @repo.query!("INSERT INTO #{@table} (id, email_bidx) VALUES ($1, $2)",
       [id, email_bidx]
     )
   end
 
   # Returns the stored email_bidx for `id`, or nil.
   defp stored_bidx(id) do
-    case Ecto.Adapters.SQL.query!(@repo, "SELECT email_bidx FROM #{@table} WHERE id = $1", [id]) do
+    case @repo.query!("SELECT email_bidx FROM #{@table} WHERE id = $1", [id]) do
       %{rows: [[v]]} -> v
       %{rows: []} -> nil
     end
@@ -149,9 +147,7 @@ defmodule Samen.Auth.BlindIndexErasureTest do
     # sentinel, not HMAC(email). (Before the tombstone this INSERT would have raised.)
     c2 = uuid()
     assert %{num_rows: 1} =
-             Ecto.Adapters.SQL.query!(
-               @repo,
-               "INSERT INTO #{@table} (id, email_bidx) VALUES ($1, $2)",
+             @repo.query!("INSERT INTO #{@table} (id, email_bidx) VALUES ($1, $2)",
                [c2, bidx]
              )
 

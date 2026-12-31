@@ -1735,6 +1735,7 @@ config samen_core Samen.Marketing.Unsubscribe
 config samen_core Samen.Notifications.EmailDispatchWorker
 config samen_core Samen.Notifications.Engine
 config samen_core Samen.Replay
+config samen_core Samen.RowSecurity
 config samen_core Samen.Scopes.Marketing.SendWorker
 config samen_core Samen.Sequences.MailboxReplyCheck
 config samen_core Samen.Sequences.ReplyCheck
@@ -1942,6 +1943,7 @@ flag samen.gen.app --no-web
 flag samen.gen.app --port
 flag samen.gen.app --prefix
 flag samen.gen.app --repo
+flag samen.gen.app --row-security
 flag samen.gen.app --tag
 flag samen.gen.app --target
 flag samen.gen.app --web
@@ -2046,6 +2048,7 @@ flag samen.verify.read_scope --max-sanctioned-raw
 flag samen.verify.read_scope --max-sanctioned-writes
 flag samen.verify.read_scope --source-dirs
 flag samen.verify.resources --role-floors
+flag samen.verify.row_security --repo
 flag samen.verify.same_org_fk --domain
 flag samen.verify.signals_no_pii --domain
 flag samen.verify.text --every
@@ -4010,6 +4013,31 @@ function Samen.Rollup.spec/1
 function Samen.Rollup.spec/2
 function Samen.Rollup.specs/0
 function Samen.Rollup.specs/1
+function Samen.RowSecurity.Check.boot_check!/1
+function Samen.RowSecurity.Check.boot_check!/2
+function Samen.RowSecurity.Check.describe/1
+function Samen.RowSecurity.Check.problems/1
+function Samen.RowSecurity.Check.unbound/1
+function Samen.RowSecurity.Migration.down/1
+function Samen.RowSecurity.Migration.down/2
+function Samen.RowSecurity.Migration.grant/2
+function Samen.RowSecurity.Migration.policy/0
+function Samen.RowSecurity.Migration.tables/1
+function Samen.RowSecurity.Migration.up/1
+function Samen.RowSecurity.Migration.up/2
+function Samen.RowSecurity.Owner.run/2
+function Samen.RowSecurity.Owner.run/3
+function Samen.RowSecurity.Proof.failures/1
+function Samen.RowSecurity.Proof.failures/2
+function Samen.RowSecurity.Proof.tables/1
+function Samen.RowSecurity.TestRows.on!/1
+function Samen.RowSecurity.across/2
+function Samen.RowSecurity.enabled?/0
+function Samen.RowSecurity.excepted/0
+function Samen.RowSecurity.put_across/1
+function Samen.RowSecurity.put_org/1
+function Samen.RowSecurity.rows/0
+function Samen.RowSecurity.with_org/2
 function Samen.Schema.Status.append_only_limitation/1
 function Samen.Schema.Status.boot_check!/1
 function Samen.Schema.Status.boot_check!/2
@@ -4623,6 +4651,7 @@ module Mix.Tasks.Samen.Verify.ReplaySchema
 module Mix.Tasks.Samen.Verify.Resources
 module Mix.Tasks.Samen.Verify.RevealOrgs
 module Mix.Tasks.Samen.Verify.Routes
+module Mix.Tasks.Samen.Verify.RowSecurity
 module Mix.Tasks.Samen.Verify.SameOrgFk
 module Mix.Tasks.Samen.Verify.SignalsNoPii
 module Mix.Tasks.Samen.Verify.SinkSchema
@@ -5089,6 +5118,15 @@ module Samen.Revenue.Metrics.Waterfall
 module Samen.Revenue.RollupMigration
 module Samen.Rollup
 module Samen.Rollup.Spec
+module Samen.RowSecurity
+module Samen.RowSecurity.Check
+module Samen.RowSecurity.Jobs
+module Samen.RowSecurity.Migration
+module Samen.RowSecurity.Owner
+module Samen.RowSecurity.Proof
+module Samen.RowSecurity.Repo
+module Samen.RowSecurity.Report
+module Samen.RowSecurity.TestRows
 module Samen.Schema
 module Samen.Schema.AdoptionError
 module Samen.Schema.Irreversible
@@ -5504,6 +5542,7 @@ task samen.verify.replay_schema
 task samen.verify.resources
 task samen.verify.reveal_orgs
 task samen.verify.routes
+task samen.verify.row_security
 task samen.verify.same_org_fk
 task samen.verify.signals_no_pii
 task samen.verify.sink_schema

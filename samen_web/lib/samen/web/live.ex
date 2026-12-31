@@ -23,6 +23,7 @@ defmodule Samen.Web.Live do
 
   def assign_mount(socket, %{"samen_mount" => raw} = session, opts) when is_map(raw) do
     mount = Samen.Web.Mount.from_session(raw)
+    Samen.Web.Rows.of_mount(mount)
 
     socket
     |> assign(:samen_mount, stash_principal(mount, socket.assigns[:samen_tenant_principal], socket.router))

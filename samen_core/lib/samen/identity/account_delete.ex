@@ -23,6 +23,7 @@ defmodule Samen.Identity.AccountDelete do
 
   alias Samen.Auth.{BlindIndexErasure, SessionRevoke}
   alias Samen.Identity.{Members, OidcLink, Reauth, Totp}
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
 
   @type standing :: :leaves | :alone | :last_owner | :operator | :subscribed
@@ -33,12 +34,14 @@ defmodule Samen.Identity.AccountDelete do
   @doc "What the deletion of the account `credential_id` does in each organization, sorted by its id."
   @spec plan(map(), String.t()) :: [place()]
   def plan(mods, credential_id) when is_binary(credential_id) do
-    for %{id: user_id, org_id: org_id} <- users(mods, credential_id),
-        standing = Members.leaving(mods, org_id, user_id),
-        standing != :no_member do
-      standing = if standing == :alone, do: held_by(mods, org_id, user_id) || :alone, else: standing
-      %{org_id: org_id, user_id: user_id, name: name(mods, org_id), standing: standing}
-    end
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      for %{id: user_id, org_id: org_id} <- users(mods, credential_id),
+          standing = Members.leaving(mods, org_id, user_id),
+          standing != :no_member do
+        standing = if standing == :alone, do: held_by(mods, org_id, user_id) || :alone, else: standing
+        %{org_id: org_id, user_id: user_id, name: name(mods, org_id), standing: standing}
+      end
+    end)
   end
 
   defp held_by(%{held_by: held_by}, org_id, user_id) when is_function(held_by, 2), do: held_by.(org_id, user_id)
@@ -55,24 +58,26 @@ defmodule Samen.Identity.AccountDelete do
   """
   @spec run(map(), String.t(), String.t()) :: {:ok, Reauth.proof(), [place()]} | {:error, term()}
   def run(mods, credential_id, answer) when is_binary(credential_id) and is_binary(answer) do
-    mods.repo.transaction(fn ->
-      seen = mods |> users(credential_id) |> Enum.map(& &1.org_id)
-      # the organizations first, in one order: the order of every other write that removes a member
-      Enum.each(seen, &Members.lock_org(mods, &1))
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      mods.repo.transaction(fn ->
+        seen = mods |> users(credential_id) |> Enum.map(& &1.org_id)
+        # the organizations first, in one order: the order of every other write that removes a member
+        Enum.each(seen, &Members.lock_org(mods, &1))
 
-      case Reauth.run(mods, credential_id, answer, &delete(mods, &1, seen)) do
-        {:ok, proof, done} -> {proof, done}
-        {:error, reason} -> mods.repo.rollback(reason)
+        case Reauth.run(mods, credential_id, answer, &delete(mods, &1, seen)) do
+          {:ok, proof, done} -> {proof, done}
+          {:error, reason} -> mods.repo.rollback(reason)
+        end
+      end)
+      |> case do
+        {:ok, {proof, %{digests: digests, places: places}}} ->
+          SessionRevoke.notify_revoked(mods, digests)
+          {:ok, proof, places}
+
+        {:error, reason} ->
+          {:error, reason}
       end
     end)
-    |> case do
-      {:ok, {proof, %{digests: digests, places: places}}} ->
-        SessionRevoke.notify_revoked(mods, digests)
-        {:ok, proof, places}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
   end
 
   defp delete(mods, credential, seen) do

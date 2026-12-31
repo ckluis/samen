@@ -263,9 +263,7 @@ defmodule Samen.Auth.BlindIndexErasure do
       kind = safe_ident!(t.kind_column)
       value = safe_ident!(t.value_column)
 
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) " <>
+      repo.query!("DELETE FROM #{table} WHERE (#{kind} = 'email_bidx' AND #{value} = ANY($1)) " <>
           "OR (#{kind} = 'credential' AND #{value} = $2) " <>
           "OR (#{kind} = 'confirm_code_account' AND #{value} LIKE $3) " <>
           "OR (#{kind} = 'confirm_code' AND (#{value} = $2 OR #{value} LIKE $3))",
@@ -298,8 +296,8 @@ defmodule Samen.Auth.BlindIndexErasure do
         :values -> with(column = safe_ident!(spec.bidx_column), do: "UPDATE #{table} SET #{column} = NULL WHERE #{subject_column}::text = $1 AND #{column} IS NOT NULL")
       end
 
-    there? = Ecto.Adapters.SQL.query!(repo, "SELECT to_regclass($1) IS NOT NULL", [table]).rows == [[true]]
-    erased = if there?, do: Ecto.Adapters.SQL.query!(repo, sql, [subject_id]).num_rows, else: 0
+    there? = repo.query!("SELECT to_regclass($1) IS NOT NULL", [table]).rows == [[true]]
+    erased = if there?, do: repo.query!(sql, [subject_id]).num_rows, else: 0
 
     %{"resource" => spec.label, "rows_tombstoned" => erased, "old_values" => []}
   end
@@ -317,7 +315,7 @@ defmodule Samen.Auth.BlindIndexErasure do
     # `subject_column = id` match is what scopes this to principal-account erasure only.
     # The index values about to be overwritten: the login-failure counters are keyed on them.
     %{rows: old_rows} =
-      Ecto.Adapters.SQL.query!(repo, "SELECT #{column} FROM #{table} WHERE #{subject_column}::text = $1", [subject_id])
+      repo.query!("SELECT #{column} FROM #{table} WHERE #{subject_column}::text = $1", [subject_id])
 
     old_values = for [v] <- old_rows, is_binary(v), do: v
 
@@ -325,7 +323,7 @@ defmodule Samen.Auth.BlindIndexErasure do
       "UPDATE #{table} SET #{column} = $1 " <>
         "WHERE #{subject_column}::text = $2"
 
-    %{num_rows: n} = Ecto.Adapters.SQL.query!(repo, sql, [sentinel, subject_id])
+    %{num_rows: n} = repo.query!(sql, [sentinel, subject_id])
 
     %{"resource" => label, "rows_tombstoned" => n, "old_values" => old_values}
   end

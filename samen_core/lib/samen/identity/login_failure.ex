@@ -84,7 +84,7 @@ defmodule Samen.Identity.LoginFailure do
     """
 
     %{rows: [[count]]} =
-      Ecto.Adapters.SQL.query!(repo, sql, [Atom.to_string(key_kind), key_value, now, cutoff])
+      repo.query!(sql, [Atom.to_string(key_kind), key_value, now, cutoff])
 
     count
   end
@@ -102,7 +102,7 @@ defmodule Samen.Identity.LoginFailure do
     c = columns(resource)
 
     sql = "DELETE FROM #{table} WHERE #{c.key_kind} = $1 AND #{c.key_value} = $2"
-    Ecto.Adapters.SQL.query!(repo, sql, [Atom.to_string(key_kind), key_value])
+    repo.query!(sql, [Atom.to_string(key_kind), key_value])
     :ok
   end
 

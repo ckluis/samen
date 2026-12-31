@@ -1,0 +1,11 @@
+defmodule <%= module %>.RowSecurityTest do
+  @moduledoc """
+  The second lock (ADR-066) on every table of this app with an organisation column, with the app's own limits left out: the
+  organisation that is named gets its rows, and no other gets one.
+  """
+  use <%= module %>.DataCase, async: false
+
+  test "for each covered table the database gives an organisation its own rows and none of another" do
+    assert Samen.RowSecurity.Proof.failures(<%= module %>.Repo) == []
+  end
+end

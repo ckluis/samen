@@ -1,0 +1,19 @@
+# SABOTAGE: The proof would not see a table that is open to every organization
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: finds a table without the policy, one that is open to everybody, and one that is closed to its own organization
+diff --git a/samen_core/lib/samen/row_security/proof.ex b/samen_core/lib/samen/row_security/proof.ex
+index 41d71aad2..27aeda719 100644
+--- a/samen_core/lib/samen/row_security/proof.ex
++++ b/samen_core/lib/samen/row_security/proof.ex
+@@ -81,7 +81,7 @@ defmodule Samen.RowSecurity.Proof do
+     told =
+       [
+         said(seen(repo, table, own, "", [own, other]) != [own], "the organization that is named does not get exactly its own row"),
+-        said(seen(repo, table, third, "", [own, other]) != [], "an organization gets a row of another"),
++        said(seen(repo, table, third, "", [third]) != [], "an organization gets a row of another"),
+         said(seen(repo, table, "", "", [own, other]) != [], "a statement that names nobody gets a row"),
+         said(seen(repo, table, "", "on", [own, other]) != Enum.sort([own, other]), "work across organizations does not get the rows"),
+         said(takes?(repo, table, columns, own, third), "an organization writes a row of another"),

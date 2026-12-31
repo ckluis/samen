@@ -230,7 +230,7 @@ defmodule Samen.NonPii do
       "SELECT count(*) FROM #{table} " <>
         "WHERE #{subject_column}::text = $2 AND (#{column} IS DISTINCT FROM $1) AND #{column} IS NOT NULL"
 
-    %{rows: [[n]]} = Ecto.Adapters.SQL.query!(r, sql, [e.redaction, subject_id])
+    %{rows: [[n]]} = r.query!(sql, [e.redaction, subject_id])
     n
   rescue
     # A registry entry naming a table/column that does not exist in this repo is a
@@ -256,7 +256,7 @@ defmodule Samen.NonPii do
       "UPDATE #{table} SET #{column} = $1 " <>
         "WHERE #{subject_column}::text = $2 AND (#{column} IS DISTINCT FROM $1)"
 
-    %{num_rows: n} = Ecto.Adapters.SQL.query!(r, sql, [e.redaction, subject_id])
+    %{num_rows: n} = r.query!(sql, [e.redaction, subject_id])
     n
   end
 

@@ -67,9 +67,7 @@ defmodule Driftwood.GateE4SearchE2ETest do
 
     # The E4 tsvector-populate trigger materialized ffl_search_vector on insert.
     [[vector]] =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT ffl_search_vector FROM ffl_file WHERE ffl_id = $1",
+      Driftwood.Repo.query!("SELECT ffl_search_vector FROM ffl_file WHERE ffl_id = $1",
         [Ecto.UUID.dump!(file.id)]
       ).rows
 

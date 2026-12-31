@@ -20,6 +20,7 @@ defmodule Samen.Identity.SlugFree do
   require Ash.Query
 
   alias Samen.Identity.AccountRef
+  alias Samen.RowSecurity
 
   @impl true
   def change(changeset, _opts, _ctx) do
@@ -94,7 +95,7 @@ defmodule Samen.Identity.SlugFree do
       end
 
     # authz-scope: uniqueness probe over ALL orgs (a collision with another tenant's row must be visible to be refused); boolean only
-    case Ash.exists(query, authorize?: false) do
+    case RowSecurity.across("a name is taken by any organization", fn -> Ash.exists(query, authorize?: false) end) do
       {:ok, false} -> changeset
       {:ok, true} -> Ash.Changeset.add_error(changeset, field: :slug, message: "is already taken")
       {:error, _} -> Ash.Changeset.add_error(changeset, field: :slug, message: "could not be checked")

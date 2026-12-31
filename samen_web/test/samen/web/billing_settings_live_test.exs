@@ -283,7 +283,7 @@ defmodule Samen.Web.BillingSettingsLiveTest do
       refute html(healthy) =~ "billing-role-error"
 
       table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
 
       {socket, _log} = ExUnit.CaptureLog.with_log(fn -> mount_socket(org_id, user: user) end)
       out = html(socket)

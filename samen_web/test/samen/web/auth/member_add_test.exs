@@ -342,7 +342,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
         orgs = Enum.map(made.orgs, &Ecto.UUID.dump!/1)
         credentials = Enum.map(made.credentials, &Ecto.UUID.dump!/1)
         args = if String.contains?(sql, "$2"), do: [orgs, credentials], else: [if(params == :orgs, do: orgs, else: credentials)]
-        Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, sql, args)
+        Samen.WebTest.Repo.query!(sql, args)
       end
     end
 
@@ -424,7 +424,7 @@ defmodule Samen.Web.Auth.MemberAddTest do
       send(holder, :go)
       assert 0 = Task.await(first, 30_000)
       {:ok, _} = Agent.stop(agent) |> then(fn :ok -> {:ok, :stopped} end)
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "DELETE FROM #{tbl(Identity.Membership)} WHERE #{col(Identity.Membership, :org_id)} = $1", [Ecto.UUID.dump!(org.id)])
+      Samen.WebTest.Repo.query!("DELETE FROM #{tbl(Identity.Membership)} WHERE #{col(Identity.Membership, :org_id)} = $1", [Ecto.UUID.dump!(org.id)])
       for c <- Identity.Credential |> Ash.Query.ensure_selected([:id]) |> Ash.read!(authorize?: false), do: made(:credentials, c.id)
     end
   end

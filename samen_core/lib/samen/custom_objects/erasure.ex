@@ -106,7 +106,7 @@ defmodule Samen.CustomObjects.Erasure do
       "SELECT DISTINCT #{org_col}::text FROM #{record_table} " <>
         "WHERE #{object_key_col}::text = $1 AND #{refs_col} ->> $2 = $3"
 
-    %{rows: org_rows} = Ecto.Adapters.SQL.query!(repo, org_sql, [object_key, subject_ref_key, subject_id])
+    %{rows: org_rows} = repo.query!(org_sql, [object_key, subject_ref_key, subject_id])
     org_ids = for [o] <- org_rows, not is_nil(o), do: o
 
     {rows_redacted, keys_removed} =
@@ -123,7 +123,7 @@ defmodule Samen.CustomObjects.Erasure do
                 "WHERE #{object_key_col}::text = $2 AND #{refs_col} ->> $3 = $4 AND #{org_col}::text = $5"
 
             %{num_rows: n} =
-              Ecto.Adapters.SQL.query!(repo, sql, [keys, object_key, subject_ref_key, subject_id, org_id])
+              repo.query!(sql, [keys, object_key, subject_ref_key, subject_id, org_id])
 
             {racc + n, Enum.reduce(keys, kacc, &MapSet.put(&2, &1))}
         end

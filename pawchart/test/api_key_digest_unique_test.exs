@@ -7,9 +7,7 @@ defmodule PawChart.ApiKeyDigestUniqueTest do
 
   # `mode: :savepoint` rolls the refused statement back to a savepoint, so the sandbox transaction stays usable.
   defp insert(table, digest_col, org_col, inserted_col, updated_col, digest) do
-    Ecto.Adapters.SQL.query(
-      PawChart.Repo,
-      "INSERT INTO #{table} (#{digest_col}, #{org_col}, #{inserted_col}, #{updated_col}) " <>
+    PawChart.Repo.query("INSERT INTO #{table} (#{digest_col}, #{org_col}, #{inserted_col}, #{updated_col}) " <>
         "VALUES ($1, gen_random_uuid(), now(), now())",
       [digest],
       mode: :savepoint

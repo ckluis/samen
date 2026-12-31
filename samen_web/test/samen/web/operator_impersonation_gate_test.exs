@@ -224,7 +224,7 @@ defmodule Samen.Web.OperatorImpersonationGateTest do
     # POSITIVE CONTROL: healthy, the same drill-in is active.
     assert (drill_in_socket(operator_id) |> DeliverabilityLive.load(org.id)).assigns.impersonation == :active
 
-    Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE imp_impersonation_session RENAME COLUMN imp_operator_id TO imp_operator_id_renamed", [])
+    Repo.query!("ALTER TABLE imp_impersonation_session RENAME COLUMN imp_operator_id TO imp_operator_id_renamed", [])
 
     socket = ExUnit.CaptureLog.with_log(fn -> drill_in_socket(operator_id) |> DeliverabilityLive.load(org.id) end) |> elem(0)
 

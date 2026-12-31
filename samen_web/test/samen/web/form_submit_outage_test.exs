@@ -14,7 +14,7 @@ defmodule Samen.Web.FormSubmitOutageTest do
   alias Samen.Web.Reads.Guard
   alias Samen.Scopes.Crm.Person
 
-  defp ddl!(sql), do: Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, sql, [])
+  defp ddl!(sql), do: Samen.WebTest.Repo.query!(sql, [])
 
   defp break_writes!(resource),
     do: ddl!("ALTER TABLE #{AshPostgres.DataLayer.Info.table(resource)} ADD CONSTRAINT zz_submit_broken CHECK (false) NOT VALID")

@@ -48,9 +48,21 @@ defmodule <%= module %>.Release do
   @opts [form: :release]
   @kms_opts [repo: <%= module %>.Repo, app: "<%= otp_app %>", form: :release, release: "<%= module %>.Release"]
 
+# @@row-security-begin@@
+  @doc """
+  Run the migrations. With `DATABASE_OWNER_URL` set they run as the user that owns the tables, and the user of `DATABASE_URL`, which the
+  app serves with, then gets its rights (`Samen.RowSecurity.Owner`).
+  """
+# @@row-security-end@@
   def migrate do
     load_app()
 
+    # @@row-security-begin@@
+    Samen.RowSecurity.Owner.run(<%= module %>.Repo, &run_migrations/0)
+  end
+
+  defp run_migrations do
+    # @@row-security-end@@
     {:ok, _, _} =
       Ecto.Migrator.with_repo(<%= module %>.Repo, fn repo ->
         Ecto.Migrator.run(repo, :up, all: true)

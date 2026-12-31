@@ -33,24 +33,28 @@ defmodule Samen.Jobs.RollupRefreshWorker do
 
   require Logger
 
+  alias Samen.RowSecurity
+
   @impl Oban.Worker
   def perform(%Oban.Job{id: job_id, args: args}) do
-    case resolve_repo() do
-      nil ->
-        # Fail closed with a clear diagnostic rather than silently no-op: a rollup
-        # refresh with no repo means dashboards go stale without warning.
-        Logger.error("[Samen.Jobs.RollupRefreshWorker] no repo configured — cannot refresh rollups")
-        {:error, :no_repo_configured}
+    RowSecurity.across("the totals over every organization", fn ->
+      case resolve_repo() do
+        nil ->
+          # Fail closed with a clear diagnostic rather than silently no-op: a rollup
+          # refresh with no repo means dashboards go stale without warning.
+          Logger.error("[Samen.Jobs.RollupRefreshWorker] no repo configured — cannot refresh rollups")
+          {:error, :no_repo_configured}
 
-      repo ->
-        {:ok, results} = Samen.Rollup.rebuild_all(repo, spec_opts(args))
+        repo ->
+          {:ok, results} = Samen.Rollup.rebuild_all(repo, spec_opts(args))
 
-        Logger.debug(
-          "[Samen.Jobs.RollupRefreshWorker] refreshed rollups job_id=#{job_id} results=#{inspect(results)}"
-        )
+          Logger.debug(
+            "[Samen.Jobs.RollupRefreshWorker] refreshed rollups job_id=#{job_id} results=#{inspect(results)}"
+          )
 
-        :ok
-    end
+          :ok
+      end
+    end)
   end
 
   # Optionally narrow to a subset of rollups by name (args["rollups"]).

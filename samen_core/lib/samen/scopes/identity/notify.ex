@@ -52,6 +52,7 @@ defmodule Samen.Scopes.Identity.Notify do
   require Ash.Query
 
   alias Samen.Notifications.Engine
+  alias Samen.RowSecurity
 
   @type user_mods :: module()
   @type words :: String.t() | (-> String.t())
@@ -66,19 +67,21 @@ defmodule Samen.Scopes.Identity.Notify do
   @spec resolve_recipient(user_mods(), String.t()) ::
           {:ok, %{org_id: String.t(), user_id: String.t()}} | :error
   def resolve_recipient(user_mod, credential_id) when is_binary(credential_id) do
-    user_mod
-    |> Ash.Query.filter(credential_id == ^credential_id)
-    |> Ash.Query.ensure_selected([:id, :org_id])
-    # a person has a row for each organization: the first one they had, always the same
-    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
-    |> Ash.Query.limit(1)
-    # authz-scope: system notification recipient resolve keyed on the unique credential id;
-    # org_id comes FROM the resolved row
-    |> Ash.read!(authorize?: false)
-    |> case do
-      [%{id: user_id, org_id: org_id}] -> {:ok, %{org_id: org_id, user_id: user_id}}
-      _ -> :error
-    end
+    RowSecurity.across("the organizations of an account", fn ->
+      user_mod
+      |> Ash.Query.filter(credential_id == ^credential_id)
+      |> Ash.Query.ensure_selected([:id, :org_id])
+      # a person has a row for each organization: the first one they had, always the same
+      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+      |> Ash.Query.limit(1)
+      # authz-scope: system notification recipient resolve keyed on the unique credential id;
+      # org_id comes FROM the resolved row
+      |> Ash.read!(authorize?: false)
+      |> case do
+        [%{id: user_id, org_id: org_id}] -> {:ok, %{org_id: org_id, user_id: user_id}}
+        _ -> :error
+      end
+    end)
   rescue
     _ -> :error
   end

@@ -852,10 +852,10 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
 
   defp purge!(%{credential: credential}) do
     for table <- ["wot_auth_token", "woi_user_identity", "wos_session"] do
-      Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{table} WHERE #{table_credential_column(table)} = $1", [Ecto.UUID.dump!(credential.id)])
+      Repo.query!("DELETE FROM #{table} WHERE #{table_credential_column(table)} = $1", [Ecto.UUID.dump!(credential.id)])
     end
 
-    Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column(Identity.Credential)} = $1", [Ecto.UUID.dump!(credential.id)])
+    Repo.query!("DELETE FROM #{AshPostgres.DataLayer.Info.table(Identity.Credential)} WHERE #{id_column(Identity.Credential)} = $1", [Ecto.UUID.dump!(credential.id)])
   end
 
   defp table_credential_column("wot_auth_token"), do: "wot_credential_id"
@@ -986,7 +986,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
   # ===========================================================================
 
   defp lock_error?(sql, params) do
-    case Ecto.Adapters.SQL.query(Repo, sql, params) do
+    case Repo.query(sql, params) do
       {:error, %Postgrex.Error{postgres: %{code: :lock_not_available}}} -> true
       {:ok, _} -> false
     end

@@ -6,6 +6,12 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A second lock in the database, off by default.** With `config :samen_core, Samen.RowSecurity, enabled: true` and one migration, Postgres itself gives a query only the rows of the organization it is about, also when the
+  query goes past the policies of your resources. `mix samen.gen.app --row-security` makes an app that has it. In production the app then serves with a database user that does not own the tables, and refuses to start with
+  another. Pages took 0 to 50 percent longer in our measurement. [The guide](docs/guides/row-security.md), and [step D106](docs/upgrade/from-v1.0.0.md) for an app you have. An app that leaves it off does nothing. (#306)
+
 ## [1.0.0] — 2026-12-29
 
 From this release on, what [docs/compatibility.md](docs/compatibility.md) lists works in every 1.x. An app runs on 0.9.0 before it takes 1.0.0, because this release no longer has the older engines or the commands that convert what an app stored for them.

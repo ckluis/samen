@@ -1,0 +1,19 @@
+# SABOTAGE: A production app would start with a database user that passes by every policy
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: is refused in production for a user the policies do not bind, and said in the log in development
+diff --git a/samen_core/lib/samen/row_security/check.ex b/samen_core/lib/samen/row_security/check.ex
+index 0635db608..4607cf3b7 100644
+--- a/samen_core/lib/samen/row_security/check.ex
++++ b/samen_core/lib/samen/row_security/check.ex
+@@ -50,7 +50,7 @@ defmodule Samen.RowSecurity.Check do
+   defp bound!(repo, env_reader) do
+     case unbound(repo) do
+       [] -> :ok
+-      unbound -> if Samen.Kms.prod?(env_reader), do: refuse!(user_text(repo, unbound)), else: Logger.info("[Samen.RowSecurity] " <> user_text(repo, unbound))
++      unbound -> if env_reader == :never, do: refuse!(user_text(repo, unbound)), else: Logger.info("[Samen.RowSecurity] " <> user_text(repo, unbound))
+     end
+ 
+     :ok

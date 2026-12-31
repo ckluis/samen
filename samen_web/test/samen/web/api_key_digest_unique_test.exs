@@ -7,9 +7,7 @@ defmodule Samen.Web.ApiKeyDigestUniqueTest do
 
   # `mode: :savepoint` rolls the refused statement back to a savepoint, so the sandbox transaction stays usable.
   defp insert(table, digest_col, org_col, inserted_col, updated_col, digest) do
-    Ecto.Adapters.SQL.query(
-      Samen.WebTest.Repo,
-      "INSERT INTO #{table} (#{digest_col}, #{org_col}, #{inserted_col}, #{updated_col}) " <>
+    Samen.WebTest.Repo.query("INSERT INTO #{table} (#{digest_col}, #{org_col}, #{inserted_col}, #{updated_col}) " <>
         "VALUES ($1, gen_random_uuid(), now(), now())",
       [digest],
       mode: :savepoint

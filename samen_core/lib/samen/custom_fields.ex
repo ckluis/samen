@@ -37,6 +37,7 @@ defmodule Samen.CustomFields do
 
   alias Samen.CustomFields.FieldRow
   alias Samen.PiiValueShape
+  alias Samen.RowSecurity
 
   require Ecto.Query
 
@@ -155,9 +156,13 @@ defmodule Samen.CustomFields do
       row =
         %FieldRow{}
         |> Ecto.Changeset.change(attrs)
-        |> repo.insert!(
-          on_conflict: {:replace, [:tnt_type, :tnt_constraints, :tnt_pii_declared, :updated_at]},
-          conflict_target: [:tnt_org_id, :tnt_table_name, :tnt_field_name]
+        |> then(
+          &RowSecurity.with_org(org_id, fn ->
+            repo.insert!(&1,
+              on_conflict: {:replace, [:tnt_type, :tnt_constraints, :tnt_pii_declared, :updated_at]},
+              conflict_target: [:tnt_org_id, :tnt_table_name, :tnt_field_name]
+            )
+          end)
         )
 
       {:ok, row}
@@ -176,7 +181,7 @@ defmodule Samen.CustomFields do
     FieldRow
     |> Ecto.Query.where(tnt_org_id: ^to_string(org_id), tnt_table_name: ^to_string(table_name))
     |> Ecto.Query.order_by([f], f.tnt_field_name)
-    |> repo.all()
+    |> then(&RowSecurity.with_org(org_id, fn -> repo.all(&1) end))
   end
 
   @doc """
@@ -192,7 +197,7 @@ defmodule Samen.CustomFields do
       tnt_table_name: ^to_string(table_name),
       tnt_field_name: ^to_string(field_name)
     )
-    |> repo.one()
+    |> then(&RowSecurity.with_org(org_id, fn -> repo.one(&1) end))
   end
 
   # ---------------------------------------------------------------------------

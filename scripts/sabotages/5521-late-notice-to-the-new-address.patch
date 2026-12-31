@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/email_change_test.exs
 # MUST_FAIL: a notice that is sent late still reaches the address of the day it was asked, and so does the one after the change
 diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
-index d322a9cf6..75bec7c33 100644
+index 48dd27603..1e71b26c6 100644
 --- a/samen_core/lib/samen/identity/email_change.ex
 +++ b/samen_core/lib/samen/identity/email_change.ex
-@@ -97,7 +97,7 @@ defmodule Samen.Identity.EmailChange do
-     Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
+@@ -101,7 +101,7 @@ defmodule Samen.Identity.EmailChange do
+       Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
  
-     # the notice first: its address is read here, and once the link is used that is the new one
--    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
-+    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods)
+       # the notice first: its address is read here, and once the link is used that is the new one
+-      AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
++      AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods)
  
-     case question do
-       {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)
+       case question do
+         {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)

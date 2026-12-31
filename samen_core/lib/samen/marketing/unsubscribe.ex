@@ -31,6 +31,7 @@ defmodule Samen.Marketing.Unsubscribe do
   alias Samen.Delivery.{StoppedAddress, Suppression}
   alias Samen.Marketing.Mount
   alias Samen.Observability.Failure
+  alias Samen.RowSecurity
   alias Samen.Suite.Names
 
   @label "samen.marketing.unsubscribe.v1"
@@ -98,7 +99,9 @@ defmodule Samen.Marketing.Unsubscribe do
     end
   end
 
-  defp from_marketing(domain, claims) do
+  defp from_marketing(domain, claims), do: RowSecurity.with_org(claims.org_id, fn -> leave_marketing(domain, claims) end)
+
+  defp leave_marketing(domain, claims) do
     {:ok, mount} = Mount.fetch(domain)
     addresses = StoppedAddress.find(mount.repo, claims.org_id, claims.person_id, mount)
     {:ok, :ok} = mount.repo.transaction(fn -> stop(claims.kind, mount, claims, addresses) end)

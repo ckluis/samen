@@ -158,7 +158,7 @@ defmodule PawChart.McpAuthTest do
     assert mcp_post(%{"method" => "ping", "id" => 1}, "membership-outage-token").status == 200
 
     table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
-    Ecto.Adapters.SQL.query!(PawChart.Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+    PawChart.Repo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
 
     log =
       ExUnit.CaptureLog.capture_log(fn ->

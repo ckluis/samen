@@ -19,11 +19,11 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
   end
 
   defp nullable?(table, column) do
-    Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT is_nullable FROM information_schema.columns WHERE table_name = $1 AND column_name = $2", [table, column]).rows ==
+    PawChart.Repo.query!("SELECT is_nullable FROM information_schema.columns WHERE table_name = $1 AND column_name = $2", [table, column]).rows ==
       [["YES"]]
   end
 
-  defp ddl!(sql), do: Ecto.Adapters.SQL.query!(PawChart.Repo, sql, [])
+  defp ddl!(sql), do: PawChart.Repo.query!(sql, [])
 
   test "POSITIVE CONTROL: the migrated database has both sort columns NOT NULL and the verifier reports no violation" do
     refute nullable?("pbl_plan", "pbl_name")
@@ -54,14 +54,14 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
 
     # each insert is pinned to ITS column: any other missing NOT NULL column would name another one
     assert {:error, %Postgrex.Error{postgres: %{code: :not_null_violation, column: "pbl_name"}}} =
-             Ecto.Adapters.SQL.query(PawChart.Repo, plan, [org, nil])
+             PawChart.Repo.query(plan, [org, nil])
 
     assert {:error, %Postgrex.Error{postgres: %{code: :not_null_violation, column: "vsa_subject"}}} =
-             Ecto.Adapters.SQL.query(PawChart.Repo, ticket, [org, nil])
+             PawChart.Repo.query(ticket, [org, nil])
 
     # POSITIVE CONTROL: the same two inserts WITH a value succeed, so the refusals above are about the NULL and nothing else
-    assert {:ok, %{num_rows: 1}} = Ecto.Adapters.SQL.query(PawChart.Repo, plan, [org, "Basic"])
-    assert {:ok, %{num_rows: 1}} = Ecto.Adapters.SQL.query(PawChart.Repo, ticket, [org, "Printer on fire"])
+    assert {:ok, %{num_rows: 1}} = PawChart.Repo.query(plan, [org, "Basic"])
+    assert {:ok, %{num_rows: 1}} = PawChart.Repo.query(ticket, [org, "Printer on fire"])
   end
 
   describe "vsa_ticket.vsa_breached" do
@@ -69,16 +69,14 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
       refute nullable?("vsa_ticket", "vsa_breached")
 
       %{rows: [[default]]} =
-        Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT column_default FROM information_schema.columns WHERE table_name = 'vsa_ticket' AND column_name = 'vsa_breached'", [])
+        PawChart.Repo.query!("SELECT column_default FROM information_schema.columns WHERE table_name = 'vsa_ticket' AND column_name = 'vsa_breached'", [])
 
       assert default == "false"
 
       org = Ecto.UUID.dump!(Ecto.UUID.generate())
 
       assert %{rows: [[false]]} =
-               Ecto.Adapters.SQL.query!(
-                 PawChart.Repo,
-                 "INSERT INTO vsa_ticket (vsa_org_id, vsa_subject, vsa_inserted_at, vsa_updated_at) VALUES ($1, 's', now(), now()) RETURNING vsa_breached",
+               PawChart.Repo.query!("INSERT INTO vsa_ticket (vsa_org_id, vsa_subject, vsa_inserted_at, vsa_updated_at) VALUES ($1, 's', now(), now()) RETURNING vsa_breached",
                  [org]
                )
     end
@@ -87,9 +85,7 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
       org = Ecto.UUID.dump!(Ecto.UUID.generate())
 
       assert {:error, %Postgrex.Error{postgres: %{code: :not_null_violation, column: "vsa_breached"}}} =
-               Ecto.Adapters.SQL.query(
-                 PawChart.Repo,
-                 "INSERT INTO vsa_ticket (vsa_org_id, vsa_subject, vsa_breached, vsa_inserted_at, vsa_updated_at) VALUES ($1, 's', NULL, now(), now())",
+               PawChart.Repo.query("INSERT INTO vsa_ticket (vsa_org_id, vsa_subject, vsa_breached, vsa_inserted_at, vsa_updated_at) VALUES ($1, 's', NULL, now(), now())",
                  [org]
                )
     end

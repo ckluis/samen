@@ -113,6 +113,8 @@ defmodule Samen.Schema.Component do
       end
 
     if target > installed, do: stamp(component, target)
+    # a table a step just made has the second lock too, in an app that has it on (ADR-066)
+    if Samen.RowSecurity.enabled?(), do: lock_rows(repo)
     Enum.each(notes, &Logger.info("Samen.Schema: " <> &1))
     {:ok, %{version: target, notes: notes}}
   end
@@ -121,6 +123,11 @@ defmodule Samen.Schema.Component do
   defp due?(step, ahead?, repo, component) do
     Ecto.Migration.Runner.flush()
     ahead? or pending_groups(step, repo, component) != []
+  end
+
+  defp lock_rows(repo) do
+    Ecto.Migration.Runner.flush()
+    Samen.RowSecurity.Migration.up(repo)
   end
 
   defp run_up(step, ctx) do

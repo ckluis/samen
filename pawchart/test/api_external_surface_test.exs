@@ -187,9 +187,9 @@ defmodule PawChart.ApiExternalSurfaceTest do
 
       log =
         ExUnit.CaptureLog.capture_log(fn ->
-          Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+          Repo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
           send(self(), {:conn, api_get("/companies", raw)})
-          Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE #{table}_broken RENAME TO #{table}", [])
+          Repo.query!("ALTER TABLE #{table}_broken RENAME TO #{table}", [])
         end)
 
       assert_received {:conn, conn}

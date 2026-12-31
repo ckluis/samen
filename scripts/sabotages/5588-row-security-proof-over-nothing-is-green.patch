@@ -1,0 +1,19 @@
+# SABOTAGE: A proof over no table at all would pass
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: is not green over nothing
+diff --git a/samen_core/lib/samen/row_security/proof.ex b/samen_core/lib/samen/row_security/proof.ex
+index 41d71aad2..973859248 100644
+--- a/samen_core/lib/samen/row_security/proof.ex
++++ b/samen_core/lib/samen/row_security/proof.ex
+@@ -43,7 +43,7 @@ defmodule Samen.RowSecurity.Proof do
+   defp prove(repo) do
+     case Enum.filter(Migration.tables(repo), &(&1.name not in RowSecurity.excepted())) do
+       [] ->
+-        ["there is no table with an organization column"]
++        []
+ 
+       tables ->
+         role = role(repo, tables)

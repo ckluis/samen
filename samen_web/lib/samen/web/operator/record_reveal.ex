@@ -28,6 +28,7 @@ defmodule Samen.Web.Operator.RecordReveal do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Reveal.{Grants, RevealRequest}
+  alias Samen.RowSecurity
   alias Samen.Web.{Mount, Operator, RateLimit, Records}
   alias Samen.Web.Operator.{Authz, Impersonation}
   alias Samen.Web.Reads.Guard
@@ -111,18 +112,20 @@ defmodule Samen.Web.Operator.RecordReveal do
   # transaction pooler, and a transaction around the engine's own would let a failure to open the approval take back the
   # request the engine has recorded.
   defp file(repo, attrs) do
-    lock = {{__MODULE__, attrs.requestor_id, attrs.subject_id}, self()}
+    RowSecurity.with_org(attrs.org_id, fn ->
+      lock = {{__MODULE__, attrs.requestor_id, attrs.subject_id}, self()}
 
-    :operator_reveal_request
-    |> Guard.write(attrs.org_id, fn ->
-      :global.trans(lock, fn -> if pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs) end, [node()])
+      :operator_reveal_request
+      |> Guard.write(attrs.org_id, fn ->
+        :global.trans(lock, fn -> if pending?(repo, attrs), do: {:error, :already_requested}, else: Grants.request(attrs) end, [node()])
+      end)
+      |> case do
+        {:ok, request} -> {:ok, request}
+        {:error, :already_requested} -> {:error, :already_requested}
+        {:error, {:pii_shaped_reason, _shape}} -> {:error, :personal_reason}
+        {:error, _reason} -> {:error, :unavailable}
+      end
     end)
-    |> case do
-      {:ok, request} -> {:ok, request}
-      {:error, :already_requested} -> {:error, :already_requested}
-      {:error, {:pii_shaped_reason, _shape}} -> {:error, :personal_reason}
-      {:error, _reason} -> {:error, :unavailable}
-    end
   end
 
   defp pending?(repo, attrs) do

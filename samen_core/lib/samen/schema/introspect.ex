@@ -187,11 +187,12 @@ defmodule Samen.Schema.Introspect do
         [name]
       )
 
-    %{
-      "enabled" => enabled,
-      "forced" => forced,
-      "policies" => Map.new(policies, fn [policy | rest] -> {policy, rest} end)
-    }
+    # the second lock is the app's own switch (`Samen.RowSecurity.Migration`), on in one app and off in the next, so it is no
+    # part of the shape. Any other policy is.
+    case Enum.split_with(policies, &(hd(&1) == Samen.RowSecurity.Migration.policy())) do
+      {[_], []} -> %{"enabled" => false, "forced" => false, "policies" => %{}}
+      {_, others} -> %{"enabled" => enabled, "forced" => forced, "policies" => Map.new(others, fn [policy | rest] -> {policy, rest} end)}
+    end
   end
 
   # The app role's own privileges on the table, from the ACL itself (the owner's implicit rights included when the ACL is

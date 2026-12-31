@@ -74,9 +74,7 @@ defmodule PawChart.BillingReuseTest do
 
     # RAW physical column holds a vault token, not the plaintext.
     %{rows: [[raw_email]]} =
-      Ecto.Adapters.SQL.query!(
-        PawChart.Repo,
-        "SELECT pii_pbc_billing_email FROM pbc_customer WHERE pbc_id = $1",
+      PawChart.Repo.query!("SELECT pii_pbc_billing_email FROM pbc_customer WHERE pbc_id = $1",
         [Ecto.UUID.dump!(to_string(customer.id))]
       )
 

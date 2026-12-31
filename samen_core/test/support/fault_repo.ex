@@ -24,7 +24,7 @@ defmodule Samen.FaultRepo do
   end
 
   @doc """
-  Make this module resolvable by `Ecto.Adapters.SQL.query!(repo, …)` (and anything else that looks a repo up by name
+  Make this module resolvable by `repo.query!(…)` (and anything else that looks a repo up by name
   in `Ecto.Repo.Registry`): it registers a stand-in process under this module's name that carries the real repo's
   adapter meta, so those calls use the SAME pool (and sandbox connection) as `SamenCore.TestRepo`. Idempotent. Call it
   from a test that runs a code path with raw SQL helpers under `repo: Samen.FaultRepo` (e.g. `Samen.Erasure.shred/2`).

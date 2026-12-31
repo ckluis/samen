@@ -56,6 +56,7 @@ defmodule Samen.Identity.Register do
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
   alias Samen.Identity.Confirm
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -115,27 +116,29 @@ defmodule Samen.Identity.Register do
   """
   @spec register(attrs, mods, keyword()) :: {:ok, map()} | {:error, term()}
   def register(%{} = attrs, %{} = mods, opts \\ []) do
-    with :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
-         {:ok, bidx} <- BlindIndex.compute(Map.fetch!(attrs, :email)) do
-      case existing_credential_id(mods, bidx) do
-        credential_id when is_binary(credential_id) ->
-          # ADR-035 §4.4 timing-parity discipline (addendum P2): a fresh
-          # registration pays one PBKDF2-hash's worth of latency
-          # (`do_register/4` -> `Hasher.hash/1`) before it can respond. Without
-          # this line the duplicate branch above would return IMMEDIATELY,
-          # so response latency alone would distinguish "already registered"
-          # from "available" even though the wording is identical — closing
-          # exactly that oracle is the point of burning the SAME hash here,
-          # on a fixed dummy password, discarding the result.
-          Hasher.hash(@dummy_password)
-          {:ok, %{status: :duplicate, credential_id: credential_id}}
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      with :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
+           {:ok, bidx} <- BlindIndex.compute(Map.fetch!(attrs, :email)) do
+        case existing_credential_id(mods, bidx) do
+          credential_id when is_binary(credential_id) ->
+            # ADR-035 §4.4 timing-parity discipline (addendum P2): a fresh
+            # registration pays one PBKDF2-hash's worth of latency
+            # (`do_register/4` -> `Hasher.hash/1`) before it can respond. Without
+            # this line the duplicate branch above would return IMMEDIATELY,
+            # so response latency alone would distinguish "already registered"
+            # from "available" even though the wording is identical — closing
+            # exactly that oracle is the point of burning the SAME hash here,
+            # on a fixed dummy password, discarding the result.
+            Hasher.hash(@dummy_password)
+            {:ok, %{status: :duplicate, credential_id: credential_id}}
 
-        nil ->
-          # TEST-ONLY seam (see `:after_precheck` above): runs between the existence check and the write.
-          if hook = Keyword.get(opts, :after_precheck), do: hook.()
-          do_register(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
+          nil ->
+            # TEST-ONLY seam (see `:after_precheck` above): runs between the existence check and the write.
+            if hook = Keyword.get(opts, :after_precheck), do: hook.()
+            do_register(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after))
+        end
       end
-    end
+    end)
   end
 
   @doc false

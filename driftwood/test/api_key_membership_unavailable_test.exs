@@ -18,7 +18,7 @@ defmodule Driftwood.ApiKeyMembershipUnavailableTest do
     assert api_get("/drivers", raw).status == 200
 
     table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
-    Ecto.Adapters.SQL.query!(Driftwood.Repo, "ALTER TABLE #{table} RENAME TO #{table}_broken", [])
+    Driftwood.Repo.query!("ALTER TABLE #{table} RENAME TO #{table}_broken", [])
 
     log = capture_log(fn -> send(self(), {:conn, api_get("/drivers", raw)}) end)
     assert_received {:conn, conn}

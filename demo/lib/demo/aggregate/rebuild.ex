@@ -56,9 +56,9 @@ defmodule Demo.Aggregate.Rebuild do
   def run(repo \\ Demo.Repo) do
     {:ok, result} =
       repo.transaction(fn ->
-        Ecto.Adapters.SQL.query!(repo, "DELETE FROM amr_mrr_by_tier", [])
-        Ecto.Adapters.SQL.query!(repo, "DELETE FROM atq_ticket_queue_depth", [])
-        Ecto.Adapters.SQL.query!(repo, "DELETE FROM ahb_health_by_band", [])
+        repo.query!("DELETE FROM amr_mrr_by_tier", [])
+        repo.query!("DELETE FROM atq_ticket_queue_depth", [])
+        repo.query!("DELETE FROM ahb_health_by_band", [])
 
         # Cross-tenant MRR by tier: for each plan tier (bpl_name), count distinct
         # orgs on an ACTIVE subscription to a plan of that tier, and sum the plan's
@@ -69,9 +69,7 @@ defmodule Demo.Aggregate.Rebuild do
         # sum its minor units directly ((composite).amount * 100), never re-widen
         # to a paired column.
         %{num_rows: mrr_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO amr_mrr_by_tier (amr_tier, amr_tenant_count, amr_mrr_cents, amr_refreshed_at)
             SELECT
               p.bpl_name                                                AS amr_tier,
@@ -91,9 +89,7 @@ defmodule Demo.Aggregate.Rebuild do
         # l-diversity distinct-sensitive count: how many DISTINCT ticket PRIORITIES ride
         # this status cohort (the sensitive dimension the demo proves — T4.5 clause (b)).
         %{num_rows: queue_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO atq_ticket_queue_depth
               (atq_status, atq_depth, atq_distinct_priorities, atq_refreshed_at)
             SELECT
@@ -113,9 +109,7 @@ defmodule Demo.Aggregate.Rebuild do
         # ONCE (its worst band, via the per-org band CTE). The count per band is the
         # cohort size the k-anon floor suppresses when < k.
         %{num_rows: band_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO ahb_health_by_band (ahb_band, ahb_account_count, ahb_refreshed_at)
             WITH org_dunning AS (
               -- an org is IN DUNNING if it has a past_due/unpaid subscription OR a

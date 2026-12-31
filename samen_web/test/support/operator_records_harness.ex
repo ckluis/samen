@@ -161,7 +161,7 @@ defmodule Samen.WebTest.OperatorRecordsHarness do
   @doc "Every row of `resource` as stored (all organisations, archived ones too), to prove nothing was written."
   def rows(resource \\ Records.Item) do
     table = AshPostgres.DataLayer.Info.table(resource)
-    %{rows: rows} = Ecto.Adapters.SQL.query!(Repo, "SELECT to_jsonb(t) FROM #{table} t ORDER BY 1", [])
+    %{rows: rows} = Repo.query!("SELECT to_jsonb(t) FROM #{table} t ORDER BY 1", [])
     rows
   end
 

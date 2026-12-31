@@ -72,7 +72,8 @@ defmodule Samen.Hardening.ApprovalsGateRederivationFailClosedTest do
           requested_by: Ecto.UUID.generate()
         })
 
-      result = Approvals.approve(approval.id, Ecto.UUID.generate())
+      # across: the refusal looked at here is the app's own, not that of row-level security, which would hide the record (ADR-066)
+      result = Samen.RowSecurity.across("a test", fn -> Approvals.approve(approval.id, Ecto.UUID.generate()) end)
 
       assert {:error, {:gate_action_failed, _reason}} = result,
              "the re-derivation read must SEE the subject so the refusal lands on the " <>

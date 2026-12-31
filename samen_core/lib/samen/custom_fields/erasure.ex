@@ -90,7 +90,7 @@ defmodule Samen.CustomFields.Erasure do
     # Group the subject's rows by org (a subject may — in principle — span orgs), so
     # each row is redacted against ITS org's pii_declared key set.
     org_sql = "SELECT DISTINCT #{org_col}::text FROM #{table} WHERE #{subject_col}::text = $1"
-    %{rows: org_rows} = Ecto.Adapters.SQL.query!(repo, org_sql, [subject_id])
+    %{rows: org_rows} = repo.query!(org_sql, [subject_id])
     org_ids = for [o] <- org_rows, not is_nil(o), do: o
 
     {rows_redacted, keys_removed} =
@@ -106,7 +106,7 @@ defmodule Samen.CustomFields.Erasure do
               "UPDATE #{table} SET #{bag_col} = COALESCE(#{bag_col}, '{}'::jsonb) - $1::text[] " <>
                 "WHERE #{subject_col}::text = $2 AND #{org_col}::text = $3"
 
-            %{num_rows: n} = Ecto.Adapters.SQL.query!(repo, sql, [keys, subject_id, org_id])
+            %{num_rows: n} = repo.query!(sql, [keys, subject_id, org_id])
             {racc + n, Enum.reduce(keys, kacc, &MapSet.put(&2, &1))}
         end
       end)

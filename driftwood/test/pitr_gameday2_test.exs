@@ -63,7 +63,7 @@ defmodule Driftwood.PitrGameday2Test do
 
     # The bad contract: drop the load-bearing settlement INPUT. Raw DDL inside the
     # sandbox transaction — reverted automatically at test end.
-    Ecto.Adapters.SQL.query!(Repo, "ALTER TABLE stl_settlement DROP COLUMN stl_advances_cents", [])
+    Repo.query!("ALTER TABLE stl_settlement DROP COLUMN stl_advances_cents", [])
 
     # RED PATH: the harness MUST fail closed (never {:ok, ...}) once advances is gone.
     assert {:error, reason} = SettlementIntegrity.run(Repo)

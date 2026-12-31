@@ -102,12 +102,16 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
     {minter_b, _} = mk_minter(org_b, :admin)
     sb = scope_for(org_a, :admin, minter_b)
 
-    assert {:ok, key} =
-             Driftwood.Freight.ApiKey
-             |> Ash.Changeset.for_create(:create, %{org_id: org_a, minter_role: :admin, scopes: %{"all" => ["read"]}}, scope: sb)
-             |> Ash.Changeset.force_change_attribute(:token_digest, "d-#{System.unique_integer([:positive])}")
-             |> Ash.Changeset.force_change_attribute(:org_id, org_b)
-             |> Ash.create(authorize?: false)
+    move = fn ->
+      Driftwood.Freight.ApiKey
+      |> Ash.Changeset.for_create(:create, %{org_id: org_a, minter_role: :admin, scopes: %{"all" => ["read"]}}, scope: sb)
+      |> Ash.Changeset.force_change_attribute(:token_digest, "d-#{System.unique_integer([:positive])}")
+      |> Ash.Changeset.force_change_attribute(:org_id, org_b)
+      |> Ash.create(authorize?: false)
+    end
+
+    # with row-level security on, Postgres refuses a row of B to an actor of A; the check under test comes before that
+    assert {:ok, key} = Samen.RowSecurity.across("the control of a test", move)
 
     assert Driftwood.Freight.ApiKey
            |> Ash.Query.filter(id == ^key.id and org_id == ^org_b)

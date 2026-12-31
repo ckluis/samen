@@ -129,7 +129,7 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
 
     test "with the credential's token rows gone the credential's own index still refuses", %{dir: dir, email: email} do
       table = AshPostgres.DataLayer.Info.table(AuthToken)
-      Ecto.Adapters.SQL.query!(Repo, "DELETE FROM #{table}", [])
+      Repo.query!("DELETE FROM #{table}", [])
       assert Ash.count!(AuthToken, authorize?: false) == 0
 
       capture_log(fn -> assert {:error, :key_missing} = BlindIndex.compute(email) end)

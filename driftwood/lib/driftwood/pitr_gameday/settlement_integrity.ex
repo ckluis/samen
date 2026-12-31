@@ -40,9 +40,7 @@ defmodule Driftwood.PitrGameday.SettlementIntegrity do
   # (1) The load-bearing input column MUST exist. The bad contract drops it.
   defp require_advances_column(repo) do
     %{rows: [[present]]} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "SELECT count(*) FROM information_schema.columns WHERE table_name='stl_settlement' AND column_name='stl_advances_cents'",
+      repo.query!("SELECT count(*) FROM information_schema.columns WHERE table_name='stl_settlement' AND column_name='stl_advances_cents'",
         []
       )
 
@@ -56,16 +54,14 @@ defmodule Driftwood.PitrGameday.SettlementIntegrity do
 
   # (2) The dataset must be non-empty (else the restore target is wrong/empty).
   defp non_empty(repo) do
-    %{rows: [[n]]} = Ecto.Adapters.SQL.query!(repo, "SELECT count(*) FROM stl_settlement", [])
+    %{rows: [[n]]} = repo.query!("SELECT count(*) FROM stl_settlement", [])
     if n > 0, do: {:ok, n}, else: {:error, "stl_settlement is EMPTY — restore target wrong/empty"}
   end
 
   # (3) No NULLs in the required money inputs.
   defp no_null_inputs(repo) do
     %{rows: [[bad]]} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        """
+      repo.query!("""
         SELECT count(*) FROM stl_settlement
         WHERE stl_linehaul_cents IS NULL
            OR stl_advances_cents IS NULL
@@ -85,9 +81,7 @@ defmodule Driftwood.PitrGameday.SettlementIntegrity do
   # (4) The non-negative clamp holds for EVERY row.
   defp clamp_holds(repo) do
     %{rows: [[violations]]} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        """
+      repo.query!("""
         WITH d AS (
           SELECT
             (stl_linehaul_cents + stl_fuel_surcharge_cents + stl_accessorial_cents) AS gross,
@@ -115,9 +109,7 @@ defmodule Driftwood.PitrGameday.SettlementIntegrity do
   # (5) Independent Elixir re-derivation cross-check on a bounded random sample.
   defp elixir_cross_check(repo) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        """
+      repo.query!("""
         SELECT stl_linehaul_cents, stl_fuel_surcharge_cents, stl_accessorial_cents,
                stl_advances_cents, stl_claim_deduction_cents, stl_factoring_rate_bps,
                GREATEST(

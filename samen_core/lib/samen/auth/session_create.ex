@@ -22,6 +22,7 @@ defmodule Samen.Auth.SessionCreate do
   require Ash.Query
 
   alias Samen.Auth.TokenMint
+  alias Samen.RowSecurity
 
   @default_ttl_seconds 60 * 24 * 60 * 60
 
@@ -82,49 +83,51 @@ defmodule Samen.Auth.SessionCreate do
   # org this credential holds a Membership in (via its per-org Users) — `nil` when
   # no such org sets a cap (the c3 default: unlimited).
   defp org_session_cap(mods, credential_id) do
-    user_ids =
-      mods.user
-      |> Ash.Query.filter(credential_id == ^credential_id)
-      |> Ash.Query.select([:id])
-      # authz-scope: authorization-boundary read — enumerates THIS credential's own users
-      # (credential_id pin, the caller's own credential); org-less BY DESIGN (a credential's
-      # session cap spans every org it holds a membership in), never a cross-tenant row set
-      |> Ash.read!(authorize?: false)
-      |> Enum.map(& &1.id)
+    RowSecurity.across("the organizations of an account", fn ->
+      user_ids =
+        mods.user
+        |> Ash.Query.filter(credential_id == ^credential_id)
+        |> Ash.Query.select([:id])
+        # authz-scope: authorization-boundary read — enumerates THIS credential's own users
+        # (credential_id pin, the caller's own credential); org-less BY DESIGN (a credential's
+        # session cap spans every org it holds a membership in), never a cross-tenant row set
+        |> Ash.read!(authorize?: false)
+        |> Enum.map(& &1.id)
 
-    case user_ids do
-      [] ->
-        nil
+      case user_ids do
+        [] ->
+          nil
 
-      user_ids ->
-        org_ids =
-          mods.membership
-          # an organisation the person was suspended in or removed from sets no cap for them
-          |> Ash.Query.filter(user_id in ^user_ids and status == "active")
-          |> Ash.Query.select([:org_id])
-          # authz-scope: authorization-boundary read — the memberships of THIS credential's
-          # own users (user_id pin, derived one read up); org-less BY DESIGN (resolves which
-          # orgs the credential belongs to), never a cross-tenant row set
-          |> Ash.read!(authorize?: false)
-          |> Enum.map(& &1.org_id)
-          |> Enum.uniq()
-
-        case org_ids do
-          [] ->
-            nil
-
-          org_ids ->
-            mods.org
-            |> Ash.Query.filter(id in ^org_ids and not is_nil(max_concurrent_sessions))
-            |> Ash.Query.select([:max_concurrent_sessions])
+        user_ids ->
+          org_ids =
+            mods.membership
+            # an organisation the person was suspended in or removed from sets no cap for them
+            |> Ash.Query.filter(user_id in ^user_ids and status == "active")
+            |> Ash.Query.select([:org_id])
+            # authz-scope: authorization-boundary read — the memberships of THIS credential's
+            # own users (user_id pin, derived one read up); org-less BY DESIGN (resolves which
+            # orgs the credential belongs to), never a cross-tenant row set
             |> Ash.read!(authorize?: false)
-            |> Enum.map(& &1.max_concurrent_sessions)
-            |> case do
-              [] -> nil
-              caps -> Enum.min(caps)
-            end
-        end
-    end
+            |> Enum.map(& &1.org_id)
+            |> Enum.uniq()
+
+          case org_ids do
+            [] ->
+              nil
+
+            org_ids ->
+              mods.org
+              |> Ash.Query.filter(id in ^org_ids and not is_nil(max_concurrent_sessions))
+              |> Ash.Query.select([:max_concurrent_sessions])
+              |> Ash.read!(authorize?: false)
+              |> Enum.map(& &1.max_concurrent_sessions)
+              |> case do
+                [] -> nil
+                caps -> Enum.min(caps)
+              end
+          end
+      end
+    end)
   end
 
   # Evict (revoke) the credential's OLDEST live sessions so at most `cap - 1`

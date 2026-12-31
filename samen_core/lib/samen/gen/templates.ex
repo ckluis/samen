@@ -96,6 +96,10 @@ defmodule Samen.Gen.Templates do
   @m_ash_functions File.read!(Path.join(@templates_dir, "m_ash_functions.eex"))
   @external_resource Path.join(@templates_dir, "m_aud_event.eex")
   @m_aud_event File.read!(Path.join(@templates_dir, "m_aud_event.eex"))
+  @external_resource Path.join(@templates_dir, "m_row_security.eex")
+  @m_row_security File.read!(Path.join(@templates_dir, "m_row_security.eex"))
+  @external_resource Path.join(@templates_dir, "row_security_test.eex")
+  @row_security_test File.read!(Path.join(@templates_dir, "row_security_test.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_kms_store.eex")
   @m_samen_kms_store File.read!(Path.join(@templates_dir, "m_samen_kms_store.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_kernel.eex")
@@ -245,18 +249,27 @@ defmodule Samen.Gen.Templates do
   As `files/4`, for an app that names Samen by `:path` or by its git `:tag` (ADR-062 section 5). What differs in the image and its runbook
   sits between `@@samen-path@@` and `@@samen-tag@@` marker lines. An image built from the app alone needs a `.dockerignore`.
   """
-  def files(web?, api?, deploy?, key_store, source) when key_store in [:file, :database] and source in [:path, :tag] do
+  def files(web?, api?, deploy?, key_store, source), do: files(web?, api?, deploy?, key_store, source, false)
+
+  @doc "As `files/5`, for an app with or without the second lock of the database (ADR-066): the `@@row-security@@` marker lines and two files."
+  def files(web?, api?, deploy?, key_store, source, row_security?) when key_store in [:file, :database] and source in [:path, :tag] do
     ignore = if deploy? and source == :tag, do: [{".dockerignore", @dockerignore}], else: []
 
-    for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ ignore do
+    for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ row_security_files(row_security?) ++ ignore do
       {path,
        template
        |> region("kms-file", key_store == :file)
        |> region("kms-database", key_store == :database)
+       |> region("row-security", row_security?)
        |> region("samen-path", source == :path)
        |> region("samen-tag", source == :tag)}
     end
   end
+
+  defp row_security_files(false), do: []
+
+  defp row_security_files(true),
+    do: [{"priv/repo/migrations/20261230120000_row_security.exs", @m_row_security}, {"test/row_security_test.exs", @row_security_test}]
 
   defp key_store_files(:file, _web?), do: []
 
@@ -548,6 +561,9 @@ defmodule Samen.Gen.Templates do
         otp_app: :<%= otp_app %>,
         adapter: Ecto.Adapters.Postgres,
         warn_on_missing_ash_functions?: false
+
+      # the second lock of the database (ADR-066); without `config :samen_core, Samen.RowSecurity, enabled: true` it does nothing
+      use Samen.RowSecurity.Repo
 
       def installed_extensions, do: ["uuid-ossp", "citext"]
 

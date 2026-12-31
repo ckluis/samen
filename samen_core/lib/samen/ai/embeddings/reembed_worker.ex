@@ -27,41 +27,45 @@ defmodule Samen.AI.Embeddings.ReembedWorker do
 
   require Logger
 
+  alias Samen.RowSecurity
+
   @impl Oban.Worker
   def perform(%Oban.Job{id: job_id, args: args}) do
-    opts = args |> Map.get("limit") |> limit_opts()
+    RowSecurity.across("the embeddings of every organization", fn ->
+      opts = args |> Map.get("limit") |> limit_opts()
 
-    case Samen.AI.Embeddings.reembed_stale(opts) do
-      {:ok, %{reembedded: n, errors: errors}} ->
-        if errors != [] do
-          Logger.warning(
-            "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} reembedded=#{n} " <>
-              "errors=#{length(errors)} sample=#{inspect(Enum.take(errors, 3))}"
-          )
-        else
+      case Samen.AI.Embeddings.reembed_stale(opts) do
+        {:ok, %{reembedded: n, errors: errors}} ->
+          if errors != [] do
+            Logger.warning(
+              "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} reembedded=#{n} " <>
+                "errors=#{length(errors)} sample=#{inspect(Enum.take(errors, 3))}"
+            )
+          else
+            Logger.info(
+              "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} reembedded=#{n} errors=0"
+            )
+          end
+
+          :ok
+
+        {:error, :not_configured} ->
           Logger.info(
-            "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} reembedded=#{n} errors=0"
+            "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} skipped: no embedder configured"
           )
-        end
 
-        :ok
+          {:discard, :not_configured}
 
-      {:error, :not_configured} ->
-        Logger.info(
-          "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} skipped: no embedder configured"
-        )
+        # The stale-row read FAILED (a DB blip): not "nothing to re-embed". Return the error so Oban backs off and
+        # retries (max_attempts above) instead of crashing the job with a CaseClauseError.
+        {:error, :unavailable} = error ->
+          Logger.warning(
+            "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} stale-row read failed (unavailable); will retry"
+          )
 
-        {:discard, :not_configured}
-
-      # The stale-row read FAILED (a DB blip): not "nothing to re-embed". Return the error so Oban backs off and
-      # retries (max_attempts above) instead of crashing the job with a CaseClauseError.
-      {:error, :unavailable} = error ->
-        Logger.warning(
-          "[Samen.AI.Embeddings.ReembedWorker] job_id=#{job_id} stale-row read failed (unavailable); will retry"
-        )
-
-        error
-    end
+          error
+      end
+    end)
   end
 
   defp limit_opts(nil), do: []

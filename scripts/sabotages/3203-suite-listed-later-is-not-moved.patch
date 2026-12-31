@@ -5,10 +5,10 @@
 # TEST_FILES: test/schema/suites_v02_test.exs
 # MUST_FAIL: a suite listed after version 2 is moved by another delegate of version 2; the one already moved is left alone
 diff --git a/samen_core/lib/samen/schema/component.ex b/samen_core/lib/samen/schema/component.ex
-index 350a4ca1..184a5adc 100644
+index 5ccaa4e..691409a 100644
 --- a/samen_core/lib/samen/schema/component.ex
 +++ b/samen_core/lib/samen/schema/component.ex
-@@ -121,7 +121,7 @@ defmodule Samen.Schema.Component do
+@@ -122,7 +122,7 @@ defmodule Samen.Schema.Component do
    # what is left to move is read after the steps before this one ran: one of them may just have moved a suite the app lists since
    defp due?(step, ahead?, repo, component) do
      Ecto.Migration.Runner.flush()
@@ -16,4 +16,4 @@ index 350a4ca1..184a5adc 100644
 +    ahead? or pending_groups(step, repo, component) |> length() > 99
    end
  
-   defp run_up(step, ctx) do
+   defp lock_rows(repo) do

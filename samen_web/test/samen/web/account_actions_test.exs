@@ -18,6 +18,7 @@ defmodule Samen.Web.Operator.AccountActionsTest do
   alias Samen.Auth.OrgActor
   alias Samen.Billing.{FakeProvider, Platform, PlatformWrites}
   alias Samen.Identity.{AccountCommand, Suspended}
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity
   alias Samen.Scopes.Support.AccountNote
   alias Samen.Web.Mount
@@ -167,7 +168,7 @@ defmodule Samen.Web.Operator.AccountActionsTest do
     write = fn id -> id |> org() |> Ash.Changeset.new() |> Ash.Changeset.set_context(%{samen_operator_write: true, samen_operator_id: operator.id, samen_reason: "other"}) |> Ash.Changeset.for_update(:suspend, %{}, scope: scope) |> Ash.update() end
     assert {:error, %Ash.Error.Forbidden{}} = write.(@org_id)
     assert is_nil(org(@org_id).suspended_at)
-    assert {:ok, _} = write.(ctx.id)
+    assert {:ok, _} = RowSecurity.across("what the page of the operator names", fn -> write.(ctx.id) end)
   end
 
   test "a tenant cannot suspend, resume or name a plan, not even its owner, and not an account of another operator", ctx do
@@ -179,7 +180,8 @@ defmodule Samen.Web.Operator.AccountActionsTest do
       assert {:error, %Ash.Error.Forbidden{}} = named |> Ash.Changeset.for_update(action, attrs, scope: owner) |> Ash.update()
       flagged = Ash.Changeset.set_context(named, %{samen_operator_write: true})
       assert {:error, %Ash.Error.Forbidden{}} = flagged |> Ash.Changeset.for_update(action, attrs, scope: owner) |> Ash.update()
-      assert {:ok, _} = flagged |> Ash.Changeset.for_update(action, attrs, scope: Samen.Web.Operator.scope(ctx.mount)) |> Ash.update()
+      by_operator = fn -> flagged |> Ash.Changeset.for_update(action, attrs, scope: Samen.Web.Operator.scope(ctx.mount)) |> Ash.update() end
+      assert {:ok, _} = RowSecurity.across("what the page of the operator names", by_operator)
     end
   end
 
@@ -401,7 +403,8 @@ defmodule Samen.Web.Operator.AccountActionsTest do
       assert {"refused", %{}} = refund(ctx, sold, given(status))
       assert [%{detail: detail} | _] = rows(ctx.id, "account_refund_refused")
       assert detail =~ "answer=#{status}"
-      refute detail =~ "550"
+      # as a field: the random key and invoice id in the line may hold the digits
+      refute detail =~ ~r/=550\b/
     end
 
     for status <- ["pending", "requires_action"] do

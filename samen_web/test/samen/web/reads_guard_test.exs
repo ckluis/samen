@@ -262,7 +262,7 @@ defmodule Samen.Web.ReadsGuardTest do
 
       table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Invitation)
       # Postgres DDL is transactional: the rename is undone with the sandbox transaction.
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
 
       # What the bare, non-bang write returns for the outage: a RETURNED error, not a raise.
       bare = fn ->

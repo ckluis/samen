@@ -96,9 +96,7 @@ defmodule Samen.VaultKeyMissingTest do
 
   defp vault_rows(s) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        "SELECT token, state, ciphertext FROM pii_vault WHERE subject_id = $1 ORDER BY token",
+      @repo.query!("SELECT token, state, ciphertext FROM pii_vault WHERE subject_id = $1 ORDER BY token",
         [s]
       )
 

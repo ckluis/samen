@@ -175,9 +175,7 @@ defmodule Samen.AI.AgentWriteTest do
   # The governance audit-chain event types written against an approval's subject_ref.
   defp audit_event_types(approval) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "SELECT ach_event_type FROM aud_chain WHERE ach_subject_id = $1",
+      TestRepo.query!("SELECT ach_event_type FROM aud_chain WHERE ach_subject_id = $1",
         [approval.subject_ref]
       )
 
@@ -326,9 +324,7 @@ defmodule Samen.AI.AgentWriteTest do
       {:ok, pk} = Ecto.UUID.dump(approval.id)
 
       assert_raise Postgrex.Error, ~r/apv_distinct_party/, fn ->
-        Ecto.Adapters.SQL.query!(
-          TestRepo,
-          "UPDATE apv_approval SET apv_decided_by = apv_requested_by, apv_state = 'approved' WHERE apv_id = $1",
+        TestRepo.query!("UPDATE apv_approval SET apv_decided_by = apv_requested_by, apv_state = 'approved' WHERE apv_id = $1",
           [pk]
         )
       end
@@ -580,9 +576,7 @@ defmodule Samen.AI.AgentWriteTest do
       {_s, _run, target, approval, new_owner} = propose!()
 
       %{columns: columns, rows: [row]} =
-        Ecto.Adapters.SQL.query!(
-          TestRepo,
-          "SELECT * FROM apv_approval WHERE apv_id = $1",
+        TestRepo.query!("SELECT * FROM apv_approval WHERE apv_id = $1",
           [Ecto.UUID.dump!(approval.id)]
         )
 
@@ -705,9 +699,7 @@ defmodule Samen.AI.AgentWriteTest do
       turn = Ash.get!(Samen.AI.Agent.Turn, turn_id, authorize?: false)
       {:ok, pk} = Ecto.UUID.dump(turn.run_id)
 
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "UPDATE ai_agent_run SET arn_agent = $1, arn_agent_module = $2 WHERE arn_id = $3",
+      TestRepo.query!("UPDATE ai_agent_run SET arn_agent = $1, arn_agent_module = $2 WHERE arn_id = $3",
         ["a4.read-only", Atom.to_string(ReadOnly), pk]
       )
 
@@ -1320,9 +1312,7 @@ defmodule Samen.AI.AgentWriteTest do
     defp lapse_approval!(approval) do
       {:ok, id} = Ecto.UUID.dump(approval.id)
 
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "UPDATE apv_approval SET apv_deadline_at = $1 WHERE apv_id = $2",
+      TestRepo.query!("UPDATE apv_approval SET apv_deadline_at = $1 WHERE apv_id = $2",
         [DateTime.add(DateTime.utc_now(), -60), id]
       )
     end
@@ -1380,9 +1370,7 @@ defmodule Samen.AI.AgentWriteTest do
   defp arm!(run, at) do
     {:ok, pk} = Ecto.UUID.dump(run.id)
 
-    Ecto.Adapters.SQL.query!(
-      TestRepo,
-      "UPDATE ai_agent_run SET arn_next_turn_at = $1 WHERE arn_id = $2",
+    TestRepo.query!("UPDATE ai_agent_run SET arn_next_turn_at = $1 WHERE arn_id = $2",
       [at, pk]
     )
 

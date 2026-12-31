@@ -221,3 +221,8 @@ samen_core/lib/samen/suites/unauthorized_calls.ex	samen_core	test/suites/unautho
 # --- one move of a run of a workflow, and the groups and totals of a page --
 samen_core/lib/samen/automation/run_move.ex	samen_core	test/automation/advance_test.exs
 samen_web/lib/samen/web/reads/grouped.ex	samen_web	test/samen/web/reads_grouped_test.exs
+samen_core/lib/samen/row_security.ex	samen_core	test/row_security_test.exs
+samen_core/lib/samen/row_security/repo.ex	samen_core	test/row_security_test.exs
+samen_core/lib/samen/row_security/check.ex	samen_core	test/row_security_test.exs
+samen_core/lib/samen/row_security/migration.ex	samen_core	test/row_security_test.exs
+samen_core/lib/samen/row_security/jobs.ex	samen_core	test/row_security_test.exs test/row_security_workers_test.exs

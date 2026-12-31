@@ -45,7 +45,7 @@ defmodule Samen.Cdc.LocalPostgres do
     repo = repo!()
     schema = Config.schema()
 
-    Ecto.Adapters.SQL.query!(repo, ~s(CREATE SCHEMA IF NOT EXISTS "#{schema}"), [])
+    repo.query!(~s(CREATE SCHEMA IF NOT EXISTS "#{schema}"), [])
 
     col_ddl =
       columns
@@ -54,9 +54,7 @@ defmodule Samen.Cdc.LocalPostgres do
 
     # A mirror row also carries the subject_id so the oracle can scan per-subject.
     # subject_id is a bounded/opaque id (never a name) — same class as tenant_id.
-    Ecto.Adapters.SQL.query!(
-      repo,
-      ~s|CREATE TABLE IF NOT EXISTS "#{schema}"."#{table}" (cdc_subject_id text#{maybe_comma(col_ddl)}#{col_ddl})|,
+    repo.query!(~s|CREATE TABLE IF NOT EXISTS "#{schema}"."#{table}" (cdc_subject_id text#{maybe_comma(col_ddl)}#{col_ddl})|,
       []
     )
 
@@ -82,9 +80,7 @@ defmodule Samen.Cdc.LocalPostgres do
 
     cols_sql = col_names |> Enum.map(&~s("#{&1}")) |> Enum.join(", ")
 
-    Ecto.Adapters.SQL.query!(
-      repo,
-      ~s|INSERT INTO "#{schema}"."#{table}" (#{cols_sql}) VALUES (#{placeholders})|,
+    repo.query!(~s|INSERT INTO "#{schema}"."#{table}" (#{cols_sql}) VALUES (#{placeholders})|,
       row_values
     )
 
@@ -99,9 +95,7 @@ defmodule Samen.Cdc.LocalPostgres do
     schema = Config.schema()
 
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "SELECT column_name FROM information_schema.columns " <>
+      repo.query!("SELECT column_name FROM information_schema.columns " <>
           "WHERE table_schema = $1 AND table_name = $2",
         [schema, table]
       )
@@ -160,9 +154,7 @@ defmodule Samen.Cdc.LocalPostgres do
 
   defp mirror_tokens_for(repo, schema, subject_id) do
     %{rows: tables} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
+      repo.query!("SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
         [schema]
       )
 
@@ -177,9 +169,7 @@ defmodule Samen.Cdc.LocalPostgres do
   # reachable surface the oracle must clear.
   defp token_values(repo, schema, table, subject_id) do
     %{rows: col_rows} =
-      Ecto.Adapters.SQL.query!(
-        repo,
-        "SELECT column_name FROM information_schema.columns " <>
+      repo.query!("SELECT column_name FROM information_schema.columns " <>
           "WHERE table_schema = $1 AND table_name = $2 AND data_type IN ('text','character varying')",
         [schema, table]
       )
@@ -189,9 +179,7 @@ defmodule Samen.Cdc.LocalPostgres do
     text_cols
     |> Enum.flat_map(fn col ->
       %{rows: rows} =
-        Ecto.Adapters.SQL.query!(
-          repo,
-          ~s(SELECT "#{col}" FROM "#{schema}"."#{table}" WHERE cdc_subject_id = $1),
+        repo.query!(~s(SELECT "#{col}" FROM "#{schema}"."#{table}" WHERE cdc_subject_id = $1),
           [subject_id]
         )
 

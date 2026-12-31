@@ -40,6 +40,8 @@ defmodule DriftwoodWeb.Api.KeyAuthPlug do
   """
   import Plug.Conn
 
+  alias Samen.RowSecurity
+
   @doc "The canonical key digest — SHA-256 hex of the raw key material."
   @spec digest(String.t()) :: String.t()
   def digest(raw) when is_binary(raw) do
@@ -54,8 +56,11 @@ defmodule DriftwoodWeb.Api.KeyAuthPlug do
   @impl true
   def call(conn, _opts) do
     with {:ok, raw} <- bearer_token(conn),
-         {:ok, key_row} <- lookup_key(raw),
-         {:ok, actor} <- build_actor(key_row) do
+         # no organization is known until the key is found (`Samen.RowSecurity`, for an app that has the second lock on)
+         {:ok, key_row} <- RowSecurity.across("an API key is found by its digest", fn -> lookup_key(raw) end),
+         {:ok, actor} <- RowSecurity.with_org(key_row.org_id, fn -> build_actor(key_row) end) do
+      RowSecurity.put_org(actor.org_id)
+
       conn
       |> Ash.PlugHelpers.set_actor(actor)
       |> put_private(:samen_api_actor, actor)

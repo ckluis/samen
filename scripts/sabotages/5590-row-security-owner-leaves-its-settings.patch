@@ -1,0 +1,18 @@
+# SABOTAGE: The settings of the owner would stay after the migrations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: with it the function runs as the owner, the audit trail is closed to the other user, and the settings come back
+diff --git a/samen_core/lib/samen/row_security/owner.ex b/samen_core/lib/samen/row_security/owner.ex
+index 8c79738bd..beda50fb6 100644
+--- a/samen_core/lib/samen/row_security/owner.ex
++++ b/samen_core/lib/samen/row_security/owner.ex
+@@ -44,7 +44,6 @@ defmodule Samen.RowSecurity.Owner do
+       result
+     after
+       Application.put_env(otp_app, repo, config)
+-      Application.put_env(otp_app, :aud_event_app_role, audit_role)
+     end
+   end
+ 

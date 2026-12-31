@@ -268,9 +268,7 @@ defmodule Samen.AI.AgentFoldSourceTest do
     assert {:ok, _} = Erasure.shred(sid, repo: @repo, org_id: org_id)
 
     {:ok, %{rows: rows}} =
-      Ecto.Adapters.SQL.query(
-        @repo,
-        "SELECT afs_withdrawn_at FROM ai_agent_fold_source WHERE afs_subject_ref = $1",
+      @repo.query("SELECT afs_withdrawn_at FROM ai_agent_fold_source WHERE afs_subject_ref = $1",
         [ref]
       )
 

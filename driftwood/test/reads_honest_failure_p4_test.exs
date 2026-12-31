@@ -35,7 +35,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
 
   # -- harness -----------------------------------------------------------------------------------
 
-  defp ddl!(sql), do: Ecto.Adapters.SQL.query!(Driftwood.Repo, sql, [])
+  defp ddl!(sql), do: Driftwood.Repo.query!(sql, [])
 
   defp break_select!(table, column), do: ddl!("ALTER TABLE #{table} RENAME COLUMN #{column} TO #{column}_renamed")
 
@@ -922,7 +922,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
     defp lift_fault!, do: ddl!("ALTER TABLE fsk_ticket DROP CONSTRAINT zz_seed_fault")
 
     defp count!(sql) do
-      %{rows: [[n]]} = Ecto.Adapters.SQL.query!(Driftwood.Repo, sql, [])
+      %{rows: [[n]]} = Driftwood.Repo.query!(sql, [])
       n
     end
 

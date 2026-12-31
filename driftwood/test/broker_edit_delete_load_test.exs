@@ -93,9 +93,7 @@ defmodule DriftwoodWeb.BrokerEditDeleteLoadTest do
 
     # SOFT delete: the row still exists (archived), never hard-removed from the table.
     raw =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT fop_archived_at FROM fop_opportunity WHERE fop_id = $1",
+      Driftwood.Repo.query!("SELECT fop_archived_at FROM fop_opportunity WHERE fop_id = $1",
         [Ecto.UUID.dump!(to_string(load.id))]
       )
 

@@ -1613,7 +1613,7 @@ open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2
   has "$T/p5" 'prompts/from-v1.md: missing' "DOCS upgrade: ... naming the prompt"
   cp "$P" "$U/docs/upgrade/prompts/from-v1.md"
   # the REAL guide and prompt pass, and the upgrade check runs on a default `scripts/docs_check` (named files skip it)
-  has "$T/d15" '^DOCS_CHECK: upgrade OK \(2 guide' "DOCS upgrade: the real guides and prompts pass"
+  has "$T/d15" '^DOCS_CHECK: upgrade OK \(3 guide' "DOCS upgrade: the real guides and prompts pass"
 }
 
 # LOCALPATHS: no tracked file names a path on someone's machine. The fixture is a tiny git repo; each defect is ONE

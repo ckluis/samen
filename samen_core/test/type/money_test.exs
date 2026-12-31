@@ -161,19 +161,17 @@ defmodule Samen.Type.MoneyTest do
 
   describe "Postgres composite round-trip" do
     test "a Money value persists through a real money_with_currency column and reads back exact" do
-      Ecto.Adapters.SQL.query!(TestRepo, "CREATE TEMP TABLE money_rt (v money_with_currency) ON COMMIT DROP", [])
+      TestRepo.query!("CREATE TEMP TABLE money_rt (v money_with_currency) ON COMMIT DROP", [])
 
       value = Money.new!(:GBP, "42.07")
       {:ok, {currency, amount}} = Ash.Type.dump_to_native(Samen.Type.Money, value)
 
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "INSERT INTO money_rt (v) VALUES (ROW($1, $2)::money_with_currency)",
+      TestRepo.query!("INSERT INTO money_rt (v) VALUES (ROW($1, $2)::money_with_currency)",
         [currency, amount]
       )
 
       %{rows: [[{loaded_currency, loaded_amount}]]} =
-        Ecto.Adapters.SQL.query!(TestRepo, "SELECT v FROM money_rt", [])
+        TestRepo.query!("SELECT v FROM money_rt", [])
 
       assert {:ok, reloaded} =
                Ash.Type.cast_stored(Samen.Type.Money, {loaded_currency, loaded_amount})
@@ -187,9 +185,7 @@ defmodule Samen.Type.MoneyTest do
       # and a single-digit-cents amount), then run the EXACT backfill SQL the
       # per-host data-copy migration executes (ADR-036 §4.3 step 3), and assert the
       # new composite column holds the value-exact conversion for every row.
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "CREATE TEMP TABLE opp_backfill_rt (id serial PRIMARY KEY, value_cents integer, currency text) ON COMMIT DROP",
+      TestRepo.query!("CREATE TEMP TABLE opp_backfill_rt (id serial PRIMARY KEY, value_cents integer, currency text) ON COMMIT DROP",
         []
       )
 
@@ -202,34 +198,28 @@ defmodule Samen.Type.MoneyTest do
       ]
 
       Enum.each(seeded, fn {cents, currency} ->
-        Ecto.Adapters.SQL.query!(
-          TestRepo,
-          "INSERT INTO opp_backfill_rt (value_cents, currency) VALUES ($1, $2)",
+        TestRepo.query!("INSERT INTO opp_backfill_rt (value_cents, currency) VALUES ($1, $2)",
           [cents, currency]
         )
       end)
 
       # §4.3 step 2: add the composite column.
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "ALTER TABLE opp_backfill_rt ADD COLUMN value money_with_currency",
+      TestRepo.query!("ALTER TABLE opp_backfill_rt ADD COLUMN value money_with_currency",
         []
       )
 
       # §4.3 step 3: the backfill — existing integer-cents ÷ 100 → numeric amount;
       # currency string → the composite's char(3).
-      Ecto.Adapters.SQL.query!(
-        TestRepo,
-        "UPDATE opp_backfill_rt SET value = ROW(currency, value_cents::numeric / 100)::money_with_currency",
+      TestRepo.query!("UPDATE opp_backfill_rt SET value = ROW(currency, value_cents::numeric / 100)::money_with_currency",
         []
       )
 
       # §4.3 step 4: drop the old pair — SAME migration, no deprecation window.
-      Ecto.Adapters.SQL.query!(TestRepo, "ALTER TABLE opp_backfill_rt DROP COLUMN value_cents", [])
-      Ecto.Adapters.SQL.query!(TestRepo, "ALTER TABLE opp_backfill_rt DROP COLUMN currency", [])
+      TestRepo.query!("ALTER TABLE opp_backfill_rt DROP COLUMN value_cents", [])
+      TestRepo.query!("ALTER TABLE opp_backfill_rt DROP COLUMN currency", [])
 
       %{rows: rows} =
-        Ecto.Adapters.SQL.query!(TestRepo, "SELECT id, value FROM opp_backfill_rt ORDER BY id", [])
+        TestRepo.query!("SELECT id, value FROM opp_backfill_rt ORDER BY id", [])
 
       results =
         Enum.map(rows, fn [id, {currency, amount}] ->

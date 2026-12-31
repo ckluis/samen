@@ -231,9 +231,7 @@ defmodule Samen.CdcMirrorTest do
 
       # Sabotage: an operator (or a mis-scoped ClickPipes allow-list) adds a
       # plaintext column to the mirror table, bypassing the projection.
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        ~s|ALTER TABLE "#{@schema}"."#{@patient_table}" ADD COLUMN pat_job_title text|,
+      @repo.query!(~s|ALTER TABLE "#{@schema}"."#{@patient_table}" ADD COLUMN pat_job_title text|,
         []
       )
 
@@ -372,9 +370,7 @@ defmodule Samen.CdcMirrorTest do
     assert Enum.any?(green, &(&1.subject == "content" and &1.severity == :pass))
 
     # SABOTAGE the SAME tier two ways and confirm each flips to :violation.
-    Ecto.Adapters.SQL.query!(
-      @repo,
-      ~s|ALTER TABLE "#{@schema}"."#{@patient_table}" ADD COLUMN pat_job_title text|,
+    @repo.query!(~s|ALTER TABLE "#{@schema}"."#{@patient_table}" ADD COLUMN pat_job_title text|,
       []
     )
 

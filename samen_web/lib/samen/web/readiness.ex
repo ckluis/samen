@@ -299,7 +299,7 @@ defmodule Samen.Web.Readiness do
   end
 
   defp check_repo(repo) do
-    case Ecto.Adapters.SQL.query(repo, "SELECT 1", []) do
+    case repo.query("SELECT 1", []) do
       {:ok, _result} -> :ok
       {:error, reason} -> {:error, reason}
     end

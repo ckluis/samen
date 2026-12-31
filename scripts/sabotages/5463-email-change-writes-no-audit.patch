@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/email_change_test.exs
 # MUST_FAIL: the link goes to the new address and a notice to the old one; only the click on the page changes the address
 diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
-index d322a9cf6..8f9edc320 100644
+index 48dd27603..72257f3a7 100644
 --- a/samen_core/lib/samen/identity/email_change.ex
 +++ b/samen_core/lib/samen/identity/email_change.ex
-@@ -121,7 +121,6 @@ defmodule Samen.Identity.EmailChange do
+@@ -127,7 +127,6 @@ defmodule Samen.Identity.EmailChange do
  
-     with [%{credential_id: credential_id}] <- TokenConsume.live_rows(mods.auth_token, :email_change, {:digest, digest}),
-          {:ok, replaced} <- in_transaction(mods, fn -> change(mods, credential_id, digest) end) do
--      Audit.auth_event(mods.repo, event: "auth.email_changed", subject_id: credential_id, actor_id: credential_id)
+       with [%{credential_id: credential_id}] <- TokenConsume.live_rows(mods.auth_token, :email_change, {:digest, digest}),
+            {:ok, replaced} <- in_transaction(mods, fn -> change(mods, credential_id, digest) end) do
+-        Audit.auth_event(mods.repo, event: "auth.email_changed", subject_id: credential_id, actor_id: credential_id)
  
-       Notify.notify_credential(mods.user, credential_id, "email_changed", fn ->
-         gettext("The address you sign in with was changed. If this wasn't you, contact support immediately.")
+         Notify.notify_credential(mods.user, credential_id, "email_changed", fn ->
+           gettext("The address you sign in with was changed. If this wasn't you, contact support immediately.")

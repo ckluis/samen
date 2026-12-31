@@ -24,6 +24,14 @@ still contain that key in encrypted form until they expire. After every restore 
 `mix <%= otp_app %>.kms.after_restore`: it applies again the erasures made since that backup.
 # @@kms-database-end@@
 
+# @@row-security-begin@@
+## The second lock
+
+Postgres itself limits each query to the rows of one organisation (`config :samen_core, Samen.RowSecurity`), behind the framework's own
+policies. In production the app serves with a database user that does not own the tables, and it refuses to start with another.
+`test/row_security_test.exs` proves the lock for each table.
+
+# @@row-security-end@@
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh

@@ -103,7 +103,20 @@ defmodule Samen.Web.CrmRefsIndexPlanTest do
   defp summary(nodes), do: Enum.map(nodes, &{&1["Node Type"], &1["Index Name"]})
 
   # Both arms of the OR are index-served and no seq scan of the table remains.
+  #
+  # Not with row-level security on (ADR-066, "What it costs"): Postgres does not trust the operators of jsonb to keep a value
+  # to themselves, so it asks whose row it is first, and reads the organization through its index.
   defp assert_or_served!(nodes, expression_idx) do
+    if Samen.RowSecurity.enabled?(), do: assert_by_organization!(nodes, expression_idx), else: assert_both_arms!(nodes, expression_idx)
+  end
+
+  defp assert_by_organization!(nodes, expression_idx) do
+    names = for n <- nodes, n["Index Name"], do: n["Index Name"]
+    assert @anchor_idx in names or "wwt_task_wwt_org_id_index" in names, inspect(summary(nodes))
+    assert Repo.query!("SELECT to_regclass($1) IS NOT NULL", [expression_idx]).rows == [[true]]
+  end
+
+  defp assert_both_arms!(nodes, expression_idx) do
     names = for n <- nodes, n["Index Name"], do: n["Index Name"]
 
     assert expression_idx in names and @anchor_idx in names,

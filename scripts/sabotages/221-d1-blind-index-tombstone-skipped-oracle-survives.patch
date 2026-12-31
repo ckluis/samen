@@ -13,9 +13,10 @@
 # TEST_FILES: test/auth/blind_index_erasure_test.exs
 # MUST_FAIL: oracle destroyed: after principal-account erasure HMAC(email) no longer matches the stored index
 diff --git a/samen_core/lib/samen/auth/blind_index_erasure.ex b/samen_core/lib/samen/auth/blind_index_erasure.ex
+index f0543ae16..dbf7f3542 100644
 --- a/samen_core/lib/samen/auth/blind_index_erasure.ex
 +++ b/samen_core/lib/samen/auth/blind_index_erasure.ex
-@@ -254,8 +254,8 @@ defmodule Samen.Auth.BlindIndexErasure do
+@@ -320,8 +320,8 @@ defmodule Samen.Auth.BlindIndexErasure do
      old_values = for [v] <- old_rows, is_binary(v), do: v
  
      sql =
@@ -24,5 +25,5 @@ diff --git a/samen_core/lib/samen/auth/blind_index_erasure.ex b/samen_core/lib/s
 +      "UPDATE #{table} SET #{column} = #{column} " <>
 +        "WHERE #{subject_column}::text = $2 AND $1 = $1"
  
-     %{num_rows: n} = Ecto.Adapters.SQL.query!(repo, sql, [sentinel, subject_id])
+     %{num_rows: n} = repo.query!(sql, [sentinel, subject_id])
  

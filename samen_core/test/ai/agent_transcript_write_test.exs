@@ -244,10 +244,10 @@ defmodule Samen.AI.AgentTranscriptWriteTest do
   end
 
   defp corrupt!(token, ciphertext),
-    do: Ecto.Adapters.SQL.query!(TestRepo, "UPDATE pii_vault SET ciphertext = $1 WHERE token = $2", [ciphertext, token])
+    do: TestRepo.query!("UPDATE pii_vault SET ciphertext = $1 WHERE token = $2", [ciphertext, token])
 
   defp ciphertext_of(token) do
-    %{rows: [[ct]]} = Ecto.Adapters.SQL.query!(TestRepo, "SELECT ciphertext FROM pii_vault WHERE token = $1", [token])
+    %{rows: [[ct]]} = TestRepo.query!("SELECT ciphertext FROM pii_vault WHERE token = $1", [token])
     ct
   end
 
@@ -852,7 +852,7 @@ defmodule Samen.AI.AgentTranscriptWriteTest do
     @leak "LEAKMARK-7c1e9f"
 
     defp install_cancel_trigger! do
-      Ecto.Adapters.SQL.query!(SamenCore.TestRepo, """
+      SamenCore.TestRepo.query!("""
       CREATE FUNCTION f3_leak_cancel() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         RAISE EXCEPTION '#{@leak} row detail';
@@ -860,9 +860,7 @@ defmodule Samen.AI.AgentTranscriptWriteTest do
       END $$
       """)
 
-      Ecto.Adapters.SQL.query!(
-        SamenCore.TestRepo,
-        "CREATE TRIGGER f3_leak_cancel BEFORE UPDATE ON apv_approval FOR EACH ROW EXECUTE FUNCTION f3_leak_cancel()"
+      SamenCore.TestRepo.query!("CREATE TRIGGER f3_leak_cancel BEFORE UPDATE ON apv_approval FOR EACH ROW EXECUTE FUNCTION f3_leak_cancel()"
       )
     end
 
@@ -913,7 +911,7 @@ defmodule Samen.AI.AgentTranscriptWriteTest do
     test "RED: a FAILING run update inside the cancel rolls the withdrawal back and answers :unavailable, never raises" do
       {s, run, _target, approval} = propose!()
 
-      Ecto.Adapters.SQL.query!(SamenCore.TestRepo, """
+      SamenCore.TestRepo.query!("""
       CREATE FUNCTION cp_fail_run_cancel() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         IF NEW.cancel_requested_at IS NOT NULL THEN RAISE EXCEPTION 'cp run update refused'; END IF;
@@ -921,9 +919,7 @@ defmodule Samen.AI.AgentTranscriptWriteTest do
       END $$
       """)
 
-      Ecto.Adapters.SQL.query!(
-        SamenCore.TestRepo,
-        "CREATE TRIGGER cp_fail_run_cancel BEFORE UPDATE ON ai_agent_run FOR EACH ROW EXECUTE FUNCTION cp_fail_run_cancel()"
+      SamenCore.TestRepo.query!("CREATE TRIGGER cp_fail_run_cancel BEFORE UPDATE ON ai_agent_run FOR EACH ROW EXECUTE FUNCTION cp_fail_run_cancel()"
       )
 
       {result, log} = with_log(fn -> Agent.cancel(s, run.id) end)

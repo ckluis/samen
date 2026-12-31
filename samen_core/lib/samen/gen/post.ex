@@ -529,6 +529,12 @@ defmodule Samen.Gen.Post do
           do: "\n          add(:#{s.abbrev}_archived_at, :utc_datetime_usec)",
           else: ""
         ),
+      # ADR-066: in an app with the second lock on, the new table gets the policy in the migration that makes it
+      "row_security_migration_lines" =>
+        if(Samen.RowSecurity.enabled?(),
+          do: "\n\n        # ---- ADR-066: the second lock covers the new table ----\n        flush()\n        Samen.RowSecurity.Migration.up(repo())",
+          else: ""
+        ),
       # `--live --archivable`: the generated index LiveView's restore + archived-filter
       # affordance (§5.8's UI clause) — empty/plain-delete when not archivable, so a
       # plain `--live` resource keeps its pre-T37h behavior. Resolved with the CONCRETE

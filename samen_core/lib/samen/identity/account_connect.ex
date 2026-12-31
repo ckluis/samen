@@ -27,6 +27,7 @@ defmodule Samen.Identity.AccountConnect do
   alias Samen.Api.PiiResolution
   alias Samen.Auth.{Hasher, PasswordPolicy}
   alias Samen.Identity.{Confirm, MailRecipient, Members, Register}
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
 
   @batch 200
@@ -49,11 +50,13 @@ defmodule Samen.Identity.AccountConnect do
   @doc "The user `connect/4` would connect, or why it would not. `{:error, :already_connected}` when the address signs in as that user."
   @spec find(String.t(), String.t(), map(), keyword()) :: {:ok, found()} | {:error, refusal()}
   def find(email, org_id, mods, opts \\ []) do
-    with {:ok, bidx} <- Samen.Auth.BlindIndex.compute(email),
-         {:ok, user_id, listed?} <- the_user(opts[:user_id], org_id, bidx, mods),
-         {:ok, found} <- judge(user_id, org_id, bidx, mods) do
-      {:ok, Map.put(found, :listed?, listed?)}
-    end
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      with {:ok, bidx} <- Samen.Auth.BlindIndex.compute(email),
+           {:ok, user_id, listed?} <- the_user(opts[:user_id], org_id, bidx, mods),
+           {:ok, found} <- judge(user_id, org_id, bidx, mods) do
+        {:ok, Map.put(found, :listed?, listed?)}
+      end
+    end)
   end
 
   @doc """
@@ -63,21 +66,23 @@ defmodule Samen.Identity.AccountConnect do
   """
   @spec connect(String.t(), String.t(), String.t() | nil, map(), keyword()) :: {:ok, found()} | {:error, refusal()}
   def connect(email, org_id, password, mods, opts \\ []) do
-    with :ok <- Confirm.require_proof_mods(mods),
-         {:ok, found} <- find(email, org_id, mods, opts),
-         :ok <- if(found.account == :new, do: PasswordPolicy.validate(password), else: :ok),
-         {:ok, bidx} <- Samen.Auth.BlindIndex.compute(email) do
-      hashed = if found.account == :new, do: Hasher.hash(password)
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      with :ok <- Confirm.require_proof_mods(mods),
+           {:ok, found} <- find(email, org_id, mods, opts),
+           :ok <- if(found.account == :new, do: PasswordPolicy.validate(password), else: :ok),
+           {:ok, bidx} <- Samen.Auth.BlindIndex.compute(email) do
+        hashed = if found.account == :new, do: Hasher.hash(password)
 
-      case mods.repo.transaction(fn -> write(found, org_id, bidx, hashed, mods, opts) end) do
-        {:ok, {credential_id, proof}} ->
-          if proof, do: Confirm.finish_proof(mods, credential_id, proof, [])
-          {:ok, found}
+        case mods.repo.transaction(fn -> write(found, org_id, bidx, hashed, mods, opts) end) do
+          {:ok, {credential_id, proof}} ->
+            if proof, do: Confirm.finish_proof(mods, credential_id, proof, [])
+            {:ok, found}
 
-        {:error, reason} ->
-          if Register.address_taken?(reason), do: {:error, :address_taken}, else: {:error, reason}
+          {:error, reason} ->
+            if Register.address_taken?(reason), do: {:error, :address_taken}, else: {:error, reason}
+        end
       end
-    end
+    end)
   end
 
   # -- which user ----------------------------------------------------------------------------------------------------------------

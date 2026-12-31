@@ -97,6 +97,27 @@ each env has an isolated copy that shares the parent's schema:
    (the single-instance lease needs a session; see "ONE instance per database").
 4. Migrations run automatically on deploy via `fly.toml`'s `release_command`.
 
+# @@row-security-begin@@
+## Two database users (the second lock)
+
+Postgres limits every query of this app to one organisation (`config :samen_core, Samen.RowSecurity, enabled: true`). A policy does not
+bind the owner of a table, a superuser or a role with `BYPASSRLS`, and the user a provider gives you is often one of these. So the
+database has two users, and the app **refuses to start** in production when it is connected with one the policies do not bind.
+
+1. As the user your provider gave you, the owner, make the second one, with a password of its own, before the first deploy:
+
+       CREATE ROLE <%= otp_app %>_app LOGIN PASSWORD '...' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+
+   Make it with SQL. On Neon a role made in the console or with the CLI is a member of `neon_superuser`, which has `BYPASSRLS`.
+2. `DATABASE_URL` (and `DATABASE_DIRECT_URL`) name `<%= otp_app %>_app`: the app serves with it.
+3. `DATABASE_OWNER_URL` names the owner, over the direct (unpooled) address. Only `<%= module %>.Release.migrate` reads it: it migrates as the
+   owner and then gives `<%= otp_app %>_app` its rights, also on the tables that are new. Backups are made as the owner too: the other
+   user would get a backup without rows.
+
+A secret of the app is there for the running machines as well. The lock is against a mistake in a query, not against somebody who is on
+the server. To keep the owner's password off the server, run the migrations from another place, and take `release_command` out of `fly.toml`.
+
+# @@row-security-end@@
 ## Secrets checklist
 
 Set every variable before the first deploy — `config/runtime.exs` RAISES (fail-closed) if a secret is
@@ -110,6 +131,9 @@ missing, naming the variable, and the framework boot guard refuses a master key 
 - [ ] `DATABASE_URL` — the Neon connection string (`postgres://…/<%= otp_app %>?sslmode=require`).
 - [ ] `DATABASE_DIRECT_URL` — the DIRECT (unpooled) Neon connection string, for the single-instance lease (the one OPTIONAL
       entry: `config/runtime.exs` does not require it, but with a pooled `DATABASE_URL` the lease reads UNKNOWN without it).
+# @@row-security-begin@@
+- [ ] `DATABASE_OWNER_URL` — the address with the user that owns the tables, for the migrations (see "Two database users" above).
+# @@row-security-end@@
 - [ ] `SECRET_KEY_BASE` — generate with `mix phx.gen.secret` (a ≥64-byte random string).
 - [ ] `PHX_HOST` — the public hostname (e.g. `<%= otp_app %>.fly.dev`); also the base of every link in the mail the app sends.
 - [ ] Mail — exactly one of two states, else the app refuses to start naming the variables:

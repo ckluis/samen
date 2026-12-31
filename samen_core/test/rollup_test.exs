@@ -76,9 +76,7 @@ defmodule Samen.RollupTest do
   # Read the rollup row (count + suppressed) for a subject, or nil.
   defp rollup_row(subject_id) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        Repo,
-        "SELECT rol_event_count, rol_suppressed FROM #{@table} WHERE rol_subject_id::text = $1",
+      Repo.query!("SELECT rol_event_count, rol_suppressed FROM #{@table} WHERE rol_subject_id::text = $1",
         [subject_id]
       )
 
@@ -91,9 +89,7 @@ defmodule Samen.RollupTest do
   # --- (b') :domain-source helpers (the synthetic movx_ledger / mrx rollup) ---
 
   defp seed_ledger(subject_id, org_id, kind, delta) do
-    Ecto.Adapters.SQL.query!(
-      Repo,
-      "INSERT INTO movx_ledger (movx_org_id, movx_subject_id, movx_kind, movx_delta_cents) VALUES ($1, $2, $3, $4)",
+    Repo.query!("INSERT INTO movx_ledger (movx_org_id, movx_subject_id, movx_kind, movx_delta_cents) VALUES ($1, $2, $3, $4)",
       [Ecto.UUID.dump!(org_id), Ecto.UUID.dump!(subject_id), kind, delta]
     )
 
@@ -102,9 +98,7 @@ defmodule Samen.RollupTest do
 
   defp mrx_delta(subject_id) do
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        Repo,
-        "SELECT COALESCE(SUM(mrx_delta_cents),0)::int FROM mrx_movement_rollup WHERE mrx_subject_id::text = $1",
+      Repo.query!("SELECT COALESCE(SUM(mrx_delta_cents),0)::int FROM mrx_movement_rollup WHERE mrx_subject_id::text = $1",
         [subject_id]
       )
 
@@ -319,18 +313,14 @@ defmodule Samen.RollupTest do
     # revenue rollup uses, proven here in the kernel over a scratch table so the
     # :domain arm is exercised independently of the demo host wiring.
     setup do
-      Ecto.Adapters.SQL.query!(
-        Repo,
-        "CREATE TABLE IF NOT EXISTS movx_ledger (" <>
+      Repo.query!("CREATE TABLE IF NOT EXISTS movx_ledger (" <>
           "movx_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), " <>
           "movx_org_id UUID, movx_subject_id UUID NOT NULL, " <>
           "movx_kind TEXT NOT NULL, movx_delta_cents INTEGER NOT NULL DEFAULT 0)",
         []
       )
 
-      Ecto.Adapters.SQL.query!(
-        Repo,
-        "CREATE TABLE IF NOT EXISTS mrx_movement_rollup (" <>
+      Repo.query!("CREATE TABLE IF NOT EXISTS mrx_movement_rollup (" <>
           "mrx_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), " <>
           "mrx_org_id UUID, mrx_subject_id UUID, mrx_kind TEXT, " <>
           "mrx_delta_cents INTEGER NOT NULL DEFAULT 0, mrx_count INTEGER NOT NULL DEFAULT 0, " <>
@@ -413,9 +403,7 @@ defmodule Samen.RollupTest do
 
       # The domain ledger rows for the subject are physically gone.
       %{rows: [[cnt]]} =
-        Ecto.Adapters.SQL.query!(
-          Repo,
-          "SELECT COUNT(*) FROM movx_ledger WHERE movx_subject_id::text = $1",
+        Repo.query!("SELECT COUNT(*) FROM movx_ledger WHERE movx_subject_id::text = $1",
           [subject_id]
         )
 
@@ -481,9 +469,7 @@ defmodule Samen.RollupTest do
     test "RED PATH: a rollup with a plaintext PII-typed column FAILS CI mode" do
       # A spec pointing at a rollup table that has a plaintext PII column not on
       # the allow-list. We create a scratch rollup table with an offending column.
-      Ecto.Adapters.SQL.query!(
-        Repo,
-        "CREATE TABLE IF NOT EXISTS rol_bad_rollup (" <>
+      Repo.query!("CREATE TABLE IF NOT EXISTS rol_bad_rollup (" <>
           "rol_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), " <>
           "rol_subject_id UUID, rol_suppressed BOOLEAN DEFAULT FALSE, " <>
           "rol_ssn TEXT)",
@@ -513,7 +499,7 @@ defmodule Samen.RollupTest do
                "a plaintext PII column on a rollup must be a CI-mode violation, got: #{inspect(violations)}"
       after
         Application.put_env(:samen_core, :rollups, prior)
-        Ecto.Adapters.SQL.query!(Repo, "DROP TABLE IF EXISTS rol_bad_rollup", [])
+        Repo.query!("DROP TABLE IF EXISTS rol_bad_rollup", [])
       end
     end
 

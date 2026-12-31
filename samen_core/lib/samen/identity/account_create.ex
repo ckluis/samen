@@ -28,6 +28,7 @@ defmodule Samen.Identity.AccountCreate do
   alias Samen.Identity.Confirm
   alias Samen.Identity.Members
   alias Samen.Identity.Register
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
 
   @password_bytes 18
@@ -60,19 +61,21 @@ defmodule Samen.Identity.AccountCreate do
   """
   @spec create(map(), mods(), keyword()) :: {:ok, map()} | {:error, term()}
   def create(%{} = attrs, %{} = mods, opts \\ []) do
-    email = Map.get(attrs, :email)
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      email = Map.get(attrs, :email)
 
-    with :ok <- check_email(email),
-         :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
-         :ok <- Confirm.require_proof_mods(mods),
-         {:ok, bidx} <- BlindIndex.compute(email),
-         nil <- Register.existing_credential_id(mods, bidx),
-         :ok <- after_precheck(opts) do
-      write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after), Keyword.get(opts, :into))
-    else
-      id when is_binary(id) -> {:error, :address_taken}
-      {:error, _} = error -> error
-    end
+      with :ok <- check_email(email),
+           :ok <- PasswordPolicy.validate(Map.get(attrs, :password)),
+           :ok <- Confirm.require_proof_mods(mods),
+           {:ok, bidx} <- BlindIndex.compute(email),
+           nil <- Register.existing_credential_id(mods, bidx),
+           :ok <- after_precheck(opts) do
+        write(attrs, mods, bidx, Keyword.get(opts, :inject_failure_after), Keyword.get(opts, :into))
+      else
+        id when is_binary(id) -> {:error, :address_taken}
+        {:error, _} = error -> error
+      end
+    end)
   end
 
   # TEST-ONLY seam (the `Register` `:after_precheck` precedent): a zero-arity function run after the address was found
@@ -115,17 +118,19 @@ defmodule Samen.Identity.AccountCreate do
   """
   @spec ensure_org(mods(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   def ensure_org(mods, org_id, name) when is_binary(org_id) and is_binary(name) do
-    require Ash.Query
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      require Ash.Query
 
-    mods.org
-    |> Ash.Query.filter(id == ^org_id)
-    # authz-scope: server command, keyed on the one organisation id the configuration names (<=1 row)
-    |> Ash.read_one(authorize?: false)
-    |> case do
-      {:ok, %{} = org} -> {:ok, org}
-      {:ok, nil} -> create_org(mods, org_id, name)
-      {:error, reason} -> {:error, reason}
-    end
+      mods.org
+      |> Ash.Query.filter(id == ^org_id)
+      # authz-scope: server command, keyed on the one organisation id the configuration names (<=1 row)
+      |> Ash.read_one(authorize?: false)
+      |> case do
+        {:ok, %{} = org} -> {:ok, org}
+        {:ok, nil} -> create_org(mods, org_id, name)
+        {:error, reason} -> {:error, reason}
+      end
+    end)
   end
 
   defp create_org(mods, org_id, name) do
@@ -156,10 +161,12 @@ defmodule Samen.Identity.AccountCreate do
   """
   @spec join(String.t(), map(), atom(), mods(), keyword()) :: {:ok, :added | :already_member} | {:error, term()}
   def join(email, %{id: org_id} = org, role, mods, opts \\ []) do
-    case credential_id(email, mods) do
-      nil -> {:error, :no_account}
-      credential_id -> join_credential(String.trim(email), credential_id, org, org_id, role, mods, opts)
-    end
+    RowSecurity.across("an account can be in more than one organization", fn ->
+      case credential_id(email, mods) do
+        nil -> {:error, :no_account}
+        credential_id -> join_credential(String.trim(email), credential_id, org, org_id, role, mods, opts)
+      end
+    end)
   end
 
   @doc """

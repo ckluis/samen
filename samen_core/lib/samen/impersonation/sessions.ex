@@ -65,6 +65,7 @@ defmodule Samen.Impersonation.Sessions do
   """
 
   alias Samen.Impersonation.{Session, ExpireWorker}
+  alias Samen.RowSecurity
 
   import Ecto.Query, only: [from: 2]
 
@@ -183,7 +184,7 @@ defmodule Samen.Impersonation.Sessions do
         scheduled_at: expires_at
       ))
 
-    case r.transaction(multi) do
+    case RowSecurity.with_org(org_id, fn -> r.transaction(multi) end) do
       {:ok, %{session: session}} -> {:ok, session}
       {:error, _step, reason, _changes} -> {:error, reason}
     end
@@ -222,7 +223,7 @@ defmodule Samen.Impersonation.Sessions do
         limit: 1
       )
 
-    r.exists?(query)
+    RowSecurity.with_org(org_id, fn -> r.exists?(query) end)
   end
 
   @doc """
@@ -234,7 +235,7 @@ defmodule Samen.Impersonation.Sessions do
     r = Keyword.get(opts, :repo, repo())
     now = Keyword.get(opts, :now, DateTime.utc_now())
 
-    r.one(
+    query =
       from(s in Session,
         where:
           s.operator_id == ^operator_id and
@@ -244,14 +245,15 @@ defmodule Samen.Impersonation.Sessions do
         order_by: [desc: s.inserted_at],
         limit: 1
       )
-    )
+
+    RowSecurity.with_org(org_id, fn -> r.one(query) end)
   end
 
   @doc "Fetch a session by id (any state)."
   @spec get(binary(), keyword()) :: Session.t() | nil
   def get(session_id, opts \\ []) do
     r = Keyword.get(opts, :repo, repo())
-    r.get(Session, session_id)
+    RowSecurity.across("one impersonation session by its id", fn -> r.get(Session, session_id) end)
   end
 
   # ==========================================================================
@@ -269,6 +271,10 @@ defmodule Samen.Impersonation.Sessions do
   """
   @spec close(binary(), map()) :: {:ok, Session.t()} | {:error, term}
   def close(session_id, opts \\ %{}) do
+    RowSecurity.across("one impersonation session by its id", fn -> do_close(session_id, opts) end)
+  end
+
+  defp do_close(session_id, opts) do
     r = Map.get(opts, :repo, repo())
     cause = Map.get(opts, :cause, "manual")
     actor_id = Map.get(opts, :actor_id)
@@ -336,12 +342,9 @@ defmodule Samen.Impersonation.Sessions do
     r = Keyword.get(opts, :repo, repo())
     now = Keyword.get(opts, :now, DateTime.utc_now())
 
-    r.all(
-      from(s in Session,
-        where: s.org_id == ^org_id,
-        order_by: [desc: s.inserted_at]
-      )
-    )
+    query = from(s in Session, where: s.org_id == ^org_id, order_by: [desc: s.inserted_at])
+
+    RowSecurity.with_org(org_id, fn -> r.all(query) end)
     |> Enum.map(fn s ->
       %{
         session_id: s.id,

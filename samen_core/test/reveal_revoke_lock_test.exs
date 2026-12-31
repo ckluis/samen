@@ -23,6 +23,8 @@ defmodule Samen.Reveal.RevokeLockTest do
   @repo SamenCore.TestRepo
 
   setup do
+    # the tasks below work on rows of an organization, as the page that starts one would have named (ADR-066)
+    Samen.RowSecurity.put_across("a test")
     Samen.TestSandbox.auto!(@repo)
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
     org = Ecto.UUID.generate()

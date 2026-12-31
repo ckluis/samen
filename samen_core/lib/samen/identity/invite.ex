@@ -71,6 +71,7 @@ defmodule Samen.Identity.Invite do
   alias Samen.Identity.MailRecipient
   alias Samen.Identity.Members
   alias Samen.Identity.Reset
+  alias Samen.RowSecurity
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
 
@@ -127,13 +128,15 @@ defmodule Samen.Identity.Invite do
   @spec create(mods(), Samen.Scope.t() | map(), map()) ::
           {:ok, term(), String.t()} | {:error, create_error()}
   def create(%{} = mods, scope, %{} = attrs) do
-    email = Map.fetch!(attrs, :email)
+    RowSecurity.with_org(scope_org_id(scope), fn ->
+      email = Map.fetch!(attrs, :email)
 
-    if MailDeclaredNone.declared?() do
-      {:error, :mail_declared_none}
-    else
-      issue(mods, scope, email, Map.get(attrs, :role, :member), supersede?: false)
-    end
+      if MailDeclaredNone.declared?() do
+        {:error, :mail_declared_none}
+      else
+        issue(mods, scope, email, Map.get(attrs, :role, :member), supersede?: false)
+      end
+    end)
   end
 
   @doc """
@@ -158,21 +161,23 @@ defmodule Samen.Identity.Invite do
   @spec create_for_account(map(), Samen.Scope.t() | map(), String.t(), String.t()) ::
           {:ok, term(), String.t()} | {:error, create_error()}
   def create_for_account(%{} = mods, scope, org_id, email) when is_binary(org_id) and is_binary(email) do
-    if MailDeclaredNone.declared?() do
-      {:error, :mail_declared_none}
-    else
-      # The write is made as an actor OF THE ACCOUNT (a row is created only in the acting organisation: `OrgIdPinned`),
-      # carrying the operator person's id (the inviter of record) and the operator's organisation in the context.
-      account_scope = account_scope(scope, org_id)
+    RowSecurity.with_org(org_id, fn ->
+      if MailDeclaredNone.declared?() do
+        {:error, :mail_declared_none}
+      else
+        # The write is made as an actor OF THE ACCOUNT (a row is created only in the acting organisation: `OrgIdPinned`),
+        # carrying the operator person's id (the inviter of record) and the operator's organisation in the context.
+        account_scope = account_scope(scope, org_id)
 
-      issue(mods, account_scope, email, :owner,
-        supersede?: true,
-        org_id: org_id,
-        operator_org_id: scope_org_id(scope),
-        action: :create_for_account,
-        audit_detail: "operator account=#{org_id} role=owner"
-      )
-    end
+        issue(mods, account_scope, email, :owner,
+          supersede?: true,
+          org_id: org_id,
+          operator_org_id: scope_org_id(scope),
+          action: :create_for_account,
+          audit_detail: "operator account=#{org_id} role=owner"
+        )
+      end
+    end)
   end
 
   defp account_scope(%Samen.Scope{actor: actor} = scope, org_id) when is_map(actor),
@@ -201,14 +206,16 @@ defmodule Samen.Identity.Invite do
   """
   @spec resend(mods(), Samen.Scope.t() | map(), String.t()) :: {:ok, term(), String.t()} | {:error, create_error()}
   def resend(%{} = mods, scope, invitation_id) when is_binary(invitation_id) do
-    with false <- MailDeclaredNone.declared?(),
-         [invitation | _] <- find_resendable(mods, scope, invitation_id),
-         {:ok, email} <- reveal_invitation_email(mods, invitation) do
-      issue(mods, scope, email, invitation.role, supersede?: true)
-    else
-      true -> {:error, :mail_declared_none}
-      _ -> {:error, :not_found}
-    end
+    RowSecurity.with_org(scope_org_id(scope), fn ->
+      with false <- MailDeclaredNone.declared?(),
+           [invitation | _] <- find_resendable(mods, scope, invitation_id),
+           {:ok, email} <- reveal_invitation_email(mods, invitation) do
+        issue(mods, scope, email, invitation.role, supersede?: true)
+      else
+        true -> {:error, :mail_declared_none}
+        _ -> {:error, :not_found}
+      end
+    end)
   end
 
   defp find_resendable(mods, scope, invitation_id) do
@@ -272,7 +279,7 @@ defmodule Samen.Identity.Invite do
   # The one lock of an address in an organisation: a create takes it before it checks and writes, a settle takes it
   # before any row (always in this order: this lock, then rows; an accept never takes it).
   defp lock_invite(mods, org_id, bidx) do
-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
+    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
     :ok
   end
 
@@ -502,30 +509,32 @@ defmodule Samen.Identity.Invite do
   """
   @spec withdraw(map(), String.t(), [String.t()], keyword()) :: {:ok, non_neg_integer()} | {:error, term()}
   def withdraw(mods, org_id, bidxs, opts) when is_binary(org_id) do
-    now = DateTime.utc_now() |> DateTime.truncate(:second)
-    bidxs = bidxs |> Enum.uniq() |> Enum.sort()
-    Enum.each(bidxs, &lock_invite(mods, org_id, &1))
+    RowSecurity.with_org(org_id, fn ->
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+      bidxs = bidxs |> Enum.uniq() |> Enum.sort()
+      Enum.each(bidxs, &lock_invite(mods, org_id, &1))
 
-    mods.invitation
-    |> Ash.Query.filter(org_id == ^org_id and email_bidx in ^bidxs and status in ^@resendable)
-    |> Ash.Query.sort(id: :asc)
-    |> Ash.Query.ensure_selected([:id, :status])
-    # authz-scope: the invitations of one organisation, keyed on the address blind index
-    |> Ash.read!(authorize?: false)
-    |> Enum.reduce_while({:ok, 0}, fn row, {:ok, n} ->
-      with :revoked <- set_older_revoked(mods, row, now),
-           {:ok, _audit} <-
-             Audit.auth_event(mods.repo,
-               event: "invite_revoked",
-               subject_id: row.id,
-               actor_id: Keyword.get(opts, :actor_id),
-               detail: Keyword.get(opts, :detail)
-             ) do
-        {:cont, {:ok, n + 1}}
-      else
-        :left -> {:cont, {:ok, n}}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
+      mods.invitation
+      |> Ash.Query.filter(org_id == ^org_id and email_bidx in ^bidxs and status in ^@resendable)
+      |> Ash.Query.sort(id: :asc)
+      |> Ash.Query.ensure_selected([:id, :status])
+      # authz-scope: the invitations of one organisation, keyed on the address blind index
+      |> Ash.read!(authorize?: false)
+      |> Enum.reduce_while({:ok, 0}, fn row, {:ok, n} ->
+        with :revoked <- set_older_revoked(mods, row, now),
+             {:ok, _audit} <-
+               Audit.auth_event(mods.repo,
+                 event: "invite_revoked",
+                 subject_id: row.id,
+                 actor_id: Keyword.get(opts, :actor_id),
+                 detail: Keyword.get(opts, :detail)
+               ) do
+          {:cont, {:ok, n + 1}}
+        else
+          :left -> {:cont, {:ok, n}}
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
+      end)
     end)
   end
 
@@ -589,34 +598,36 @@ defmodule Samen.Identity.Invite do
           {:ok, %{invitation: term(), needs_registration?: boolean(), case: :new | :confirmed | :unconfirmed}}
           | {:error, :expired | :revoked | :already_accepted | :invalid_token | :suspended_member}
   def preview(%{} = mods, raw_token) when is_binary(raw_token) do
-    digest = TokenMint.digest(raw_token)
-    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    RowSecurity.across("the token says for which organization the invitation is", fn ->
+      digest = TokenMint.digest(raw_token)
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    case find_by_digest(mods.invitation, digest) do
-      [%{status: "pending", expires_at: expires_at} = invitation] ->
-        if expires_at && DateTime.compare(expires_at, now) == :gt do
-          credentials = find_credential(mods, invitation.email_bidx)
+      case find_by_digest(mods.invitation, digest) do
+        [%{status: "pending", expires_at: expires_at} = invitation] ->
+          if expires_at && DateTime.compare(expires_at, now) == :gt do
+            credentials = find_credential(mods, invitation.email_bidx)
 
-          # a suspended member sees it when the link is opened (nothing changes; the accept refuses the same way)
-          if suspended_credential?(mods, credentials, invitation.org_id),
-            do: {:error, :suspended_member},
-            else: preview_case(invitation, credentials)
-        else
+            # a suspended member sees it when the link is opened (nothing changes; the accept refuses the same way)
+            if suspended_credential?(mods, credentials, invitation.org_id),
+              do: {:error, :suspended_member},
+              else: preview_case(invitation, credentials)
+          else
+            {:error, :expired}
+          end
+
+        [%{status: "revoked"}] ->
+          {:error, :revoked}
+
+        [%{status: "accepted"}] ->
+          {:error, :already_accepted}
+
+        [%{status: "expired"}] ->
           {:error, :expired}
-        end
 
-      [%{status: "revoked"}] ->
-        {:error, :revoked}
-
-      [%{status: "accepted"}] ->
-        {:error, :already_accepted}
-
-      [%{status: "expired"}] ->
-        {:error, :expired}
-
-      _ ->
-        {:error, :invalid_token}
-    end
+        _ ->
+          {:error, :invalid_token}
+      end
+    end)
   end
 
   defp preview_case(invitation, credentials) do
@@ -645,34 +656,36 @@ defmodule Samen.Identity.Invite do
   """
   @spec accept(mods(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def accept(%{} = mods, raw_token, opts \\ []) when is_binary(raw_token) do
-    password = Keyword.get(opts, :password)
+    RowSecurity.across("the token says for which organization the invitation is", fn ->
+      password = Keyword.get(opts, :password)
 
-    case preview(mods, raw_token) do
-      {:ok, %{case: :confirmed}} ->
-        do_accept(mods, raw_token, nil)
+      case preview(mods, raw_token) do
+        {:ok, %{case: :confirmed}} ->
+          do_accept(mods, raw_token, nil)
 
-      {:ok, %{case: kind}} when is_nil(password) and kind in [:new, :unconfirmed] ->
-        {:error, :password_required}
+        {:ok, %{case: kind}} when is_nil(password) and kind in [:new, :unconfirmed] ->
+          {:error, :password_required}
 
-      {:ok, %{case: :new}} ->
-        with :ok <- PasswordPolicy.validate(password), do: do_accept(mods, raw_token, password)
+        {:ok, %{case: :new}} ->
+          with :ok <- PasswordPolicy.validate(password), do: do_accept(mods, raw_token, password)
 
-      {:ok, %{case: :unconfirmed}} ->
-        with :ok <- Confirm.require_proof_mods(mods),
-             :ok <- PasswordPolicy.validate(password) do
-          do_accept(mods, raw_token, password)
-        end
+        {:ok, %{case: :unconfirmed}} ->
+          with :ok <- Confirm.require_proof_mods(mods),
+               :ok <- PasswordPolicy.validate(password) do
+            do_accept(mods, raw_token, password)
+          end
 
-      {:error, _reason} ->
-        # `preview/2`'s classification is a non-mutating pre-check. For an
-        # expired token specifically, the REAL transition (`do_accept`) is
-        # what performs the lazy `pending -> expired` PERSIST (`attempt_expire`)
-        # — calling it here (rather than returning `preview`'s error verbatim)
-        # is what makes `expired` a REACHED row state, not merely inferred.
-        # `do_accept` independently re-derives the SAME terminal classification
-        # for revoked/accepted/invalid — redundant but harmless.
-        do_accept(mods, raw_token, nil)
-    end
+        {:error, _reason} ->
+          # `preview/2`'s classification is a non-mutating pre-check. For an
+          # expired token specifically, the REAL transition (`do_accept`) is
+          # what performs the lazy `pending -> expired` PERSIST (`attempt_expire`)
+          # — calling it here (rather than returning `preview`'s error verbatim)
+          # is what makes `expired` a REACHED row state, not merely inferred.
+          # `do_accept` independently re-derives the SAME terminal classification
+          # for revoked/accepted/invalid — redundant but harmless.
+          do_accept(mods, raw_token, nil)
+      end
+    end)
   end
 
   # One transaction: the row locked and marked accepted, the credential's claim lock, the account made or proved, the
@@ -855,7 +868,7 @@ defmodule Samen.Identity.Invite do
   end
 
   defp lock_address(mods, bidx) do
-    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
+    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
 
     # TEST-ONLY seam (like `Confirm.lock_claim/2`'s): `mods[:after_address_lock]`, a zero-arity function, runs while held.
     case Map.get(mods, :after_address_lock) do
@@ -1069,30 +1082,32 @@ defmodule Samen.Identity.Invite do
   """
   @spec revoke(mods(), Samen.Scope.t() | map(), String.t()) :: {:ok, term()} | {:error, term()}
   def revoke(%{} = mods, scope, invitation_id) when is_binary(invitation_id) do
-    with [invitation | _] <- find_pending_for_scope(mods, scope, invitation_id) do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
+    RowSecurity.with_org(scope_org_id(scope), fn ->
+      with [invitation | _] <- find_pending_for_scope(mods, scope, invitation_id) do
+        now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-      invitation
-      |> Ash.Changeset.for_update(:revoke, %{revoked_at: now}, scope: scope)
-      |> Ash.update(scope: scope)
-      |> case do
-        {:ok, updated} ->
-          Audit.auth_event(mods.repo,
-            event: "invite_revoked",
-            subject_id: updated.id,
-            actor_id: actor_id(scope)
-          )
+        invitation
+        |> Ash.Changeset.for_update(:revoke, %{revoked_at: now}, scope: scope)
+        |> Ash.update(scope: scope)
+        |> case do
+          {:ok, updated} ->
+            Audit.auth_event(mods.repo,
+              event: "invite_revoked",
+              subject_id: updated.id,
+              actor_id: actor_id(scope)
+            )
 
-          {:ok, updated}
+            {:ok, updated}
 
-        {:error, reason} ->
-          # A row that stopped being pending between the read and the write (an accept won the race) matches zero
-          # rows: the same one outcome as any other not-pending invite.
-          if stale?(reason), do: {:error, :not_found}, else: {:error, reason}
+          {:error, reason} ->
+            # A row that stopped being pending between the read and the write (an accept won the race) matches zero
+            # rows: the same one outcome as any other not-pending invite.
+            if stale?(reason), do: {:error, :not_found}, else: {:error, reason}
+        end
+      else
+        _ -> {:error, :not_found}
       end
-    else
-      _ -> {:error, :not_found}
-    end
+    end)
   rescue
     e -> {:error, e}
   end

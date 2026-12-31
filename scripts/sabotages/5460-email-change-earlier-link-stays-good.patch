@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/email_change_test.exs
 # MUST_FAIL: a later question ends the earlier one, and so does a new password
 diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
-index efb574a9b..7aa4f0b07 100644
+index 48dd27603..d48cb7e8f 100644
 --- a/samen_core/lib/samen/identity/email_change.ex
 +++ b/samen_core/lib/samen/identity/email_change.ex
-@@ -71,7 +71,7 @@ defmodule Samen.Identity.EmailChange do
-          rows = user_rows(mods, credential_id),
-          {:ok, holder} <- holder(mods, rows),
-          :ok <- empty(rows),
--         {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_change]) do
-+         {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, []) do
-       case holder_of(mods, bidx) do
-         nil ->
-           with {:ok, _row} <- write(holder, %{new_email: one(address)}),
+@@ -76,7 +76,7 @@ defmodule Samen.Identity.EmailChange do
+            rows = user_rows(mods, credential_id),
+            {:ok, holder} <- holder(mods, rows),
+            :ok <- empty(rows),
+-           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_change]) do
++           {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, []) do
+         case holder_of(mods, bidx) do
+           nil ->
+             with {:ok, _row} <- write(holder, %{new_email: one(address)}),

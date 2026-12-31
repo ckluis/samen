@@ -172,6 +172,7 @@ reading all <!--count:adrs-->60+<!--/count-->.
 | [ADR-063](ADR-063-evals-of-ai-features.md) | Evals of an app's AI features: datasets, scorers, recorded answers, a bar for CI, comparison | Accepted; BUILT | **Accepted (2026-12-25); BUILT.** A missing score is never a pass; a live run needs a cost cap. |
 | [ADR-064](ADR-064-languages.md) | Languages: Gettext in the framework, and a check on new text | Accepted; the plumbing and the check are BUILT | **Accepted (2026-12-26).** A text for a person goes through Gettext; the texts outside it are counted per file and the counts only go down. |
 | [ADR-065](ADR-065-time-zones.md) | Time zones, dates and numbers: the reader's zone, one helper, a check on new dates | Accepted; BUILT but for the framework's pages | **Accepted (2026-12-26).** Stored values stay in UTC; a page and a mail show the reader's zone, a schedule has its own; dates written by hand are counted per file and the counts only go down. |
+| [ADR-066](ADR-066-row-level-security.md) | Row-level security in Postgres, as a second lock | Accepted; BUILT | **Accepted (2026-12-28); BUILT.** Off by default. A transaction names its organisation, and Postgres gives and takes only its rows; a process that names none gets none. The app serves with a database user that does not own the tables. |
 
 ---
 

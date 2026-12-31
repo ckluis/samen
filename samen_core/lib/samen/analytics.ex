@@ -74,6 +74,7 @@ defmodule Samen.Analytics do
   require Logger
 
   alias Samen.Analytics.Catalog
+  alias Samen.RowSecurity
 
   @kind_by_event %{
     "session.signed_in" => :session,
@@ -258,7 +259,7 @@ defmodule Samen.Analytics do
           props: props,
           occurred_at: occurred_at(request)
         })
-        |> Ash.create(authorize?: false)
+        |> then(&RowSecurity.with_org(org_id, fn -> Ash.create(&1, authorize?: false) end))
     end
   rescue
     e ->

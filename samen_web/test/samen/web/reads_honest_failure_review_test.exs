@@ -21,7 +21,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
   defp break_table!(resource) do
     table = AshPostgres.DataLayer.Info.table(resource)
-    Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
+    Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
   end
 
   defp admin_scope(org_id, role \\ :admin),
@@ -461,14 +461,14 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
       table = Samen.Impersonation.Session.__schema__(:source)
 
       # A REAL outage-shaped failure on a PRESENT table (the column the read selects is gone).
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME COLUMN imp_org_id TO zz_org_id")
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME COLUMN imp_org_id TO zz_org_id")
       {broken, _log} = with_log(fn -> security_render(org_id, user_id) end)
       assert broken =~ "security-sessions-unavailable"
       refute broken =~ "No impersonation sessions recorded."
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME COLUMN zz_org_id TO imp_org_id")
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME COLUMN zz_org_id TO imp_org_id")
 
       # The genuinely-absent table: structural check → honest empty, no error state.
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
+      Samen.WebTest.Repo.query!("ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
       absent = security_render(org_id, user_id)
       assert absent =~ "No impersonation sessions recorded."
       refute absent =~ "security-sessions-unavailable"

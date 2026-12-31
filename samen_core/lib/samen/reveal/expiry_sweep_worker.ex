@@ -26,6 +26,7 @@ defmodule Samen.Reveal.ExpirySweepWorker do
   import Ecto.Query, only: [from: 2, dynamic: 2]
 
   alias Samen.Reveal.{Grants, RevealGrant, RevealRequest}
+  alias Samen.RowSecurity
 
   @batch 500
   @max_batches 4
@@ -33,12 +34,14 @@ defmodule Samen.Reveal.ExpirySweepWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    report = sweep(check_beyond_window: true)
+    RowSecurity.across("the grants of every organization that expired", fn ->
+      report = sweep(check_beyond_window: true)
 
-    case report.failed do
-      0 -> :ok
-      n -> {:error, {:reveal_sweep_incomplete, n}}
-    end
+      case report.failed do
+        0 -> :ok
+        n -> {:error, {:reveal_sweep_incomplete, n}}
+      end
+    end)
   end
 
   @doc """

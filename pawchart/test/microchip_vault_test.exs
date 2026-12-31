@@ -39,9 +39,7 @@ defmodule PawChart.MicrochipVaultTest do
     # Read the RAW physical column straight from the DB (bypassing Ash), so we see
     # exactly what landed on disk.
     %{rows: [[raw]]} =
-      Ecto.Adapters.SQL.query!(
-        PawChart.Repo,
-        "SELECT pii_pet_microchip FROM pet_pet WHERE pet_id = $1",
+      PawChart.Repo.query!("SELECT pii_pet_microchip FROM pet_pet WHERE pet_id = $1",
         [Ecto.UUID.dump!(to_string(pet.id))]
       )
 
@@ -70,9 +68,7 @@ defmodule PawChart.MicrochipVaultTest do
     pet = create_pet("985-VAULTED")
 
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(
-        PawChart.Repo,
-        "SELECT vault_name, field_name, state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
+      PawChart.Repo.query!("SELECT vault_name, field_name, state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
         [to_string(pet.id), "pii_microchip"]
       )
 
@@ -85,9 +81,7 @@ defmodule PawChart.MicrochipVaultTest do
     {:ok, _attestation} = Samen.Erasure.shred(to_string(pet.id), repo: PawChart.Repo)
 
     %{rows: [[state]]} =
-      Ecto.Adapters.SQL.query!(
-        PawChart.Repo,
-        "SELECT state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
+      PawChart.Repo.query!("SELECT state FROM pii_vault WHERE subject_id = $1 AND vault_name = $2",
         [to_string(pet.id), "pii_microchip"]
       )
 

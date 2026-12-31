@@ -174,7 +174,7 @@ defmodule Samen.Web.SettingsSurfaceTest do
       {user, _} = seed!(org_id)
 
       # inside the test's sandbox transaction, so the rename is rolled back with it: the read fails for real
-      Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE aud_chain RENAME TO aud_chain_held")
+      Samen.WebTest.Repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_held")
       html = render_live(Samen.Web.Settings.SecurityLive, build_mount(:settings), [org_id, user.id])
 
       assert html =~ ~s(id="security-reveal-table")

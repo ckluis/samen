@@ -247,9 +247,7 @@ defmodule Samen.AI.Agent.FoldSource do
 
     if table_present?(repo) do
       {:ok, %{num_rows: n}} =
-        Ecto.Adapters.SQL.query(
-          repo,
-          "UPDATE #{@table} SET afs_withdrawn_at = $1, afs_updated_at = $2 " <>
+        repo.query("UPDATE #{@table} SET afs_withdrawn_at = $1, afs_updated_at = $2 " <>
             "WHERE afs_subject_ref = $3 AND afs_withdrawn_at IS NULL",
           [now, DateTime.truncate(now, :second), subject_ref]
         )
@@ -273,9 +271,7 @@ defmodule Samen.AI.Agent.FoldSource do
   def run_ids_citing(subject_ref, repo) when is_binary(subject_ref) do
     if table_present?(repo) do
       {:ok, %{rows: rows}} =
-        Ecto.Adapters.SQL.query(
-          repo,
-          "SELECT DISTINCT afs_run_id::text FROM #{@table} WHERE afs_subject_ref = $1",
+        repo.query("SELECT DISTINCT afs_run_id::text FROM #{@table} WHERE afs_subject_ref = $1",
           [subject_ref]
         )
 
@@ -299,9 +295,7 @@ defmodule Samen.AI.Agent.FoldSource do
   def withdrawn?(run_id, repo) when is_binary(run_id) do
     if table_present?(repo) do
       {:ok, %{rows: [[n]]}} =
-        Ecto.Adapters.SQL.query(
-          repo,
-          "SELECT count(*) FROM #{@table} " <>
+        repo.query("SELECT count(*) FROM #{@table} " <>
             "WHERE afs_run_id = $1::text::uuid AND afs_withdrawn_at IS NOT NULL",
           [run_id]
         )

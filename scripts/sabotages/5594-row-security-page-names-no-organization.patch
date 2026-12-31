@@ -1,0 +1,18 @@
+# SABOTAGE: A page would find no row of its own organization
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/rows_test.exs
+# MUST_FAIL: a page of an organization names that organization, and one without any names none
+diff --git a/samen_web/lib/samen/web/rows.ex b/samen_web/lib/samen/web/rows.ex
+index 5769e1058..0ee9774a6 100644
+--- a/samen_web/lib/samen/web/rows.ex
++++ b/samen_web/lib/samen/web/rows.ex
+@@ -18,7 +18,6 @@ defmodule Samen.Web.Rows do
+   def of_org(org_id, %Mount{scope_kind: kind}) when kind in [:operator, :aggregate], do: org_id
+ 
+   def of_org(org_id, _mount) do
+-    RowSecurity.put_org(org_id)
+     org_id
+   end
+ end

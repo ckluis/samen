@@ -1,0 +1,19 @@
+# SABOTAGE: A job without an organization would work on the rows the process named before it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/row_security_test.exs
+# MUST_FAIL: those of the organization in its arguments, and none without one, whatever was named before
+diff --git a/samen_core/lib/samen/row_security/jobs.ex b/samen_core/lib/samen/row_security/jobs.ex
+index 2c895972c..0280f61ed 100644
+--- a/samen_core/lib/samen/row_security/jobs.ex
++++ b/samen_core/lib/samen/row_security/jobs.ex
+@@ -42,7 +42,7 @@ defmodule Samen.RowSecurity.Jobs do
+   def in_a_job?, do: Process.get(@before) != nil
+ 
+   defp name(%{args: %{"org_id" => org_id}}) when is_binary(org_id), do: RowSecurity.put_org(org_id)
+-  defp name(%{worker: worker}), do: if(trigger?(worker), do: RowSecurity.put_across("a trigger"), else: RowSecurity.put_org(nil))
++  defp name(%{worker: worker}), do: if(trigger?(worker), do: RowSecurity.put_across("a trigger"), else: :ok)
+ 
+   # A module AshOban made for the trigger of a resource, or for its scheduler: inside the resource, unless the trigger gives
+   # it another name. A handler that raised would be taken off for every job after it, so where this cannot be read the job

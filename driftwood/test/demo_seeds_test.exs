@@ -98,9 +98,7 @@ defmodule Driftwood.DemoSeedsTest do
     # Read the RAW storage columns straight from Postgres — the masking-safe invariant
     # is that the plaintext email never sits in the column (a vt_… vault token does).
     %{rows: person_rows} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT fpr_emails::text FROM fpr_person WHERE fpr_org_id = $1",
+      Driftwood.Repo.query!("SELECT fpr_emails::text FROM fpr_person WHERE fpr_org_id = $1",
         [Ecto.UUID.dump!(org_id)]
       )
 
@@ -112,9 +110,7 @@ defmodule Driftwood.DemoSeedsTest do
     end)
 
     %{rows: agent_rows} =
-      Ecto.Adapters.SQL.query!(
-        Driftwood.Repo,
-        "SELECT pii_fsa_email FROM fsa_agent WHERE fsa_org_id = $1",
+      Driftwood.Repo.query!("SELECT pii_fsa_email FROM fsa_agent WHERE fsa_org_id = $1",
         [Ecto.UUID.dump!(org_id)]
       )
 

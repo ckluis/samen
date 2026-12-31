@@ -43,7 +43,7 @@ defmodule Mix.Tasks.Samen.Doctor do
   operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
-  append-only REVOKE cannot bind that role). A key store kept in the database (`Samen.Kms.DatabaseBacked`, ADR-057) is
+  append-only REVOKE cannot bind that role); with row-level security switched on, `row_security` (`Samen.RowSecurity.Check`). A key store kept in the database (`Samen.Kms.DatabaseBacked`, ADR-057) is
   checked only here: its `kms` row says what the start of the app would say. Without `--db` this task stays config-only and prints a note saying the
   database was not checked.
 
@@ -157,7 +157,14 @@ defmodule Mix.Tasks.Samen.Doctor do
         limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
       end
 
-    [schema | role] ++ binding_rows(repo) ++ restore_rows(repo) ++ import_rows() ++ recorded_lost_rows(repo)
+    [schema | role] ++ row_security_rows(repo) ++ binding_rows(repo) ++ restore_rows(repo) ++ import_rows() ++ recorded_lost_rows(repo)
+  end
+
+  # Only with the second lock switched on (ADR-066): whether every table has it, and whether it binds the user connected with.
+  defp row_security_rows(repo) do
+    if Samen.RowSecurity.enabled?(), do: [%{plane: "row_security", adapter: inspect(repo), status: Samen.RowSecurity.Check.describe(repo)}], else: []
+  rescue
+    e -> [%{plane: "row_security", adapter: inspect(repo), status: "NOT READ: #{inspect(e.__struct__)}"}]
   end
 
   # The key store binding (`Samen.Kms.Binding`): always a row, read now (the doctor is not a request path).

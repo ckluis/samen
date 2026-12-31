@@ -13,7 +13,7 @@ index fcbac2c7..1fa60dc2 100644
    end
  
    defp lock_address(mods, bidx) do
--    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
+-    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [bidx])
 +    _ = bidx
  
      # TEST-ONLY seam (like `Confirm.lock_claim/2`'s): `mods[:after_address_lock]`, a zero-arity function, runs while held.

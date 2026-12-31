@@ -8,6 +8,8 @@ defmodule SamenCore.TestRepo do
   """
   use AshPostgres.Repo, otp_app: :samen_core
 
+  use Samen.RowSecurity.Repo
+
   @impl true
   def installed_extensions do
     # AshMoney.AshPostgresExtension (ADR-036 D1): installs money_with_currency —

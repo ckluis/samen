@@ -13,7 +13,7 @@ index a4482412..19df2ba3 100644
    # The one lock of an address in an organisation: a create takes it before it checks and writes, a settle takes it
    # before any row (always in this order: this lock, then rows; an accept never takes it).
    defp lock_invite(mods, org_id, bidx) do
--    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
+-    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 1))", ["#{org_id}:#{bidx}"])
 +    _ = {org_id, bidx}
      :ok
    end

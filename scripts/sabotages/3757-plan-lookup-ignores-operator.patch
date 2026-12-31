@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/billing/platform_test.exs
 # MUST_FAIL: RED: a plan of another organisation is refused and nothing is written; CONTROL: the operator's own is taken
 diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
-index 7e28d7a7..7fcebb6a 100644
+index 165d4763e..2be7f6df4 100644
 --- a/samen_core/lib/samen/billing/platform.ex
 +++ b/samen_core/lib/samen/billing/platform.ex
-@@ -205,7 +205,7 @@ defmodule Samen.Billing.Platform do
-   def plan(_platform, _operator, nil), do: {:ok, nil}
+@@ -274,7 +274,7 @@ defmodule Samen.Billing.Platform do
  
    def plan(platform, operator, plan_id) do
--    platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and id == ^plan_id) |> Ash.read_one(authorize?: false)
-+    platform |> resource(Plan) |> Ash.Query.filter(id == ^plan_id) |> Ash.read_one(authorize?: false)
+     RowSecurity.across("the plan of an organization is a row of the organization that runs the app", fn ->
+-      platform |> resource(Plan) |> Ash.Query.filter(org_id == ^operator and id == ^plan_id) |> Ash.read_one(authorize?: false)
++      platform |> resource(Plan) |> Ash.Query.filter(id == ^plan_id) |> Ash.read_one(authorize?: false)
+     end)
    end
  
-   # --- the plans of the app, written to the operator's book --------------------------------------------------------

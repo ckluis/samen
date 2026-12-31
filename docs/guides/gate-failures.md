@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->41<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->42<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -660,6 +660,23 @@ drop the old index in a follow-up migration (`DROP INDEX CONCURRENTLY`).
 **Fix:** `mix samen.gen.indexes` writes the `CREATE INDEX CONCURRENTLY` migration; for a resource added with
 `mix samen.gen.resource` the index is already in its migration. Set `keyset_sort:` on the resource to the field its list view
 sorts by (`default_sort`).
+
+---
+
+## Step 13b2 — `mix samen.verify.row_security`
+
+**Error** (`samen_core/lib/mix/tasks/samen.verify.row_security.ex`):
+
+```text
+samen.verify.row_security: These tables have no policy: <table>, <table>. Run `Samen.RowSecurity.Migration.up(repo())` in a migration, or name them in `except:`.
+samen.verify.row_security: <Repo> does not name whose rows a statement works on: add `use Samen.RowSecurity.Repo` to it.
+samen.verify.row_security: `except:` names tables that are not there: <table>.
+```
+
+**Meaning:** row-level security is on (ADR-066), and a table with an organization column was made after the migration that put the policies on, or the
+repo lacks its part. The app would refuse to start on this database. With the switch off the check passes and says so.
+**Fix:** in the migration that makes the table call `flush()` and `Samen.RowSecurity.Migration.up(repo())`; for a table that is there already, write a
+new migration with that one call.
 
 ---
 

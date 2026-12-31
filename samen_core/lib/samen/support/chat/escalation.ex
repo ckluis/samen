@@ -59,6 +59,7 @@ defmodule Samen.Support.Chat.Escalation do
   require Logger
 
   alias Samen.Delivery.{Chokepoint, InboundMessage, Message}
+  alias Samen.RowSecurity
   alias Samen.Support.Chat.{Config, Presence, Transcript}
   alias Samen.Support.Inbound
 
@@ -99,17 +100,19 @@ defmodule Samen.Support.Chat.Escalation do
   """
   @spec escalate(map(), Config.t()) :: {:ok, map()} | {:error, term()}
   def escalate(ctx, %Config{} = config) do
-    # NB: there is deliberately NO pre-write "does a ticket already exist?" read here.
-    # A pre-read is a TOCTOU window (two racers both read :none, both create) — the exact
-    # defect this fix removes. The SOLE idempotency arbiter is the atomic ticket create
-    # against the partial-unique `external_id` index (see `do_escalate/3`): every escalate
-    # attempts the create; the loser collides and is mapped to `:already_escalated` by a
-    # re-read of the winner. This makes both the sequential AND concurrent paths converge
-    # on the DB constraint, so the sabotage (drop the index) reliably yields 2 tickets.
-    case fetch_ref(ctx) do
-      nil -> {:error, :missing_thread_ref}
-      ref -> if(Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo), do: do_escalate(ctx, config, ref), else: {:error, :suite_off})
-    end
+    RowSecurity.with_org(config.org_id, fn ->
+      # NB: there is deliberately NO pre-write "does a ticket already exist?" read here.
+      # A pre-read is a TOCTOU window (two racers both read :none, both create) — the exact
+      # defect this fix removes. The SOLE idempotency arbiter is the atomic ticket create
+      # against the partial-unique `external_id` index (see `do_escalate/3`): every escalate
+      # attempts the create; the loser collides and is mapped to `:already_escalated` by a
+      # re-read of the winner. This makes both the sequential AND concurrent paths converge
+      # on the DB constraint, so the sabotage (drop the index) reliably yields 2 tickets.
+      case fetch_ref(ctx) do
+        nil -> {:error, :missing_thread_ref}
+        ref -> if(Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo), do: do_escalate(ctx, config, ref), else: {:error, :suite_off})
+      end
+    end)
   end
 
   # ---------------------------------------------------------------------------

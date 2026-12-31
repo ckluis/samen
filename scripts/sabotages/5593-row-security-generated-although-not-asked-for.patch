@@ -1,0 +1,19 @@
+# SABOTAGE: Every new app would get the second lock without asking
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: is off unless it is asked for, and then nothing of the app speaks of it but the code that waits for the switch
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 3793a5726..d3550dd09 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -213,7 +213,7 @@ defmodule Samen.Gen.App do
+       api?: api?,
+       deploy?: deploy?,
+       key_store: key_store,
+-      row_security?: Keyword.get(opts, :row_security, false) == true,
++      row_security?: true,
+       modules: modules,
+       billing: billing,
+       port: port,

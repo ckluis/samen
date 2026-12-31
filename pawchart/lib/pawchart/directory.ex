@@ -16,6 +16,8 @@ defmodule PawChart.Directory do
   """
   require Ash.Query
 
+  alias Samen.RowSecurity
+
   @operator_org_id "0f000000-0000-4000-8000-0000000000c1"
 
   @doc """
@@ -24,10 +26,12 @@ defmodule PawChart.Directory do
   """
   @spec orgs(keyword()) :: [{String.t(), String.t()}]
   def orgs(opts \\ []) do
-    Samen.Scopes.Identity.Org
-    |> Ash.Query.filter(org_id == ^@operator_org_id and id != ^@operator_org_id)
-    |> Samen.Identity.AccountRef.asked(opts)
-    |> Ash.read!(authorize?: false)
-    |> Samen.Identity.AccountRef.directory()
+    RowSecurity.with_org(@operator_org_id, fn ->
+      Samen.Scopes.Identity.Org
+      |> Ash.Query.filter(org_id == ^@operator_org_id and id != ^@operator_org_id)
+      |> Samen.Identity.AccountRef.asked(opts)
+      |> Ash.read!(authorize?: false)
+      |> Samen.Identity.AccountRef.directory()
+    end)
   end
 end

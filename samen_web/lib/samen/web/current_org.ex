@@ -49,8 +49,10 @@ defmodule Samen.Web.CurrentOrg do
   use Phoenix.Component
   use Gettext, backend: Samen.Web.Gettext
 
+  alias Samen.RowSecurity
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
+  alias Samen.Web.Rows
 
   @session_key "samen_current_org"
 
@@ -114,6 +116,11 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec resolve(Mount.t() | nil, map(), map()) :: String.t() | nil
   def resolve(mount, params, session) do
+    # text: for whoever reads the code
+    RowSecurity.across("who is signed in, and for which organizations", fn -> find(mount, params, session) end) |> Rows.of_org(mount)
+  end
+
+  defp find(mount, params, session) do
     cond do
       # 0. The OPERATOR plane of an armed host: an organisation the signed-in operator holds an open
       #    impersonation session for, or none. No tenant membership is consulted.
@@ -292,6 +299,10 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec reresolve(Phoenix.LiveView.Socket.t() | map(), map()) :: String.t() | nil
   def reresolve(socket, params) do
+    socket |> choose_again(params) |> Rows.of_org(Map.get(socket_assigns(socket), :samen_mount))
+  end
+
+  defp choose_again(socket, params) do
     assigns = socket_assigns(socket)
     current = Map.get(assigns, :org_id)
     requested = param_org(params)
@@ -632,7 +643,11 @@ defmodule Samen.Web.CurrentOrg do
 
   # what `opts` asks of the directory: `limit:` the first so many by name, `ids:` these. A directory that takes no options answers with
   # all it has, and the rest is left out here.
-  defp directory(%Mount{} = mount, opts) do
+  # text: for whoever reads the code
+  defp directory(%Mount{} = mount, opts), do: RowSecurity.across("the names of the organizations to choose from", fn -> read_directory(mount, opts) end)
+  defp directory(_mount, _opts), do: {:ok, []}
+
+  defp read_directory(mount, opts) do
     case directory_mfa(mount) do
       {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
         # The org switcher is navigation chrome: a failing host directory hides it, but the failure is
@@ -646,8 +661,6 @@ defmodule Samen.Web.CurrentOrg do
         Guard.run(:current_org_operator_directory, nil, fn -> operator_directory(mount, opts) end)
     end
   end
-
-  defp directory(_mount, _opts), do: {:ok, []}
 
   defp asked(orgs, opts) do
     orgs = if ids = opts[:ids], do: Enum.filter(orgs, fn {id, _name} -> id in ids end), else: orgs

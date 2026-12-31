@@ -40,6 +40,7 @@ defmodule Samen.Identity.MailRecipient do
   alias Samen.Delivery.Message
   alias Samen.Identity.Language
   alias Samen.Observability.Failure
+  alias Samen.RowSecurity
 
   @credential_contexts ~w(email_verify password_reset account_exists email_change_notice)
   @max_users 100
@@ -89,12 +90,14 @@ defmodule Samen.Identity.MailRecipient do
   def language(_context, _subject_id, _mods), do: Samen.Languages.default()
 
   defp invitation_org(invitation, invitation_id) do
-    invitation
-    |> Ash.Query.filter(id == ^invitation_id)
-    |> Ash.Query.select([:id, :org_id])
-    # authz-scope: system read of the organization of one invitation, keyed on its id, for the language of its mail
-    |> Ash.read_one!(authorize?: false)
-    |> then(&(&1 && &1.org_id))
+    RowSecurity.across("the invitation says which organization invites", fn ->
+      invitation
+      |> Ash.Query.filter(id == ^invitation_id)
+      |> Ash.Query.select([:id, :org_id])
+      # authz-scope: system read of the organization of one invitation, keyed on its id, for the language of its mail
+      |> Ash.read_one!(authorize?: false)
+      |> then(&(&1 && &1.org_id))
+    end)
   rescue
     e ->
       Failure.report(:mail_recipient_language, nil, e)
@@ -102,10 +105,12 @@ defmodule Samen.Identity.MailRecipient do
   end
 
   defp guarded(fun) do
-    case fun.() do
-      {:ok, address} when is_binary(address) -> {:ok, address}
-      _ -> {:error, :recipient_unresolved}
-    end
+    RowSecurity.across("the address of an account, whichever organizations it is in", fn ->
+      case fun.() do
+        {:ok, address} when is_binary(address) -> {:ok, address}
+        _ -> {:error, :recipient_unresolved}
+      end
+    end)
   rescue
     e ->
       Failure.report(:mail_recipient_resolve, nil, e)

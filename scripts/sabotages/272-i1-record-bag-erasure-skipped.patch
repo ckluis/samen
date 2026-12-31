@@ -11,9 +11,10 @@
 # TEST_FILES: test/custom_objects_erasure_test.exs
 # MUST_FAIL: REACHED + PER-KEY: erasure removes the pii_declared record-bag key, keeps the non-PII key
 diff --git a/samen_core/lib/samen/custom_objects/erasure.ex b/samen_core/lib/samen/custom_objects/erasure.ex
+index ba44e718c..1f210a696 100644
 --- a/samen_core/lib/samen/custom_objects/erasure.ex
 +++ b/samen_core/lib/samen/custom_objects/erasure.ex
-@@ -120,8 +120,9 @@ defmodule Samen.CustomObjects.Erasure do
+@@ -119,8 +119,9 @@ defmodule Samen.CustomObjects.Erasure do
              # jsonb `- text[]` removes every listed key from the bag; non-PII keys (and the
              # non-matching rows) are untouched.
              sql =
@@ -24,4 +25,4 @@ diff --git a/samen_core/lib/samen/custom_objects/erasure.ex b/samen_core/lib/sam
 +                "AND $1::text[] IS NOT NULL"
  
              %{num_rows: n} =
-               Ecto.Adapters.SQL.query!(repo, sql, [keys, object_key, subject_ref_key, subject_id, org_id])
+               repo.query!(sql, [keys, object_key, subject_ref_key, subject_id, org_id])

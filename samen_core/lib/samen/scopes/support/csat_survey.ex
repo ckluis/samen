@@ -45,6 +45,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.Message
   alias Samen.Delivery.Rendering
+  alias Samen.RowSecurity
 
   require Ash.Query
   require Logger
@@ -73,37 +74,39 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   @spec send_survey(mods(), struct(), keyword()) ::
           {:ok, :sent | :blocked | :suppressed} | {:error, term()}
   def send_survey(%{} = mods, ticket, opts \\ []) do
-    raw_token = mint_raw_token()
+    RowSecurity.with_org(ticket.org_id, fn ->
+      raw_token = mint_raw_token()
 
-    expires_at =
-      DateTime.utc_now()
-      |> DateTime.add(@survey_ttl_seconds, :second)
-      |> DateTime.truncate(:second)
+      expires_at =
+        DateTime.utc_now()
+        |> DateTime.add(@survey_ttl_seconds, :second)
+        |> DateTime.truncate(:second)
 
-    # Every CsatSurveyToken attribute is `public?: false` (same posture as
-    # `Identity.AuthToken`) — a plain `for_create/3` attrs map is refused
-    # (`NoSuchInput`, ADR-035 §4.2's own precedent: `Samen.Auth.TokenMint.
-    # mint/5` sets AuthToken's private columns the SAME way). `org_id` is the
-    # one exception (the `Samen.Resource` core attribute, always accepted).
-    mods.csat_survey_token
-    |> Ash.Changeset.for_create(:create, %{org_id: ticket.org_id}, authorize?: false)
-    |> Ash.Changeset.force_change_attribute(:ticket_id, ticket.id)
-    |> Ash.Changeset.force_change_attribute(:agent_id, Keyword.get(opts, :agent_id))
-    |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
-    |> Ash.Changeset.force_change_attribute(:expires_at, expires_at)
-    |> Ash.create(authorize?: false)
-    |> case do
-      {:ok, token_row} ->
-        dispatch(mods, token_row, ticket, raw_token, opts)
+      # Every CsatSurveyToken attribute is `public?: false` (same posture as
+      # `Identity.AuthToken`) — a plain `for_create/3` attrs map is refused
+      # (`NoSuchInput`, ADR-035 §4.2's own precedent: `Samen.Auth.TokenMint.
+      # mint/5` sets AuthToken's private columns the SAME way). `org_id` is the
+      # one exception (the `Samen.Resource` core attribute, always accepted).
+      mods.csat_survey_token
+      |> Ash.Changeset.for_create(:create, %{org_id: ticket.org_id}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(:ticket_id, ticket.id)
+      |> Ash.Changeset.force_change_attribute(:agent_id, Keyword.get(opts, :agent_id))
+      |> Ash.Changeset.force_change_attribute(:token_digest, TokenMint.digest(raw_token))
+      |> Ash.Changeset.force_change_attribute(:expires_at, expires_at)
+      |> Ash.create(authorize?: false)
+      |> case do
+        {:ok, token_row} ->
+          dispatch(mods, token_row, ticket, raw_token, opts)
 
-      {:error, reason} ->
-        Logger.warning(
-          "[CsatSurvey] token mint FAILED ticket_id=#{inspect(Map.get(ticket, :id))}: " <>
-            inspect(reason)
-        )
+        {:error, reason} ->
+          Logger.warning(
+            "[CsatSurvey] token mint FAILED ticket_id=#{inspect(Map.get(ticket, :id))}: " <>
+              inspect(reason)
+          )
 
-        {:error, reason}
-    end
+          {:error, reason}
+      end
+    end)
   rescue
     e ->
       Logger.warning(
@@ -139,19 +142,21 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   # The link's row while Support is in use for its organisation. Whether the link was used or is too old is not asked here: `preview/2`
   # looks at the row, and `respond/4` leaves it to the one UPDATE of `consume_once/2`, which two answers at once cannot both pass.
   defp open_link(mods, digest) do
-    mods.csat_survey_token
-    |> Ash.Query.filter(token_digest == ^digest)
-    |> Ash.Query.ensure_selected([:id, :org_id, :ticket_id, :agent_id, :expires_at, :consumed_at])
-    |> Ash.Query.limit(1)
-    # authz-scope: pre-auth survey-token preview keyed on the token digest (at most one row: 32 random bytes, and the digest
-    # index is UNIQUE in every host and in a generated app's first migration; `limit(1)` stays as a bound, not as the
-    # guard against a collision);
-    # the anonymous respondent HAS no actor — the unguessable token is the capability
-    |> Ash.read!(authorize?: false)
-    |> case do
-      [token] -> if(in_use?(token), do: {:ok, token}, else: :off)
-      [] -> :none
-    end
+    RowSecurity.across("the link says which ticket of which organization it is about", fn ->
+      mods.csat_survey_token
+      |> Ash.Query.filter(token_digest == ^digest)
+      |> Ash.Query.ensure_selected([:id, :org_id, :ticket_id, :agent_id, :expires_at, :consumed_at])
+      |> Ash.Query.limit(1)
+      # authz-scope: pre-auth survey-token preview keyed on the token digest (at most one row: 32 random bytes, and the digest
+      # index is UNIQUE in every host and in a generated app's first migration; `limit(1)` stays as a bound, not as the
+      # guard against a collision);
+      # the anonymous respondent HAS no actor — the unguessable token is the capability
+      |> Ash.read!(authorize?: false)
+      |> case do
+        [token] -> if(in_use?(token), do: {:ok, token}, else: :off)
+        [] -> :none
+      end
+    end)
   end
 
   @doc """
@@ -181,19 +186,21 @@ defmodule Samen.Scopes.Support.CsatSurvey do
           | {:error, :invalid_token | :invalid_score | {:write_failed, term()} | term()}
   def respond(%{} = mods, raw_token, score, comments \\ nil)
       when is_binary(raw_token) and is_integer(score) do
-    if score in 1..5 do
-      # read first: while Support is off for the organisation the link is not used up, and works when it is on again
-      digest = TokenMint.digest(raw_token)
+    RowSecurity.across("the link says which ticket of which organization it is about", fn ->
+      if score in 1..5 do
+        # read first: while Support is off for the organisation the link is not used up, and works when it is on again
+        digest = TokenMint.digest(raw_token)
 
-      with {:ok, _token} <- open_link(mods, digest),
-           {:ok, token_row} <- consume_once(mods.csat_survey_token, digest) do
-        write_response(mods, token_row, score, comments)
+        with {:ok, _token} <- open_link(mods, digest),
+             {:ok, token_row} <- consume_once(mods.csat_survey_token, digest) do
+          write_response(mods, token_row, score, comments)
+        else
+          _none -> {:error, :invalid_token}
+        end
       else
-        _none -> {:error, :invalid_token}
+        {:error, :invalid_score}
       end
-    else
-      {:error, :invalid_score}
-    end
+    end)
   rescue
     # A raise here is a PRE-consume failure (digest/consume leg) — the token was
     # not burned, so the fail-closed `:invalid_token` is correct. A POST-consume

@@ -44,7 +44,8 @@ defmodule Demo.McpBoundsTest do
     )
 
     try do
-      result = fun.()
+      # the rows of these resources are of no organization of the key, which row-level security would leave out
+      result = Samen.RowSecurity.across("a test", fun)
       {result, drain([])}
     after
       :telemetry.detach(handler)

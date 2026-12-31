@@ -65,9 +65,7 @@ defmodule Samen.Web.OperatorRevenueRenderTest do
     ]
 
     for {month, kind, delta, count} <- rollup do
-      Ecto.Adapters.SQL.query!(
-        Samen.WebTest.Repo,
-        """
+      Samen.WebTest.Repo.query!("""
         INSERT INTO mrr_revenue_rollup
           (mrr_org_id, mrr_period_month, mrr_kind, mrr_delta_cents, mrr_count)
         VALUES ($1, $2, $3, $4, $5)

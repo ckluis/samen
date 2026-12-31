@@ -120,6 +120,7 @@ defmodule Samen.Web.Reads do
 
   import Ash.Expr
 
+  alias Samen.RowSecurity
   alias Samen.Web.Board
   alias Samen.Web.Geo.Projection
   alias Samen.Web.GeoSet
@@ -410,7 +411,13 @@ defmodule Samen.Web.Reads do
         Ash.Query.do_filter(Ash.Query.new(query), expr(^ref(:org_id) == ^account_scope))
       end
 
-    page_read!(pinned, state, opts, scope: scope, authorize?: false)
+    # the rows filed under no organization are the accounts themselves, each an organization of its own
+    read = fn -> page_read!(pinned, state, opts, scope: scope, authorize?: false) end
+
+    if Keyword.get(opts, :include_unfiled, false),
+      # text: for whoever reads the code
+      do: RowSecurity.across("the accounts of the operator", read),
+      else: RowSecurity.with_org(account_scope, read)
   end
 
   # The shared bounded-page assembly for `page!/3` (org-scoped) and `page_operator!/3` (pinned

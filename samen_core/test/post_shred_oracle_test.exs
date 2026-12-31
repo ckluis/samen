@@ -90,16 +90,14 @@ defmodule Samen.PostShredOracleTest do
   @non_pii_table "t29_non_pii_scratch"
 
   defp register_non_pii_with_value!(subject_id) do
-    Ecto.Adapters.SQL.query!(
-      @repo,
-      "CREATE TABLE IF NOT EXISTS #{@non_pii_table} " <>
+    @repo.query!("CREATE TABLE IF NOT EXISTS #{@non_pii_table} " <>
         "(t29_id serial primary key, t29_subject_id text, t29_op_note text)",
       []
     )
 
     on_exit(fn ->
       try do
-        Ecto.Adapters.SQL.query!(@repo, "DROP TABLE IF EXISTS #{@non_pii_table}", [])
+        @repo.query!("DROP TABLE IF EXISTS #{@non_pii_table}", [])
       rescue
         _ -> :ok
       end
@@ -118,9 +116,7 @@ defmodule Samen.PostShredOracleTest do
       })
 
     # A row carrying the subject value in the non_pii! column.
-    Ecto.Adapters.SQL.query!(
-      @repo,
-      "INSERT INTO #{@non_pii_table} (t29_subject_id, t29_op_note) VALUES ($1, $2)",
+    @repo.query!("INSERT INTO #{@non_pii_table} (t29_subject_id, t29_op_note) VALUES ($1, $2)",
       [subject_id, "a sensitive operational note"]
     )
 
@@ -260,9 +256,7 @@ defmodule Samen.PostShredOracleTest do
 
       # Sabotage: put the plaintext BACK into the non_pii! column (simulate the
       # redaction arm not having run).
-      Ecto.Adapters.SQL.query!(
-        @repo,
-        "UPDATE #{@non_pii_table} SET t29_op_note = $2 WHERE t29_subject_id = $1",
+      @repo.query!("UPDATE #{@non_pii_table} SET t29_op_note = $2 WHERE t29_subject_id = $1",
         [subject_id, "un-redacted plaintext residue"]
       )
 

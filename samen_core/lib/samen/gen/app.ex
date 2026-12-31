@@ -92,6 +92,8 @@ defmodule Samen.Gen.App do
     deploy?: false,
     # ADR-057: where the app keeps each person's key, `:file` (a key directory) or `:database` (the managed key store).
     key_store: :file,
+    # ADR-066: whether Postgres limits the rows as well (`--row-security`).
+    row_security?: false,
     # WS-E: the selected framework END-USER surfaces to ALSO mount (`--modules`), as a list
     # of atoms from `@known_modules`. Default `[]` — OFF-by-default: an app generated WITHOUT
     # `--modules` is byte-for-byte unchanged. The mountable ones mount over mounts the app
@@ -211,6 +213,7 @@ defmodule Samen.Gen.App do
       api?: api?,
       deploy?: deploy?,
       key_store: key_store,
+      row_security?: Keyword.get(opts, :row_security, false) == true,
       modules: modules,
       billing: billing,
       port: port,
@@ -847,7 +850,7 @@ defmodule Samen.Gen.App do
   # ------------------------------------------------------------------ file set
   # {relative_path_template, contents_template}
   defp files(%__MODULE__{web?: web?, api?: api?, deploy?: deploy?} = s) do
-    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store, if(s.tag, do: :tag, else: :path))
+    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store, if(s.tag, do: :tag, else: :path), s.row_security?)
 
     # WS-E: the `Samen.UI` menu landing rides ONLY when a mountable surface was selected —
     # so a default (no-`--modules`) app emits the exact same file set as today. Appended (not

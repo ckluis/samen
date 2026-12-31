@@ -12,7 +12,7 @@ index eae1160a2..e4b789ec4 100644
    @doc false
    @spec lock_org(map(), String.t()) :: :ok
    def lock_org(mods, org_id) do
--    {:ok, _} = Ecto.Adapters.SQL.query(mods.repo, "SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
+-    {:ok, _} = mods.repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [org_id])
 +    _ = {mods, org_id}
      :ok
    end

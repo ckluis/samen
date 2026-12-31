@@ -27,8 +27,8 @@ defmodule Driftwood.Aggregate.Rebuild do
   def run(repo \\ Driftwood.Repo) do
     {:ok, result} =
       repo.transaction(fn ->
-        Ecto.Adapters.SQL.query!(repo, "DELETE FROM dag_load_volume_by_lane", [])
-        Ecto.Adapters.SQL.query!(repo, "DELETE FROM dtq_mrr_by_tier", [])
+        repo.query!("DELETE FROM dag_load_volume_by_lane", [])
+        repo.query!("DELETE FROM dtq_mrr_by_tier", [])
 
         # Cross-tenant LOAD VOLUME by lane: for each lane bucket (fop_custom->>'lane'),
         # count distinct brokerages with a load on that lane, count loads, and sum the
@@ -38,9 +38,7 @@ defmodule Driftwood.Aggregate.Rebuild do
         # fop_value is now the money_with_currency composite — sum its minor units
         # directly ((composite).amount * 100).
         %{num_rows: lane_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO dag_load_volume_by_lane
               (dag_lane, dag_tenant_count, dag_load_count, dag_gross_cents, dag_refreshed_at)
             SELECT
@@ -60,9 +58,7 @@ defmodule Driftwood.Aggregate.Rebuild do
         # custom field). Count distinct orgs per tier and sum the mrr cents. NO org
         # filter — this spans every tenant.
         %{num_rows: tier_rows} =
-          Ecto.Adapters.SQL.query!(
-            repo,
-            """
+          repo.query!("""
             INSERT INTO dtq_mrr_by_tier
               (dtq_tier, dtq_tenant_count, dtq_mrr_cents, dtq_refreshed_at)
             SELECT
