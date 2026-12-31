@@ -93,7 +93,8 @@ defmodule Samen.Identity.Invite do
           optional(:auth_token) => module(),
           optional(:user_identity) => module(),
           optional(:session) => module(),
-          optional(:on_sessions_revoked) => ([String.t()] -> any())
+          optional(:on_sessions_revoked) => ([String.t()] -> any()),
+          optional(:allow_address) => (String.t() -> :ok | {:error, term()})
         }
 
   # ---------------------------------------------------------------------------
