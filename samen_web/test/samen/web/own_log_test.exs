@@ -59,37 +59,53 @@ defmodule Samen.Web.OwnLogTest do
     end
   end
 
-  # This caller's own capture handlers. Other async tests add and remove their handlers at any time, so the global
-  # handler count proves nothing: the handler is found by its owner pid (and so is its id).
-  defp own_handler_ids do
-    me = self()
+  # A `:logger` handler that comes or goes while another test is inside `capture_log/1` can empty that test's capture.
+  # Other modules start and end captures of their own meanwhile, so only the handlers of `OwnLog` are looked at.
+  defp own_handler_ids, do: for(%{id: id, module: OwnLog.Handler} <- :logger.get_handler_config(), do: id)
 
-    for %{id: id, module: OwnLog.Handler, config: %{pid: ^me}} <- :logger.get_handler_config(), do: id
-  end
+  defp capturing?, do: Enum.any?(Process.get_keys(), &match?({OwnLog, _}, &1))
 
-  test "returns the function's result and removes its handler" do
-    assert own_handler_ids() == []
+  test "returns the function's result, uses the one handler of the run, and leaves nothing behind" do
+    assert own_handler_ids() == [:samen_own_log]
 
-    {{result, [id]}, ""} = OwnLog.capture(fn -> {42, own_handler_ids()} end)
+    {{result, ids, inside}, log} =
+      OwnLog.capture(fn ->
+        Logger.error("inside")
+        {42, own_handler_ids(), capturing?()}
+      end)
 
-    # the handler existed while the function ran (anti-tautology: the id was really installed) ...
     assert result == 42
-    # ... and that very handler is gone afterwards
-    assert {:error, {:not_found, ^id}} = :logger.get_handler_config(id)
-    assert own_handler_ids() == []
+    assert ids == [:samen_own_log], "a capture adds no handler"
+    # the capture was on while the function ran (anti-tautology) and is off afterwards
+    assert inside
+    assert log =~ "inside"
+    refute capturing?()
+    assert own_handler_ids() == [:samen_own_log]
   end
 
-  test "removes its handler when the function raises" do
-    me = self()
-
+  test "leaves nothing behind when the function raises" do
     assert_raise RuntimeError, "boom", fn ->
       OwnLog.capture(fn ->
-        send(me, {:ids, own_handler_ids()})
+        send(self(), {:inside, capturing?()})
         raise "boom"
       end)
     end
 
-    assert_received {:ids, [id]}
-    assert {:error, {:not_found, ^id}} = :logger.get_handler_config(id)
+    assert_received {:inside, true}
+    refute capturing?()
+    assert own_handler_ids() == [:samen_own_log]
+  end
+
+  test "a capture inside a capture gives the outer one its lines back" do
+    {inner, outer} =
+      OwnLog.capture(fn ->
+        {_, inner} = OwnLog.capture(fn -> Logger.error("inner line") end)
+        Logger.error("outer line")
+        inner
+      end)
+
+    assert inner =~ "inner line"
+    assert outer =~ "outer line"
+    refute outer =~ "inner line"
   end
 end

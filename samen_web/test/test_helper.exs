@@ -25,6 +25,7 @@ end
 Application.put_env(:samen_core, :kms_binding_reader, Samen.Web.TestBindingReader)
 
 ExUnit.start()
+Samen.WebTest.OwnLog.install()
 
 # Start the scratch repo for the render tests. `mix samen_web.test_setup` (run by the test
 # alias) has already created + migrated samen_web_test; it may also have left the repo

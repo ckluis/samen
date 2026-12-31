@@ -609,7 +609,7 @@ try do
     System.halt(1)
   end
 
-  case Samen.Files.upload(%{org_id: org}, %{filename: "probe.txt", content_type: "text/plain", binary: "flagship"}) do
+  case Samen.Files.upload(%{org_id: "#{org}"}, %{filename: "probe.txt", content_type: "text/plain", binary: "flagship"}) do
     {:ok, %{status: :quarantined, storage_key: key}} ->
       {:ok, "flagship"} = Samen.Files.Storage.Local.get(key, %{})
       :ok = Samen.Files.Storage.Local.delete(key, %{})
