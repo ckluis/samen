@@ -523,15 +523,16 @@ end</pre></div>
 </div></section>
 
 <section class="band" id="limits"><div class="in">
-  <div class="head"><h2>What it doesn’t do yet.</h2><p class="lead">Read this before you commit to it.</p></div>
+  <div class="head"><h2>What it doesn’t do yet.</h2><p class="lead">Read this before you commit to it. The <a href="https://github.com/ckluis/samen/blob/v1.0.0/CHANGELOG.md#100--2026-12-29">1.0 release notes</a> list every service that wasn’t tested with a real account.</p></div>
   <dl class="lims">
+    <div><dt>Stripe hasn’t been tested in production</dt><dd><code>--billing stripe</code> writes an app that sells your plans. Its tests use answers written by hand. It has never called Stripe, not even in test mode, so try it there before you use a live key.</dd></div>
+    <div><dt>Amazon hasn’t been tested in production</dt><dd>AWS KMS can hold your master key, and Amazon SES can send your email. Both are tested without AWS and have never called it. Without AWS, keys live in a protected folder outside the database or, if you choose it, in the database, encrypted under a master key two people keep.</dd></div>
     <div><dt>No production customers</dt><dd>Driftwood (freight) and Pawchart (vet clinics) exist to test the base. Neither is a product. There are no certifications.</dd></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
-    <div><dt>AWS KMS is untried on AWS</dt><dd>Keys live in a protected folder outside the database or, if you choose it, in the database, encrypted under a master key two people keep. AWS KMS can hold that master key instead. That part is tested against a stand-in, not yet against AWS.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
-    <div><dt>Payments and email are untried live</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has met stand-ins, never Stripe itself. Email goes out through Postmark once you add a token; so far only Postmark’s test token was used. Production won’t start until you set email up or turn it off.</dd></div>
+    <div><dt>No email has reached a real inbox</dt><dd>Email goes out through Postmark once you add a token. So far only Postmark’s test token was used, which delivers nothing. Production won’t start until you set email up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
     <div><dt>No translations included</dt><dd>Each person picks a language and a time zone, and gets pages and mail in them. The words are English until you translate them: one command writes the files.</dd></div>
   </dl>
