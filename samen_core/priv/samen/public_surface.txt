@@ -3216,9 +3216,13 @@ function Samen.Files.delete_file/3
 function Samen.Files.enforce/4
 function Samen.Files.fetch_bytes/2
 function Samen.Files.fetch_bytes/3
+function Samen.Files.limits/0
+function Samen.Files.limits/1
 function Samen.Files.previewable?/1
 function Samen.Files.promote/2
 function Samen.Files.promote/3
+function Samen.Files.ready/0
+function Samen.Files.ready/1
 function Samen.Files.upload/2
 function Samen.Files.upload/3
 function Samen.Fleet.Assignments.grant/5
