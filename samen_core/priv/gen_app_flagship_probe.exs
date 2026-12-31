@@ -601,6 +601,25 @@ try do
 
   # --- WS-E `--modules`: the four mounted surface routes serve (dead-render 200) -----------
   check.("/files?org=#{org}", nil)
+  # The app can take a file as generated: the page offers the form, and a file goes in and comes back out of the storage.
+  {_code, files_body} = get.("/files?org=#{org}")
+
+  unless String.contains?(files_body, ~s(id="upload-form")) and not String.contains?(files_body, "upload-unavailable") do
+    IO.puts("FLAGSHIP FAIL: GET /files offers no upload form: \#{inspect(Samen.Files.ready())}")
+    System.halt(1)
+  end
+
+  case Samen.Files.upload(%{org_id: org}, %{filename: "probe.txt", content_type: "text/plain", binary: "flagship"}) do
+    {:ok, %{status: :quarantined, storage_key: key}} ->
+      {:ok, "flagship"} = Samen.Files.Storage.Local.get(key, %{})
+      :ok = Samen.Files.Storage.Local.delete(key, %{})
+      IO.puts("FLAGSHIP: /files takes a file with the config the generator wrote")
+
+    other ->
+      IO.puts("FLAGSHIP FAIL: an upload with the generated config answered \#{inspect(other)}")
+      System.halt(1)
+  end
+
   check.("/search?org=#{org}", nil)
   check.("/settings?org=#{org}", nil)
   check.("/csv/import/record?org=#{org}", nil)

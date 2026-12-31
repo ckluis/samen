@@ -11,6 +11,21 @@ All notable changes to Samen are recorded here. The format follows
 - **A second lock in the database, off by default.** With `config :samen_core, Samen.RowSecurity, enabled: true` and one migration, Postgres itself gives a query only the rows of the organization it is about, also when the
   query goes past the policies of your resources. `mix samen.gen.app --row-security` makes an app that has it. In production the app then serves with a database user that does not own the tables, and refuses to start with
   another. Pages took 0 to 50 percent longer in our measurement. [The guide](docs/guides/row-security.md), and [step D106](docs/upgrade/from-v1.0.0.md) for an app you have. An app that leaves it off does nothing. (#306)
+- **The sign-in page leads on.** "Forgot your password?" and "Create an account" are on it, and both of those pages lead back. A provider named in `oidc:` that has its credentials gets a button. Where the app sends
+  no mail, the page says that the administrator sets accounts.
+- **A new app with the Files page takes files.** `mix samen.gen.app --modules files` writes the settings an upload needs, and reads the directory for production from `SAMEN_FILES_DIR`. `Samen.Files.ready/1` says whether an app
+  can take a file, and `Samen.Files.limits/1` what it takes.
+
+### Fixed
+
+- **The Files page stored nothing.** Every file a person picked on `/files` was refused with "upload failed", whatever the settings, because the page did not pass on the organization. Files stored by code of your own were not
+  affected. The page now names the size and the types before a file is picked, shows the progress, and says in words why a file is refused.
+- **A failed sign-in through an identity provider** is no longer called a wrong password.
+
+### Changed
+
+- **Uploaded files are not kept in a temporary folder in production.** `Samen.Files.Storage.Local` without a `root:` used the temporary folder of the server, which is cleared. In production it now answers `:not_configured` and
+  keeps nothing. [Step D107](docs/upgrade/from-v1.0.0.md) moves the files you have.
 
 ## [1.0.0] — 2026-12-29
 

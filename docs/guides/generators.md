@@ -228,7 +228,7 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 
 | surface | router macro | mount / scope it needs | in the generated app | `--modules` mounts it? |
 |---|---|---|---|---|
-| `files` | `samen_files_routes/3` | **Primitives** (`File`) + a `:browser` session pipe (byte-serve route) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
+| `files` | `samen_files_routes/3` | **Primitives** (`File`) + a `:browser` session pipe (byte-serve route) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives`; it also writes `config :samen_core, Samen.Files` and, for production, reads `SAMEN_FILES_DIR` |
 | `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `Samen.Scopes.Identity` |

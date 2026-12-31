@@ -132,8 +132,7 @@ defmodule Samen.Files do
     repo = opt(opts, :repo)
     storage = opt(opts, :storage) || Samen.Files.Storage.Local
     storage_config = opt(opts, :storage_config) || %{}
-    max_bytes = opt(opts, :max_bytes) || @default_max_bytes
-    allowed = opt(opts, :allowed_content_types) || @default_allowed_content_types
+    %{max_bytes: max_bytes, allowed_content_types: allowed} = limits(opts)
 
     org_id = fetch(scope, :org_id)
     actor_id = fetch(scope, :actor_id) || fetch(scope, :user_id)
@@ -187,6 +186,39 @@ defmodule Samen.Files do
   end
 
   defp emit_upload_telemetry(_other, _byte_size), do: :ok
+
+  @doc """
+  What an upload may be: `%{max_bytes: integer, allowed_content_types: [String.t()]}`, from the
+  same config (and opts) `upload/3` enforces. A page shows it before a person picks a file.
+  """
+  @spec limits(keyword()) :: %{max_bytes: pos_integer(), allowed_content_types: [String.t()]}
+  def limits(opts \\ []) do
+    %{
+      max_bytes: opt(opts, :max_bytes) || @default_max_bytes,
+      allowed_content_types: opt(opts, :allowed_content_types) || @default_allowed_content_types
+    }
+  end
+
+  @doc """
+  Whether this deployment can take an upload at all: `:ok`, or the first thing that is missing.
+
+    * `{:error, :no_file_module}` — no `File` resource is configured.
+    * `{:error, :no_content_types}` — the allowlist is empty, so every file would be refused.
+    * `{:error, :not_configured}` — the storage adapter has nowhere to keep the bytes.
+
+  It stores nothing; `upload/3` still judges every file.
+  """
+  @spec ready(keyword()) :: :ok | {:error, :no_file_module | :no_content_types | :not_configured}
+  def ready(opts \\ []) do
+    storage = opt(opts, :storage) || Samen.Files.Storage.Local
+
+    cond do
+      is_nil(opt(opts, :file_module)) -> {:error, :no_file_module}
+      limits(opts).allowed_content_types == [] -> {:error, :no_content_types}
+      not storage.configured?(opt(opts, :storage_config) || %{}) -> {:error, :not_configured}
+      true -> :ok
+    end
+  end
 
   @doc """
   Deny-by-default size/type gate (RP-FI-5). Returns `:ok` only when `content_type` is
@@ -590,7 +622,11 @@ defmodule Samen.Files do
   defp store_and_create(storage, storage_config, key, binary, meta) do
     case storage.put(key, binary, storage_config) do
       {:ok, _put_meta} ->
-        create_row(key, meta)
+        with {:error, reason} <- create_row(key, meta) do
+          # No row names these bytes, so no page and no erasure would ever find them again.
+          _ = storage.delete(key, storage_config)
+          {:error, reason}
+        end
 
       {:error, reason} ->
         # Fail-honest: bytes did not land, so NO File row is created. The upload is

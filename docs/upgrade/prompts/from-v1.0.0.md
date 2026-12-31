@@ -19,6 +19,8 @@ Rules.
 - The second lock in the database (guide step D106) is optional. Do it only when I say that the app gets it; otherwise write "left out" in your report. When you do it, the changes in the app, the migration and the run of the tests
   with the lock on are yours. Making the database user, setting `DATABASE_URL` and `DATABASE_OWNER_URL`, and migrating production are mine. Code that finds no rows with the lock on gets `Samen.RowSecurity.with_org/2` with the organization it works for. Use
   `across/2` only where the work has no single organization, with a true reason, and list each place you used it. Name no table in `except:` unless I ask for it.
+- Uploaded files (guide step D107): the change in the config is yours. Making the directory, setting `SAMEN_FILES_DIR` and copying the files that are there are mine, before the deploy: say so at the top of your report when the app
+  keeps files without a `root:`. Never delete or move an uploaded file.
 - Never create, copy, move, delete or overwrite key material (`master.key`, a key directory, `.dek` or tombstone files) in any environment other than the
   app's own development and test setup.
 - If a start or a migration is refused, report the refusal message verbatim and stop: the refusal is the product working.

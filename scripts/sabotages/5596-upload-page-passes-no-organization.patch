@@ -1,0 +1,19 @@
+# SABOTAGE: upload page passes no organization
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/files_upload_submit_test.exs
+# MUST_FAIL: UPLOADTOLD
+diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/web/files/upload_live.ex
+index 0b743c718..cf957ae5b 100644
+--- a/samen_web/lib/samen/web/files/upload_live.ex
++++ b/samen_web/lib/samen/web/files/upload_live.ex
+@@ -206,7 +206,7 @@ defmodule Samen.Web.Files.UploadLive do
+   # stand-in id ("broker:…") is no stored id and is left out.
+   defp file_scope(%{assigns: %{acting_scope: %{actor: %{org_id: org_id}}}} = socket) do
+     case Ecto.UUID.cast(TenantActor.acting_user_id(socket)) do
+-      {:ok, user_id} -> %{org_id: org_id, actor_id: user_id}
++      {:ok, user_id} -> %{actor_id: user_id}
+       :error -> %{org_id: org_id}
+     end
+   end

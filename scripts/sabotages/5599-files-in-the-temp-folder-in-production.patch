@@ -1,0 +1,19 @@
+# SABOTAGE: files in the temp folder in production
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_storage_test.exs
+# MUST_FAIL: NOTEMPINPROD
+diff --git a/samen_core/lib/samen/files/storage/local.ex b/samen_core/lib/samen/files/storage/local.ex
+index 404709ee7..2ae512d77 100644
+--- a/samen_core/lib/samen/files/storage/local.ex
++++ b/samen_core/lib/samen/files/storage/local.ex
+@@ -140,7 +140,7 @@ defmodule Samen.Files.Storage.Local do
+ 
+   defp temp_root(config) do
+     if Samen.Kms.prod?(Map.get(config, :env_reader) || (&Mix.env/0)),
+-      do: {:error, :not_configured},
++      do: {:ok, Path.join(System.tmp_dir!(), @default_subdir)},
+       else: {:ok, Path.join(System.tmp_dir!(), @default_subdir)}
+   end
+ end

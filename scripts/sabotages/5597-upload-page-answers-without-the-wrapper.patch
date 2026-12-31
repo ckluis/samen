@@ -1,0 +1,19 @@
+# SABOTAGE: upload page answers without the wrapper
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/files_upload_submit_test.exs
+# MUST_FAIL: UPLOADTOLD
+diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/web/files/upload_live.ex
+index 0b743c718..cffbd6d43 100644
+--- a/samen_web/lib/samen/web/files/upload_live.ex
++++ b/samen_web/lib/samen/web/files/upload_live.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Web.Files.UploadLive do
+     results =
+       consume_uploaded_entries(socket, @upload_ref, fn %{path: tmp_path}, entry ->
+         # LiveView unwraps one `{:ok, _}`: the answer, good or bad, travels inside it.
+-        {:ok, store(tmp_path, entry, scope, upload_opts)}
++        store(tmp_path, entry, scope, upload_opts)
+       end)
+ 
+     case results do

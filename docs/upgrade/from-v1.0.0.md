@@ -3,7 +3,7 @@
 <!-- upgrade: 1.0.0 to 1.1.0 -->
 
 This guide takes an app that runs on samen 1.0.0 to 1.1.0, which is not released yet: the guide grows with it. Within 1.x nothing your app uses goes away
-([compatibility.md](../compatibility.md)), so the only step so far is one you may leave out. Read [README.md](README.md) first for how upgrading works. To hand the work to an AI coding agent, give it the prompt in
+([compatibility.md](../compatibility.md)), so there are two steps so far: one you may leave out, and one for an app that keeps uploaded files. Read [README.md](README.md) first for how upgrading works. To hand the work to an AI coding agent, give it the prompt in
 [prompts/from-v1.0.0.md](prompts/from-v1.0.0.md).
 
 `<app>` is your OTP app name, `<App>` its module.
@@ -14,6 +14,7 @@ This guide takes an app that runs on samen 1.0.0 to 1.1.0, which is not released
 whoever edits the app and the rest is for a person. The marked steps, in order:
 
 - **D106** Optional: the second lock in the database — The agent changes the code, writes the migration and runs the tests with the lock on; the person decides whether the app gets it, makes the second database user and sets two addresses before the deploy.
+- **D107** Uploaded files get a place of their own — The agent sets the directory in the config; the person makes it on the deployment and copies the files that are there before the deploy.
 
 ## D. What the app may take
 
@@ -50,6 +51,41 @@ The release that runs today names no rows, so with the new user it would find no
 
 If skipped: nothing. (CHANGELOG: "A second lock in the database, off by default")
 
+### D107. Uploaded files get a place of their own
+
+**Operator part.** The agent sets the directory in the config; the person makes it on the deployment and copies the files that are there before the deploy.
+
+<!-- applies: `Samen\.Files\b|samen_files_routes|Storage\.Local` in lib config -->
+
+**When this applies.** The app stores files with `Samen.Files.Storage.Local`, which is also what it uses when no storage is named, and gives it no `root:` in production
+(`rg -n 'storage_config|root:' config lib`). An app that names a `root:` on storage that outlives a deploy has nothing to do.
+
+Without a `root:` the files were in `samen_core_files` under the temporary folder of the server. In production samen no longer uses that folder: until a `root:` is there, an upload is refused, and a file stored before cannot be opened or
+erased. In `config/runtime.exs`, inside `if config_env() == :prod do`:
+
+    files_dir = String.trim(System.get_env("SAMEN_FILES_DIR") || "")
+
+    if files_dir != "" do
+      if Path.type(files_dir) != :absolute, do: raise("SAMEN_FILES_DIR must be an absolute path, got #{inspect(files_dir)}.")
+      config :samen_core, Samen.Files, storage_config: %{root: files_dir, root_must_exist: true}
+    end
+
+`root_must_exist: true` refuses an upload while the directory is not there, so a volume that is not mounted is noticed. An app that has the page `/files` and no
+`config :samen_core, Samen.Files` could not take files until now: add it as in `driftwood/config/config.exs`.
+
+On the deployment, before the deploy:
+
+1. Make a directory on storage that outlives a deploy, owned by the user the app runs as, mode 0700, and set `SAMEN_FILES_DIR` to its path.
+2. With the app stopped, copy what is in the old folder into it, with the folders inside. The old folder is the answer of
+   `bin/<app> eval 'IO.puts(Path.join(System.tmp_dir!(), "samen_core_files"))'` on the machine that serves.
+3. Back the directory up together with the database.
+
+**Check.** Open a file from before the upgrade, and upload one.
+
+**Back.** Unset `SAMEN_FILES_DIR` and run the release from before. Copy the files that came in since then back into the old folder.
+
+If skipped: uploads are refused, and files from before cannot be opened. (CHANGELOG: "Uploaded files are not kept in a temporary folder in production")
+
 ## G. Verify
 
 ### G1. The app's gate
@@ -63,3 +99,6 @@ If skipped: nothing. (CHANGELOG: "A second lock in the database, off by default"
 For step D106 the suites of the three apps, of `samen_web` and of `samen_core` run with the lock on and with it off, and each app proves the policy for every covered table (`test/row_security_test.exs`). A newly generated app with
 `--row-security --deploy` was built as a release and run on a local Postgres with two users: its migrations ran as an owner that is no superuser, it refused to start as the owner and with one table left open, and it served its pages as the other user.
 The steps were not done on an app that runs on 1.0.0 in production, nor at a database provider.
+
+For step D107 the config was read as a build and a release read it, and tests ask with it, as production, whether a file is taken: not without the directory, not while it is missing, and yes once it is there. Copying the files of a
+running app was not done.

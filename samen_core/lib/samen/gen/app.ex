@@ -586,6 +586,7 @@ defmodule Samen.Gen.App do
       "menu_nav_items" => menu_nav_items_binding(s)
     }
     |> Map.merge(payment_bindings(s))
+    |> Map.merge(files_bindings(s))
   end
 
   # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
@@ -599,6 +600,111 @@ defmodule Samen.Gen.App do
       "onboarding_labels" =>
         if(s.billing, do: "Map.put(@current_org_labels, :plan_labels, {#{s.module}.Plans, :choices, []})", else: "@current_org_labels")
     })
+  end
+
+  # The seams of `--modules files`, each "" without it: what an upload needs (`Samen.Files`), and in production the directory it is
+  # kept in. Without SAMEN_FILES_DIR a production app starts and its Files page says that it cannot take files.
+  defp files_bindings(%__MODULE__{} = s) do
+    parts = %{
+      "files_config" => files_config(s),
+      "files_runtime" => files_runtime(s),
+      "files_fly" => files_fly(s),
+      "files_runbook" => files_runbook(s),
+      "files_readme" => files_readme()
+    }
+
+    if :files in s.modules, do: parts, else: Map.new(parts, fn {key, _} -> {key, ""} end)
+  end
+
+  defp files_config(s) do
+    """
+
+
+    # Uploads (`/files`): which files the app takes, and where it keeps them. Any other type is refused. In development and test they go to
+    # a folder under the system temp directory; in production config/runtime.exs reads the directory from SAMEN_FILES_DIR.
+    # An uploaded file is held in quarantine, and nobody can open it, until a scanner of yours calls it clean
+    # (`Samen.Files.Scanner`, `Samen.Files.promote/3`): Samen has no virus scanner of its own.
+    config :samen_core, Samen.Files,
+      file_module: Samen.Scopes.Primitives.File,
+      repo: #{s.module}.Repo,
+      storage: Samen.Files.Storage.Local,
+      max_bytes: 26_214_400,
+      allowed_content_types: ~w(image/png image/jpeg application/pdf text/plain text/csv)\
+    """
+  end
+
+  defp files_runtime(s) do
+    """
+
+
+      # --- uploaded files (SAMEN_FILES_DIR) --------------------------------------------------
+      # An absolute path on storage that outlives a deploy (a mounted volume in a container), writable by the user the app runs as.
+      # Without it the app starts and the Files page says that it cannot take files: nothing is kept in a temporary folder.
+      # `root_must_exist`: a volume that is not mounted is noticed, instead of files being written to a disk the next deploy throws away.
+      files_dir = String.trim(System.get_env("SAMEN_FILES_DIR") || "")
+
+      if files_dir != "" do
+        if Path.type(files_dir) != :absolute do
+          raise "#{s.module}: SAMEN_FILES_DIR must be an absolute path, got \#{inspect(files_dir)}."
+        end
+
+        config :samen_core, Samen.Files, storage_config: %{root: files_dir, root_must_exist: true}
+      end\
+    """
+  end
+
+  defp files_fly(%__MODULE__{key_store: :file}) do
+    """
+
+    # Uploaded files need a volume too, and a Fly Machine takes ONE volume. Mount it one level up and give each its own directory:
+    #   destination = "/data", SAMEN_KMS_KEY_DIR = "/data/keys", SAMEN_FILES_DIR = "/data/files"
+    # (docs/runbooks/deploy.md, "Uploaded files").
+    """
+  end
+
+  defp files_fly(%__MODULE__{}) do
+    """
+
+    # Uploaded files are kept on a volume (docs/runbooks/deploy.md, "Uploaded files"). Create a volume named data, uncomment the mount and
+    # set SAMEN_FILES_DIR = "/data/files".
+    # [mounts]
+    #   source = "data"
+    #   destination = "/data"
+    """
+  end
+
+  defp files_runbook(s) do
+    """
+
+
+    ## Uploaded files
+
+    - [ ] `SAMEN_FILES_DIR` — the directory uploaded files are kept in: an absolute path on storage that outlives a deploy (a mounted volume in
+          a container). Without it the app starts, and its Files page says that it cannot take files. A path that is not absolute refuses the start.
+
+    Make the directory once and give it to the user the app runs as (`nobody`, uid 65534, in the image). The app does not make it itself: when it
+    is not there, because the volume is not mounted, an upload is refused. As root on the machine:
+
+        mkdir -p <files_dir> && chown 65534 <files_dir> && chmod 700 <files_dir>
+
+    On Fly a machine takes one volume. The key directory, if the app has one, and the files are two directories on it, for example `/data/keys` and
+    `/data/files` with the volume mounted at `/data`. Back the files up together with the database: a row without its file cannot be opened.
+
+    An uploaded file stays in quarantine, and nobody can open it, until a scanner of yours calls it clean: write a `Samen.Files.Scanner`, name it in
+    `config :samen_core, Samen.Files, scanner: ...`, and call `Samen.Files.promote/3` for new files. `#{s.module}` has no virus scanner until then.\
+    """
+  end
+
+  defp files_readme do
+    """
+
+
+    ## Uploaded files (`/files`)
+
+    `config/config.exs` lists the types and the size the app takes. In production set `SAMEN_FILES_DIR` to an absolute path on storage that outlives a
+    deploy, and make the directory first; without it the Files page says that the app cannot take files. An uploaded file stays in quarantine, and
+    nobody can open it, until a scanner of yours calls it clean (`Samen.Files.Scanner`, `Samen.Files.promote/3`).\
+    """
   end
 
   # The `<%= routes_step %>` seam of `ci.sh`: a headless app has no router to judge ("" there).

@@ -1,0 +1,19 @@
+# SABOTAGE: generated files directory is ignored in production
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_files_config_test.exs
+# MUST_FAIL: GENFILESDIR
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 1cd0a40d0..ef4f64497 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -643,7 +643,7 @@ defmodule Samen.Gen.App do
+       # `root_must_exist`: a volume that is not mounted is noticed, instead of files being written to a disk the next deploy throws away.
+       files_dir = String.trim(System.get_env("SAMEN_FILES_DIR") || "")
+ 
+-      if files_dir != "" do
++      if files_dir == "-" do
+         if Path.type(files_dir) != :absolute do
+           raise "#{s.module}: SAMEN_FILES_DIR must be an absolute path, got \#{inspect(files_dir)}."
+         end

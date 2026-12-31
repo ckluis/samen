@@ -1,0 +1,19 @@
+# SABOTAGE: login page links to pages that send no mail
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/login_links_test.exs
+# MUST_FAIL: LOGINNOMAIL
+diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
+index 39683fcc3..e294ac3a3 100644
+--- a/samen_web/lib/samen/web/auth/login_live.ex
++++ b/samen_web/lib/samen/web/auth/login_live.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Web.Auth.LoginLive do
+           <a class="btn" href={path}>{gettext("Continue with %{provider}", provider: name)}</a>
+         </p>
+ 
+-        <p :if={not @mail_none?} id="login-links" style="margin:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px">
++        <p id="login-links" style="margin:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px">
+           <a href={reset_path(@samen_mount)} id="login-forgot">{gettext("Forgot your password?")}</a>
+           <a href={signup_path(@samen_mount)} id="login-signup">{gettext("Create an account")}</a>
+         </p>

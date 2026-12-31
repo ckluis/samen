@@ -1,0 +1,19 @@
+# SABOTAGE: login page offers an unconfigured provider
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/login_links_test.exs
+# MUST_FAIL: LOGINPROVIDERS
+diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
+index 39683fcc3..8a58871a9 100644
+--- a/samen_web/lib/samen/web/auth/login_live.ex
++++ b/samen_web/lib/samen/web/auth/login_live.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Web.Auth.LoginLive do
+ 
+   # `{name, path}` of each mounted provider that has its credentials: a provider without them would be a dead button.
+   defp providers(%Mount{} = mount) do
+-    for {provider, path} <- mount |> Mount.label(:oidc_providers, %{}) |> Enum.sort(), Oidc.configured?(provider), do: {provider_name(provider), path}
++    for {provider, path} <- mount |> Mount.label(:oidc_providers, %{}) |> Enum.sort(), is_binary(provider), do: {provider_name(provider), path}
+   end
+ 
+   defp provider_name(provider), do: provider |> String.split("_") |> Enum.map_join(" ", &String.capitalize/1)

@@ -7793,6 +7793,7 @@ msgid "Releasing…"
 msgstr ""
 
 #: lib/samen/web/automation/editor_card.ex
+#: lib/samen/web/files/upload_live.ex
 #: lib/samen/web/flags/live.ex
 #: lib/samen/web/settings/members_live.ex
 #, elixir-autogen, elixir-format
@@ -10166,11 +10167,6 @@ msgstr ""
 
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
-msgid "file exceeds the %{max_mb} MB size limit"
-msgstr ""
-
-#: lib/samen/web/files/upload_live.ex
-#, elixir-autogen, elixir-format
 msgid "file storage is not configured on this deployment — nothing was saved"
 msgstr ""
 
@@ -11403,6 +11399,7 @@ msgstr ""
 #: lib/samen/web/auth/confirm_code_live.ex
 #: lib/samen/web/auth/email_change_live.ex
 #: lib/samen/web/auth/login_live.ex
+#: lib/samen/web/auth/registration_live.ex
 #, elixir-autogen, elixir-format
 msgid "Sign in"
 msgstr ""
@@ -15466,4 +15463,79 @@ msgstr ""
 #: lib/samen/web/operator/account_detail_live.ex
 #, elixir-autogen, elixir-format
 msgid "This account has no members, and its subscription still runs. End it at the payment provider."
+msgstr ""
+
+#: lib/samen/web/auth/registration_live.ex
+#, elixir-autogen, elixir-format
+msgid "Already have an account?"
+msgstr ""
+
+#: lib/samen/web/auth/reset_request_live.ex
+#, elixir-autogen, elixir-format
+msgid "Back to sign in"
+msgstr ""
+
+#: lib/samen/web/auth/login_live.ex
+#, elixir-autogen, elixir-format
+msgid "Continue with %{provider}"
+msgstr ""
+
+#: lib/samen/web/auth/login_live.ex
+#, elixir-autogen, elixir-format
+msgid "Create an account"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "File to upload"
+msgstr ""
+
+#: lib/samen/web/auth/login_live.ex
+#, elixir-autogen, elixir-format
+msgid "Forgot your password?"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "One file of up to %{size}. Accepted: %{types}."
+msgstr ""
+
+#: lib/samen/web/auth/login_live.ex
+#, elixir-autogen, elixir-format
+msgid "Signing in through your identity provider did not work. Please try again."
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "This app cannot take files yet: whoever runs it still has to set up where files are kept."
+msgstr ""
+
+#: lib/samen/web/auth/login_live.ex
+#, elixir-autogen, elixir-format
+msgid "This way to sign in is not set up here. Use your email and password, or ask your administrator."
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "Upload progress"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "Uploading…"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "choose one file at a time"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "file exceeds the %{size} size limit"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "the file has not arrived completely. Try again."
 msgstr ""

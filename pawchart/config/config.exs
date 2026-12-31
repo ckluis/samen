@@ -194,6 +194,15 @@ config :samen_core, Samen.Notifications.Engine,
 
 config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: PawChart.PubSub
 
+# Uploads (`/files`): the types and the size the app takes, and where it keeps them, as `mix samen.gen.app --modules files` writes it. In
+# production config/runtime.exs reads the directory from SAMEN_FILES_DIR. A file stays in quarantine until a scanner calls it clean.
+config :samen_core, Samen.Files,
+  file_module: Samen.Scopes.Primitives.File,
+  repo: PawChart.Repo,
+  storage: Samen.Files.Storage.Local,
+  max_bytes: 26_214_400,
+  allowed_content_types: ~w(image/png image/jpeg application/pdf text/plain text/csv)
+
 # WS-B B9 (AC-X1) — the product-analytics capture emitter (ADR-021):
 #   * `Samen.Analytics.track/1` writes into PawChart's `vae` ledger;
 #   * every flag-variant assignment (ADR-020 §3.4 seam) flows to `track/1`.

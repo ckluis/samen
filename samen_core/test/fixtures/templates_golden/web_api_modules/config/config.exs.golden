@@ -150,6 +150,17 @@ config :samen_core, Samen.Notifications.Engine,
 
 config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: Acme.PubSub
 
+# Uploads (`/files`): which files the app takes, and where it keeps them. Any other type is refused. In development and test they go to
+# a folder under the system temp directory; in production config/runtime.exs reads the directory from SAMEN_FILES_DIR.
+# An uploaded file is held in quarantine, and nobody can open it, until a scanner of yours calls it clean
+# (`Samen.Files.Scanner`, `Samen.Files.promote/3`): Samen has no virus scanner of its own.
+config :samen_core, Samen.Files,
+  file_module: Samen.Scopes.Primitives.File,
+  repo: Acme.Repo,
+  storage: Samen.Files.Storage.Local,
+  max_bytes: 26_214_400,
+  allowed_content_types: ~w(image/png image/jpeg application/pdf text/plain text/csv)
+
 config :phoenix, :json_library, Jason
 
 # What an organisation buys from Acme: its plan (`lib/acme/plans.ex`, the page `/plan`). The payment provider's

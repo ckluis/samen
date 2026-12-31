@@ -53,8 +53,41 @@ defmodule Samen.Files.StorageTest do
 
     test "configured? is true when a root is resolvable", %{config: config} do
       assert Local.configured?(config)
-      # Even absent an explicit root, Local falls back to a temp subdir and works.
+      # In development and test an absent root is a temp subdir.
       assert Local.configured?(%{})
+      assert Local.configured?(%{root: ""})
+    end
+
+    test "NOTEMPINPROD a production build without a root keeps nothing in the temp dir: every operation says not_configured", %{config: config} do
+      key = "org/no-root-#{System.unique_integer([:positive])}.txt"
+
+      for prod <- [%{env_reader: fn -> :prod end}, %{env_reader: fn -> :prod end, root: ""}] do
+        refute Local.configured?(prod)
+        assert Local.put(key, "x", prod) == {:error, :not_configured}
+        assert Local.get(key, prod) == {:error, :not_configured}
+        # an erasure that asks for the bytes to go must not hear :ok
+        assert Local.delete(key, prod) == {:error, :not_configured}
+        assert Local.presign_get(key, prod) == {:error, :not_configured}
+      end
+
+      refute File.exists?(Path.join([System.tmp_dir!(), "samen_core_files", key]))
+
+      # control: with a root the same build stores
+      rooted = Map.put(config, :env_reader, fn -> :prod end)
+      assert Local.configured?(rooted)
+      assert {:ok, _} = Local.put(key, "x", rooted)
+      assert {:ok, "x"} = Local.get(key, rooted)
+    end
+
+    test "ROOTMUSTEXIST a root that has to be there (a mounted volume) is not made on the machine's own disk", %{config: config, root: root} do
+      strict = Map.put(config, :root_must_exist, true)
+      refute Local.configured?(strict)
+      assert Local.put("a.txt", "x", strict) == {:error, :not_configured}
+      refute File.exists?(root)
+
+      File.mkdir_p!(root)
+      assert Local.configured?(strict)
+      assert {:ok, _} = Local.put("a.txt", "x", strict)
     end
 
     test "put then get returns the IDENTICAL bytes (not just an :ok shape)", %{config: config} do

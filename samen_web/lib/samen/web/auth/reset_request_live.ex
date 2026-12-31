@@ -99,6 +99,10 @@ defmodule Samen.Web.Auth.ResetRequestLive do
             <.button type="submit" variant="primary" id="reset-request-submit">{gettext("Send reset link")}</.button>
           </:actions>
         </.simple_form>
+
+        <p style="margin:18px 0 0;font-size:13px">
+          <a href={Mount.label(@samen_mount, :login_path, "/login")} id="reset-login">{gettext("Back to sign in")}</a>
+        </p>
       </div>
     </div>
     """

@@ -93,6 +93,12 @@ the webhook secret. `test/plans_test.exs` proves the way from a signed event to 
 This is what organisations pay Acme. For an organisation that bills its own customers there is the Billing suite, which is not
 mounted: `samen_module_routes(:billing, Samen.Scopes.Billing, repo: Acme.Repo, labels: @current_org_labels)` in the router.
 
+## Uploaded files (`/files`)
+
+`config/config.exs` lists the types and the size the app takes. In production set `SAMEN_FILES_DIR` to an absolute path on storage that outlives a
+deploy, and make the directory first; without it the Files page says that the app cannot take files. An uploaded file stays in quarantine, and
+nobody can open it, until a scanner of yours calls it clean (`Samen.Files.Scanner`, `Samen.Files.promote/3`).
+
 ## Verifier gate
 
     MIX_ENV=test bash ci.sh

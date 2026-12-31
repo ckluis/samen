@@ -23,9 +23,16 @@ defmodule Samen.Web.Files.UploadLive do
 
   `{:error, {:content_type_not_allowed, _ct}}` → an inline validation error ("file
   type not permitted"). `{:error, {:too_large, _, max}}` → an inline size-exceeded
-  error. All other `{:error, reason}` → a generic upload-failed flash. Errors are
+  error. All other `{:error, reason}` → a generic upload-failed message. Errors are
   HONEST: a bad file is refused before any byte is stored; an upload that did not land
-  is never reported as success.
+  is never reported as success, and one that landed is never reported as failed.
+
+  A file the browser may not send (too large) is named when it is picked, and an upload
+  of it is refused in words: `consume_uploaded_entries/3` raises on an unfinished entry.
+
+  When this deployment cannot take a file at all (`Samen.Files.ready/1`: no `File`
+  resource, no allowed types, no place to keep the bytes) the page says so in place of
+  the form, before anybody picks a file.
 
   ## PII posture — write surface (not a preview surface)
 
@@ -61,11 +68,9 @@ defmodule Samen.Web.Files.UploadLive do
     default_sort: {:inserted_at, :desc}
   use Gettext, backend: Samen.Web.Gettext
 
-  # Maximum allowed upload entries in a single request (the LiveView accept/size are
-  # a UI hint; the hard enforcement is in Samen.Files.upload/3). Keep in sync with
-  # the allowed_content_types in the host's config.
+  # One file per upload. The size the browser is held to is the host's own limit (`Samen.Files.limits/1`);
+  # the enforcement is in `Samen.Files.upload/3`.
   @upload_ref :file_upload
-  @max_file_size_bytes 26_214_400
 
   @impl true
   def mount(params, session, socket) do
@@ -82,7 +87,7 @@ defmodule Samen.Web.Files.UploadLive do
       |> allow_upload(@upload_ref,
         accept: :any,
         max_entries: 1,
-        max_file_size: @max_file_size_bytes
+        max_file_size: Samen.Files.limits().max_bytes
       )
       |> LoadOnce.mounted(session, org_id, &load(&1, org_id))
 
@@ -158,39 +163,66 @@ defmodule Samen.Web.Files.UploadLive do
       not TenantActor.member?(socket) ->
         {:noreply, assign(socket, upload_error: gettext("your role can view files but not upload them"), upload_result: nil)}
 
+      Samen.Files.ready() != :ok ->
+        {:noreply, assign(socket, upload_error: not_ready_text(), upload_result: nil)}
+
+      text = entry_error_text(socket) ->
+        {:noreply, assign(socket, upload_error: text, upload_result: nil)}
+
       true ->
         do_upload(socket)
     end
   end
 
+  def handle_event("cancel-upload", %{"ref" => ref}, socket) do
+    # A ref the page does not hold (a second click, a crafted event) is nothing to cancel.
+    if Enum.any?(socket.assigns.uploads[@upload_ref].entries, &(&1.ref == ref)),
+      do: {:noreply, socket |> cancel_upload(@upload_ref, ref) |> assign(upload_error: nil)},
+      else: {:noreply, socket}
+  end
+
+  # Why the picked file cannot be taken, or nil. An entry the browser was not allowed to send never finishes, and
+  # `consume_uploaded_entries/3` raises on an unfinished one.
+  defp entry_error_text(socket) do
+    conf = socket.assigns.uploads[@upload_ref]
+
+    cond do
+      error = Enum.find_value(conf.entries, &List.first(upload_errors(conf, &1))) -> upload_error_text(error)
+      error = List.first(upload_errors(conf)) -> upload_error_text(error)
+      Enum.any?(conf.entries, &(not &1.done?)) -> gettext("the file has not arrived completely. Try again.")
+      true -> nil
+    end
+  end
+
+  defp upload_error_text(:too_large), do: too_large_text(Samen.Files.limits().max_bytes)
+  defp upload_error_text(:too_many_files), do: gettext("choose one file at a time")
+  defp upload_error_text(_), do: gettext("upload failed — nothing was saved. Try again.")
+
+  defp too_large_text(max), do: gettext("file exceeds the %{size} size limit", size: format_bytes(max))
+
+  defp not_ready_text, do: gettext("file storage is not configured on this deployment — nothing was saved")
+
+  # What `Samen.Files.upload/3` reads: the organisation and, when a stored person acts, that person. A plane's
+  # stand-in id ("broker:…") is no stored id and is left out.
+  defp file_scope(%{assigns: %{acting_scope: %{actor: %{org_id: org_id}}}} = socket) do
+    case Ecto.UUID.cast(TenantActor.acting_user_id(socket)) do
+      {:ok, user_id} -> %{org_id: org_id, actor_id: user_id}
+      :error -> %{org_id: org_id}
+    end
+  end
+
   defp do_upload(socket) do
     %{samen_mount: mount, org_id: org_id} = socket.assigns
-    scope = socket.assigns.acting_scope
-    # Resolve file_module + opts from the mount's host config. The chokepoint opts
-    # win over config; we pass scope-derived values and let the engine read the rest
-    # from config (file_module, storage, etc.). scope carries org_id for the create.
+    scope = file_scope(socket)
+    # The rest (file_module, storage, limits) is the host's config, which the engine reads.
     upload_opts = [
-      repo: mount.repo,
-      # The host's file_module is wired in app config by the operator; the engine
-      # reads it from config. Passing it explicitly here would hardcode a module —
-      # let the engine's opt/config resolution do its job.
+      repo: mount.repo
     ]
 
     results =
       consume_uploaded_entries(socket, @upload_ref, fn %{path: tmp_path}, entry ->
-        case Elixir.File.read(tmp_path) do
-          {:ok, binary} ->
-            payload = %{
-              filename: entry.client_name,
-              content_type: entry.client_type,
-              binary: binary
-            }
-
-            Samen.Files.upload(scope, payload, upload_opts)
-
-          {:error, reason} ->
-            {:error, reason}
-        end
+        # LiveView unwraps one `{:ok, _}`: the answer, good or bad, travels inside it.
+        {:ok, store(tmp_path, entry, scope, upload_opts)}
       end)
 
     case results do
@@ -204,11 +236,10 @@ defmodule Samen.Web.Files.UploadLive do
         {:noreply, assign(socket, upload_error: gettext("file type not permitted: %{ct}", ct: ct), upload_result: nil)}
 
       [{:error, {:too_large, _size, max}}] ->
-        max_mb = div(max, 1_048_576)
-        {:noreply, assign(socket, upload_error: gettext("file exceeds the %{max_mb} MB size limit", max_mb: max_mb), upload_result: nil)}
+        {:noreply, assign(socket, upload_error: too_large_text(max), upload_result: nil)}
 
-      [{:error, :not_configured}] ->
-        {:noreply, assign(socket, upload_error: gettext("file storage is not configured on this deployment — nothing was saved"), upload_result: nil)}
+      [{:error, reason}] when reason in [:not_configured, :not_implemented, :no_file_module] ->
+        {:noreply, assign(socket, upload_error: not_ready_text(), upload_result: nil)}
 
       [{:error, _reason}] ->
         # Never `inspect(reason)`: a reason term can carry storage keys and values.
@@ -216,7 +247,13 @@ defmodule Samen.Web.Files.UploadLive do
 
       _ ->
         {:noreply, assign(socket, upload_error: gettext("no file selected"), upload_result: nil)}
+    end
   end
+
+  defp store(tmp_path, entry, scope, opts) do
+    with {:ok, binary} <- Elixir.File.read(tmp_path) do
+      Samen.Files.upload(scope, %{filename: entry.client_name, content_type: entry.client_type, binary: binary}, opts)
+    end
   end
 
   # -- render -------------------------------------------------------------------
@@ -251,26 +288,47 @@ defmodule Samen.Web.Files.UploadLive do
                 <span class="lane">{gettext("files are held in quarantine until scanned")}</span>
               </div>
 
-              <%= if @can_write do %>
+              <%= if @can_write and Samen.Files.ready() != :ok do %>
+                <p id="upload-unavailable" style="color:var(--muted)">
+                  {gettext("This app cannot take files yet: whoever runs it still has to set up where files are kept.")}
+                </p>
+              <% end %>
+
+              <%= if @can_write and Samen.Files.ready() == :ok do %>
+                <p id="upload-limits" style="font-size:12px;color:var(--muted);margin:0 0 8px">
+                  {gettext("One file of up to %{size}. Accepted: %{types}.", size: format_bytes(Samen.Files.limits().max_bytes), types: accepted_types())}
+                </p>
+
                 <form id="upload-form" phx-submit="upload" phx-change="validate">
-                  <.live_file_input upload={@uploads[@upload_ref]} id="upload-input" />
+                  <label for={@uploads[@upload_ref].ref} class="sr-only">{gettext("File to upload")}</label>
+                  <.live_file_input upload={@uploads[@upload_ref]} />
 
                   <.button
                     type="submit"
                     variant="primary"
                     id="upload-submit"
-                    disabled={Enum.empty?(@uploads[@upload_ref].entries)}
+                    phx-disable-with={gettext("Uploading…")}
+                    disabled={not Enum.any?(@uploads[@upload_ref].entries, & &1.valid?)}
                   >
                     {gettext("Upload")}
                   </.button>
                 </form>
 
+                <div :for={entry <- @uploads[@upload_ref].entries} id={"upload-entry-#{entry.ref}"} style="margin-top:8px">
+                  <span class="upload-entry-name">{entry.client_name}</span>
+                  <progress value={entry.progress} max="100" aria-label={gettext("Upload progress")}>{entry.progress}%</progress>
+                  <button type="button" class="btn" phx-click="cancel-upload" phx-value-ref={entry.ref}>{gettext("Remove")}</button>
+                  <p :for={error <- upload_errors(@uploads[@upload_ref], entry)} class="upload-entry-error" role="alert" style="color:#B91C1C;margin:4px 0 0">
+                    {upload_error_text(error)}
+                  </p>
+                </div>
+
                 <%= if @upload_error do %>
-                  <p id="upload-error" style="color:#B91C1C;margin-top:8px">{@upload_error}</p>
+                  <p id="upload-error" role="alert" style="color:#B91C1C;margin-top:8px">{@upload_error}</p>
                 <% end %>
 
                 <%= if @upload_result do %>
-                  <p id="upload-success" style="color:#15803D;margin-top:8px">
+                  <p id="upload-success" role="status" style="color:#15803D;margin-top:8px">
                     <.sentence text={gettext("Uploaded — file is <strong>quarantined</strong> pending scan (id: %{id}).", id: @upload_result.id)} />
                   </p>
                 <% end %>
@@ -331,6 +389,16 @@ defmodule Samen.Web.Files.UploadLive do
 
   defp plane_note(%Mount{plane: %{kind: :operator}}), do: gettext("operator plane · masked")
   defp plane_note(_), do: gettext("your org in the clear")
+
+  # ".png, .jpg, .pdf": the endings of the accepted types; a type without a known ending is shown as it is.
+  defp accepted_types do
+    Enum.map_join(Samen.Files.limits().allowed_content_types, ", ", fn type ->
+      case MIME.extensions(type) do
+        [ext | _] -> "." <> ext
+        [] -> type
+      end
+    end)
+  end
 
   defp format_bytes(nil), do: "—"
   defp format_bytes(n) when n < 1_024, do: "#{n} B"
