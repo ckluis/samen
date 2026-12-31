@@ -248,7 +248,7 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
 
   test "File: upload sets the storage key, size and uploader; quarantine holds until a clean scan; a direct storage key is refused" do
     assert described("pfl_file", "storage_key") =~ "Samen.Files.upload mints it; a direct create or update that sets or changes it is refused"
-    assert described("pfl_file", "status") =~ "Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it"
+    assert described("pfl_file", "status") =~ "Samen.Files.promote makes a file active on a clean scan verdict and infected when the scanner found something, and no person can set it"
     assert described("pfl_file", "size_bytes") =~ "refuses anything over the configured maximum, 25 MiB by default"
     assert described("pfl_file", "content_type") =~ "refuses a type that is not on its allowed list before anything is stored"
     assert Samen.Files.enforce("text/plain", 26_214_400, ["text/plain"], 26_214_400) == :ok

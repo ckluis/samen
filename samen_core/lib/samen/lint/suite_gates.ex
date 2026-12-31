@@ -36,6 +36,8 @@ defmodule Samen.Lint.SuiteGates do
     # an unsubscribe counts whatever is switched off
     Samen.Delivery.StoppedAddress.Worker,
     Samen.Erasure.RequestWorker,
+    Samen.Files.ScanSweepWorker,
+    Samen.Files.ScanWorker,
     Samen.Impersonation.ExpireWorker,
     Samen.Jobs.OverdueReportWorker,
     Samen.Jobs.RollupRefreshWorker,

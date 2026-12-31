@@ -152,7 +152,7 @@
 == File
   viewer: archived read
   member: archive create destroy restore update
-  nobody: destroy_permanently promote
+  nobody: destroy_permanently mark_infected promote
   archived_at by: the framework
 
 == Fleet.App
@@ -715,7 +715,7 @@
 == Samen.Scopes.Primitives.File
   viewer: archived read
   member: archive create destroy restore update
-  nobody: destroy_permanently promote
+  nobody: destroy_permanently mark_infected promote
   archived_at by: the framework
 
 == Samen.Scopes.Primitives.Notification
