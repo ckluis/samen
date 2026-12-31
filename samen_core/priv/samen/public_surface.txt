@@ -3211,6 +3211,10 @@ function Samen.FeatureFlags.evaluate/2
 function Samen.FeatureFlags.evaluate/3
 function Samen.FeatureFlags.evaluate_config/3
 function Samen.FeatureFlags.evaluate_config/4
+function Samen.Files.ScanWorker.enqueue/2
+function Samen.Files.Scanner.ClamAV.address/1
+function Samen.Files.check_scanner/0
+function Samen.Files.check_scanner/1
 function Samen.Files.delete_file/2
 function Samen.Files.delete_file/3
 function Samen.Files.enforce/4
@@ -3223,6 +3227,8 @@ function Samen.Files.promote/2
 function Samen.Files.promote/3
 function Samen.Files.ready/0
 function Samen.Files.ready/1
+function Samen.Files.scanner_set_up?/0
+function Samen.Files.scanner_set_up?/1
 function Samen.Files.upload/2
 function Samen.Files.upload/3
 function Samen.Fleet.Assignments.grant/5
@@ -4244,6 +4250,7 @@ function Samen.Scopes.Outreach.StepSend.input/1
 function Samen.Scopes.Outreach.StepSend.input/2
 function Samen.Scopes.Primitives.Audit.feature_flag_toggled/3
 function Samen.Scopes.Primitives.Audit.file_blob_deleted/4
+function Samen.Scopes.Primitives.Audit.file_infected/3
 function Samen.Scopes.Primitives.Audit.file_promoted/3
 function Samen.Scopes.Primitives.Audit.file_uploaded/3
 function Samen.Scopes.Primitives.Audit.notification_sent/3
@@ -4932,7 +4939,10 @@ module Samen.FeatureFlags.NonPiiTargeting
 module Samen.FeatureFlags.TargetRule
 module Samen.Files
 module Samen.Files.ChokepointGuard
+module Samen.Files.ScanSweepWorker
+module Samen.Files.ScanWorker
 module Samen.Files.Scanner
+module Samen.Files.Scanner.ClamAV
 module Samen.Files.Scanner.Noop
 module Samen.Files.Scanner.Reject
 module Samen.Files.Storage

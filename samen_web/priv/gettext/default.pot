@@ -15539,3 +15539,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "the file has not arrived completely. Try again."
 msgstr ""
+
+#: lib/samen/web/files/preview_live.ex
+#, elixir-autogen, elixir-format
+msgid "<strong>Locked</strong> — the virus scanner found something in this file. Nobody can open or download it."
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "The scan takes a moment. Reload the page to see its result."
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "This app has no virus scanner, so files stay locked and nobody can open them. Whoever runs the app can set one up."
+msgstr ""

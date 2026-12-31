@@ -221,6 +221,47 @@ defmodule Samen.Files do
   end
 
   @doc """
+  Whether this app has a scanner. Without one every upload stays locked: `Samen.Files.Scanner.Reject`, the default, clears nothing.
+  It says what is configured, not whether it answers; `check_scanner/1` asks.
+  """
+  @spec scanner_set_up?(keyword()) :: boolean()
+  def scanner_set_up?(opts \\ []), do: (opt(opts, :scanner) || @default_scanner) != @default_scanner
+
+  # The file every virus scanner reports, made for tests like this one (eicar.org). In two parts, so that no scanner reports this module.
+  @test_file ["X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR", "-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"]
+
+  @doc """
+  Asks the configured scanner about two files made up here: a line of text, and the test file every virus scanner reports. Nothing is
+  stored. Run it once after setting a scanner up:
+
+      bin/my_app rpc 'IO.inspect(Samen.Files.check_scanner())'
+
+    * `:ok` — it cleared the first and reported the second.
+    * `{:error, :no_scanner}` — none is configured.
+    * `{:error, :missed_the_test_file}` — it calls the test file clean, so it does not look for viruses.
+    * `{:error, :refused_a_harmless_file}` — it clears nothing.
+    * `{:error, reason}` — it did not answer, for example `:unreachable`.
+  """
+  @spec check_scanner(keyword()) :: :ok | {:error, term()}
+  def check_scanner(opts \\ []) do
+    scanner = opt(opts, :scanner) || @default_scanner
+    config = opt(opts, :scanner_config) || %{}
+
+    with true <- scanner_set_up?(opts) || {:error, :no_scanner},
+         {:ok, harmless} <- run_scan(scanner, "a harmless line of text\n", config),
+         {:ok, test_file} <- run_scan(scanner, Enum.join(@test_file), config) do
+      cond do
+        test_file == :clean -> {:error, :missed_the_test_file}
+        harmless != :clean -> {:error, :refused_a_harmless_file}
+        true -> :ok
+      end
+    end
+  end
+
+  @doc false
+  def file_module, do: Keyword.get(config(), :file_module)
+
+  @doc """
   Deny-by-default size/type gate (RP-FI-5). Returns `:ok` only when `content_type` is
   in `allowed` (a non-empty allowlist) AND `size_bytes <= max_bytes`. An empty/unknown
   content type, or a size over the bound, is refused. Widening `allowed` to include `*`
@@ -279,6 +320,8 @@ defmodule Samen.Files do
   ## Returns
 
     * `{:ok, file}`            — scan was clean; the file is now `:active`.
+    * `{:ok, :infected, file}` — the scanner found something; the file is now `:infected`, and
+      nobody can open it.
     * `{:ok, :held, file}`     — scanner declined (`:held`); the file STAYS `:quarantined`.
     * `{:error, :already_active}` — the file was already `:active` (idempotent no-op).
     * `{:error, :no_file_module}` — no `File` resource wired (fail-closed).
@@ -287,7 +330,7 @@ defmodule Samen.Files do
     * `{:error, reason}`       — a storage read or Ash update failure.
   """
   @spec promote(map(), map(), keyword()) ::
-          {:ok, struct()} | {:ok, :held, struct()} | {:error, term()}
+          {:ok, struct()} | {:ok, :held | :infected, struct()} | {:error, term()}
   def promote(scope, file, opts \\ []) when is_map(scope) and is_map(file) do
     file_mod = opt(opts, :file_module)
     repo = opt(opts, :repo)
@@ -574,6 +617,9 @@ defmodule Samen.Files do
           # never reached without `{:ok, :clean}` from the configured scanner.
           do_promote(file, ctx)
 
+        :infected ->
+          mark_infected(file, ctx)
+
         :held ->
           # The scanner declined (the `Reject` default). Fail-closed: the file stays
           # :quarantined. Return the file unchanged so the caller sees it was held.
@@ -591,6 +637,7 @@ defmodule Samen.Files do
     case scanner.scan(binary, scanner_config) do
       {:ok, :clean} -> {:ok, :clean}
       {:ok, :held} -> {:ok, :held}
+      {:ok, :infected} -> {:ok, :infected}
       {:error, reason} -> {:error, reason}
       other -> {:error, {:unexpected_verdict, other}}
     end
@@ -614,6 +661,13 @@ defmodule Samen.Files do
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp mark_infected(file, ctx) do
+    with {:ok, infected} <- file |> Ash.Changeset.for_update(:mark_infected, %{}) |> Ash.update(authorize?: false) do
+      emit_promote_audit(ctx.repo, %{id: infected.id, org_id: ctx.org_id, scanner: ctx.scanner, verdict: :infected}, ctx.actor_id)
+      {:ok, :infected, ensure_loaded(infected, ctx.org_id)}
     end
   end
 
@@ -668,11 +722,29 @@ defmodule Samen.Files do
         # built from values we already hold (the org_id in hand + the resource's
         # quarantine default) so the token-only row lands regardless of load state.
         emit_audit(meta.repo, %{id: file.id, org_id: meta.org_id, status: :quarantined}, meta.actor_id)
+        enqueue_scan(file.id, meta.org_id)
         {:ok, ensure_loaded(file, meta.org_id)}
 
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  # The scan runs as a job. A job that cannot be written costs time and not the upload: the file is locked either way, and
+  # `Samen.Files.ScanSweepWorker` finds it.
+  defp enqueue_scan(file_id, org_id) do
+    if scanner_set_up?() do
+      try do
+        case Samen.Files.ScanWorker.enqueue(file_id, org_id) do
+          {:ok, _job} -> :ok
+          {:error, _reason} -> Logger.warning("[Samen.Files] the scan of a file could not be enqueued; the next sweep takes it")
+        end
+      rescue
+        e -> Logger.warning("[Samen.Files] the scan of a file could not be enqueued (#{inspect(e.__struct__)}); the next sweep takes it")
+      end
+    end
+
+    :ok
   end
 
   # Return a struct whose org_id is populated for the caller. Ash may hand back a
@@ -718,7 +790,9 @@ defmodule Samen.Files do
 
     if audit_repo do
       try do
-        Audit.file_promoted(audit_repo, file, actor_id)
+        if file.verdict == :clean,
+          do: Audit.file_promoted(audit_repo, file, actor_id),
+          else: Audit.file_infected(audit_repo, file, actor_id)
       rescue
         e ->
           Logger.warning(

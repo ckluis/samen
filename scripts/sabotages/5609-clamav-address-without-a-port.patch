@@ -1,0 +1,19 @@
+# SABOTAGE: clamav address without a port
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: CLAMADDRESS
+diff --git a/samen_core/lib/samen/files/scanner/clam_av.ex b/samen_core/lib/samen/files/scanner/clam_av.ex
+index 86f81d686..9b8cb5ef8 100644
+--- a/samen_core/lib/samen/files/scanner/clam_av.ex
++++ b/samen_core/lib/samen/files/scanner/clam_av.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Files.Scanner.ClamAV do
+ 
+   def address(address) when is_binary(address) do
+     with [_, host, port] <- Regex.run(~r/\A(\[[0-9a-fA-F:.]+\]|[^\s:\/\[\]]+):(\d{1,5})\z/, address),
+-         port when port in 1..65_535 <- String.to_integer(port) do
++         port when port in 0..99_999 <- String.to_integer(port) do
+       host = host |> String.trim_leading("[") |> String.trim_trailing("]") |> String.to_charlist()
+ 
+       case :inet.parse_address(host) do

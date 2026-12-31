@@ -1,0 +1,19 @@
+# SABOTAGE: clamav find is held
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: CLAMVERDICT
+diff --git a/samen_core/lib/samen/files/scanner/clam_av.ex b/samen_core/lib/samen/files/scanner/clam_av.ex
+index 86f81d686..9b6118e30 100644
+--- a/samen_core/lib/samen/files/scanner/clam_av.ex
++++ b/samen_core/lib/samen/files/scanner/clam_av.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Files.Scanner.ClamAV do
+   defp verdict("stream: " <> found) do
+     if String.ends_with?(found, " FOUND") do
+       Logger.warning("[Samen.Files.Scanner.ClamAV] found " <> String.replace(found, ~r/[^A-Za-z0-9 ._:\-]/, "?"))
+-      {:ok, :infected}
++      {:ok, :held}
+     else
+       {:error, :unexpected_answer}
+     end

@@ -59,6 +59,7 @@
 #   LEDGER `sabotage.sh` records a patch whose mutation a named compile-time rule refuses at build time as KILLED
 #          only when the patch is listed in scripts/sabotages/BUILD_REFUSED.tsv AND the output has the entry's
 #          required substring; a wrong refusal, a stale entry, an unlisted refusal and a bad entry all fail.
+#   LICENSES  a package or a file under a GPL-like licence, a package without a row, a row without a package, and a step that installs ClamAV fail.
 #   DOCS   (P4) CLAUDE.md and docs/ci.md cannot name a scripts/ci subcommand or flag, a step id (explain / --only /
 #          a family-shaped token) or a scripts/ci/docs/.github path that does not exist; vacuous or missing docs
 #          fail; the real docs resolve; the check is a manifest step of quick, pr and full. The same case holds the
@@ -1645,6 +1646,55 @@ case_LOCALPATHS() {
   for m in quick pr full; do
     env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" list "$m" > "$T/lp10.$m" 2>&1
     has "$T/lp10.$m" '^no_local_paths +' "LOCALPATHS: the local-path check is a $m step"
+  done
+}
+
+# LICENSES: nothing under a GPL-like licence is in the tree or in a locked package. A tiny git repo, one defect at a time.
+case_LICENSES() {
+  local F="$T/licenses" L="$ROOT/scripts/licenses" m
+  rm -rf "$F"; mkdir -p "$F/scripts" "$F/app/deps/plug" "$F/docs"
+  git -C "$F" init -q
+  local entry='  "plug": {:hex, :plug, "1.0.0", "ab", [:mix], [], "hexpm", "cd"},'
+  printf '%%{\n%s\n}\n' "$entry" > "$F/app/mix.lock"
+  printf '# head\nplug\tMIT\n' > "$F/scripts/licenses.tsv"
+  printf '{<<"name">>,<<"plug">>}.\n{<<"licenses">>,[<<"MIT">>]}.\n' > "$F/app/deps/plug/hex_metadata.config"
+  printf 'ClamAV is under the GPL version 2. Install it yourself.\n' > "$F/docs/ok.md"
+  git -C "$F" add app/mix.lock scripts docs
+  local C="env SAMEN_LICENSES_REPO=$F bash $L"
+  $C > "$T/li0" 2>&1; eq "$?" 0 "LICENSES: positive control - an allowed package, and a page that names the GPL"
+  has "$T/li0" '^LICENSES: OK \(1 packages' "LICENSES: ... and says OK"
+  printf 'plug\tGPL-2.0-only\n' > "$F/scripts/licenses.tsv"; $C > "$T/li1" 2>&1; eq "$?" 1 "LICENSES: a package under the GPL fails"
+  has "$T/li1" 'plug is under `GPL-2.0-only`' "LICENSES: ... naming it"
+  printf 'plug\tMIT LGPL-3.0\n' > "$F/scripts/licenses.tsv"; $C > "$T/li2" 2>&1; has "$T/li2" 'plug is under `MIT LGPL-3.0`' "LICENSES: a second licence is looked at too"
+  printf '# head\n' > "$F/scripts/licenses.tsv"; $C > "$T/li3" 2>&1; eq "$?" 1 "LICENSES: a package without a row fails"
+  has "$T/li3" 'app/mix.lock: plug is not in' "LICENSES: ... naming the lock"
+  $C --write > "$T/li4" 2>&1; eq "$?" 0 "LICENSES: --write adds the row from the package's own metadata"
+  has "$F/scripts/licenses.tsv" '^plug.MIT$' "LICENSES: ... with its licence"
+  printf 'plug\tMIT\nold\tMIT\n' > "$F/scripts/licenses.tsv"; $C > "$T/li5" 2>&1; has "$T/li5" 'old is in no mix.lock' "LICENSES: a row no lock needs fails"
+  printf 'plug\tMIT\n' > "$F/scripts/licenses.tsv"
+  printf '{<<"name">>,<<"plug">>}.\n{<<"licenses">>,[<<"GPL-3.0">>]}.\n' > "$F/app/deps/plug/hex_metadata.config"
+  $C > "$T/li6" 2>&1; eq "$?" 1 "LICENSES: a package whose own metadata says something else fails"
+  has "$T/li6" 'hex_metadata.config: says `GPL-3.0`' "LICENSES: ... naming what it says"
+  rm -rf "$F/app/deps"
+  printf '%%{\n%s\n  "x": {:git, "https://example.com/x.git", "ab", []},\n}\n' "$entry" > "$F/app/mix.lock"
+  $C > "$T/li7" 2>&1; has "$T/li7" 'not a Hex package' "LICENSES: an entry whose licence cannot be looked up fails"
+  printf '%%{\n%s\n}\n' "$entry" > "$F/app/mix.lock"
+  $C > "$T/li8" 2>&1; eq "$?" 0 "LICENSES: without deps/ the committed list is enough"
+  local i=0 text
+  for text in '                    GNU GENERAL PUBLIC LICENSE\n                       Version 2, June 1991\n' '// SPDX-License-Identifier: AGPL-3.0-only\n' \
+              'FROM clamav/clamav:stable\n' 'RUN apt-get install -y clamav-daemon\n'; do
+    i=$((i+1)); printf "$text" > "$F/docs/bad$i"; git -C "$F" add "docs/bad$i"
+    $C > "$T/li9.$i" 2>&1; eq "$?" 1 "LICENSES: a tracked file of kind $i fails"
+    has "$T/li9.$i" "^docs/bad$i: " "LICENSES: ... naming the file"
+    git -C "$F" rm -q -f "docs/bad$i"
+  done
+  rm "$F/app/mix.lock"; git -C "$F" rm -q --cached app/mix.lock; printf '' > "$F/scripts/licenses.tsv"
+  $C > "$T/li10" 2>&1; eq "$?" 1 "LICENSES: a tree with no locked package fails (vacuous)"
+  # the REAL tree, and in every mode
+  bash "$L" > "$T/li11" 2>&1; eq "$?" 0 "LICENSES: the real tree holds nothing GPL-like"
+  for m in quick pr full; do
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" list "$m" > "$T/li12.$m" 2>&1
+    has "$T/li12.$m" '^licenses +' "LICENSES: the licence check is a $m step"
   done
 }
 
@@ -4655,7 +4705,7 @@ PY
   has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENDB GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS LICENSES DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENDB GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

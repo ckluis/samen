@@ -7,20 +7,18 @@
 # MUST_FAIL: a freshly uploaded file lands :quarantined, NOT :active
 # MUST_FAIL: a freshly uploaded file is :quarantined and NOT previewable
 diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-index da698d45..45cec231 100644
+index 5b36636d0..a17f58566 100644
 --- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-@@ -545,9 +545,12 @@ defmodule Samen.Scopes.Primitives.Blueprint do
-           # clean it has not scanned — the honest default posture is `:quarantined`
-           # (not previewable/downloadable) until a `Samen.Files.Scanner` promotes it.
+@@ -555,7 +555,10 @@ defmodule Samen.Scopes.Primitives.Blueprint do
            # Flipping this back to `:active` FAILS the fail-closed red-path (RP-FI-3).
-+          # SABOTAGE (E1.4 gate, RP-FI-3): quarantine-by-default flipped back to
-+          # :active — a fresh upload is trusted unscanned. The fail-closed
-+          # quarantine tests MUST fail with this applied.
            attribute(:status, :atom,
              public?: true,
 -            default: :quarantined,
++            # SABOTAGE (E1.4 gate, RP-FI-3): quarantine-by-default flipped back to
++            # :active — a fresh upload is trusted unscanned. The fail-closed
++            # quarantine tests MUST fail with this applied.
 +            default: :active,
-             constraints: [one_of: [:active, :archived, :deleted, :quarantined]],
-             description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
+             constraints: [one_of: [:active, :archived, :deleted, :quarantined, :infected]],
+             description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict and infected when the scanner found something, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
            )

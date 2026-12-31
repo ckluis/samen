@@ -16,7 +16,7 @@ defmodule Samen.GenFilesConfigTest do
     "PHX_HOST" => "acme.example",
     "MAIL_PROVIDER" => "none"
   }
-  @cleared ~w(SAMEN_FILES_DIR POSTMARK_SERVER_TOKEN MAIL_FROM DATABASE_DIRECT_URL DATABASE_SSL_VERIFY DATABASE_SSL_CACERTFILE)
+  @cleared ~w(SAMEN_FILES_DIR SAMEN_FILE_SCANNER SAMEN_CLAMAV_ADDRESS POSTMARK_SERVER_TOKEN MAIL_FROM DATABASE_DIRECT_URL DATABASE_SSL_VERIFY DATABASE_SSL_CACERTFILE)
 
   setup do
     prev = Map.new(Map.keys(@env) ++ @cleared, &{&1, System.get_env(&1)})
@@ -89,6 +89,35 @@ defmodule Samen.GenFilesConfigTest do
 
     System.put_env("SAMEN_FILES_DIR", "  ")
     refute files_settings(files, :prod, dir)[:storage_config]
+  end
+
+  test "GENSCANNER the one who runs the app chooses the virus scanner: none, ClamAV at an address, and nothing else", %{dir: dir} do
+    files = rendered(modules: "files", deploy: true)
+    refute files |> files_settings(:prod, dir) |> Files.scanner_set_up?()
+
+    System.put_env("SAMEN_FILE_SCANNER", "none")
+    refute files |> files_settings(:prod, dir) |> Files.scanner_set_up?()
+
+    System.put_env("SAMEN_FILE_SCANNER", "clamav")
+    for address <- [nil, " ", "localhost"] do
+      if address, do: System.put_env("SAMEN_CLAMAV_ADDRESS", address), else: System.delete_env("SAMEN_CLAMAV_ADDRESS")
+      assert_raise RuntimeError, ~r/SAMEN_CLAMAV_ADDRESS must be/, fn -> files_settings(files, :prod, dir) end
+    end
+
+    System.put_env("SAMEN_CLAMAV_ADDRESS", "scanner.internal:3310")
+    prod = files_settings(files, :prod, dir)
+    assert Files.scanner_set_up?(prod)
+    assert prod[:scanner] == Samen.Files.Scanner.ClamAV
+    assert prod[:scanner_config] == %{address: "scanner.internal:3310"}
+
+    System.put_env("SAMEN_FILE_SCANNER", "clamv")
+    assert_raise RuntimeError, ~r/must be clamav or none/, fn -> files_settings(files, :prod, dir) end
+  end
+
+  test "an app made with the Files page neither contains nor installs ClamAV: its files name it in config and words only" do
+    files = rendered(modules: "files", deploy: true)
+    for path <- ["Dockerfile", "mix.exs", "fly.toml"], do: refute(files[path] =~ ~r/clam/i, path)
+    assert files["docs/runbooks/deploy.md"] =~ "Choose a virus scanner"
   end
 
   test "the runbook, fly.toml and the README of such an app say where files are kept; an app without the page says nothing of it" do

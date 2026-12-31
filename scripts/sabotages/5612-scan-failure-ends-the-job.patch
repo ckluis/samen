@@ -1,0 +1,19 @@
+# SABOTAGE: scan failure ends the job
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SCANAGAIN
+diff --git a/samen_core/lib/samen/files/scan_worker.ex b/samen_core/lib/samen/files/scan_worker.ex
+index ad0af3e65..4bcb15585 100644
+--- a/samen_core/lib/samen/files/scan_worker.ex
++++ b/samen_core/lib/samen/files/scan_worker.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Files.ScanWorker do
+   defp outcome({:error, {:scan_failed, reason}}) do
+     name = name(reason)
+     Logger.warning("[Samen.Files] a file could not be scanned and stays locked: #{name}")
+-    if name in @final, do: {:cancel, name}, else: {:error, name}
++    if name in @final, do: {:cancel, name}, else: {:cancel, name}
+   end
+ 
+   defp outcome({:error, reason}), do: {:error, name(reason)}

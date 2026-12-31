@@ -24,7 +24,7 @@ defmodule Samen.UI.Names do
     escalate_unwired escalating escalation escalation_step event events exhausted exit expansion experiment expired extract
     failed first_run.completed flag.assignment fleet_heartbeat fleet_probe footer ga gallery gantt gave_up generate generic
     google granted gray green handed_to_provider health_index health_status heartbeat hero high https_required identity image
-    import in in_app in_progress inactive inbound incomplete_request info initiator_opt_in internal internal_error interrupted
+    import in in_app in_progress inactive inbound incomplete_request infected info initiator_opt_in internal internal_error interrupted
     invalid_args invalid_assigns invalid_at_attribute invalid_attribute invalid_attrs invalid_chain invalid_conditions
     invalid_config invalid_deadline_minutes invalid_definition invalid_event_type invalid_id invalid_include invalid_limit
     invalid_offset_minutes invalid_query invalid_recipient invalid_resource invalid_schedule invalid_scheme invalid_tag

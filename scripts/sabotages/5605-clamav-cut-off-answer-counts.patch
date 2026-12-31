@@ -1,0 +1,19 @@
+# SABOTAGE: clamav cut off answer counts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: CLAMCUT
+diff --git a/samen_core/lib/samen/files/scanner/clam_av.ex b/samen_core/lib/samen/files/scanner/clam_av.ex
+index 86f81d686..6f4e2dc4f 100644
+--- a/samen_core/lib/samen/files/scanner/clam_av.ex
++++ b/samen_core/lib/samen/files/scanner/clam_av.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Files.Scanner.ClamAV do
+         {:error, :timeout}
+ 
+       {:error, _closed} ->
+-        {:error, :connection_lost}
++        {:ok, read}
+     end
+   end
+ 

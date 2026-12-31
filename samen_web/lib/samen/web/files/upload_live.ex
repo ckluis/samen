@@ -294,6 +294,12 @@ defmodule Samen.Web.Files.UploadLive do
                 </p>
               <% end %>
 
+              <%= if not Samen.Files.scanner_set_up?() do %>
+                <p id="no-scanner" style="color:var(--muted)">
+                  {gettext("This app has no virus scanner, so files stay locked and nobody can open them. Whoever runs the app can set one up.")}
+                </p>
+              <% end %>
+
               <%= if @can_write and Samen.Files.ready() == :ok do %>
                 <p id="upload-limits" style="font-size:12px;color:var(--muted);margin:0 0 8px">
                   {gettext("One file of up to %{size}. Accepted: %{types}.", size: format_bytes(Samen.Files.limits().max_bytes), types: accepted_types())}
@@ -330,6 +336,7 @@ defmodule Samen.Web.Files.UploadLive do
                 <%= if @upload_result do %>
                   <p id="upload-success" role="status" style="color:#15803D;margin-top:8px">
                     <.sentence text={gettext("Uploaded — file is <strong>quarantined</strong> pending scan (id: %{id}).", id: @upload_result.id)} />
+                    <span :if={Samen.Files.scanner_set_up?()} id="upload-scan-running">{gettext("The scan takes a moment. Reload the page to see its result.")}</span>
                   </p>
                 <% end %>
               <% end %>

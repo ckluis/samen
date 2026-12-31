@@ -96,6 +96,15 @@ defmodule Samen.Web.FilesUploadSubmitTest do
     assert html(socket) =~ "zebra-notes.txt"
   end
 
+  test "UPLOADNOSCANNER the page says whether files will ever open: not in an app without a virus scanner", ctx do
+    assert ctx |> page() |> html() =~ ~s(id="no-scanner")
+
+    configure(ctx.root, scanner: Samen.Files.Scanner.Noop)
+    refute ctx |> page() |> html() =~ ~s(id="no-scanner")
+    socket = ctx |> page() |> choose("a.txt", "text/plain", 5) |> arrived("hello") |> submit()
+    assert html(socket) =~ ~s(id="upload-scan-running")
+  end
+
   test "UPLOADREFUSED a file of a type the app does not take is refused in words, without a warning in the log", ctx do
     socket = ctx |> page() |> choose("x.bin", "application/x-thing", 5) |> arrived("hello")
 

@@ -1,0 +1,19 @@
+# SABOTAGE: generated scanner choice takes any word
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_files_config_test.exs
+# MUST_FAIL: GENSCANNER
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index a3d7f072d..31cd261f0 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -671,7 +671,7 @@ defmodule Samen.Gen.App do
+           config :samen_core, Samen.Files, scanner: Samen.Files.Scanner.ClamAV, scanner_config: %{address: address}
+ 
+         _other ->
+-          raise "#{s.module}: SAMEN_FILE_SCANNER must be clamav or none. A scanner of your own is named in config/config.exs."
++          :ok
+       end\
+     """
+   end

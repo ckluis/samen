@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# scripts/licenses — nothing under a GPL-like licence is part of this repository or of a package it locks (see scripts/licenses.py).
+# `exec` on the first command line (like scripts/docs_check): bash never reads this file again. Needs only python3.
+exec python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/licenses.py" "$@"

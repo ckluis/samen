@@ -138,6 +138,18 @@ defmodule Samen.Scopes.Primitives.Audit do
     })
   end
 
+  @doc "The audit event of a file in which the scanner found something. The name of the find is in the log, not here."
+  @spec file_infected(module(), map(), String.t() | nil) :: {:ok, term()} | {:error, term()}
+  def file_infected(repo, file, actor_id) do
+    Samen.AuditEvent.insert(repo, %{
+      event_type: "system",
+      subject_id: to_string(file.id),
+      actor_id: actor_id,
+      correlation_id: file.org_id,
+      detail: "primitives.file.infected scanner=#{inspect(file.scanner)}"
+    })
+  end
+
   @doc """
   Emit a file blob-deletion audit event (the governed `Samen.Files.delete_file/3` /
   erasure-arm path — ADR-046 §4.3 D4/T130).

@@ -183,7 +183,8 @@ config :samen_core, Samen.Notifications.Engine,
 config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: Driftwood.PubSub
 
 # Uploads (`/files`): the types and the size the app takes, and where it keeps them, as `mix samen.gen.app --modules files` writes it. In
-# production config/runtime.exs reads the directory from SAMEN_FILES_DIR. A file stays in quarantine until a scanner calls it clean.
+# production config/runtime.exs reads the directory from SAMEN_FILES_DIR. A file is locked until a
+# virus scanner calls it clean; SAMEN_FILE_SCANNER chooses one.
 config :samen_core, Samen.Files,
   file_module: Samen.Scopes.Primitives.File,
   repo: Driftwood.Repo,

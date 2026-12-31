@@ -15,6 +15,7 @@ whoever edits the app and the rest is for a person. The marked steps, in order:
 
 - **D106** Optional: the second lock in the database — The agent changes the code, writes the migration and runs the tests with the lock on; the person decides whether the app gets it, makes the second database user and sets two addresses before the deploy.
 - **D107** Uploaded files get a place of their own — The agent sets the directory in the config; the person makes it on the deployment and copies the files that are there before the deploy.
+- **D108** Uploaded files are scanned by the scanner you choose — The agent adds the choice to the config; the person chooses a scanner, installs it if it is ClamAV, and asks the running app whether it works.
 
 ## D. What the app may take
 
@@ -86,6 +87,35 @@ On the deployment, before the deploy:
 
 If skipped: uploads are refused, and files from before cannot be opened. (CHANGELOG: "Uploaded files are not kept in a temporary folder in production")
 
+### D108. Uploaded files are scanned by the scanner you choose
+
+**Operator part.** The agent adds the choice to the config; the person chooses a scanner, installs it if it is ClamAV, and asks the running app whether it works.
+
+<!-- applies: `Samen\.Files\b|samen_files_routes|Files\.Scanner` in lib config -->
+
+**When this applies.** The app stores files. Without a scanner nothing changes: an uploaded file stays locked.
+
+An app with a scanner (`scanner:` in `config :samen_core, Samen.Files`) no longer calls `Samen.Files.promote/3` itself: each upload is scanned by a job, and files that wait are scanned within a quarter of an hour, **old ones too**.
+That holds for `Samen.Files.Scanner.Noop` as well, which opens every file unseen. In the code:
+
+1. To let the person choose at the deployment, take the block "virus scanner" of `driftwood/config/runtime.exs` into `config/runtime.exs`.
+2. Take out a call of `Samen.Files.promote/3` that follows an upload, or let it accept `{:error, :already_active}`. It can now also answer `{:ok, :infected, file}`.
+3. An app with an `Oban.Plugins.Cron` of its own adds `{"*/15 * * * *", Samen.Files.ScanSweepWorker}`.
+4. A file has a new status, `:infected`. Write the committed dictionary again: `mix samen.catalog.dump`. The database needs no migration.
+
+On the deployment, one of three:
+
+- None: do nothing.
+- ClamAV, a program of its own under the GPL version 2, which samen neither contains nor installs: install it ([docs.clamav.net](https://docs.clamav.net)) where only the app reaches it, set `StreamMaxLength` above the largest file the app takes and
+  `AlertExceedsMax yes` in its `clamd.conf`, and set `SAMEN_FILE_SCANNER=clamav` and `SAMEN_CLAMAV_ADDRESS`.
+- A module of your own with `@behaviour Samen.Files.Scanner`.
+
+**Check.** `bin/<app> rpc 'IO.inspect(Samen.Files.check_scanner())'` answers `:ok`.
+
+**Back.** Unset `SAMEN_FILE_SCANNER`. Before the release from before runs again, no file may have the status it does not know: `UPDATE <table of the files> SET <prefix>_status = 'quarantined' WHERE <prefix>_status = 'infected'`.
+
+If skipped: files stay locked, as before. (CHANGELOG: "A virus scanner of your choice")
+
 ## G. Verify
 
 ### G1. The app's gate
@@ -102,3 +132,5 @@ The steps were not done on an app that runs on 1.0.0 in production, nor at a dat
 
 For step D107 the config was read as a build and a release read it, and tests ask with it, as production, whether a file is taken: not without the directory, not while it is missing, and yes once it is there. Copying the files of a
 running app was not done.
+
+For step D108 the tests speak with a stand-in that follows the protocol of ClamAV's manual. No real ClamAV was used.

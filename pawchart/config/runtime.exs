@@ -52,4 +52,27 @@ if config_env() == :prod do
 
     config :samen_core, Samen.Files, storage_config: %{root: files_dir, root_must_exist: true}
   end
+
+  # --- virus scanner (SAMEN_FILE_SCANNER) ------------------------------------------------
+  # "clamav": a ClamAV you installed as a program of its own; SAMEN_CLAMAV_ADDRESS is its host:port or the path of its socket. "none", or
+  # nothing: uploaded files stay locked. A scanner of your own is named in config/config.exs (`Samen.Files.Scanner`); leave this unset then.
+  case String.trim(System.get_env("SAMEN_FILE_SCANNER") || "") do
+    "" ->
+      :ok
+
+    "none" ->
+      config :samen_core, Samen.Files, scanner: Samen.Files.Scanner.Reject
+
+    "clamav" ->
+      address = String.trim(System.get_env("SAMEN_CLAMAV_ADDRESS") || "")
+
+      if Samen.Files.Scanner.ClamAV.address(address) == {:error, :not_configured} do
+        raise "PawChart: SAMEN_FILE_SCANNER is clamav, so SAMEN_CLAMAV_ADDRESS must be its host:port or the absolute path of its socket."
+      end
+
+      config :samen_core, Samen.Files, scanner: Samen.Files.Scanner.ClamAV, scanner_config: %{address: address}
+
+    _other ->
+      raise "PawChart: SAMEN_FILE_SCANNER must be clamav or none. A scanner of your own is named in config/config.exs."
+  end
 end

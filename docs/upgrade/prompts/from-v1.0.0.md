@@ -21,6 +21,8 @@ Rules.
   `across/2` only where the work has no single organization, with a true reason, and list each place you used it. Name no table in `except:` unless I ask for it.
 - Uploaded files (guide step D107): the change in the config is yours. Making the directory, setting `SAMEN_FILES_DIR` and copying the files that are there are mine, before the deploy: say so at the top of your report when the app
   keeps files without a `root:`. Never delete or move an uploaded file.
+- A virus scanner (guide step D108): the change in the config and the code is yours. Choosing the scanner, installing ClamAV and setting `SAMEN_FILE_SCANNER` are mine. Never set `Samen.Files.Scanner.Noop`, and add no package or
+  image of ClamAV to the app.
 - Never create, copy, move, delete or overwrite key material (`master.key`, a key directory, `.dek` or tombstone files) in any environment other than the
   app's own development and test setup.
 - If a start or a migration is refused, report the refusal message verbatim and stop: the refusal is the product working.

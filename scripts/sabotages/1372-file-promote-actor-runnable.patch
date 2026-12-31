@@ -6,14 +6,14 @@
 # TEST_FILES: test/primitives_file_status_not_input_test.exs
 # MUST_FAIL: no actor may run the :promote system action
 diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-index c19c7769..32d4ef4b 100644
+index 5b36636d0..a4d69cc21 100644
 --- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-@@ -464,10 +464,6 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+@@ -654,10 +654,6 @@ defmodule Samen.Scopes.Primitives.Blueprint do
            end
  
-           # `:promote` marks a file clean: the scan verdict, never a request. No actor, an admin included.
--          policy action(:promote) do
+           # `:promote` marks a file clean, `:mark_infected` the opposite: the scan verdict, never a request. No actor, an admin included.
+-          policy action([:promote, :mark_infected]) do
 -            forbid_if(always())
 -          end
 -

@@ -15,6 +15,10 @@ All notable changes to Samen are recorded here. The format follows
   no mail, the page says that the administrator sets accounts.
 - **A new app with the Files page takes files.** `mix samen.gen.app --modules files` writes the settings an upload needs, and reads the directory for production from `SAMEN_FILES_DIR`. `Samen.Files.ready/1` says whether an app
   can take a file, and `Samen.Files.limits/1` what it takes.
+- **A virus scanner of your choice.** Uploaded files are locked until a scanner calls them clean. The one who runs the app now chooses it while setting it up: none, a ClamAV they installed themselves, or a module of their own
+  (`SAMEN_FILE_SCANNER`, `Samen.Files.Scanner`). Each upload is then scanned in the background, and files that wait are scanned later. A file in which something is found gets the status "infected" and stays locked.
+  `Samen.Files.check_scanner/1` asks a scanner whether it works. ClamAV is GPL software: samen neither contains nor installs it. [Step D108](docs/upgrade/from-v1.0.0.md). Tested against a stand-in that speaks ClamAV's protocol, not yet against ClamAV itself.
+- **No GPL in samen, checked.** A step of the gate fails when a package or a file under such a licence comes in.
 
 ### Fixed
 
