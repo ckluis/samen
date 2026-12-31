@@ -1,0 +1,19 @@
+# SABOTAGE: The second step takes the password of now for the one that was typed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_race_test.exs
+# MUST_FAIL: a step armed with the old password after the reset starts no session
+diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
+index 49f02c4c0..52298a973 100644
+--- a/samen_web/lib/samen/web/auth/session_controller.ex
++++ b/samen_web/lib/samen/web/auth/session_controller.ex
+@@ -341,7 +341,7 @@ defmodule Samen.Web.Auth.SessionController do
+   defp complete_second_factor_verified(conn, mount, credential_id, digest, code) do
+     # What the first step proved. A step armed by a release that did not keep it takes what holds now: read before the pending token is
+     # spent, because a reset ends that token.
+-    proved = get_session(conn, @pending_proved_key) || basis(mount, credential_id)
++    proved = basis(mount, credential_id) || get_session(conn, @pending_proved_key)
+ 
+     with {:ok, method} <- verify_second_factor(mount, credential_id, code),
+          {:ok, _consumed} <-

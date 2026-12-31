@@ -94,6 +94,16 @@ defmodule Samen.Identity.Confirm do
 
   def password_fingerprint(_), do: random_fingerprint()
 
+  @doc """
+  What a sign-in rests on, as `Samen.Auth.SessionCreate.create/3` takes it (`:proved`) and compares it again: the fingerprint of the
+  password, and for an account without one whether its address is confirmed. A reset, a proof of the address and the deletion of the
+  account each change it.
+  """
+  @spec sign_in_basis(map()) :: String.t()
+  def sign_in_basis(%{password_hash: hash}) when is_binary(hash), do: password_fingerprint(hash)
+  def sign_in_basis(%{verified_at: nil}), do: "no password, not confirmed"
+  def sign_in_basis(_credential), do: "no password"
+
   @doc "A random value of the same shape as `password_fingerprint/1` (what a decoy marker carries)."
   @spec random_fingerprint() :: String.t()
   def random_fingerprint, do: :crypto.strong_rand_bytes(@fingerprint_bytes) |> Base.encode16(case: :lower)
@@ -272,6 +282,11 @@ defmodule Samen.Identity.Confirm do
   end
 
   defp mint_and_dispatch(mods, credential, bidx) do
+    # the rows are written after the answer too, so the answer takes no longer for an address that has an account
+    with {:ok, _receipt_or_queued} <- AuthMailer.prepare_later(:email_verify, fn -> mint_verify(mods, credential, bidx) end), do: {:ok, :sent}
+  end
+
+  defp mint_verify(mods, credential, bidx) do
     with {:ok, minted} <- mint(mods, credential.id, bidx) do
       # The raw token and the code are threaded into `AuthMailer.dispatch_later/3`, which renders them into the email body
       # (the code, and the `/verify/:token` link) — neither is logged nor returned from this function (`resend/2`'s
@@ -289,14 +304,7 @@ defmodule Samen.Identity.Confirm do
         end
       end
 
-      case AuthMailer.dispatch_later(
-             :email_verify,
-             [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods],
-             revoke_older
-           ) do
-        {:ok, _receipt_or_queued} -> {:ok, :sent}
-        {:error, reason} -> {:error, reason}
-      end
+      {:ok, [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods], revoke_older}
     end
   end
 

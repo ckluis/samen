@@ -251,6 +251,7 @@ function Samen.Web.Auth.Totp.verify_recovery_code/3
 function Samen.Web.Auth.TotpStepUp.challenge/3
 function Samen.Web.Auth.TotpStepUp.challenge/4
 function Samen.Web.Auth.TotpStepUp.enrolled?/3
+function Samen.Web.Auth.TotpStepUp.pending_proved_key/0
 function Samen.Web.Auth.TotpStepUp.pending_remember_key/0
 function Samen.Web.Auth.TotpStepUp.pending_return_key/0
 function Samen.Web.Auth.TotpStepUp.sign_in_state/2
@@ -622,6 +623,7 @@ function Samen.Web.References.options/5
 function Samen.Web.Replay.Access.authorize/2
 function Samen.Web.Replay.Access.authorize/3
 function Samen.Web.Replay.Access.operator_mount?/1
+function Samen.Web.RequestLog.level/1
 function Samen.Web.ReturnPath.safe/2
 function Samen.Web.Rows.of_mount/1
 function Samen.Web.Rows.of_org/2
@@ -918,6 +920,7 @@ module Samen.Web.Reads.UnboundedTimelineRangeError
 module Samen.Web.Records
 module Samen.Web.References
 module Samen.Web.Replay.Access
+module Samen.Web.RequestLog
 module Samen.Web.ReturnPath
 module Samen.Web.Router
 module Samen.Web.Rows

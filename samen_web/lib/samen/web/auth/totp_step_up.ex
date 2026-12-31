@@ -44,6 +44,7 @@ defmodule Samen.Web.Auth.TotpStepUp do
   # controller) so the writer and reader share one definition.
   @pending_remember_key "samen_totp_pending_remember"
   @pending_return_key "samen_totp_pending_return_to"
+  @pending_proved_key "samen_totp_pending_proved"
 
   @default_return "/"
 
@@ -52,6 +53,9 @@ defmodule Samen.Web.Auth.TotpStepUp do
 
   @doc "The session key carrying the interstitial sanitized `return_to`."
   def pending_return_key, do: @pending_return_key
+
+  @doc "The session key carrying what the first step proved (`Samen.Identity.Confirm.sign_in_basis/1`)."
+  def pending_proved_key, do: @pending_proved_key
 
   @doc "The `:totp_pending` interstitial TTL in seconds (ADR-035 §4.2)."
   def totp_pending_ttl_seconds, do: @totp_pending_ttl_seconds
@@ -70,12 +74,12 @@ defmodule Samen.Web.Auth.TotpStepUp do
 
   @doc """
   What a sign-in leg that has resolved `credential_id` needs to know before it starts a session, from ONE read:
-  `%{confirmation_required?: boolean, enrolled?: boolean, fingerprint: String.t()}` (the credential needs its address
+  `%{confirmation_required?: boolean, enrolled?: boolean, fingerprint: String.t(), basis: String.t()}` (the credential needs its address
   confirmed first, per `Samen.Identity.Confirm.required?/1`; a TOTP second factor is required; the fingerprint of the
-  stored password hash), or `nil` for an unknown credential.
+  stored password hash; `:basis` is what `Samen.Auth.SessionCreate.create/3` compares), or `nil` for an unknown credential.
   """
   @spec sign_in_state(module(), String.t()) ::
-          %{confirmation_required?: boolean(), enrolled?: boolean(), fingerprint: String.t()} | nil
+          %{confirmation_required?: boolean(), enrolled?: boolean(), fingerprint: String.t(), basis: String.t()} | nil
   def sign_in_state(credential_mod, credential_id) when is_binary(credential_id) do
     credential_mod
     |> Ash.Query.filter(id == ^credential_id)
@@ -87,7 +91,8 @@ defmodule Samen.Web.Auth.TotpStepUp do
         %{
           confirmation_required?: Samen.Identity.Confirm.required?(c),
           enrolled?: not is_nil(c.totp_enabled_at),
-          fingerprint: Samen.Identity.Confirm.password_fingerprint(c.password_hash)
+          fingerprint: Samen.Identity.Confirm.password_fingerprint(c.password_hash),
+          basis: Samen.Identity.Confirm.sign_in_basis(c)
         }
 
       [] -> nil
@@ -105,7 +110,8 @@ defmodule Samen.Web.Auth.TotpStepUp do
 
   `opts`: `:remember?` (boolean, default `false`), `:return_to` (a path string
   or nil — sanitized to a same-origin path here so `verify_totp/2` reads back a
-  safe value).
+  safe value), `:proved` (`Samen.Identity.Confirm.sign_in_basis/1` of the credential the first step proved: the session of
+  the second step is refused when it changed in between).
   """
   @spec challenge(Plug.Conn.t(), Mount.t(), String.t(), keyword()) ::
           {:ok, Plug.Conn.t()} | {:error, term()}
@@ -122,6 +128,7 @@ defmodule Samen.Web.Auth.TotpStepUp do
           |> Auth.put_totp_pending_token(raw_token)
           |> put_session(@pending_remember_key, remember?)
           |> put_session(@pending_return_key, safe_return(return_to))
+          |> put_session(@pending_proved_key, Keyword.get(opts, :proved))
 
         {:ok, conn}
 

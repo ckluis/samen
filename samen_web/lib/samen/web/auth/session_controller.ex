@@ -20,13 +20,13 @@ defmodule Samen.Web.Auth.SessionController do
       session, and redirects to `/2fa` — **no `Identity.Session` row exists
       yet** ("no half-authenticated session rows exist").
     * `POST /verify/code` → `verify_code/2` — the six-digit code step an unconfirmed account takes before its
-      first sign-in: a right code confirms the address and continues through the SAME `finish_login/5` a right
+      first sign-in: a right code confirms the address and continues through the SAME `finish_login/6` a right
       password does (2FA step-up included). `create/2` sends an unconfirmed account's right password here instead
       of minting a session.
     * `POST /2fa`     → `verify_totp/2` — consumes the `:totp_pending`
       interstitial: verifies a 6-digit TOTP code OR a recovery code, THEN
       (only on success) consumes the pending token and mints the real
-      `Identity.Session` row via the SAME `finish_login/4` the password-only
+      `Identity.Session` row via the SAME `finish_login/6` the password-only
       path uses.
     * `POST /logout`  → `delete/2` — revokes the CURRENT session row + clears
       both cookies (`Samen.Web.Auth.log_out/1`). POST-only since verifier R6
@@ -49,7 +49,7 @@ defmodule Samen.Web.Auth.SessionController do
   distinction `verify_second_factor/2`'s `method` return already makes for
   the c3 "revoke other sessions" rule) audits `auth.recovery_code_used`
   (`Samen.Scopes.Identity.Audit`) and dispatches a security-notice
-  notification (`Samen.Scopes.Identity.Notify`) BEFORE `finish_login/4` mints
+  notification (`Samen.Scopes.Identity.Notify`) BEFORE `finish_login/6` mints
   the real session — closing the fourth kind T07 explicitly deferred
   (`_orch/tasks/T07/status.json`: "auth.totp_enrolled/disabled/
   recovery_code_used/recovery_codes_regenerated ... are not wired").
@@ -68,7 +68,7 @@ defmodule Samen.Web.Auth.SessionController do
   reinterpreted):**
 
     * `auth.login` — audit always; **no notify** (the ADR row's Notification
-      column is `—`). Audited once, in `finish_login/4`, the ONE place a real
+      column is `—`). Audited once, in `finish_login/6`, the ONE place a real
       session is minted — covers the password-only path AND the post-2FA path
       identically.
     * `auth.login_failed` — audit always; **no notify** (ADR: `—`). Also a
@@ -131,6 +131,7 @@ defmodule Samen.Web.Auth.SessionController do
   # entrypoints share ONE definition; read back here in `verify_totp/2`.
   @pending_remember_key TotpStepUp.pending_remember_key()
   @pending_return_key TotpStepUp.pending_return_key()
+  @pending_proved_key TotpStepUp.pending_proved_key()
 
   @doc """
   `POST /login`. Params: `login[email]`, `login[password]`,
@@ -179,8 +180,8 @@ defmodule Samen.Web.Auth.SessionController do
   defp after_password(conn, mount, credential, email, remember?, return_to) do
     cond do
       Confirm.required?(credential) -> start_confirmation(conn, mount, credential, email, remember?, return_to)
-      not is_nil(credential.totp_enabled_at) -> start_totp_challenge(conn, mount, credential, remember?, return_to)
-      true -> finish_login(conn, mount, credential.id, remember?, return_to)
+      not is_nil(credential.totp_enabled_at) -> start_totp_challenge(conn, mount, credential.id, Confirm.sign_in_basis(credential), remember?, return_to)
+      true -> finish_login(conn, mount, credential.id, Confirm.sign_in_basis(credential), remember?, return_to)
     end
   end
 
@@ -189,7 +190,7 @@ defmodule Samen.Web.Auth.SessionController do
   (`Samen.Web.Auth.ConfirmCode`); without a live marker the answer is the sign-in page. A right code
   (`Samen.Identity.Confirm.consume_code/3`: this credential's live code row, counted and compared in constant time)
   confirms the address and the person continues exactly as after a right password: the 2FA step-up when the account
-  has it, otherwise `finish_login/5` (session start through `Samen.Web.Auth.start_signed_in_session/2`, the landing
+  has it, otherwise `finish_login/6` (session start through `Samen.Web.Auth.start_signed_in_session/2`, the landing
   through `Samen.Web.ReturnPath`). Any other outcome redirects back to the code page with one answer
   (`?error=wrong`, `?error=capped` after repeated wrong codes), whatever the marker names, and mints no session.
   """
@@ -249,14 +250,14 @@ defmodule Samen.Web.Auth.SessionController do
   end
 
   # The confirmed person continues like a person who typed the right password: the marker is spent (and
-  # `start_signed_in_session/2` would drop it as well), then the same step-up / `finish_login/5` pair `create/2` uses.
+  # `start_signed_in_session/2` would drop it as well), then the same step-up / `finish_login/6` pair `create/2` uses.
   defp continue_after_confirmation(conn, mount, marker) do
     conn = delete_session(conn, Auth.confirm_pending_key())
 
     if TotpStepUp.enrolled?(Mount.resource(mount, Credential), marker.cid, mount.repo) do
-      start_totp_challenge(conn, mount, %{id: marker.cid}, marker.remember, marker.return_to)
+      start_totp_challenge(conn, mount, marker.cid, marker.fp, marker.remember, marker.return_to)
     else
-      finish_login(conn, mount, marker.cid, marker.remember, marker.return_to)
+      finish_login(conn, mount, marker.cid, marker.fp, marker.remember, marker.return_to)
     end
   end
 
@@ -338,6 +339,10 @@ defmodule Samen.Web.Auth.SessionController do
   end
 
   defp complete_second_factor_verified(conn, mount, credential_id, digest, code) do
+    # What the first step proved. A step armed by a release that did not keep it takes what holds now: read before the pending token is
+    # spent, because a reset ends that token.
+    proved = get_session(conn, @pending_proved_key) || basis(mount, credential_id)
+
     with {:ok, method} <- verify_second_factor(mount, credential_id, code),
          {:ok, _consumed} <-
            TokenConsume.consume_once(Mount.resource(mount, AuthToken), digest, :totp_pending) do
@@ -367,7 +372,7 @@ defmodule Samen.Web.Auth.SessionController do
       remember? = get_session(conn, @pending_remember_key) == true
       return_to = get_session(conn, @pending_return_key)
 
-      finish_login(conn, mount, credential_id, remember?, return_to)
+      finish_login(conn, mount, credential_id, proved, remember?, return_to)
     else
       _ ->
         # ADR-035 §5 taxonomy / ADR-038 §6.4 (T103) — BOUNDED audit: bump the bidx/
@@ -545,9 +550,10 @@ defmodule Samen.Web.Auth.SessionController do
   # step-up (`Samen.Web.Auth.TotpStepUp.challenge/4` — the SAME mechanism the
   # OIDC callback uses, T100), then redirect to `/2fa`. The step-up renews the
   # session id (fixation defense at the FIRST privileged step, not just the
-  # last) — `finish_login/4` renews again at the real sign-in.
-  defp start_totp_challenge(conn, mount, credential, remember?, return_to) do
-    case TotpStepUp.challenge(conn, mount, credential.id,
+  # last) — `finish_login/6` renews again at the real sign-in.
+  defp start_totp_challenge(conn, mount, credential_id, proved, remember?, return_to) do
+    case TotpStepUp.challenge(conn, mount, credential_id,
+           proved: proved,
            remember?: remember?,
            return_to: return_to
          ) do
@@ -559,17 +565,26 @@ defmodule Samen.Web.Auth.SessionController do
   # The ONE place a real `Identity.Session` row is minted — called by BOTH the
   # no-2FA password path and the post-2FA-verify path, so the cookie-writing
   # + fixation-defense discipline is identical either way.
-  defp finish_login(conn, mount, credential_id, remember?, return_to) do
+  # `proved` is what the person's proof rests on (`Confirm.sign_in_basis/1`): no session starts when that changed meanwhile.
+  defp finish_login(conn, mount, credential_id, proved, remember?, return_to) do
     # The structural rule: whatever path reached here, a credential that needs its address confirmed starts no session.
     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
-      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, remember?, return_to)
+      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, proved, remember?, return_to)
       _ -> redirect(conn, to: login_path(conn))
     end
   end
 
-  defp start_session(conn, mount, credential_id, remember?, return_to) do
+  defp basis(mount, credential_id) do
+    case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
+      %{basis: basis} -> basis
+      nil -> "gone"
+    end
+  end
+
+  defp start_session(conn, mount, credential_id, proved, remember?, return_to) do
     case SessionCreate.create(session_create_mods(mount), credential_id,
-           device_label: device_label(conn)
+           device_label: device_label(conn),
+           proved: proved
          ) do
       {:ok, _session, raw_token} ->
         # ADR-035 §5 A10 (T101) — every real login, password-only OR
@@ -594,6 +609,7 @@ defmodule Samen.Web.Auth.SessionController do
         |> Auth.clear_totp_pending_token()
         |> delete_session(@pending_remember_key)
         |> delete_session(@pending_return_key)
+        |> delete_session(@pending_proved_key)
         |> redirect(to: safe_return(return_to, mount))
 
       {:error, _reason} ->
@@ -763,7 +779,9 @@ defmodule Samen.Web.Auth.SessionController do
       session: Mount.resource(mount, Session),
       org: Mount.resource(mount, Org),
       membership: Mount.resource(mount, Membership),
-      user: Mount.resource(mount, User)
+      user: Mount.resource(mount, User),
+      credential: Mount.resource(mount, Credential),
+      repo: mount.repo
     }
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: An identity sign-in and a proof of the address can wait for each other.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_race_test.exs
+# MUST_FAIL: an identity sign-in locks the account before the identity, as a proof of the address does
+diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
+index e8f8db71b..0deb66ed1 100644
+--- a/samen_core/lib/samen/identity/oidc_link.ex
++++ b/samen_core/lib/samen/identity/oidc_link.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Identity.OidcLink do
+     provider = normalize_provider(provider)
+ 
+     transaction(mods, fn ->
+-      with [%{credential_id: credential_id} | _] <- find_user_identity(mods, provider, provider_uid), do: share_credential(mods, credential_id)
++      with [%{credential_id: credential_id} | _] <- find_user_identity(mods, provider, provider_uid), do: credential_id
+ 
+       case find_user_identity(mods, provider, provider_uid, lock: "FOR SHARE") do
+         [] -> {:error, :identity_gone}

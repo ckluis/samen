@@ -181,18 +181,29 @@ defmodule Samen.Identity.OidcLink do
   @doc """
   Run `fun` inside a transaction only while the identity `(provider, provider_uid)` still exists: the row is read
   with a share lock, so the retirement of an identity (which destroys it) waits for `fun` to finish, and `fun` runs
-  only on a row the retirement has not removed. `{:error, :identity_gone}` when it is gone; otherwise `fun`'s result.
+  only on a row the retirement has not removed. The credential's row is locked first: a proof of the address locks the credential and
+  then removes identities, so the other order could leave the two waiting for each other. `{:error, :identity_gone}` when it is gone; otherwise `fun`'s result.
   """
   @spec with_live_identity(mods(), provider(), String.t(), (-> term())) :: {:ok, term()} | {:error, term()}
   def with_live_identity(mods, provider, provider_uid, fun) when is_function(fun, 0) do
     provider = normalize_provider(provider)
 
     transaction(mods, fn ->
+      with [%{credential_id: credential_id} | _] <- find_user_identity(mods, provider, provider_uid), do: share_credential(mods, credential_id)
+
       case find_user_identity(mods, provider, provider_uid, lock: "FOR SHARE") do
         [] -> {:error, :identity_gone}
         [_ui | _] -> {:ok, fun.()}
       end
     end)
+  end
+
+  defp share_credential(mods, credential_id) do
+    mods.credential
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.select([:id])
+    |> Ash.Query.lock("FOR SHARE")
+    |> Ash.read!(authorize?: false)
   end
 
   @doc """

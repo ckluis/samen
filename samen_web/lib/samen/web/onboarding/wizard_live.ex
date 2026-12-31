@@ -490,7 +490,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
 
   # PP-7 (Batch 3 NAV-REACHABILITY) — the ONLY change this "already set up" card gets: a
   # REAL `<.link>` into the tenant's own workspace. Reads the SAME `:tenant_landing` mount
-  # label `Samen.Web.Auth.SessionController.finish_login/5`'s fallback now reads (driftwood
+  # label `Samen.Web.Auth.SessionController.finish_login/6`'s fallback now reads (driftwood
   # wires it to `"/broker"`, its `tenant_landing:` operator label already names — see
   # `driftwood/lib/driftwood_web/router.ex`); a host that wires nothing gets the neutral `"/"`
   # framework default (never a dead end either way — worst case is the framework root, not

@@ -78,9 +78,40 @@ defmodule Samen.Delivery.AuthMailer do
   """
   @spec dispatch_later(atom(), keyword(), (-> any()) | nil) :: {:ok, term()} | {:error, term()}
   def dispatch_later(context, opts, on_sent \\ nil) when context in @contexts do
-    if async?() do
-      run = fn -> run_detached(context, opts, on_sent) end
+    later(
+      fn -> run_detached(context, opts, on_sent) end,
+      fn ->
+        with {:ok, _receipt} = sent <- dispatch(context, opts) do
+          if on_sent, do: on_sent.()
+          sent
+        end
+      end
+    )
+  end
 
+  @doc false
+  # What an account that exists needs before its mail can be sent (the token row, the audit row), after the answer as well: a request that
+  # wrote those rows first would take longer for an address that has an account. `prepare` answers `{:ok, opts, on_sent}` or `{:error, reason}`.
+  @spec prepare_later(atom(), (-> {:ok, keyword(), (-> any()) | nil} | {:error, term()})) :: {:ok, term()} | {:error, term()}
+  def prepare_later(context, prepare) when context in @contexts and is_function(prepare, 0) do
+    later(fn -> prepare_detached(context, prepare) end, fn ->
+      with {:ok, opts, on_sent} <- prepare.(), do: dispatch_later(context, opts, on_sent)
+    end)
+  end
+
+  defp prepare_detached(context, prepare) do
+    case prepare.() do
+      {:ok, opts, on_sent} -> run_detached(context, opts, on_sent)
+      {:error, reason} -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, reason_tag(reason))
+    end
+  rescue
+    e -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, e)
+  catch
+    kind, _ -> Samen.Observability.Failure.report_write(:auth_mail_dispatch, nil, kind)
+  end
+
+  defp later(run, inline) do
+    if async?() do
       # The request answers whatever happens here: a send that cannot be started (the supervisor is at its bound, or is
       # not running) is dropped and reported once, by its tag.
       started =
@@ -98,10 +129,7 @@ defmodule Samen.Delivery.AuthMailer do
 
       {:ok, :queued}
     else
-      with {:ok, _receipt} = sent <- dispatch(context, opts) do
-        if on_sent, do: on_sent.()
-        sent
-      end
+      inline.()
     end
   end
 

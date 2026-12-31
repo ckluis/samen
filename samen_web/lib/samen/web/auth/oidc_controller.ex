@@ -116,7 +116,7 @@ defmodule Samen.Web.Auth.OidcController do
     mount = conn.private.samen_mount
 
     case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
-      %{enrolled?: true, confirmation_required?: false} -> step_up(conn, mount, credential_id)
+      %{enrolled?: true, confirmation_required?: false, basis: basis} -> step_up(conn, mount, credential_id, basis)
       %{enrolled?: true} -> unconfirmed(conn)
       _ -> finish_login(conn, credential_id)
     end
@@ -124,8 +124,8 @@ defmodule Samen.Web.Auth.OidcController do
 
   defp unconfirmed(conn), do: redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
 
-  defp step_up(conn, mount, credential_id) do
-    case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return) do
+  defp step_up(conn, mount, credential_id, basis) do
+    case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return, proved: basis) do
       {:ok, conn} -> redirect(conn, to: totp_path(conn))
       {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
     end
@@ -219,7 +219,9 @@ defmodule Samen.Web.Auth.OidcController do
       session: Mount.resource(mount, Session),
       org: Mount.resource(mount, Org),
       membership: Mount.resource(mount, Membership),
-      user: Mount.resource(mount, User)
+      user: Mount.resource(mount, User),
+      credential: Mount.resource(mount, Credential),
+      repo: mount.repo
     }
   end
 

@@ -1631,7 +1631,7 @@ defmodule Samen.Web.Router do
   `/invite`, `/email`, `/2fa`) independently; `:path` (legacy, T02) is still honored as
   the signup path override alone. `:labels` — OPTIONAL host label overrides merged onto
   this mount (PP-7, Batch 3 NAV-REACHABILITY) — e.g. `tenant_landing:` (see
-  `Samen.Web.Auth.SessionController`'s `finish_login/5` moduledoc). The framework's own
+  `Samen.Web.Auth.SessionController`'s `finish_login/6` moduledoc). The framework's own
   path labels above always win on a name collision.
   """
   defmacro samen_auth_routes(opts \\ []) do
@@ -1688,7 +1688,7 @@ defmodule Samen.Web.Router do
           #
           # PP-7 (Batch 3 NAV-REACHABILITY) — `Keyword.get(opts, :labels, %{})` is merged
           # in FIRST so a host may add its own keys (e.g. `tenant_landing:` — the path
-          # `Samen.Web.Auth.SessionController.finish_login/5` falls back to when a login
+          # `Samen.Web.Auth.SessionController.finish_login/6` falls back to when a login
           # carries no `return_to`, instead of the framework's neutral `"/"` default) WITHOUT
           # touching this macro; the framework's own literal keys below still WIN on any
           # name collision (a host cannot override `login_path`/etc through this seam).

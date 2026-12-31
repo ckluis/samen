@@ -23,7 +23,7 @@ samen_core/lib/samen/approvals/gate.ex	on_approve/2	1	any	open	it reads the reco
 samen_core/lib/samen/archival/cascade.ex	archive_at!/2	2	any	closed	Samen.Archival.Cascade
 samen_core/lib/samen/archival/cascade.ex	restore_each/1	1	any	closed	Samen.Archival.Cascade
 samen_core/lib/samen/auth/org_actor.ex	*	3	none
-samen_core/lib/samen/auth/session_create.ex	*	6	none
+samen_core/lib/samen/auth/session_create.ex	*	7	none
 samen_core/lib/samen/auth/session_list.ex	*	1	none
 samen_core/lib/samen/auth/session_resolve.ex	*	2	none
 samen_core/lib/samen/auth/session_revoke.ex	*	5	none
@@ -171,7 +171,7 @@ samen_core/lib/samen/identity/login_failure.ex	*	2	none
 samen_core/lib/samen/identity/mail_recipient.ex	*	5	none
 samen_core/lib/samen/identity/members.ex	*	11	none
 samen_core/lib/samen/identity/membership_write.ex	*	6	none
-samen_core/lib/samen/identity/oidc_link.ex	*	11	none
+samen_core/lib/samen/identity/oidc_link.ex	*	12	none
 samen_core/lib/samen/identity/password_change.ex	*	1	none
 samen_core/lib/samen/identity/reader.ex	*	2	none
 samen_core/lib/samen/identity/register.ex	*	5	none

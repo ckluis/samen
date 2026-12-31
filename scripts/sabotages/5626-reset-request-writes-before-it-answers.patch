@@ -1,0 +1,19 @@
+# SABOTAGE: The answer to a reset request takes longer for an address with an account.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/signup_mail_test.exs
+# MUST_FAIL: the request writes nothing for an address that has an account
+diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
+index 1e0491a37..aab128746 100644
+--- a/samen_core/lib/samen/identity/reset.ex
++++ b/samen_core/lib/samen/identity/reset.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Identity.Reset do
+   end
+ 
+   defp mint_and_dispatch(mods, credential, bidx) do
+-    prepared = fn -> mint_reset(mods, credential, bidx) end
++    prepared = mint_reset(mods, credential, bidx) |> then(&fn -> &1 end)
+ 
+     # the token and the audit row are written after the answer too, so the answer takes no longer for an address that has an account
+     with {:ok, _receipt_or_queued} <- AuthMailer.prepare_later(:password_reset, prepared), do: {:ok, :sent}

@@ -188,7 +188,7 @@ defmodule Samen.AuditChain do
     r = Keyword.get(opts, :repo, repo())
     org_id = to_string(Map.get(attrs, :org_id) || Map.get(attrs, "org_id") || @global_org)
 
-    with {:ok, ciphertext} <- encrypt_subject_payload(attrs) do
+    with {:ok, ciphertext} <- encrypt_subject_payload(attrs, r) do
       # A {:error, _} from do_append is a DB-free validation failure: it is returned, not rolled
       # back (rolling back here would abort a caller's enclosing transaction). A DB error raises
       # and rolls the transaction back.
@@ -283,7 +283,7 @@ defmodule Samen.AuditChain do
     )
   end
 
-  defp encrypt_subject_payload(attrs) do
+  defp encrypt_subject_payload(attrs, r) do
     case get(attrs, :subject_payload) do
       nil ->
         {:ok, nil}
@@ -303,8 +303,11 @@ defmodule Samen.AuditChain do
             {:error, {:subject_key_unavailable, :key_store_mismatch}}
 
           true ->
-            case Kms.adapter().unwrap(subject_id) do
-              {:ok, dek} -> {:ok, Kms.Crypto.encrypt(dek, payload)}
+            with {:ok, dek} <- Kms.adapter().unwrap(subject_id),
+                 # an erased person whose key came back with a restored key store takes no new text here either
+                 :ok <- Samen.Vault.not_erased(subject_id, r) do
+              {:ok, Kms.Crypto.encrypt(dek, payload)}
+            else
               {:error, reason} -> {:error, {:subject_key_unavailable, reason}}
             end
         end

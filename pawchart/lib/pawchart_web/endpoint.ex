@@ -42,7 +42,8 @@ defmodule PawChartWeb.Endpoint do
   )
 
   plug(Plug.RequestId)
-  plug(Plug.Telemetry, event_prefix: [:phoenix, :endpoint])
+  # a request with the secret of a mailed link in its path gets no line in the log
+  plug(Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: {Samen.Web.RequestLog, :level, []})
 
   plug(Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],

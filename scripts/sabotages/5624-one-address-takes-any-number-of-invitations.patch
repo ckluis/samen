@@ -1,0 +1,19 @@
+# SABOTAGE: Many organizations together can fill one inbox with invitations.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/invitation_pages_test.exs
+# MUST_FAIL: per address: one address takes no more than its share, resends included
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 580272121..582f5b72e 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -247,7 +247,7 @@ defmodule Samen.Identity.Invite do
+   # answers `:ok` or `{:error, cause}`. The web layer keeps the count (`Samen.Web.Settings.Invitations.mods/1`).
+   defp allow_address(mods, bidx) do
+     case Map.get(mods, :allow_address) do
+-      fun when is_function(fun, 1) -> fun.(bidx)
++      fun when is_function(fun, 1) -> if is_binary(bidx), do: :ok, else: fun.(bidx)
+       _none -> :ok
+     end
+   end

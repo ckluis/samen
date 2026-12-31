@@ -116,6 +116,24 @@ On the deployment, one of three:
 
 If skipped: files stay locked, as before. (CHANGELOG: "A virus scanner of your choice")
 
+### D109. The links of a mail stay out of the request log
+
+<!-- applies: `Plug\.Telemetry` in lib -->
+
+**When this applies.** The app's endpoint has `plug Plug.Telemetry` and the app mounts pages of samen that a mail links to (`samen_auth_routes`, a survey, the page to unsubscribe).
+
+Phoenix logs the path of every request, and those links carry a secret in it. In `lib/<app>_web/endpoint.ex`:
+
+    plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: {Samen.Web.RequestLog, :level, []}
+
+A request with such a secret in its path then has no line in the log; every other request has. An app that gives `log:` a function of its own calls `Samen.Web.RequestLog.level/1` in it.
+
+**Check.** Ask for a reset link in development and open it: the log shows no line `GET /reset/…`.
+
+**Back.** Take `log:` out again.
+
+If skipped: the log goes on showing those paths. (CHANGELOG: "The links of a mail stay out of the request log")
+
 ## G. Verify
 
 ### G1. The app's gate
@@ -132,5 +150,7 @@ The steps were not done on an app that runs on 1.0.0 in production, nor at a dat
 
 For step D107 the config was read as a build and a release read it, and tests ask with it, as production, whether a file is taken: not without the directory, not while it is missing, and yes once it is there. Copying the files of a
 running app was not done.
+
+For step D109 a test asks the rule about every address a mail links to, and the generated endpoint has the line. Step D109 was not done on a running app.
 
 For step D108 the tests speak with a stand-in that follows the protocol of ClamAV's manual. No real ClamAV was used.

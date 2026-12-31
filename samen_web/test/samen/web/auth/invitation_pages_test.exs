@@ -217,6 +217,21 @@ defmodule Samen.Web.Auth.InvitationPagesTest do
       assert limited.assigns.invite_error =~ "Too many invitations"
     end
 
+    test "per address: one address takes no more than its share, resends included; CONTROL: another address does", ctx do
+      limits(%{invite_address: {2, 3_600_000}})
+      mount = build_mount(:settings)
+      scope = %Samen.Scope{actor: %{id: ctx.owner.user.id, org_id: ctx.org_id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}}
+      address = unique_email()
+      assert {:ok, invitation, _raw} = Invitations.create(mount, scope, address, :member)
+      assert {:ok, again, _raw} = Invitations.resend(mount, scope, invitation.id)
+      count = invitation_count()
+
+      assert {:error, :rate_limited} = Invitations.resend(mount, scope, again.id)
+      assert {:error, :rate_limited} = Invitations.create(mount, scope, String.upcase(address), :member)
+      assert invitation_count() == count
+      assert {:ok, _, _} = Invitations.create(mount, scope, unique_email(), :member)
+    end
+
     test "the engine counts a resend against the same limits", ctx do
       limits(%{invite_inviter: {1, 3_600_000}})
       mount = build_mount(:settings)

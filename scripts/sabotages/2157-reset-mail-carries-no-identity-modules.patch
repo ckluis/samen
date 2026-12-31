@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: a password reset request resolves to the registered address
 diff --git a/samen_core/lib/samen/identity/reset.ex b/samen_core/lib/samen/identity/reset.ex
-index 65fefb52..9937dbaa 100644
+index 1e0491a37..9b9001834 100644
 --- a/samen_core/lib/samen/identity/reset.ex
 +++ b/samen_core/lib/samen/identity/reset.ex
-@@ -142,7 +142,7 @@ defmodule Samen.Identity.Reset do
+@@ -152,7 +152,7 @@ defmodule Samen.Identity.Reset do
        # into the email body's `/reset/:token` link (F1/T111) — never logged nor
        # returned (the public contract is the uniform `{:ok, :sent}`; the token
        # lives only on this stack and in the transient delivery content).
--      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
-+      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token) do
-         {:ok, _receipt_or_queued} -> {:ok, :sent}
-         {:error, reason} -> {:error, reason}
-       end
+-      {:ok, [credential_id: credential.id, raw_token: raw_token, mods: mods], nil}
++      {:ok, [credential_id: credential.id, raw_token: raw_token], nil}
+     end
+   end
+ 
