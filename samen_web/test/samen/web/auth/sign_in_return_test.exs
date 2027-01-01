@@ -95,7 +95,10 @@ defmodule Samen.Web.Auth.SignInReturnTest do
     assert ReturnPath.login("/in", Plug.Test.conn(:get, "/a")) == "/in?return_to=%2Fa"
     assert ReturnPath.login("/in", Plug.Test.conn(:post, "/a")) == "/in"
     assert ReturnPath.login("/in", %Plug.Conn{method: "GET", request_path: "//evil.test/a"}) == "/in"
-    assert ReturnPath.login("/in", Plug.Test.conn(:get, "/a?b=" <> String.duplicate("x", 1_500))) == "/in"
+    longest = "/a?b=" <> String.duplicate("x", 1_495)
+    assert ReturnPath.kept(longest) == longest
+    assert ReturnPath.kept(longest <> "x") == nil
+    assert ReturnPath.login("/in", Plug.Test.conn(:get, longest <> "x")) == "/in"
     assert ReturnPath.login("/in", %Phoenix.LiveView.Socket{}) == "/in"
   end
 
