@@ -3398,6 +3398,7 @@ function Samen.Identity.Confirm.require_proof_mods/1
 function Samen.Identity.Confirm.required?/1
 function Samen.Identity.Confirm.required_expr/0
 function Samen.Identity.Confirm.resend/2
+function Samen.Identity.Confirm.sign_in_basis/1
 function Samen.Identity.Confirm.verify_credential/2
 function Samen.Identity.Confirm.verify_credential/3
 function Samen.Identity.Invite.accept/2

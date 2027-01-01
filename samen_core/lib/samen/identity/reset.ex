@@ -133,6 +133,13 @@ defmodule Samen.Identity.Reset do
   end
 
   defp mint_and_dispatch(mods, credential, bidx) do
+    prepared = fn -> mint_reset(mods, credential, bidx) end
+
+    # the token and the audit row are written after the answer too, so the answer takes no longer for an address that has an account
+    with {:ok, _receipt_or_queued} <- AuthMailer.prepare_later(:password_reset, prepared), do: {:ok, :sent}
+  end
+
+  defp mint_reset(mods, credential, bidx) do
     with {:ok, _auth_token, raw_token} <-
            TokenMint.mint(mods.auth_token, credential.id, :password_reset, bidx, @password_reset_ttl_seconds) do
       Audit.auth_event(mods.repo,
@@ -145,10 +152,7 @@ defmodule Samen.Identity.Reset do
       # into the email body's `/reset/:token` link (F1/T111) — never logged nor
       # returned (the public contract is the uniform `{:ok, :sent}`; the token
       # lives only on this stack and in the transient delivery content).
-      case AuthMailer.dispatch_later(:password_reset, credential_id: credential.id, raw_token: raw_token, mods: mods) do
-        {:ok, _receipt_or_queued} -> {:ok, :sent}
-        {:error, reason} -> {:error, reason}
-      end
+      {:ok, [credential_id: credential.id, raw_token: raw_token, mods: mods], nil}
     end
   end
 

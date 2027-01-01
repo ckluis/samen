@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: an identity sign-in in progress holds the identity row against an update
 diff --git a/samen_core/lib/samen/identity/oidc_link.ex b/samen_core/lib/samen/identity/oidc_link.ex
-index b96a58e6..61a1d985 100644
+index e8f8db71b..01069c195 100644
 --- a/samen_core/lib/samen/identity/oidc_link.ex
 +++ b/samen_core/lib/samen/identity/oidc_link.ex
-@@ -188,7 +188,7 @@ defmodule Samen.Identity.OidcLink do
-     provider = normalize_provider(provider)
- 
+@@ -191,7 +191,7 @@ defmodule Samen.Identity.OidcLink do
      transaction(mods, fn ->
+       with [%{credential_id: credential_id} | _] <- find_user_identity(mods, provider, provider_uid), do: share_credential(mods, credential_id)
+ 
 -      case find_user_identity(mods, provider, provider_uid, lock: "FOR SHARE") do
 +      case find_user_identity(mods, provider, provider_uid) do
          [] -> {:error, :identity_gone}

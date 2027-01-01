@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/auth/signup_mail_test.exs
 # MUST_FAIL: makes the earlier unused verify token unusable and the new one work
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index eceb8c15..721b03a5 100644
+index 6d29b8f7a..075b3fa9e 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -278,14 +278,7 @@ defmodule Samen.Identity.Confirm do
+@@ -295,14 +295,7 @@ defmodule Samen.Identity.Confirm do
        # The send happens after the caller's answer (`AuthMailer.dispatch_later/3`); only a pair that was SENT ends the
        # pairs minted before it (in the strict order of mint instant, then id): a blocked or failed dispatch revokes
        # nothing, and of requests made at the same instant exactly one pair works.
@@ -22,5 +22,5 @@ index eceb8c15..721b03a5 100644
 -      end
 +      revoke_older = fn -> :ok end
  
-       case AuthMailer.dispatch_later(
-              :email_verify,
+       {:ok, [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods], revoke_older}
+     end

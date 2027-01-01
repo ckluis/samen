@@ -33,7 +33,9 @@ defmodule Samen.Web.Settings.Invitations do
       auth_token: Mount.resource(mount, AuthToken),
       user_identity: Mount.resource(mount, UserIdentity),
       session: Mount.resource(mount, Session),
-      repo: mount.repo
+      repo: mount.repo,
+      # asked for every send and resend, an operator's included
+      allow_address: &Samen.Web.RateLimit.check(:invite_address, :email_bidx, &1)
     }
   end
 
@@ -41,7 +43,8 @@ defmodule Samen.Web.Settings.Invitations do
   What an invitation sent from the organisation of `scope` counts against: per inviter, `invite_inviter` (20 sends per
   hour) and per organisation, `invite_org` (50 sends per hour); both are `Samen.Web.RateLimit` surfaces, tunable with
   `config :samen_web, Samen.Web.RateLimit, limits: %{...}`. A send or a resend that reaches the limit is
-  `{:error, :rate_limited}` and nothing is written. The keys are ids, never an address.
+  `{:error, :rate_limited}` and nothing is written. The keys are ids, never an address. The third limit, `invite_address` (10 sends per
+  hour to one address, from all organisations together, by its blind index), is asked where the address is known (`mods/1`).
   """
   @spec rate_limit(Samen.Scope.t() | map()) :: :ok | {:error, :rate_limited}
   def rate_limit(scope) do

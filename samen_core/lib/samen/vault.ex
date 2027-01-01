@@ -154,6 +154,11 @@ defmodule Samen.Vault do
       else: :ok
   end
 
+  @doc false
+  # For a writer outside the vault that encrypts under a subject's key (`Samen.AuditChain`): the same question the vault's writers ask.
+  @spec not_erased(String.t(), Ecto.Repo.t()) :: :ok | {:error, :shredded | :unavailable}
+  def not_erased(subject_id, repo), do: not_sealed(subject_id, repo, [])
+
   # A subject whose vault holds only sealed rows was erased, and so was one whose erasure completed over no vault row at all:
   # a key file that came back (a restored backup) takes no new data, exactly as a tombstoned subject takes none. Asked by
   # the writers after the key store has answered with a key. Cost: the vault-state query every write already made for an

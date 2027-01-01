@@ -514,6 +514,24 @@ defmodule Samen.Web.Auth.SignupMailTest do
       release!(pid)
     end
 
+    test "the request writes nothing for an address that has an account: the token and the audit row come after the answer" do
+      email = registered_account()
+      me = self()
+      id = {__MODULE__, make_ref()}
+      write = fn _e, _m, %{query: sql}, _c -> if self() == me and sql =~ ~r/^(INSERT|UPDATE)/, do: send(me, {:wrote, sql}) end
+      :telemetry.attach(id, [:samen, :web_test, :repo, :query], write, nil)
+      on_exit(fn -> :telemetry.detach(id) end)
+
+      # CONTROL: the probe sees a write of this process
+      Repo.query!("UPDATE woo_org SET woo_name = woo_name WHERE false")
+      assert_received {:wrote, _}
+
+      post("/reset", %{"reset" => %{"email" => email}}, fresh_ip())
+      assert_receive {:in_deliver, pid, %{template_id: "password_reset"}}, @bound
+      refute_received {:wrote, _}
+      release!(pid)
+    end
+
     test "a sign-up answers before its verify mail is sent" do
       Application.put_env(:samen_core, :delivery_provider, {Holding, %{notify: self()}})
       conn = signup(unique_email())

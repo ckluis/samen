@@ -17,11 +17,18 @@ defmodule Samen.Auth.SessionCreate do
       MOST RESTRICTIVE (smallest) non-nil cap across those orgs governs; at
       create time, the credential's oldest live sessions are evicted (revoked)
       so the post-create live count never exceeds the cap.
+
+  With `:credential` and `:repo` among the modules, the session is made in one transaction that first reads the credential's row
+  under `FOR SHARE`, and `{:error, :sign_in_outdated}` is the answer when what the person proved no longer holds: the account is
+  gone, its address has to be confirmed first, or it changed since `:proved` was read. A password reset, a proof of the
+  address and the deletion of an account write that row and end every session in one transaction, so a sign-in that was already
+  under way comes either before it, and is ended with the others, or after it, and is refused.
   """
 
   require Ash.Query
 
   alias Samen.Auth.TokenMint
+  alias Samen.Identity.Confirm
   alias Samen.RowSecurity
 
   @default_ttl_seconds 60 * 24 * 60 * 60
@@ -30,7 +37,9 @@ defmodule Samen.Auth.SessionCreate do
           required(:session) => module(),
           required(:org) => module(),
           required(:membership) => module(),
-          required(:user) => module()
+          required(:user) => module(),
+          optional(:credential) => module(),
+          optional(:repo) => module()
         }
 
   @doc "The default (and, today, only) session sliding TTL — 60 days, in seconds."
@@ -43,13 +52,48 @@ defmodule Samen.Auth.SessionCreate do
     * `:device_label` — a bounded label already derived by `Samen.Auth.DeviceLabel`
       (this module never sees/stores a raw user-agent).
     * `:ttl_seconds` — override the default 60-day sliding window (tests only).
+    * `:proved` — what the sign-in rests on: `Samen.Identity.Confirm.sign_in_basis/1` of the credential as it was read for the proof. Left
+      out by a caller that holds the credential's row itself.
 
   Enforces the org-level concurrent-session cap (eviction) BEFORE minting, so
   the new session never itself gets evicted. Returns `{:ok, session, raw_token}`
   — the RAW token is returned exactly once; only its digest is persisted.
   """
   @spec create(mods(), String.t(), keyword()) :: {:ok, term(), String.t()} | {:error, term()}
-  def create(%{} = mods, credential_id, opts \\ []) when is_binary(credential_id) do
+  def create(mods, credential_id, opts \\ [])
+
+  def create(%{credential: credential_mod, repo: repo} = mods, credential_id, opts) when is_binary(credential_id) do
+    # the refusal is answered, not rolled back: nothing was written, and a caller's own transaction goes on
+    repo.transaction(fn ->
+      if still_proved?(credential_mod, credential_id, opts), do: mint(mods, credential_id, opts), else: {:error, :sign_in_outdated}
+    end)
+    |> case do
+      {:ok, result} -> result
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  def create(%{} = mods, credential_id, opts) when is_binary(credential_id) do
+    # without the credential nothing can be compared, so a caller that asks for it is refused
+    if Keyword.has_key?(opts, :proved), do: {:error, :sign_in_outdated}, else: mint(mods, credential_id, opts)
+  end
+
+  defp still_proved?(credential_mod, credential_id, opts) do
+    credential_mod
+    |> Ash.Query.filter(id == ^credential_id)
+    |> Ash.Query.select([:id, :verified_at, :password_hash])
+    |> Ash.Query.lock("FOR SHARE")
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [credential] -> not Confirm.required?(credential) and unchanged?(credential, Keyword.fetch(opts, :proved))
+      [] -> false
+    end
+  end
+
+  defp unchanged?(_credential, :error), do: true
+  defp unchanged?(credential, {:ok, proved}), do: Confirm.sign_in_basis(credential) == proved
+
+  defp mint(mods, credential_id, opts) do
     ttl_seconds = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)
     device_label = Keyword.get(opts, :device_label)
 

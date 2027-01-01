@@ -1106,7 +1106,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
         hold_inside(fn hold ->
           OidcLink.with_live_identity(link_mods(), :google, a.provider_uid, fn ->
             hold.()
-            # The session is created only once the proof is waiting for this identity lock. The wait is on that
+            # The session is created only once the proof is waiting for a lock of this sign-in. The wait is on that
             # database state, not on time: how long the proof side takes to get there differs from machine to
             # machine, and the order of what each side reads is what this test pins.
             await_blocked_by_me!()
@@ -1114,15 +1114,10 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
           end)
         end)
 
-      # the proof runs in this process: once it holds the credential it lets the sign-in go on, and its retirement
-      # then waits for the sign-in's identity lock, so the sign-in's session is committed before the notice is read
-      mods =
-        confirm_mods()
-        |> Map.put(:on_sessions_revoked, hook)
-        |> Map.put(:after_claim, fn ->
-          send(holder, :go)
-          :ok
-        end)
+      # the proof runs in this process and waits for the credential, which the sign-in holds: the sign-in's session is
+      # committed before the notice is read
+      send(holder, :go)
+      mods = Map.put(confirm_mods(), :on_sessions_revoked, hook)
 
       assert {:ok, _} = Confirm.verify_credential(mods, a.credential.id)
       assert {:ok, late} = Task.await(signin, 30_000)

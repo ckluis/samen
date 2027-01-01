@@ -1,0 +1,17 @@
+# SABOTAGE: The request log shows the secret of a mailed link.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/request_log_test.exs
+# MUST_FAIL: the links of a mail are not logged, at whatever path they stand
+diff --git a/samen_web/lib/samen/web/request_log.ex b/samen_web/lib/samen/web/request_log.ex
+index a075ebb10..675a8ed83 100644
+--- a/samen_web/lib/samen/web/request_log.ex
++++ b/samen_web/lib/samen/web/request_log.ex
+@@ -13,5 +13,5 @@ defmodule Samen.Web.RequestLog do
+ 
+   @doc "The level a request is logged at: `:info`, and `false` (no line) when its path carries a secret."
+   @spec level(Plug.Conn.t()) :: :info | false
+-  def level(%Plug.Conn{path_info: segments}), do: if(Enum.any?(segments, &(byte_size(&1) >= @secret_length)), do: false, else: :info)
++  def level(%Plug.Conn{path_info: segments}), do: if(Enum.any?(segments, &(byte_size(&1) >= @secret_length)), do: :info, else: :info)
+ end

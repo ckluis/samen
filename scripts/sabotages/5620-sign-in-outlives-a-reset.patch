@@ -1,0 +1,19 @@
+# SABOTAGE: A sign-in that began with the old password keeps its session after the reset.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_race_test.exs
+# MUST_FAIL: a sign-in that proved the old password starts no session after the reset
+diff --git a/samen_core/lib/samen/auth/session_create.ex b/samen_core/lib/samen/auth/session_create.ex
+index ef255fbb9..36959c0bb 100644
+--- a/samen_core/lib/samen/auth/session_create.ex
++++ b/samen_core/lib/samen/auth/session_create.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Auth.SessionCreate do
+   end
+ 
+   defp unchanged?(_credential, :error), do: true
+-  defp unchanged?(credential, {:ok, proved}), do: Confirm.sign_in_basis(credential) == proved
++  defp unchanged?(credential, {:ok, proved}), do: is_binary(Confirm.sign_in_basis(credential)) and is_binary(proved)
+ 
+   defp mint(mods, credential_id, opts) do
+     ttl_seconds = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)

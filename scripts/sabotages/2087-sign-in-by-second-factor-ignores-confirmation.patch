@@ -4,17 +4,30 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/confirm_code_paths_test.exs
 # MUST_FAIL: the second-factor step for a credential that needs confirmation starts no session; a confirmed one gets one
+diff --git a/samen_core/lib/samen/auth/session_create.ex b/samen_core/lib/samen/auth/session_create.ex
+index ef255fbb9..3ba41fe06 100644
+--- a/samen_core/lib/samen/auth/session_create.ex
++++ b/samen_core/lib/samen/auth/session_create.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Auth.SessionCreate do
+     |> Ash.Query.lock("FOR SHARE")
+     |> Ash.read!(authorize?: false)
+     |> case do
+-      [credential] -> not Confirm.required?(credential) and unchanged?(credential, Keyword.fetch(opts, :proved))
++      [credential] -> unchanged?(credential, Keyword.fetch(opts, :proved))
+       [] -> false
+     end
+   end
 diff --git a/samen_web/lib/samen/web/auth/session_controller.ex b/samen_web/lib/samen/web/auth/session_controller.ex
-index d3c1093e..213ff942 100644
+index 49f02c4c0..514599fdb 100644
 --- a/samen_web/lib/samen/web/auth/session_controller.ex
 +++ b/samen_web/lib/samen/web/auth/session_controller.ex
-@@ -537,8 +537,7 @@ defmodule Samen.Web.Auth.SessionController do
-   defp finish_login(conn, mount, credential_id, remember?, return_to) do
+@@ -569,8 +569,7 @@ defmodule Samen.Web.Auth.SessionController do
+   defp finish_login(conn, mount, credential_id, proved, remember?, return_to) do
      # The structural rule: whatever path reached here, a credential that needs its address confirmed starts no session.
      case TotpStepUp.sign_in_state(Mount.resource(mount, Credential), credential_id) do
--      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, remember?, return_to)
+-      %{confirmation_required?: false} -> start_session(conn, mount, credential_id, proved, remember?, return_to)
 -      _ -> redirect(conn, to: login_path(conn))
-+      _ -> start_session(conn, mount, credential_id, remember?, return_to)
++      _ -> start_session(conn, mount, credential_id, proved, remember?, return_to)
      end
    end
  

@@ -293,6 +293,23 @@ defmodule Samen.AuditChainTest do
       :ok
     end
 
+
+    test "RED: an erased subject whose key came back takes no payload; CONTROL: before the erasure it does", %{org: org} do
+      subject_id = "subj-#{System.unique_integer([:positive])}"
+      {:ok, _t} = Samen.Vault.store_field(subject_id, :pii_name, :full_name, "Carol Chain", Repo)
+      entry = %{org_id: org, event_type: "reveal", subject_id: subject_id, actor_id: "op-1", detail: "event=granted", subject_payload: "revealed field: full_name"}
+      assert {:ok, %{subject_ciphertext: sealed}} = AuditChain.append(entry, repo: Repo)
+      assert is_binary(sealed)
+
+      # the vault says erased and the store still answers with the key: what a restored backup of the key store looks like
+      Repo.update_all(from(r in Samen.Vault.VaultRow, where: r.subject_id == ^subject_id), set: [state: "shredded"])
+      assert {:ok, _dek} = Samen.Kms.adapter().unwrap(subject_id)
+      assert {:error, {:subject_key_unavailable, :shredded}} = AuditChain.append(entry, repo: Repo)
+
+      # what carries no payload is still recorded
+      assert {:ok, %{subject_ciphertext: nil}} = AuditChain.append(Map.delete(entry, :subject_payload), repo: Repo)
+    end
+
     test "chain verifies before AND after shred; subject ciphertext undecryptable after",
          %{org: org} do
       subject_id = "shred-subj-#{System.unique_integer([:positive])}"

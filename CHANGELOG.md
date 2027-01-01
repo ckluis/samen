@@ -25,9 +25,15 @@ All notable changes to Samen are recorded here. The format follows
 - **The Files page stored nothing.** Every file a person picked on `/files` was refused with "upload failed", whatever the settings, because the page did not pass on the organization. Files stored by code of your own were not
   affected. The page now names the size and the types before a file is picked, shows the progress, and says in words why a file is refused.
 - **A failed sign-in through an identity provider** is no longer called a wrong password.
+- **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
+  held, and only when the password is still the one that was typed.
+- **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.
+- **An erased person's audit entry takes no new text** when their key comes back with a restored copy of the key store.
 
 ### Changed
 
+- **The links of a mail stay out of the request log.** A request whose path carries such a link's secret gets no line in it (`Samen.Web.RequestLog`). [Step D109](docs/upgrade/from-v1.0.0.md) for an app you have.
+- **One address gets at most 10 invitations an hour**, from all organizations together (`invite_address` in `config :samen_web, Samen.Web.RateLimit`).
 - **Uploaded files are not kept in a temporary folder in production.** `Samen.Files.Storage.Local` without a `root:` used the temporary folder of the server, which is cleared. In production it now answers `:not_configured` and
   keeps nothing. [Step D107](docs/upgrade/from-v1.0.0.md) moves the files you have.
 

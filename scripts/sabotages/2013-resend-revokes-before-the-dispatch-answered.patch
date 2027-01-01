@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/auth/confirm_test.exs
 # MUST_FAIL: a blocked dispatch revokes nothing: the earlier link still verifies
 diff --git a/samen_core/lib/samen/identity/confirm.ex b/samen_core/lib/samen/identity/confirm.ex
-index eceb8c15..207cf9b9 100644
+index 6d29b8f7a..174584993 100644
 --- a/samen_core/lib/samen/identity/confirm.ex
 +++ b/samen_core/lib/samen/identity/confirm.ex
-@@ -287,6 +287,8 @@ defmodule Samen.Identity.Confirm do
+@@ -304,6 +304,8 @@ defmodule Samen.Identity.Confirm do
          end
        end
  
 +      _ = TokenConsume.revoke_unused(mods.auth_token, credential.id, :email_verify, minted.link_row)
 +
-       case AuthMailer.dispatch_later(
-              :email_verify,
-              [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods],
+       {:ok, [credential_id: credential.id, raw_token: minted.raw_token, code: minted.code, mods: mods], revoke_older}
+     end
+   end

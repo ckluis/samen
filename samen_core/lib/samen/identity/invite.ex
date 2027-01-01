@@ -93,7 +93,8 @@ defmodule Samen.Identity.Invite do
           optional(:auth_token) => module(),
           optional(:user_identity) => module(),
           optional(:session) => module(),
-          optional(:on_sessions_revoked) => ([String.t()] -> any())
+          optional(:on_sessions_revoked) => ([String.t()] -> any()),
+          optional(:allow_address) => (String.t() -> :ok | {:error, term()})
         }
 
   # ---------------------------------------------------------------------------
@@ -230,6 +231,7 @@ defmodule Samen.Identity.Invite do
     org_id = Keyword.get(opts, :org_id) || scope_org_id(scope)
 
     with {:ok, bidx} <- BlindIndex.compute(email),
+         :ok <- allow_address(mods, bidx),
          raw_token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false),
          {:ok, invitation} <- insert_unsent(mods, scope, email, bidx, role, raw_token, opts) do
       # Pass the KNOWN, already-resolved org_id (the SAME value written to the row), NOT `invitation.org_id` — a core
@@ -239,6 +241,15 @@ defmodule Samen.Identity.Invite do
         :ok -> settle_sent(mods, scope, invitation, bidx, raw_token, opts)
         {:error, cause} -> settle_failed(mods, scope, invitation, cause)
       end
+    end
+  end
+
+  # The limit of mails to one address, whichever organization invites it: `mods[:allow_address]` is asked with the address's blind index and
+  # answers `:ok` or `{:error, cause}`. The web layer keeps the count (`Samen.Web.Settings.Invitations.mods/1`).
+  defp allow_address(mods, bidx) do
+    case Map.get(mods, :allow_address) do
+      fun when is_function(fun, 1) -> fun.(bidx)
+      _none -> :ok
     end
   end
 
