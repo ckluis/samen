@@ -1,0 +1,19 @@
+# SABOTAGE: A button with an address leads nowhere.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/support_render_test.exs
+# MUST_FAIL: Back to inbox is a link to the inbox of the same organization
+diff --git a/samen_web/lib/samen/ui/shell.ex b/samen_web/lib/samen/ui/shell.ex
+index 5ffc0d557..483a18efc 100644
+--- a/samen_web/lib/samen/ui/shell.ex
++++ b/samen_web/lib/samen/ui/shell.ex
+@@ -81,7 +81,7 @@ defmodule Samen.UI.Shell do
+   slot :icon
+   slot :inner_block, required: true
+ 
+-  def button(%{href: href} = assigns) when is_binary(href) do
++  def button(%{href: href} = assigns) when is_atom(href) and not is_nil(href) do
+     ~H"""
+     <a href={@href} class={if @variant == "primary", do: "btn primary", else: "btn"} style="text-decoration:none" data-confirm={@confirm} {@rest}>
+       <span :if={@icon != []} class="i">{render_slot(@icon)}</span>

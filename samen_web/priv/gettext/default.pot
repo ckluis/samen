@@ -1798,6 +1798,7 @@ msgstr ""
 #: lib/samen/web/crm/company_live.ex
 #: lib/samen/web/crm/contact_live.ex
 #: lib/samen/web/crm/contacts_live.ex
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/marketing/campaigns_live.ex
 #: lib/samen/web/marketing/segments_live.ex
 #: lib/samen/web/operator/desk_live.ex
@@ -2964,11 +2965,6 @@ msgstr ""
 msgid "a workflow; members enroll contacts"
 msgstr ""
 
-#: lib/samen/web/crm/pipeline_live.ex
-#, elixir-autogen, elixir-format
-msgid "all stages"
-msgstr ""
-
 #: lib/samen/web/billing/plans_live.ex
 #: lib/samen/web/crm/contacts_live.ex
 #: lib/samen/web/settings/privacy_live.ex
@@ -3070,11 +3066,6 @@ msgstr ""
 #: lib/samen/web/operator/accounts_live.ex
 #, elixir-autogen, elixir-format
 msgid "healthy"
-msgstr ""
-
-#: lib/samen/web/csv/import_live.ex
-#, elixir-autogen, elixir-format
-msgid "import failed: %{reason}"
 msgstr ""
 
 #: lib/samen/web/csv/import_live.ex
@@ -10392,6 +10383,7 @@ msgstr ""
 msgid "unread count unavailable"
 msgstr ""
 
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "upload failed — nothing was saved. Try again."
@@ -15515,6 +15507,7 @@ msgstr ""
 msgid "This way to sign in is not set up here. Use your email and password, or ask your administrator."
 msgstr ""
 
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "Upload progress"
@@ -15525,16 +15518,19 @@ msgstr ""
 msgid "Uploading…"
 msgstr ""
 
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "choose one file at a time"
 msgstr ""
 
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "file exceeds the %{size} size limit"
 msgstr ""
 
+#: lib/samen/web/csv/import_live.ex
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "the file has not arrived completely. Try again."
@@ -15553,4 +15549,59 @@ msgstr ""
 #: lib/samen/web/files/upload_live.ex
 #, elixir-autogen, elixir-format
 msgid "This app has no virus scanner, so files stay locked and nobody can open them. Whoever runs the app can set one up."
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{failed} row(s) could not be imported."
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "Importing…"
+msgstr ""
+
+#: lib/samen/web/list_live.ex
+#, elixir-autogen, elixir-format
+msgid "Not restored: another record has taken its place since it was archived."
+msgstr ""
+
+#: lib/samen/web/list_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was restored: that record is no longer on this page."
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "The first %{shown} are shown."
+msgstr ""
+
+#: lib/samen/web/list_live.ex
+#, elixir-autogen, elixir-format
+msgid "The record could not be restored. Nothing was changed."
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "choose a CSV file"
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "choose a CSV file first"
+msgstr ""
+
+#: lib/samen/web/crm/pipeline_live.ex
+#, elixir-autogen, elixir-format
+msgid "open deals, all stages"
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "the file has no rows: its first line names the columns, and each line after it is one row"
+msgstr ""
+
+#: lib/samen/web/csv/import_live.ex
+#, elixir-autogen, elixir-format
+msgid "the file is not text in UTF-8. In a spreadsheet, save it as “CSV UTF-8” and try again"
 msgstr ""

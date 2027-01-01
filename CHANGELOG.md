@@ -25,6 +25,11 @@ All notable changes to Samen are recorded here. The format follows
 - **The Files page stored nothing.** Every file a person picked on `/files` was refused with "upload failed", whatever the settings, because the page did not pass on the organization. Files stored by code of your own were not
   affected. The page now names the size and the types before a file is picked, shows the progress, and says in words why a file is refused.
 - **A failed sign-in through an identity provider** is no longer called a wrong password.
+- **The CSV import page takes what people bring.** A file over 5 MB, or Import pressed before the file had arrived, took the page down; now it says what is wrong. The UTF-8 file a spreadsheet saves is read, a file in another encoding is refused
+  whole instead of stopping half-way, a picked file can be taken back, and of many failed rows the first hundred are shown.
+- **"Back to inbox" on a ticket and "Back to tasks" on a task lead back.** They were buttons without an address. `Samen.UI.button/1` now takes `href` and is then a link.
+- **A restore that restores nothing says so** on the lists of contacts and plans.
+- **The pipeline page's value counts open deals only**, as the dashboard's does. It added won, lost and held ones.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

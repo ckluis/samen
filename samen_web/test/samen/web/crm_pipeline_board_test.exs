@@ -94,6 +94,22 @@ defmodule Samen.Web.CRMPipelineBoardTest do
     assert html =~ "opp-"
   end
 
+  test "the pipeline value adds open deals only, as the dashboard does" do
+    mount = build_mount(:crm)
+    org_id = Ash.UUID.generate()
+    stage = seed_stage(org_id, "V-open", "V Open", 0)
+    seed_opp(org_id, stage, "V-1")
+    seed_opp(org_id, stage, "V-2")
+
+    for status <- [:won, :lost, :on_hold] do
+      seed_opp(org_id, stage, "V-#{status}") |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!()
+    end
+
+    scope = Mount.scope(mount, org_id)
+    assert Reads.pipeline_value_cents(mount, scope) == 200_000
+    assert Samen.Type.Money.cents(Reads.metrics(mount, scope).pipeline_value) == 200_000
+  end
+
   # -- ORG-SCOPE (sabotage-refutable) ------------------------------------------
 
   test "ORG-SCOPE: org B's opportunities NEVER appear as cards on org A's board" do

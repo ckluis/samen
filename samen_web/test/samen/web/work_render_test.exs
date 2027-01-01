@@ -87,6 +87,11 @@ defmodule Samen.Web.WorkRenderTest do
     assert html =~ subtask.title
   end
 
+  test "Back to tasks is a link to the tasks of the same organization", %{org_id: org_id, task: task} do
+    html = mount_smoke(Samen.Web.Work.TaskLive, build_mount(:work, plane: :tenant), %{"org" => org_id, "id" => task.id})
+    assert html =~ ~r{<a href="/work\?org=#{org_id}" class="btn"[^>]*>(?:(?!</a>).)*Back to tasks}s
+  end
+
   test "TENANT plane: projects list renders the seeded project", %{org_id: org_id, project: project} do
     mount = build_mount(:work, plane: :tenant)
     html = mount_smoke(Samen.Web.Work.ProjectsLive, mount, %{"org" => org_id})

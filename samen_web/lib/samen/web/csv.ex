@@ -203,7 +203,8 @@ defmodule Samen.Web.Csv do
   @doc """
   Import the CSV binary in `opts[:csv]` into `resource` for `scope`, one governed
   create per data row — `{:ok, %Report{}}`, or `{:error, {:bad_mapping, cols}}` /
-  `{:error, :empty}` before anything is written.
+  `{:error, :empty}` before anything is written. A file that is not text in UTF-8 is `{:error, :not_text}`; the byte
+  order mark a spreadsheet writes in front of the first column is left out.
 
   Options:
 
@@ -214,7 +215,8 @@ defmodule Samen.Web.Csv do
     csv = Keyword.fetch!(opts, :csv)
     action = Keyword.get(opts, :action, :create)
 
-    with {:ok, header, rows} <- parse_with_header(csv),
+    with {:ok, csv} <- text(csv),
+         {:ok, header, rows} <- parse_with_header(csv),
          {:ok, cols} <- validate_mapping(resource, header, rows) do
       %Report{} =
         report =
@@ -527,6 +529,13 @@ defmodule Samen.Web.Csv do
   """
   def parse(binary) when is_binary(binary) do
     parse_rows(binary, "", [], [])
+  end
+
+  # Postgres takes no other bytes: such a cell would read as an outage and stop the import half-way.
+  defp text(csv) do
+    if String.valid?(csv) and not String.contains?(csv, <<0>>),
+      do: {:ok, String.trim_leading(csv, "\uFEFF")},
+      else: {:error, :not_text}
   end
 
   defp parse_with_header(csv) do

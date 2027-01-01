@@ -98,6 +98,8 @@ defmodule Samen.Web.ListLive do
   (`%Samen.Masked{}` → `••••` via `Phoenix.HTML.Safe`).
   """
 
+  use Gettext, backend: Samen.Web.Gettext
+
   alias Samen.Web.ListState
   alias Samen.Web.Reads
   alias Samen.Web.Reads.Guard
@@ -339,7 +341,7 @@ defmodule Samen.Web.ListLive do
 
     if resource && Samen.Info.archivable?(resource) do
       case Enum.find(socket.assigns.page.items, &(to_string(&1.id) == id)) do
-        nil -> {:noreply, socket}
+        nil -> {:noreply, socket |> reread(state) |> say(gettext("Nothing was restored: that record is no longer on this page."))}
         record -> restore_and_reread(record, config.write_scope.(scope, socket), state, socket)
       end
     else
@@ -446,13 +448,16 @@ defmodule Samen.Web.ListLive do
   # same as every other mixin-triggered write). On success, re-read (the row leaves
   # the archived set / rejoins the live set, so the current page must reflect that).
   # On failure (e.g. `{:error, :restore_conflict}` — a live row now claims the unique
-  # slot, §5.3), the socket is left as-is; the row still shows archived, honest.
+  # slot, §5.3), the row still shows archived and the page says why.
   defp restore_and_reread(record, scope, state, socket) do
     case Samen.Archival.restore(record, scope: scope) do
       {:ok, _restored} -> {:noreply, reread(socket, state)}
-      {:error, _reason} -> {:noreply, socket}
+      {:error, :restore_conflict} -> {:noreply, say(socket, gettext("Not restored: another record has taken its place since it was archived."))}
+      {:error, _reason} -> {:noreply, say(socket, gettext("The record could not be restored. Nothing was changed."))}
     end
   end
+
+  defp say(socket, text), do: Phoenix.LiveView.put_flash(socket, :error, text)
 
   defp assign_state(socket, state), do: Phoenix.Component.assign(socket, :list_state, state)
 

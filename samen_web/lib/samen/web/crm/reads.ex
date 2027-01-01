@@ -851,7 +851,7 @@ defmodule Samen.Web.CRM.Reads do
   end
 
   @doc """
-  Total pipeline value (minor units) across ALL of the org's opportunities, as a DB `sum`
+  Total pipeline value (minor units) of the org's OPEN opportunities (what is won, lost or on hold is no pipeline; the dashboard's number), as a DB `sum`
   aggregate — no row transfer, bounded by construction. Powers the pipeline header's value
   metric without loading the (per-column-capped) board rows. `0` on any error.
   """
@@ -862,7 +862,7 @@ defmodule Samen.Web.CRM.Reads do
   """
   def pipeline_value_cents_result(mount, scope) do
     Guard.run(:crm_pipeline_value_cents, scope, fn ->
-      case money!(Mount.resource(mount, Opportunity), :value, scope) do
+      case money!(Mount.resource(mount, Opportunity) |> Ash.Query.filter(status == :open), :value, scope) do
         %Money{} = money -> Samen.Type.Money.cents(money)
         _ -> 0
       end

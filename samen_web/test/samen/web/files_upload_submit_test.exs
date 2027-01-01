@@ -3,7 +3,7 @@ defmodule Samen.Web.FilesUploadSubmitTest do
   The upload page from the browser's side: a signed-in member picks a file and presses Upload.
 
   LiveView keeps an uploaded file in a channel process and hands it to the page through `consume_uploaded_entries/3`.
-  `Channel` below answers as that process does, so the page's own `handle_event("upload", …)` runs from the entry to the
+  `Samen.WebTest.UploadChannel` answers as that process does, so the page's own `handle_event("upload", …)` runs from the entry to the
   stored row and what the person is told. Without it the page's answer to a successful upload was never exercised: it
   stored the file and said "no file selected".
   """
@@ -14,20 +14,9 @@ defmodule Samen.Web.FilesUploadSubmitTest do
   alias Samen.Scopes.Primitives.File, as: FileResource
   alias Samen.Web.Files.UploadLive
   alias Samen.WebTest.RoleHarness, as: H
+  alias Samen.WebTest.UploadChannel, as: Channel
 
   @submit_off ~r/<button[^>]* disabled[^>]*id="upload-submit"/
-
-  defmodule Channel do
-    @moduledoc "Stands in for `Phoenix.LiveView.UploadChannel`: hands over the received file once."
-    use GenServer
-
-    def start_link(path), do: GenServer.start_link(__MODULE__, path)
-    @impl true
-    def init(path), do: {:ok, path}
-    @impl true
-    def handle_call(:consume_start, _from, path), do: {:reply, {:ok, %{path: path}}, path}
-    def handle_call(:consume_done, _from, path), do: {:reply, :ok, path}
-  end
 
   setup do
     ctx = H.setup_accounts()

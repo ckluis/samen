@@ -1,0 +1,19 @@
+# SABOTAGE: A file whose rows all fail fills the page with a hundred thousand lines.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/csv_import_submit_test.exs
+# MUST_FAIL: CSVMANYERRORS
+diff --git a/samen_web/lib/samen/web/csv/import_live.ex b/samen_web/lib/samen/web/csv/import_live.ex
+index 1045f42eb..5fe1006a3 100644
+--- a/samen_web/lib/samen/web/csv/import_live.ex
++++ b/samen_web/lib/samen/web/csv/import_live.ex
+@@ -273,7 +273,7 @@ defmodule Samen.Web.Csv.ImportLive do
+                         </tr>
+                       </thead>
+                       <tbody>
+-                        <tr :for={e <- Enum.take(@report.errors, @shown_errors)} class="csv-error-row">
++                        <tr :for={e <- @report.errors} class="csv-error-row">
+                           <td>{e.row}</td>
+                           <td style="font-size:12px;color:var(--muted)">{e.error}</td>
+                         </tr>

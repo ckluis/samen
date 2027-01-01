@@ -432,7 +432,7 @@ defmodule Samen.Web.Support.TicketLive do
 
         <.topbar title={ticket_subject(@ticket)} crumbs={crumbs(@samen_mount, @org_id, ticket_subject(@ticket))}>
           <:actions>
-            <.button>
+            <.button href={"#{Mount.label(@samen_mount, :support_path, "/support")}?org=#{@org_id}"}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M19 12H5M12 5l-7 7 7 7" />
