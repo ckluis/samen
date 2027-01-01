@@ -1,0 +1,19 @@
+# SABOTAGE: A text of any length goes into the address.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: a long text filters and stays out of the address; choosing a row changes no address
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..b42f570e9 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -465,7 +465,7 @@ defmodule Samen.Web.ListLive do
+ 
+   defp state_params(%ListState{sort: {field, dir}} = state, config) do
+     sort = if state.sort == config.default_sort, do: %{}, else: %{"sort" => Atom.to_string(field), "dir" => Atom.to_string(dir)}
+-    filter = if state.filter == "" or String.length(state.filter) > @longest_filter, do: %{}, else: %{"filter" => state.filter}
++    filter = if state.filter == "", do: %{}, else: %{"filter" => state.filter}
+     chosen = Map.new(state.chosen, fn {field, value} -> {"only_#{field}", to_string(value)} end)
+     sort |> Map.merge(filter) |> Map.merge(chosen) |> Map.merge(if state.show_archived, do: %{"archived" => "1"}, else: %{})
+   end

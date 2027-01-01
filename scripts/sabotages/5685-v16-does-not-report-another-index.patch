@@ -1,0 +1,19 @@
+# SABOTAGE: The report before a migration says nothing of an index that will make it refuse.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v16_test.exs
+# MUST_FAIL: another index under the name
+diff --git a/samen_core/lib/samen/schema/v16.ex b/samen_core/lib/samen/schema/v16.ex
+index 139533601..1838f0cff 100644
+--- a/samen_core/lib/samen/schema/v16.ex
++++ b/samen_core/lib/samen/schema/v16.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Schema.V16 do
+   def pending_groups(repo, component) do
+     # one of another shape, or whose build did not finish, is not the index either: the report then says that the migration will refuse
+     found = found(repo, " AND indexname IN (SELECT indexrelid::regclass::text FROM pg_index WHERE indisvalid)")
+-    for {group, _suite} <- there(repo, component), Enum.any?(wanted(), &(found[&1.name] != definitions()[&1.table][&1.name])), do: {group, touched()}
++    for {group, _suite} <- there(repo, component), Enum.any?(wanted(), &(not Map.has_key?(found, &1.name))), do: {group, touched()}
+   end
+ 
+   @impl true

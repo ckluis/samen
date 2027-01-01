@@ -1,0 +1,19 @@
+# SABOTAGE: The list of one address is shown under another.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: what one address read for its request is not shown to the connection of another
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 2496e3186..e273be1cc 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Web.LoadOnce do
+ 
+   def mounted(socket, session, asked, load, opts) do
+     # a list starts as its address says (`Samen.Web.ListLive`), so another address is another question
+-    key = key(socket, session, {asked, socket.private[:samen_list_address]})
++    key = key(socket, session, {asked, nil})
+ 
+     socket =
+       cond do

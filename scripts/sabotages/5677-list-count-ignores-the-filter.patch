@@ -1,0 +1,19 @@
+# SABOTAGE: The number of a filtered list is that of the whole list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: is that of the whole list with its filter, on every page, and of this organization alone
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index 132685bd9..a709e859b 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -457,7 +457,7 @@ defmodule Samen.Web.Reads do
+   defp total(_query, %{cursor: nil}, _opts, _read_opts, items, false), do: length(items)
+ 
+   defp total(query, state, opts, read_opts, _items, _has_more),
+-    do: query |> narrow(state, opts) |> Ash.Query.limit(@most_counted + 1) |> Ash.count!(read_opts)
++    do: query |> Ash.Query.limit(@most_counted + 1) |> Ash.count!(read_opts)
+ 
+   defp narrow(query, state, opts) do
+     Enum.reduce(state.chosen, apply_filter(query, state.filter, Keyword.get(opts, :filter_fields, [])), fn {field, value}, query ->

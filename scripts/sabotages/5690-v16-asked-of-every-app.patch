@@ -1,0 +1,19 @@
+# SABOTAGE: An app without tickets does not start until it ran the step.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v16_test.exs
+# MUST_FAIL: an app that does not list the suite does not need the step
+diff --git a/samen_core/lib/samen/schema/v16.ex b/samen_core/lib/samen/schema/v16.ex
+index 139533601..cedcf7484 100644
+--- a/samen_core/lib/samen/schema/v16.ex
++++ b/samen_core/lib/samen/schema/v16.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Schema.V16 do
+   end
+ 
+   @impl true
+-  def needed?, do: @suites |> SuiteMove.listed() |> Enum.any?()
++  def needed?, do: @suites |> Enum.any?()
+ 
+   @impl true
+   def pending_groups(repo, component) do

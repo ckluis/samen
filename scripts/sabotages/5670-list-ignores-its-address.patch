@@ -1,0 +1,19 @@
+# SABOTAGE: A reload of a filtered list shows the whole list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: the page starts as its address says, and as its view says without one
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..f08d57d37 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -437,7 +437,7 @@ defmodule Samen.Web.ListLive do
+ 
+     %{
+       state
+-      | filter: filter_param(params),
++      | filter: "",
+         chosen: chosen(config, &params["only_#{&1}"]),
+         sort: if(field, do: {field, if(params["dir"] == "desc", do: :desc, else: :asc)}, else: state.sort),
+         show_archived: params["archived"] == "1"

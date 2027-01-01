@@ -1,0 +1,19 @@
+# SABOTAGE: A reload of a search shows no hits.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: the term of a search goes to the address, in place of the one before, and an empty one leaves it
+diff --git a/samen_web/lib/samen/web/search/search_live.ex b/samen_web/lib/samen/web/search/search_live.ex
+index 862c41845..32e17c40b 100644
+--- a/samen_web/lib/samen/web/search/search_live.ex
++++ b/samen_web/lib/samen/web/search/search_live.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Web.Search.SearchLive do
+   TenantActor.refuse_events()
+ 
+   def handle_event("search", %{"q" => q}, socket) do
+-    {:noreply, search(socket, q)}
++    {:noreply, load(socket, socket.assigns.org_id, q)}
+   end
+ 
+   def handle_event("retry_search", _params, socket) do

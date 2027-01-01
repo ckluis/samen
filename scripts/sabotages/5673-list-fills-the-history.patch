@@ -1,0 +1,19 @@
+# SABOTAGE: Back undoes a filter letter by letter instead of leaving the page.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: a filter, an order and the archive switch go to the address, in place of the one before, with the rest of it
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..4c3376193 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -457,7 +457,7 @@ defmodule Samen.Web.ListLive do
+ 
+       socket
+       |> Phoenix.LiveView.put_private(:samen_list_address, %{uri: uri, params: now, asked: wanted})
+-      |> Phoenix.LiveView.push_patch(to: if(query == "", do: path, else: "#{path}?#{query}"), replace: true)
++      |> Phoenix.LiveView.push_patch(to: if(query == "", do: path, else: "#{path}?#{query}"))
+     end
+   end
+ 

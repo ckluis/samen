@@ -1,0 +1,19 @@
+# SABOTAGE: Each change of a list reads the whole page a second time.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: the list is read once for a change, not again for its new address
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..2d76c7bd8 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Web.ListLive do
+     socket = Phoenix.LiveView.put_private(socket, :samen_list_address, address)
+ 
+     cond do
+-      not own? -> {:cont, socket}
++      not own? or own? -> {:cont, socket}
+       Map.has_key?(socket.assigns, :acting_uri) -> {:halt, Phoenix.Component.assign(socket, :acting_uri, uri)}
+       true -> {:halt, socket}
+     end

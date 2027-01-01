@@ -1,0 +1,19 @@
+# SABOTAGE: A change of the list takes other parts of the address away.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_address_test.exs
+# MUST_FAIL: a filter, an order and the archive switch go to the address, in place of the one before, with the rest of it
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..c3b24852c 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -453,7 +453,7 @@ defmodule Samen.Web.ListLive do
+       socket
+     else
+       %URI{path: path, query: query} = URI.parse(uri)
+-      query = (query || "") |> URI.decode_query() |> Map.drop(Map.keys(now)) |> Map.merge(wanted) |> URI.encode_query()
++      query = (query || "") |> URI.decode_query() |> Map.take(["org"]) |> Map.merge(wanted) |> URI.encode_query()
+ 
+       socket
+       |> Phoenix.LiveView.put_private(:samen_list_address, %{uri: uri, params: now, asked: wanted})

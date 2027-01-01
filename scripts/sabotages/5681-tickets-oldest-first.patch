@@ -1,0 +1,19 @@
+# SABOTAGE: A new ticket is at the end of the list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: has the newest ticket first
+diff --git a/samen_web/lib/samen/web/support/tickets_live.ex b/samen_web/lib/samen/web/support/tickets_live.ex
+index 7b532da7d..b0ec939ae 100644
+--- a/samen_web/lib/samen/web/support/tickets_live.ex
++++ b/samen_web/lib/samen/web/support/tickets_live.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Web.Support.TicketsLive do
+     sortable: [:inserted_at, :subject, :status, :priority],
+     filter_fields: [:subject],
+     choices: [status: [:open, :pending, :on_hold, :resolved, :closed], priority: [:urgent, :high, :normal, :low]],
+-    default_sort: {:inserted_at, :desc}
++    default_sort: {:inserted_at, :asc}
+   use Gettext, backend: Samen.Web.Gettext
+ 
+   @impl true

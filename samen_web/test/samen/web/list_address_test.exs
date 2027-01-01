@@ -30,8 +30,9 @@ defmodule Samen.Web.ListAddressTest do
   defp names(html), do: ~r/Alder|Birch|Cedar/ |> Regex.scan(html) |> List.flatten() |> Enum.uniq()
 
   # the open page: its channel, as the browser joins it
-  defp join(path) do
-    html = html(path)
+  defp join(path), do: join(path, html(path))
+
+  defp join(path, html) do
     [_, id] = Regex.run(~r/id="(phx-[^"]+)"/, html)
     [token, static] = for name <- ["session", "static"], do: Regex.run(~r/data-phx-#{name}="([^"]+)"/, html) |> Enum.at(1)
     params = %{"session" => token, "static" => static, "url" => "http://localhost" <> path, "params" => %{"_mounts" => 0}}
@@ -126,8 +127,8 @@ defmodule Samen.Web.ListAddressTest do
   end
 
   test "what one address read for its request is not shown to the connection of another", %{path: path} do
-    html(path <> "&filter=Alder")
-    page = join(path <> "&filter=Birch")
+    # the same browser: the page it got for the one address opens its connection at the other
+    page = join(path <> "&filter=Birch", html(path <> "&filter=Alder"))
     assert page.rendered =~ "Birch"
     refute page.rendered =~ "Alder"
   end
