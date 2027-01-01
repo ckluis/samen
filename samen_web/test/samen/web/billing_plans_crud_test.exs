@@ -303,6 +303,30 @@ defmodule Samen.Web.BillingPlansCrudTest do
       refute rendered =~ ~s(phx-click="restore" phx-value-id="#{plan.id}")
     end
 
+    test "a restore that did nothing says so, on a page without the record and for one that is gone" do
+      org_id = Ash.UUID.generate()
+      [plan] = seed_plans(org_id, 1)
+      socket = mount_socket(org_id) |> event("delete", %{"id" => plan.id})
+      # a mounted page has it; the bare socket of this harness does not
+      socket = %{socket | assigns: Map.put(socket.assigns, :flash, %{})}
+
+      # the page shows the live plans, so the archived one is not on it
+      away = list_event(socket, "restore", %{"id" => plan.id})
+      assert away.assigns.flash["error"] =~ "no longer on this page"
+      assert archived_plan(plan.id).archived_at
+
+      # control: on the page of archived plans it is restored, without a message
+      there = socket |> list_event("toggle_archived", %{}) |> list_event("restore", %{"id" => plan.id})
+      assert there.assigns.flash == %{}
+      refute Ash.get!(Samen.WebTest.Billing.Plan, plan.id, authorize?: false).archived_at
+
+      # gone since the page was read
+      [other] = seed_plans(org_id, 1)
+      open = socket |> event("delete", %{"id" => other.id}) |> list_event("toggle_archived", %{})
+      Ash.destroy!(archived_plan(other.id), action: :destroy_permanently, authorize?: false)
+      assert list_event(open, "restore", %{"id" => other.id}).assigns.flash["error"] =~ "could not be restored"
+    end
+
     test "restoring a resource that is NOT archivable is a structural no-op (FAIL-HONEST, never a crash)" do
       # Positive control for the mixin's own fail-honest guard (§5.8): a `restore`
       # event against a resource lacking `archivable: true` neither raises nor

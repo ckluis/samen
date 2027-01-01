@@ -1,0 +1,19 @@
+# SABOTAGE: A file in another encoding stops half-way as an outage.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/csv_import_submit_test.exs
+# MUST_FAIL: CSVNOTTEXT
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index e1ea3da63..82d7f27ca 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -533,7 +533,7 @@ defmodule Samen.Web.Csv do
+ 
+   # Postgres takes no other bytes: such a cell would read as an outage and stop the import half-way.
+   defp text(csv) do
+-    if String.valid?(csv) and not String.contains?(csv, <<0>>),
++    if is_binary(csv),
+       do: {:ok, String.trim_leading(csv, "\uFEFF")},
+       else: {:error, :not_text}
+   end

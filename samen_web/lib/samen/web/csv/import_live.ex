@@ -36,6 +36,8 @@ defmodule Samen.Web.Csv.ImportLive do
 
   @upload_ref :csv_upload
   @max_csv_bytes 5_242_880
+  # a file of 5 MB can hold a hundred thousand rows that all fail
+  @shown_errors 100
 
   @impl true
   def mount(params, session, socket) do
@@ -99,14 +101,45 @@ defmodule Samen.Web.Csv.ImportLive do
   end
 
   def handle_event("import", _params, socket) do
-    binary =
-      case consume_uploaded_entries(socket, @upload_ref, fn %{path: tmp_path}, _entry -> {:ok, Elixir.File.read(tmp_path)} end) do
-        [{:ok, binary}] -> binary
-        _ -> nil
-      end
+    case entry_error_text(socket) do
+      nil ->
+        binary =
+          case consume_uploaded_entries(socket, @upload_ref, fn %{path: tmp_path}, _entry -> {:ok, Elixir.File.read(tmp_path)} end) do
+            [{:ok, binary}] -> binary
+            _ -> nil
+          end
 
-    {:noreply, import_rows(socket, binary)}
+        {:noreply, import_rows(socket, binary)}
+
+      text ->
+        {:noreply, assign(socket, report: nil, import_error: text)}
+    end
   end
+
+  def handle_event("cancel-upload", %{"ref" => ref}, socket) do
+    # A ref the page does not hold (a second click, a crafted event) is nothing to cancel.
+    if Enum.any?(socket.assigns.uploads[@upload_ref].entries, &(&1.ref == ref)),
+      do: {:noreply, socket |> cancel_upload(@upload_ref, ref) |> assign(import_error: nil)},
+      else: {:noreply, socket}
+  end
+
+  # Why the picked file cannot be taken, or nil. An entry the browser was not allowed to send never finishes, and
+  # `consume_uploaded_entries/3` raises on an unfinished one.
+  defp entry_error_text(socket) do
+    conf = socket.assigns.uploads[@upload_ref]
+
+    cond do
+      error = Enum.find_value(conf.entries, &List.first(upload_errors(conf, &1))) -> upload_error_text(error)
+      error = List.first(upload_errors(conf)) -> upload_error_text(error)
+      Enum.any?(conf.entries, &(not &1.done?)) -> gettext("the file has not arrived completely. Try again.")
+      true -> nil
+    end
+  end
+
+  defp upload_error_text(:too_large), do: gettext("file exceeds the %{size} size limit", size: "#{div(@max_csv_bytes, 1_048_576)} MB")
+  defp upload_error_text(:too_many_files), do: gettext("choose one file at a time")
+  defp upload_error_text(:not_accepted), do: gettext("choose a CSV file")
+  defp upload_error_text(_), do: gettext("upload failed — nothing was saved. Try again.")
 
   @doc """
   Import the consumed upload's bytes (`nil` when there was no file) through the governed create, as the person the page
@@ -136,7 +169,7 @@ defmodule Samen.Web.Csv.ImportLive do
           )
 
         {:error, reason} ->
-          assign(socket, report: nil, import_error: gettext("import failed: %{reason}", reason: inspect(reason)))
+          assign(socket, report: nil, import_error: import_error_text(reason))
       end
     else
       {:error, :plane} -> assign(socket, import_error: gettext("import not permitted on this plane"))
@@ -144,10 +177,17 @@ defmodule Samen.Web.Csv.ImportLive do
     end
   end
 
+  # Never `inspect(reason)`: a person reads this.
+  defp import_error_text(:no_file), do: gettext("choose a CSV file first")
+  defp import_error_text(:empty), do: gettext("the file has no rows: its first line names the columns, and each line after it is one row")
+  defp import_error_text(:not_text), do: gettext("the file is not text in UTF-8. In a spreadsheet, save it as “CSV UTF-8” and try again")
+
   # -- render -------------------------------------------------------------------
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :shown_errors, @shown_errors)
+
     ~H"""
     <div id="csv-import">
       <.app_shell>
@@ -187,9 +227,18 @@ defmodule Samen.Web.Csv.ImportLive do
                     variant="primary"
                     id="csv-import-submit"
                     disabled={Enum.empty?(@uploads.csv_upload.entries)}
+                    busy_text={gettext("Importing…")}
                   >
                     {gettext("Import")}
                   </.button>
+
+                  <p :for={entry <- @uploads.csv_upload.entries} class="csv-import-entry" style="margin-top:8px">
+                    {entry.client_name}
+                    <progress value={entry.progress} max="100" aria-label={gettext("Upload progress")}>{entry.progress}%</progress>
+                    <.button type="button" phx-click="cancel-upload" phx-value-ref={entry.ref} class="csv-import-cancel">{gettext("Cancel")}</.button>
+                    <span :for={error <- upload_errors(@uploads.csv_upload, entry)} role="alert" style="color:#B91C1C">{upload_error_text(error)}</span>
+                  </p>
+                  <p :for={error <- upload_errors(@uploads.csv_upload)} role="alert" style="color:#B91C1C">{upload_error_text(error)}</p>
                 </form>
               <% else %>
                 <p id="csv-import-refused" style="color:var(--muted)">
@@ -198,7 +247,7 @@ defmodule Samen.Web.Csv.ImportLive do
               <% end %>
 
               <%= if @import_error do %>
-                <p id="csv-import-error" style="color:#B91C1C;margin-top:8px">{@import_error}</p>
+                <p id="csv-import-error" role="alert" style="color:#B91C1C;margin-top:8px">{@import_error}</p>
               <% end %>
 
               <%= if @report do %>
@@ -212,6 +261,10 @@ defmodule Samen.Web.Csv.ImportLive do
                     </p>
                   <% end %>
                   <%= if @report.errors != [] do %>
+                    <p id="csv-import-failed" style="margin-top:8px">
+                      {gettext("%{failed} row(s) could not be imported.", failed: length(@report.errors))}
+                      <span :if={length(@report.errors) > @shown_errors}>{gettext("The first %{shown} are shown.", shown: @shown_errors)}</span>
+                    </p>
                     <table id="csv-import-errors" class="tbl" style="margin-top:8px">
                       <thead>
                         <tr>
@@ -220,7 +273,7 @@ defmodule Samen.Web.Csv.ImportLive do
                         </tr>
                       </thead>
                       <tbody>
-                        <tr :for={e <- @report.errors} class="csv-error-row">
+                        <tr :for={e <- Enum.take(@report.errors, @shown_errors)} class="csv-error-row">
                           <td>{e.row}</td>
                           <td style="font-size:12px;color:var(--muted)">{e.error}</td>
                         </tr>

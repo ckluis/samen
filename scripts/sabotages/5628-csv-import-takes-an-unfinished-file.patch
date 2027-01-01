@@ -1,0 +1,18 @@
+# SABOTAGE: Import pressed before the file arrived takes the page down.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/csv_import_submit_test.exs
+# MUST_FAIL: CSVUNFINISHED
+diff --git a/samen_web/lib/samen/web/csv/import_live.ex b/samen_web/lib/samen/web/csv/import_live.ex
+index 1045f42eb..1493450fd 100644
+--- a/samen_web/lib/samen/web/csv/import_live.ex
++++ b/samen_web/lib/samen/web/csv/import_live.ex
+@@ -131,7 +131,6 @@ defmodule Samen.Web.Csv.ImportLive do
+     cond do
+       error = Enum.find_value(conf.entries, &List.first(upload_errors(conf, &1))) -> upload_error_text(error)
+       error = List.first(upload_errors(conf)) -> upload_error_text(error)
+-      Enum.any?(conf.entries, &(not &1.done?)) -> gettext("the file has not arrived completely. Try again.")
+       true -> nil
+     end
+   end

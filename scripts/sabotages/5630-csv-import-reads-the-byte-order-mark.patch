@@ -1,0 +1,19 @@
+# SABOTAGE: The UTF-8 file of a spreadsheet is refused for its first column.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/csv_import_submit_test.exs
+# MUST_FAIL: CSVBOM
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index e1ea3da63..4f64dbf77 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -534,7 +534,7 @@ defmodule Samen.Web.Csv do
+   # Postgres takes no other bytes: such a cell would read as an outage and stop the import half-way.
+   defp text(csv) do
+     if String.valid?(csv) and not String.contains?(csv, <<0>>),
+-      do: {:ok, String.trim_leading(csv, "\uFEFF")},
++      do: {:ok, csv},
+       else: {:error, :not_text}
+   end
+ 

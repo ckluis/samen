@@ -1,0 +1,19 @@
+# SABOTAGE: A restore that did nothing looks as if it worked.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_plans_crud_test.exs
+# MUST_FAIL: a restore that did nothing says so, on a page without the record and for one that is gone
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index 42c51c056..8da2931be 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -457,7 +457,7 @@ defmodule Samen.Web.ListLive do
+     end
+   end
+ 
+-  defp say(socket, text), do: Phoenix.LiveView.put_flash(socket, :error, text)
++  defp say(socket, _text), do: socket
+ 
+   defp assign_state(socket, state), do: Phoenix.Component.assign(socket, :list_state, state)
+ 

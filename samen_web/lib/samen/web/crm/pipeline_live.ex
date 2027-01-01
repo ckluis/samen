@@ -253,7 +253,7 @@ defmodule Samen.Web.CRM.PipelineLive do
                 </svg>
               </:icon>
             </.metric>
-            <.metric label={gettext("Pipeline value")} value={dollars(@total_value_cents)} sub={gettext("all stages")} error={@value_error}>
+            <.metric label={gettext("Pipeline value")} value={dollars(@total_value_cents)} sub={gettext("open deals, all stages")} error={@value_error}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />

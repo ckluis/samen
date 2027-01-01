@@ -1,0 +1,18 @@
+# SABOTAGE: A file over the limit is not named as too large.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/csv_import_submit_test.exs
+# MUST_FAIL: CSVTOOLARGE
+diff --git a/samen_web/lib/samen/web/csv/import_live.ex b/samen_web/lib/samen/web/csv/import_live.ex
+index 1045f42eb..e1b13bc6d 100644
+--- a/samen_web/lib/samen/web/csv/import_live.ex
++++ b/samen_web/lib/samen/web/csv/import_live.ex
+@@ -129,7 +129,6 @@ defmodule Samen.Web.Csv.ImportLive do
+     conf = socket.assigns.uploads[@upload_ref]
+ 
+     cond do
+-      error = Enum.find_value(conf.entries, &List.first(upload_errors(conf, &1))) -> upload_error_text(error)
+       error = List.first(upload_errors(conf)) -> upload_error_text(error)
+       Enum.any?(conf.entries, &(not &1.done?)) -> gettext("the file has not arrived completely. Try again.")
+       true -> nil

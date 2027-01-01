@@ -63,6 +63,8 @@ defmodule Samen.UI.Shell do
   `:icon` slot; the label is the default inner block. Extra attrs (`phx-click`,
   `type`, `disabled`, `class`, …) pass through via `:rest`.
 
+  With `href` it is a link that looks like a button: a `<button>` has no address and would lead nowhere.
+
   Unhappy-path affordances (both default off, so existing output is unchanged):
 
     * `busy_text` — maps to `phx-disable-with`: while the click/submit is in flight the button
@@ -74,9 +76,19 @@ defmodule Samen.UI.Shell do
   attr :variant, :string, default: "default", values: ~w(default primary)
   attr :busy_text, :string, default: nil, doc: "phx-disable-with text while the action is in flight"
   attr :confirm, :string, default: nil, doc: "data-confirm prompt shown before the event fires"
+  attr :href, :string, default: nil, doc: "where it leads; renders a link"
   attr :rest, :global, include: ~w(type disabled name value form phx-click phx-value-id)
   slot :icon
   slot :inner_block, required: true
+
+  def button(%{href: href} = assigns) when is_binary(href) do
+    ~H"""
+    <a href={@href} class={if @variant == "primary", do: "btn primary", else: "btn"} style="text-decoration:none" data-confirm={@confirm} {@rest}>
+      <span :if={@icon != []} class="i">{render_slot(@icon)}</span>
+      {render_slot(@inner_block)}
+    </a>
+    """
+  end
 
   def button(assigns) do
     ~H"""

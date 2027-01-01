@@ -29,6 +29,11 @@ defmodule Samen.Web.SupportRenderTest do
     assert html =~ Seeds.message_body()
   end
 
+  test "Back to inbox is a link to the inbox of the same organization", %{org_id: org_id, ticket_id: ticket_id} do
+    html = render_live(Samen.Web.Support.TicketLive, build_mount(:support, plane: :tenant), [org_id, ticket_id])
+    assert html =~ ~r{<a href="/support\?org=#{org_id}" class="btn"[^>]*>(?:(?!</a>).)*Back to inbox}s
+  end
+
   test "TENANT plane: ticket detail Details tab shows agent name/email in the clear", %{org_id: org_id, ticket_id: ticket_id} do
     mount = build_mount(:support, plane: :tenant)
     # Render the Details tab by pre-setting active_tab via a socket assign path.

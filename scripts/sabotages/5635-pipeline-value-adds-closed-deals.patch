@@ -1,0 +1,19 @@
+# SABOTAGE: The pipeline value adds won, lost and held deals.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_pipeline_board_test.exs
+# MUST_FAIL: the pipeline value adds open deals only, as the dashboard does
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index 814207066..256a24f09 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -862,7 +862,7 @@ defmodule Samen.Web.CRM.Reads do
+   """
+   def pipeline_value_cents_result(mount, scope) do
+     Guard.run(:crm_pipeline_value_cents, scope, fn ->
+-      case money!(Mount.resource(mount, Opportunity) |> Ash.Query.filter(status == :open), :value, scope) do
++      case money!(Mount.resource(mount, Opportunity), :value, scope) do
+         %Money{} = money -> Samen.Type.Money.cents(money)
+         _ -> 0
+       end
