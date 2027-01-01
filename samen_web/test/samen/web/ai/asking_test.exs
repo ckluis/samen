@@ -52,8 +52,10 @@ defmodule Samen.Web.AI.AskingTest do
       assert html =~ ~s(id="ai-asking")
       assert html =~ ~r/<button[^>]* disabled/
 
-      # a second click while the first is on its way
-      assert event(view, name, params, socket) == socket
+      # a second click while the first is on its way, also with another text in the box: what is asked is what is shown
+      other = Map.new(params, fn {key, value} -> {key, if(key in ["verb", "helper"], do: value, else: value <> "!")} end)
+      assert event(view, name, other, socket) == socket
+      assert Asking.start(socket, fn -> flunk("asked twice") end, fn socket, _ -> socket end) == socket
 
       {result, socket} = answer(view, socket)
       assert {:ok, _} = result

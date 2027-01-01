@@ -1,0 +1,19 @@
+# SABOTAGE: A question whose process failed leaves the page waiting.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/asking_test.exs
+# MUST_FAIL: a question whose process failed ends the wait, and the page says so
+diff --git a/samen_web/lib/samen/web/ai/asking.ex b/samen_web/lib/samen/web/ai/asking.ex
+index 0f062a910..7311e7d96 100644
+--- a/samen_web/lib/samen/web/ai/asking.ex
++++ b/samen_web/lib/samen/web/ai/asking.ex
+@@ -32,7 +32,7 @@ defmodule Samen.Web.AI.Asking do
+   @doc "The end of a question. One whose process failed is an answer too: `{:error, :unavailable}`."
+   @spec done(Phoenix.LiveView.Socket.t(), {:ok, term()} | {:exit, term()}, answered()) :: Phoenix.LiveView.Socket.t()
+   def done(socket, {:ok, answer}, answered), do: socket |> assign(:busy, false) |> answered.(answer)
+-  def done(socket, {:exit, _reason}, answered), do: socket |> assign(:busy, false) |> answered.({:error, :unavailable})
++  def done(socket, {:exit, _reason}, _answered), do: socket
+ 
+   attr :busy, :boolean, required: true
+ 

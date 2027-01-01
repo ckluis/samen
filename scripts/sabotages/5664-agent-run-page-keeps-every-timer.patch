@@ -1,0 +1,19 @@
+# SABOTAGE: Each load adds a timer, and the page reads ever more often.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/asking_test.exs
+# MUST_FAIL: the list looks again while one of its runs goes on, and has one timer
+diff --git a/samen_web/lib/samen/web/ai/agent_live.ex b/samen_web/lib/samen/web/ai/agent_live.ex
+index abe37fe69..fadd38444 100644
+--- a/samen_web/lib/samen/web/ai/agent_live.ex
++++ b/samen_web/lib/samen/web/ai/agent_live.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Web.AI.AgentLive do
+ 
+   # While a run goes on, the open page looks again on its own. One timer at a time; the first, dead render has nobody to send a message to.
+   defp schedule_refresh(socket) do
+-    if ref = socket.assigns[:refresh_timer], do: Process.cancel_timer(ref)
++    _ = socket.assigns[:refresh_timer]
+     wait = socket.assigns |> shown_states() |> wait_ms()
+     Phoenix.Component.assign(socket, :refresh_timer, if(wait != nil and connected?(socket), do: Process.send_after(self(), :refresh, wait)))
+   end

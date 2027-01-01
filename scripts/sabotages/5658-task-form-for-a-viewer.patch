@@ -1,0 +1,19 @@
+# SABOTAGE: Somebody who may only read opens the form of a task.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: a viewer has neither button, and the events do nothing for them
+diff --git a/samen_web/lib/samen/web/work/task_live.ex b/samen_web/lib/samen/web/work/task_live.ex
+index b7266b431..711072066 100644
+--- a/samen_web/lib/samen/web/work/task_live.ex
++++ b/samen_web/lib/samen/web/work/task_live.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Web.Work.TaskLive do
+ 
+   # A form needs the task it is about, and a role that may write.
+   def handle_event(event, _params, %{assigns: assigns} = socket)
+-      when event in ["edit_task", "new_subtask", "validate_form", "save_form"] and (is_nil(assigns.task) or not assigns.can_write),
++      when event in ["edit_task", "new_subtask", "validate_form", "save_form"] and is_nil(assigns.task),
+       do: {:noreply, socket}
+ 
+   def handle_event("edit_task", _params, socket), do: {:noreply, open_form(socket, :edit)}

@@ -1,0 +1,18 @@
+# SABOTAGE: The page says scan this and has nothing to scan.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/totp_test.exs
+# MUST_FAIL: the page shows a QR code of the address of the secret, the same one after a reconnect
+diff --git a/samen_web/lib/samen/web/auth/totp_enroll_live.ex b/samen_web/lib/samen/web/auth/totp_enroll_live.ex
+index d7d96fbd2..78342c856 100644
+--- a/samen_web/lib/samen/web/auth/totp_enroll_live.ex
++++ b/samen_web/lib/samen/web/auth/totp_enroll_live.ex
+@@ -172,7 +172,6 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
+           <p style="color:var(--muted)">
+             {gettext("Scan this in your authenticator app, or enter the secret manually.")}
+           </p>
+-          <.qr_code uri={@provisioning_uri} />
+           <p id="totp-enroll-uri" style="word-break:break-all;font-family:monospace;font-size:12px">
+             {@provisioning_uri}
+           </p>

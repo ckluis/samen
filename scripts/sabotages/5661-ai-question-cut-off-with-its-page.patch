@@ -1,0 +1,18 @@
+# SABOTAGE: Who leaves the page cuts off a question that was sent, and its cost is not counted.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/asking_test.exs
+# MUST_FAIL: a question that was sent is finished when its page is closed
+diff --git a/samen_web/lib/samen/web/ai/asking.ex b/samen_web/lib/samen/web/ai/asking.ex
+index 0f062a910..4a0791224 100644
+--- a/samen_web/lib/samen/web/ai/asking.ex
++++ b/samen_web/lib/samen/web/ai/asking.ex
+@@ -25,7 +25,6 @@ defmodule Samen.Web.AI.Asking do
+ 
+   # Somebody who leaves the page does not cut off a question that was sent: what it cost is still counted.
+   defp finish(work) do
+-    Process.flag(:trap_exit, true)
+     work.()
+   end
+ 
