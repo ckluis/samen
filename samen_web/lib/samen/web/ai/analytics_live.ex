@@ -26,9 +26,10 @@ defmodule Samen.Web.AI.AnalyticsLive do
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
+  import Samen.Web.AI.Asking, only: [asking: 1]
   import Samen.Web.AI.Components
 
-  alias Samen.Web.AI.Server
+  alias Samen.Web.AI.{Asking, Server}
   alias Samen.Web.Mount
 
   @impl true
@@ -46,20 +47,32 @@ defmodule Samen.Web.AI.AnalyticsLive do
     question = Keyword.get(opts, :question, "")
 
     result =
-      if Keyword.get(opts, :run, false) and org_id && resource && question != "",
-        do: Server.analytics_ask(mount, org_id, resource, question),
-        else: nil
+      if Keyword.get(opts, :run, false), do: ask(%{samen_mount: mount, org_id: org_id, aggregate_resource: resource, question: question})
 
     socket
     |> Phoenix.Component.assign(:org_id, org_id)
     |> Phoenix.Component.assign(:aggregate_resource, resource)
     |> Phoenix.Component.assign(:question, question)
     |> Phoenix.Component.assign(:result, result)
+    |> Phoenix.Component.assign_new(:busy, fn -> false end)
   end
 
   @impl true
-  def handle_event("ask", %{"question" => question}, socket),
-    do: {:noreply, load(socket, socket.assigns.org_id, question: question, run: true)}
+  def handle_event("ask", _params, %{assigns: %{busy: true}} = socket), do: {:noreply, socket}
+
+  def handle_event("ask", %{"question" => question}, socket) do
+    socket = load(socket, socket.assigns.org_id, question: question)
+    asked = Map.take(socket.assigns, [:samen_mount, :org_id, :aggregate_resource, :question])
+    {:noreply, Asking.start(socket, fn -> ask(asked) end, &answered/2)}
+  end
+
+  @impl true
+  def handle_async(:ask, result, socket), do: {:noreply, Asking.done(socket, result, &answered/2)}
+
+  defp answered(socket, result), do: Phoenix.Component.assign(socket, :result, result)
+
+  defp ask(%{org_id: org_id, aggregate_resource: resource, question: question}) when is_nil(org_id) or is_nil(resource) or question == "", do: nil
+  defp ask(asked), do: Server.analytics_ask(asked.samen_mount, asked.org_id, asked.aggregate_resource, asked.question)
 
   @impl true
   def render(assigns) do
@@ -101,9 +114,10 @@ defmodule Samen.Web.AI.AnalyticsLive do
             <%= if analytics_ask_offered?(@samen_mount) do %>
               <form phx-submit="ask" class="card" id="ai-analytics-ask-form" style="display:flex;gap:8px;padding:16px">
                 <input type="text" name="question" id="ai-analytics-input" value={@question} placeholder={gettext("Ask an analytics question…")} style="flex:1" />
-                <.button variant="primary" type="submit">{gettext("Ask")}</.button>
+                <.button variant="primary" type="submit" disabled={@busy} busy_text={gettext("Working…")}>{gettext("Ask")}</.button>
               </form>
 
+              <.asking busy={@busy} />
               <.ai_result :if={@result} result={@result} id="ai-analytics-result" />
             <% else %>
               <.ai_result result={{:error, :unauthorized}} id="ai-analytics-result" />

@@ -42,7 +42,7 @@ defmodule Samen.Web.Work.TimelineLive do
   use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
-  import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1]
+  import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1, work_path: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.Board
@@ -261,10 +261,13 @@ defmodule Samen.Web.Work.TimelineLive do
               retry_event="retry_load"
             >
               <:bar :let={task}>
-                <span class="mono gantt-bar-name" id={"task-bar-#{task.id}"}>{task.title || "(untitled)"}</span>
+                <a href={"#{work_path(@samen_mount)}/tasks/#{task.id}?org=#{@org_id}"} class="mono gantt-bar-name" id={"task-bar-#{task.id}"} title={task.title}>{task.title || "(untitled)"}</a>
                 <.pill variant={priority_variant(task.priority)}>{priority_label(task.priority)}</.pill>
               </:bar>
             </.gantt>
+            <p id="timeline-note" style="color:var(--muted);font-size:12px;margin:8px 0 0">
+              {gettext("A task without a due date stands on the day it was made, so an older one is in an earlier window.")}
+            </p>
           </div>
         <% end %>
       </.app_shell>

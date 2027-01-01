@@ -12,9 +12,10 @@ defmodule Samen.Web.AI.SearchLive do
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
+  import Samen.Web.AI.Asking, only: [asking: 1]
   import Samen.Web.AI.Components
 
-  alias Samen.Web.AI.Server
+  alias Samen.Web.AI.{Asking, Server}
   alias Samen.Web.Mount
 
   @impl true
@@ -29,27 +30,31 @@ defmodule Samen.Web.AI.SearchLive do
   def load(socket, org_id, opts \\ []) do
     q = Keyword.get(opts, :q, "")
 
-    {hits, simulated?, error} =
-      if org_id && q != "" do
-        case Server.search(socket.assigns[:samen_mount], org_id, q) do
-          {{:ok, hits}, sim} -> {hits, sim, nil}
-          {{:error, reason}, sim} -> {[], sim, reason}
-        end
-      else
-        {[], false, nil}
-      end
-
     socket
     |> Phoenix.Component.assign(:org_id, org_id)
     |> Phoenix.Component.assign(:q, q)
-    |> Phoenix.Component.assign(:hits, hits)
-    |> Phoenix.Component.assign(:simulated, simulated?)
-    |> Phoenix.Component.assign(:error, error)
+    |> Phoenix.Component.assign_new(:busy, fn -> false end)
+    |> answered(search(socket.assigns[:samen_mount], org_id, q))
+  end
+
+  defp search(_mount, org_id, q) when is_nil(org_id) or q == "", do: {{:ok, []}, false}
+  defp search(mount, org_id, q), do: Server.search(mount, org_id, q)
+
+  defp answered(socket, {{:ok, hits}, simulated?}), do: Phoenix.Component.assign(socket, hits: hits, simulated: simulated?, error: nil)
+  defp answered(socket, {{:error, reason}, simulated?}), do: Phoenix.Component.assign(socket, hits: [], simulated: simulated?, error: reason)
+  defp answered(socket, {:error, reason}), do: answered(socket, {{:error, reason}, false})
+
+  @impl true
+  def handle_event("search", _params, %{assigns: %{busy: true}} = socket), do: {:noreply, socket}
+
+  def handle_event("search", %{"q" => q}, socket) do
+    %{samen_mount: mount, org_id: org_id} = socket.assigns
+    socket = socket |> load(org_id) |> Phoenix.Component.assign(:q, q)
+    {:noreply, Asking.start(socket, fn -> search(mount, org_id, q) end, &answered/2)}
   end
 
   @impl true
-  def handle_event("search", %{"q" => q}, socket),
-    do: {:noreply, load(socket, socket.assigns.org_id, q: q)}
+  def handle_async(:ask, result, socket), do: {:noreply, Asking.done(socket, result, &answered/2)}
 
   @impl true
   def render(assigns) do
@@ -74,8 +79,10 @@ defmodule Samen.Web.AI.SearchLive do
         <div class="pane" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <form phx-submit="search" class="card" style="display:flex;gap:8px;padding:16px">
             <input type="text" name="q" id="ai-search-input" value={@q} placeholder={gettext("Search semantically…")} style="flex:1" />
-            <.button variant="primary" type="submit">{gettext("Search")}</.button>
+            <.button variant="primary" type="submit" disabled={@busy} busy_text={gettext("Searching…")}>{gettext("Search")}</.button>
           </form>
+
+          <.asking busy={@busy} />
 
           <div :if={@simulated} id="ai-search-simulated">
             <.pill variant="warn">{gettext("SIMULATED ranking — deterministic embedder, not a real model")}</.pill>
@@ -85,7 +92,7 @@ defmodule Samen.Web.AI.SearchLive do
             <.pill variant="warn">{gettext("Search unavailable")}</.pill>
           </div>
 
-          <div :if={@q != "" and @hits == [] and is_nil(@error)} id="ai-search-empty">
+          <div :if={@q != "" and @hits == [] and is_nil(@error) and not @busy} id="ai-search-empty">
             <.empty_state title={gettext("No matches")} body={gettext("No embedded rows in this org matched that query.")} icon="⌕" />
           </div>
 

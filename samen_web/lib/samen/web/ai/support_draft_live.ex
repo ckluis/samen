@@ -17,9 +17,10 @@ defmodule Samen.Web.AI.SupportDraftLive do
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
+  import Samen.Web.AI.Asking, only: [asking: 1]
   import Samen.Web.AI.Components
 
-  alias Samen.Web.AI.Server
+  alias Samen.Web.AI.{Asking, Server}
   alias Samen.Web.Mount
 
   @impl true
@@ -43,37 +44,44 @@ defmodule Samen.Web.AI.SupportDraftLive do
     |> Phoenix.Component.assign(:instruction, Keyword.get(opts, :instruction, ""))
     |> Phoenix.Component.assign(:drafts, Samen.Web.Reads.Guard.value(drafts_result, []))
     |> Phoenix.Component.assign(:outcome, Keyword.get(opts, :outcome, nil))
+    |> Phoenix.Component.assign_new(:busy, fn -> false end)
   end
 
   @impl true
+  def handle_event(_event, _params, %{assigns: %{busy: true}} = socket), do: {:noreply, socket}
+
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
 
   def handle_event("compose", params, socket) do
-    org_id = socket.assigns.org_id
+    %{samen_mount: mount, org_id: org_id} = socket.assigns
 
-    outcome =
-      if org_id do
-        attrs =
-          %{
-            to_subscriber_id: present(params["to_subscriber_id"]),
-            inbound_ref: present(params["inbound_ref"]),
-            body: present(params["instruction"]) || gettext("Draft a reply.")
-          }
-          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
-          |> Map.new()
+    attrs =
+      %{
+        to_subscriber_id: present(params["to_subscriber_id"]),
+        inbound_ref: present(params["inbound_ref"]),
+        body: present(params["instruction"]) || gettext("Draft a reply.")
+      }
+      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+      |> Map.new()
 
-        classify_outcome(Server.support_draft(socket.assigns.samen_mount, org_id, attrs))
-      else
-        nil
-      end
+    socket = load(socket, org_id, typed(params))
 
-    {:noreply,
-     load(socket, org_id,
-       to_subscriber_id: params["to_subscriber_id"] || "",
-       inbound_ref: params["inbound_ref"] || "",
-       instruction: params["instruction"] || "",
-       outcome: outcome
-     )}
+    if org_id,
+      do: {:noreply, Asking.start(socket, fn -> Server.support_draft(mount, org_id, attrs) end, &answered/2)},
+      else: {:noreply, socket}
+  end
+
+  @impl true
+  def handle_async(:ask, result, socket), do: {:noreply, Asking.done(socket, result, &answered/2)}
+
+  # The list is read again: a draft that was saved is in it.
+  defp answered(socket, answer) do
+    %{org_id: org_id, to_subscriber_id: to, inbound_ref: ref, instruction: instruction} = socket.assigns
+    load(socket, org_id, to_subscriber_id: to, inbound_ref: ref, instruction: instruction, outcome: classify_outcome(answer))
+  end
+
+  defp typed(params) do
+    [to_subscriber_id: params["to_subscriber_id"] || "", inbound_ref: params["inbound_ref"] || "", instruction: params["instruction"] || ""]
   end
 
   # A draft compose returns {:ok, %{draft, approval}} on a host that adopted the domain;
@@ -129,9 +137,10 @@ defmodule Samen.Web.AI.SupportDraftLive do
             <label style="font-size:13px;font-weight:600">{gettext("Draft instruction")}</label>
             <textarea name="instruction" id="ai-support-instruction" rows="3">{@instruction}</textarea>
 
-            <div><.button variant="primary" type="submit">{gettext("Compose draft (never sends)")}</.button></div>
+            <div><.button variant="primary" type="submit" disabled={@busy} busy_text={gettext("Working…")}>{gettext("Compose draft (never sends)")}</.button></div>
           </form>
 
+          <.asking busy={@busy} />
           <.compose_outcome :if={@outcome} outcome={@outcome} />
 
           <div class="card" id="ai-support-drafts" style="padding:16px">

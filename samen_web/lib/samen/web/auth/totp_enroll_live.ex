@@ -1,8 +1,8 @@
 defmodule Samen.Web.Auth.TotpEnrollLive do
   @moduledoc """
   A7 — TOTP enrollment (ADR-035 §5 A7). Tenant-plane, self-service ("enroll
-  MY OWN 2FA"): a fresh secret is generated on mount and shown once as a
-  QR-ready `otpauth://` URI + the plain secret (for manual entry), but is
+  MY OWN 2FA"): a fresh secret is generated on mount and shown as a
+  QR code of its `otpauth://` URI (`Samen.Web.QrCode`, drawn here: the secret goes to no service), that URI and the plain secret (for manual entry), but is
   **never persisted** until the user proves possession by entering a valid
   code — `Samen.Web.Auth.Totp.confirm_enrollment/4` verifies the code against
   the FRESH secret and then, in ONE atomic write
@@ -42,6 +42,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Auth.TotpPending
   alias Samen.Web.Mount
+  alias Samen.Web.QrCode
 
   @impl true
   def mount(params, session, socket) do
@@ -171,6 +172,7 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
           <p style="color:var(--muted)">
             {gettext("Scan this in your authenticator app, or enter the secret manually.")}
           </p>
+          <.qr_code uri={@provisioning_uri} />
           <p id="totp-enroll-uri" style="word-break:break-all;font-family:monospace;font-size:12px">
             {@provisioning_uri}
           </p>
@@ -187,6 +189,20 @@ defmodule Samen.Web.Auth.TotpEnrollLive do
         </div>
       </div>
     </div>
+    """
+  end
+
+  attr(:uri, :string, required: true)
+
+  # Dark on light in both themes, with the quiet zone a reader needs. An address too long for a code has the text below alone.
+  defp qr_code(assigns) do
+    assigns = assign(assigns, :code, with({:ok, rows} <- QrCode.rows(assigns.uri), do: QrCode.path(rows)))
+
+    ~H"""
+    <svg :if={not match?({:error, _}, @code)} id="totp-enroll-qr" role="img" aria-label={gettext("QR code for your authenticator app")} viewBox={"0 0 #{elem(@code, 1)} #{elem(@code, 1)}"} shape-rendering="crispEdges" style="display:block;width:220px;max-width:100%;margin:12px 0;border-radius:8px">
+      <rect width="100%" height="100%" fill="#fff" />
+      <path d={elem(@code, 0)} fill="#000" />
+    </svg>
     """
   end
 
