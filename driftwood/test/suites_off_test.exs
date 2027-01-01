@@ -143,6 +143,8 @@ defmodule Driftwood.SuitesOffTest do
     error -> Plug.Exception.status(error)
   end
 
+  # every page, signed in and not, once per set of suites: some hundred requests, 11 s alone and over a minute on a busy machine
+  @tag timeout: 300_000
   test "RED: the tenant pages of a suite that is off answer 404, signed in or not; CONTROL: every other page answers as before" do
     signed_in = fn -> init_test_session(build_conn(), %{"samen_current_user" => @person}) end
     pages = tenant_pages()
