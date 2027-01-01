@@ -284,7 +284,7 @@ defmodule Samen.Web.TenantGateProdDefaultTest do
       conn = get(build_conn(), "/crm/contacts?org=#{ctx.org_id}")
 
       assert conn.status == 302, "an armed unauthenticated tenant dead render must not render"
-      assert redirected_to(conn) == "/login"
+      assert redirected_to(conn) == "/login?" <> URI.encode_query(return_to: "/crm/contacts?org=#{ctx.org_id}")
 
       body = response(conn, 302)
       refute body =~ "Armington"

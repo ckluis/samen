@@ -99,7 +99,7 @@ defmodule Driftwood.OperatorAuthzTest do
       conn = get(build_conn() |> init_test_session(%{}), "/operator/accounts")
 
       assert conn.status == 302
-      assert get_resp_header(conn, "location") == ["/login"]
+      assert get_resp_header(conn, "location") == ["/login?return_to=%2Foperator%2Faccounts"]
       refute response(conn, 302) =~ @leaked_email
     end
   end
@@ -142,7 +142,7 @@ defmodule Driftwood.OperatorAuthzTest do
       for path <- ["/operator/aggregate", "/operator/impersonate", "/operator/desk-chat"] do
         conn = get(build_conn() |> init_test_session(%{}), path)
         assert conn.status == 302, "#{path} must refuse anonymous"
-        assert get_resp_header(conn, "location") == ["/login"]
+        assert get_resp_header(conn, "location") == ["/login?" <> URI.encode_query(return_to: path)]
       end
     end
   end
@@ -172,7 +172,7 @@ defmodule Driftwood.OperatorAuthzTest do
       # bounced to /login by the operator gate.)
       for path <- ["/operator/aggregate", "/operator/impersonate", "/operator/desk-chat"] do
         conn = get(session_conn(@operator_user), path)
-        refute get_resp_header(conn, "location") == ["/login"], "#{path} must NOT refuse a genuine operator"
+        refute Enum.any?(get_resp_header(conn, "location"), &String.starts_with?(&1, "/login")), "#{path} must NOT refuse a genuine operator"
       end
 
       # The aggregate specifically renders (200) for an operator — the operator-confidential

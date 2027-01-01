@@ -102,8 +102,10 @@ defmodule Samen.Web.Operator.Authz do
          |> assign_signed_in(mount, principal)
          |> attach_recheck(session)}
 
+      # Nobody is signed in: the sign-in leads back here. Somebody without the role is not sent here again.
       _ ->
-        {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
+        login = login_path(mount)
+        {:halt, Phoenix.LiveView.redirect(socket, to: if(principal, do: login, else: Samen.Web.ReturnPath.login(login, socket)))}
     end
   end
 

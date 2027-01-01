@@ -25,7 +25,7 @@ defmodule Samen.Web.Auth.ConfirmTest do
   alias Samen.Auth.TokenMint
   alias Samen.Identity.Confirm
   alias Samen.Identity.Register
-  alias Samen.Web.Auth.ConfirmLive
+  alias Samen.Web.Auth.{AccountController, ConfirmLive}
   alias Samen.Scopes.Identity.AuthToken
   alias Samen.Scopes.Identity.Credential
   alias Samen.Scopes.Identity.Invitation
@@ -321,19 +321,25 @@ defmodule Samen.Web.Auth.ConfirmTest do
   end
 
   describe "Samen.Web.Auth.ConfirmLive" do
-    test "a VALID token consumes ONCE on the dead render, then redirects to ?verified=1" do
+    test "REGRESSION (T126): the dead+connected double-mount verifies EXACTLY ONCE - on the button: opening the link, any number of times, changes nothing" do
       result = register!()
-      mount = build_mount(:auth)
-      session = mount_session(mount)
 
-      {:ok, dead} = ConfirmLive.mount(%{"token" => result.raw_verify_token}, session, %Phoenix.LiveView.Socket{})
+      # a mail scanner, the page itself and its connected mount
+      for _ <- 1..3 do
+        html = mount_smoke(ConfirmLive, build_mount(:auth), %{"token" => result.raw_verify_token})
+        assert html =~ ~s(id="confirm-form")
+        assert html =~ ~s(action="/verify/#{result.raw_verify_token}")
+        refute html =~ "Email verified"
+      end
 
-      # The mutating consume ran here (dead render) and the credential IS verified...
+      assert is_nil(reread_credential(result.credential.id).verified_at)
+      assert press(result.raw_verify_token) =~ "verified=1"
+    end
+
+    test "the button confirms the address once and leads to ?verified=1" do
+      result = register!()
+      assert press(result.raw_verify_token) == "/verify/#{result.raw_verify_token}?verified=1"
       refute is_nil(reread_credential(result.credential.id).verified_at)
-      # ...and the dead render REDIRECTS to the non-secret success flag rather than
-      # rendering — so no socket connects to /verify/:token and no re-consume fires.
-      assert redirect_to(dead) =~ "verified=1"
-      refute redirect_to(dead) =~ "error"
     end
 
     test "the ?verified=1 flag render shows the verified confirmation — no consume" do
@@ -344,70 +350,38 @@ defmodule Samen.Web.Auth.ConfirmTest do
       assert html =~ "confirm-ok"
     end
 
-    test "an INVALID token redirects to ?error=invalid_token; the flag render is the generic no-oracle error" do
-      mount = build_mount(:auth)
-      session = mount_session(mount)
+    test "a link that was never real, was used or is too old is one generic answer, with no button" do
+      used = register!()
+      assert press(used.raw_verify_token) =~ "verified=1"
+      {:ok, _row, old} = TokenMint.mint(AuthToken, register!().credential.id, :email_verify, nil, -1)
+      {:ok, _row, other} = TokenMint.mint(AuthToken, register!().credential.id, :password_reset, nil, 3600)
 
-      {:ok, dead} = ConfirmLive.mount(%{"token" => "totally-bogus-token"}, session, %Phoenix.LiveView.Socket{})
-      assert redirect_to(dead) =~ "error=invalid_token"
+      pages =
+        for token <- ["totally-bogus-token", used.raw_verify_token, old, other] do
+          assert press(token) == "/verify/#{token}?error=invalid_token"
+          mount_smoke(ConfirmLive, build_mount(:auth), %{"token" => token})
+        end
 
-      html = mount_smoke(ConfirmLive, mount, %{"error" => "invalid_token"})
-      assert html =~ "confirm-error-title"
-      assert html =~ "invalid or has expired"
+      assert [page] = Enum.uniq(pages)
+      assert page =~ "invalid or has expired"
+      refute page =~ "confirm-form"
+      assert mount_smoke(ConfirmLive, build_mount(:auth), %{"error" => "invalid_token"}) == page
     end
 
-    # =========================================================================
-    # T126 — the connected-mount double-consume REGRESSION (P0, T113-caused).
-    # =========================================================================
-    test "REGRESSION (T126): the dead+connected double-mount verifies EXACTLY ONCE — the connected re-mount reads the flag, never re-consuming into a false failure" do
+    test "SECURITY (T126): a second press of the same link fails, single-use" do
       result = register!()
-      mount = build_mount(:auth)
-      session = mount_session(mount)
-      token_params = %{"token" => result.raw_verify_token}
-
-      # (1) DEAD render mount at /verify/:token — the single-use consume runs here
-      # and REDIRECTS to ?verified=1 (the guard). Pre-T126 this rendered inline and
-      # the connected mount below re-consumed the spent token into a false failure.
-      {:ok, dead} = ConfirmLive.mount(token_params, session, %Phoenix.LiveView.Socket{})
-      assert redirect_to(dead) =~ "verified=1"
-
-      # Exactly ONE consume happened: the credential is verified AND the token is
-      # now spent (a fresh consume of the SAME raw token fails — single-use held).
-      assert reread_credential(result.credential.id).verified_at
+      assert press(result.raw_verify_token) =~ "verified=1"
+      assert press(result.raw_verify_token) =~ "error=invalid_token"
       assert {:error, :invalid_token} = Confirm.consume(result.raw_verify_token, confirm_mods())
-
-      # (2) The CONNECTED mount lands on the redirect target (the flag), NOT the
-      # token — it renders SUCCESS and runs NO consume. Under the pre-T126 code the
-      # connected mount re-ran the token clause → second consume → :invalid_token →
-      # the false "Couldn't verify this link" the dogfood re-walk reproduced.
-      connected_html = mount_smoke(ConfirmLive, mount, %{"verified" => "1"})
-      assert connected_html =~ "Email verified"
-      refute connected_html =~ "Couldn&#39;t verify"
-    end
-
-    test "SECURITY (T126): a genuinely REUSED token (a second, separate click) still FAILS — single-use is not weakened into reusable" do
-      result = register!()
-      mount = build_mount(:auth)
-      session = mount_session(mount)
-      token_params = %{"token" => result.raw_verify_token}
-
-      # First click → verified.
-      {:ok, first} = ConfirmLive.mount(token_params, session, %Phoenix.LiveView.Socket{})
-      assert redirect_to(first) =~ "verified=1"
-
-      # A genuine SECOND, separate click of the same link is a distinct request —
-      # its consume legitimately fails and the user is sent to the error flag, NOT
-      # a second false success. (The dedupe is ONLY the same-request dead+connected
-      # double-mount, never across separate requests.)
-      {:ok, second} = ConfirmLive.mount(token_params, session, %Phoenix.LiveView.Socket{})
-      assert redirect_to(second) =~ "error=invalid_token"
-      refute redirect_to(second) =~ "verified=1"
     end
   end
 
-  # A `redirect/2`'d socket carries its target in `socket.redirected`
-  # (`{:redirect, %{to: ...}}` for the disconnected/302 render).
-  defp redirect_to(%Phoenix.LiveView.Socket{redirected: {:redirect, %{to: to}}}), do: to
-  defp redirect_to(%Phoenix.LiveView.Socket{redirected: {:live, _, %{to: to}}}), do: to
-  defp redirect_to(%Phoenix.LiveView.Socket{redirected: other}), do: flunk("expected a redirect, got: #{inspect(other)}")
+  # The button of the page: where it leads.
+  defp press(token) do
+    Plug.Test.conn(:post, "/verify/#{token}")
+    |> Plug.Conn.put_private(:samen_mount, build_mount(:auth))
+    |> AccountController.confirm_email(%{"token" => token})
+    |> Plug.Conn.get_resp_header("location")
+    |> List.first()
+  end
 end

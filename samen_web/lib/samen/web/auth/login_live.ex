@@ -14,6 +14,9 @@ defmodule Samen.Web.Auth.LoginLive do
   password-guessing oracle over the websocket (it reveals ok/error), so there is
   none; the JS-on and JS-off paths are the same request.
 
+  The page a person asked for before signing in comes as `return_to` (`Samen.Web.ReturnPath.login/2`) and goes along with the form
+  and with each provider's link; only a same-site path is carried.
+
   Below the form are the ways on for a person who cannot fill it in: a link per identity provider the host mounted
   (`oidc:`) and configured, "Forgot your password?" and "Create an account". Sign-up and reset both need mail, so a
   deployment that declared it sends none (`Samen.Delivery.MailDeclaredNone`) shows who sets accounts instead.
@@ -26,6 +29,7 @@ defmodule Samen.Web.Auth.LoginLive do
   alias Samen.Delivery.MailDeclaredNone
   alias Samen.Web.Auth.Oidc
   alias Samen.Web.Mount
+  alias Samen.Web.ReturnPath
 
   @impl true
   def mount(_params, session, socket) do
@@ -35,13 +39,13 @@ defmodule Samen.Web.Auth.LoginLive do
 
   @doc false
   def load(socket) do
-    assign(socket, form: blank_form(), error: nil, mail_none?: MailDeclaredNone.declared?())
+    assign(socket, form: blank_form(), error: nil, return_to: nil, mail_none?: MailDeclaredNone.declared?())
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     error = if code = params["error"], do: error_copy(code), else: socket.assigns[:error]
-    {:noreply, assign(socket, error: error)}
+    {:noreply, assign(socket, error: error, return_to: ReturnPath.kept(params["return_to"]))}
   end
 
   # The controller redirects with `?error=rate_limited` for an over-limit caller and
@@ -91,6 +95,7 @@ defmodule Samen.Web.Auth.LoginLive do
           method="post"
         >
           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <input :if={@return_to} type="hidden" name="return_to" value={@return_to} />
 
           <.form_field field={@form[:email]} label={gettext("Email")} type="email" required />
           <.form_field field={@form[:password]} label={gettext("Password")} type="password" required />
@@ -106,7 +111,7 @@ defmodule Samen.Web.Auth.LoginLive do
         </.simple_form>
 
         <p :for={{name, path} <- providers(@samen_mount)} class="login-provider" style="margin:14px 0 0">
-          <a class="btn" href={path}>{gettext("Continue with %{provider}", provider: name)}</a>
+          <a class="btn" href={ReturnPath.with_return(path, @return_to)}>{gettext("Continue with %{provider}", provider: name)}</a>
         </p>
 
         <p :if={not @mail_none?} id="login-links" style="margin:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px">

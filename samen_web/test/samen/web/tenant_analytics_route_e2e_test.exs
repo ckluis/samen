@@ -173,7 +173,7 @@ defmodule Samen.Web.TenantAnalyticsRouteE2ETest do
     assert conn.status == 302,
            "an armed, unauthenticated tenant analytics dead render must not render"
 
-    assert redirected_to(conn) == "/login"
+    assert redirected_to(conn) == "/login?" <> URI.encode_query(return_to: "/analytics?org=#{ctx.org_b}")
 
     body = response(conn, 302)
     refute body =~ "#{@foreign_signup}"

@@ -190,6 +190,42 @@ defmodule Samen.Web.BillingSettingsLiveTest do
       assert out =~ ~s(id="checkout-#{seed.plan.id}")
     end
 
+    test "BILLINGRETURN the page says what happened on the way back from the checkout", %{org_id: org_id} do
+      came_back = fn flag ->
+        {:noreply, socket} =
+          SettingsLive.handle_params(%{"org" => org_id, "checkout" => flag}, "http://localhost/billing/settings?org=#{org_id}&checkout=#{flag}", mount_socket(org_id))
+
+        html(socket)
+      end
+
+      back = came_back.("success")
+      assert back =~ ~s(id="checkout-returned")
+      assert back =~ "as soon as the payment provider reports"
+      refute back =~ "checkout-cancelled"
+
+      left = came_back.("cancel")
+      assert left =~ "Nothing was charged"
+      refute left =~ "checkout-returned"
+
+      for other <- [html(mount_socket(org_id)), came_back.("something else")] do
+        refute other =~ "checkout-returned"
+        refute other =~ "checkout-cancelled"
+      end
+    end
+
+    test "BILLINGCURRENCY an invoice is shown in its own currency, on this page and on the invoices page", %{org_id: org_id, seed: seed} do
+      seed.invoice |> Ash.Changeset.for_update(:update, %{currency: "eur", tax_amount_cents: 4_774}, authorize?: false) |> Ash.update!(authorize?: false)
+      out = mount_socket(org_id) |> html()
+      assert out =~ "€299.00"
+      assert out =~ "€47.74"
+      # the control: the plan is still in dollars
+      assert out =~ "$299.00"
+
+      invoices = mount_smoke(Samen.Web.Billing.InvoicesLive, billing_mount(), %{"org" => org_id})
+      assert invoices =~ "€299.00"
+      assert invoices =~ "€47.74"
+    end
+
     test "checkout launches — redirects to the T20 hosted checkout session URL", %{org_id: org_id, seed: seed} do
       socket = mount_socket(org_id) |> event("checkout", %{"plan_id" => seed.plan.id})
 

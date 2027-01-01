@@ -119,7 +119,7 @@ defmodule PawChart.OperatorAuthzTest do
       conn = get(build_conn() |> init_test_session(%{}), "/operator/accounts")
 
       assert conn.status == 302
-      assert get_resp_header(conn, "location") == ["/login"]
+      assert get_resp_header(conn, "location") == ["/login?return_to=%2Foperator%2Faccounts"]
       refute response(conn, 302) =~ @clinic_name
     end
 

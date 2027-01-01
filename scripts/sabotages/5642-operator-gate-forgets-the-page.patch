@@ -1,0 +1,19 @@
+# SABOTAGE: The gate of the operator pages does not pass on which page it was.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth_gate_test.exs
+# MUST_FAIL: an ANONYMOUS /operator/accounts request is redirected to /login and halted
+diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
+index 289fe5d70..9261aec42 100644
+--- a/samen_web/lib/samen/web/auth_gate.ex
++++ b/samen_web/lib/samen/web/auth_gate.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Web.AuthGate do
+     end
+   end
+ 
+-  defp admit(conn, nil, _otp_app, login_path), do: conn |> redirect(to: Samen.Web.ReturnPath.login(login_path, conn)) |> halt()
++  defp admit(conn, nil, _otp_app, login_path), do: conn |> redirect(to: login_path) |> halt()
+ 
+   defp admit(conn, principal_id, otp_app, login_path) do
+     if operator_role(principal_id, otp_app), do: conn, else: conn |> redirect(to: login_path) |> halt()

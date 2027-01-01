@@ -4364,6 +4364,7 @@ msgid "The %{count} newest; there are more."
 msgstr ""
 
 #: lib/samen/web/billing/plan_live.ex
+#: lib/samen/web/billing/settings_live.ex
 #, elixir-autogen, elixir-format
 msgid "The checkout was left before it was finished. Nothing was charged."
 msgstr ""
@@ -11389,6 +11390,7 @@ msgid "Show all"
 msgstr ""
 
 #: lib/samen/web/auth/confirm_code_live.ex
+#: lib/samen/web/auth/confirm_live.ex
 #: lib/samen/web/auth/email_change_live.ex
 #: lib/samen/web/auth/login_live.ex
 #: lib/samen/web/auth/registration_live.ex
@@ -15604,4 +15606,24 @@ msgstr ""
 #: lib/samen/web/csv/import_live.ex
 #, elixir-autogen, elixir-format
 msgid "the file is not text in UTF-8. In a spreadsheet, save it as “CSV UTF-8” and try again"
+msgstr ""
+
+#: lib/samen/web/auth/confirm_live.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm my address"
+msgstr ""
+
+#: lib/samen/web/auth/confirm_live.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your email address"
+msgstr ""
+
+#: lib/samen/web/auth/confirm_live.ex
+#, elixir-autogen, elixir-format
+msgid "One click, and your address is confirmed."
+msgstr ""
+
+#: lib/samen/web/billing/settings_live.ex
+#, elixir-autogen, elixir-format
+msgid "You are back from the checkout. The subscription and its invoice count here as soon as the payment provider reports them; that takes a moment."
 msgstr ""

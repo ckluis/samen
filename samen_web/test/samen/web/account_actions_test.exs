@@ -245,8 +245,9 @@ defmodule Samen.Web.Operator.AccountActionsTest do
     form = %{"action" => %{"reason" => "abuse"}}
     signed = recycle(post(build_conn(), "/login", %{"login" => %{"email" => ctx.owner.email, "password" => SpineAccounts.password()}}))
 
-    for base <- ["/operator", "/operator-bare"], conn <- [build_conn(), signed] do
-      assert redirected_to(get(conn, "#{base}/accounts/#{ctx.other.org.id}/actions")) == "/login"
+    for base <- ["/operator", "/operator-bare"], {conn, signed?} <- [{build_conn(), false}, {signed, true}] do
+      page = "#{base}/accounts/#{ctx.other.org.id}/actions"
+      assert redirected_to(get(conn, page)) == if(signed?, do: "/login", else: "/login?" <> URI.encode_query(return_to: page))
       assert redirected_to(post(conn, "#{base}/accounts/#{ctx.other.org.id}/actions/suspend", form)) == "/login"
     end
 

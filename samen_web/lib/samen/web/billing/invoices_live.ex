@@ -26,7 +26,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
   use Phoenix.LiveView
 
   import Samen.UI
-  import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1, writable?: 1]
+  import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1, invoice_amount: 2, writable?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
@@ -319,10 +319,10 @@ defmodule Samen.Web.Billing.InvoicesLive do
                     {render_billing_name(inv.__customer__)}
                   </td>
                   <td class="inv-amount" style="font-weight:500;color:#3a3b45">
-                    {dollars(inv.amount_due_cents || 0)}
+                    {invoice_amount(inv, inv.amount_due_cents)}
                   </td>
                   <td class="inv-tax" style="color:var(--muted);font-size:12px">
-                    {tax_display(inv.tax_amount_cents)}
+                    {tax_display(inv)}
                   </td>
                   <td class="inv-status">
                     <.pill variant={invoice_status_variant(inv)}>{invoice_status_label(inv)}</.pill>
@@ -331,7 +331,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
                     {format_date(inv.due_date)}
                   </td>
                   <td class="inv-paid" style="color:var(--muted);font-size:12px">
-                    {if inv.status == :paid, do: dollars(inv.amount_paid_cents || 0), else: "—"}
+                    {if inv.status == :paid, do: invoice_amount(inv, inv.amount_paid_cents), else: "—"}
                   </td>
                   <td :if={writable?(@samen_mount)} class="inv-links" style="font-size:12px">
                     <a
@@ -422,9 +422,8 @@ defmodule Samen.Web.Billing.InvoicesLive do
   # applicable) — rendered as an honest "—", NEVER as "$0.00" (a `0` figure here
   # would falsely claim "tax was computed and is zero"). An explicit `0` (e.g. a
   # fully tax-exempt line the provider DID compute) renders as the real $0.00.
-  defp tax_display(nil), do: "—"
-  defp tax_display(cents) when is_integer(cents), do: dollars(cents)
-  defp tax_display(_), do: "—"
+  defp tax_display(%{tax_amount_cents: cents} = invoice) when is_integer(cents), do: invoice_amount(invoice, cents)
+  defp tax_display(_none), do: "—"
 
   defp format_date(nil), do: "—"
   defp format_date(%DateTime{} = dt), do: Samen.Format.date(dt, zone: "Etc/UTC")

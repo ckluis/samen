@@ -194,7 +194,7 @@ defmodule Samen.Web.HomeLandingTest do
       refute minted == "a-token-the-client-brought"
 
       # the token the client brought opens nothing; the one the sign-in minted opens /home
-      assert brought |> get("/home") |> redirected_to() == "/login"
+      assert brought |> get("/home") |> redirected_to() == "/login?return_to=%2Fhome"
       assert conn |> recycle() |> get("/home") |> html_response(200) =~ account.org_name
     end
 
@@ -233,7 +233,7 @@ defmodule Samen.Web.HomeLandingTest do
       account = onboarded!()
       conn = get(build_conn(), "/home")
 
-      assert redirected_to(conn) == "/login"
+      assert redirected_to(conn) == "/login?return_to=%2Fhome"
       refute conn.resp_body =~ account.org_name
       refute conn.resp_body =~ account.org.id
 
@@ -245,7 +245,8 @@ defmodule Samen.Web.HomeLandingTest do
       account = onboarded!()
       conn = get(build_conn(), "/home?org=#{account.org.id}")
 
-      assert redirected_to(conn) == "/login"
+      # the address it came with goes along, and nothing else of the organisation
+      assert redirected_to(conn) == "/login?" <> URI.encode_query(return_to: "/home?org=#{account.org.id}")
       refute conn.resp_body =~ account.org_name
     end
   end

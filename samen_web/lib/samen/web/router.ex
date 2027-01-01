@@ -1802,6 +1802,9 @@ defmodule Samen.Web.Router do
         private: %{samen_mount: mount, samen_login_path: login_path, samen_code_path: "#{verify_path}/code"}
       )
 
+      # The link of the mail: the page asks, this POST confirms. After the fixed paths below `verify_path`.
+      post("#{verify_path}/:token", Samen.Web.Auth.AccountController, :confirm_email, private: %{samen_mount: mount})
+
       post("#{reset_path}/:token", Samen.Web.Auth.AccountController, :reset,
         private: %{samen_mount: mount, samen_reset_path: reset_path}
       )

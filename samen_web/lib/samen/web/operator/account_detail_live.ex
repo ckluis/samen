@@ -332,7 +332,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                   </:head>
                   <tr :for={inv <- @detail.invoices} class="invoice-row" id={"account-invoice-#{inv.id}"}>
                     <td class="i-status"><.pill variant={invoice_status_variant(inv)}>{Samen.UI.Names.name(inv.status)}</.pill></td>
-                    <td class="i-amount" style="font-weight:500">{dollars(inv.amount_due_cents || 0)}</td>
+                    <td class="i-amount" style="font-weight:500">{Samen.Web.Billing.Live.invoice_amount(inv, inv.amount_due_cents)}</td>
                     <td class="i-due" style="color:var(--muted)">{dt(inv.due_date)}</td>
                     <td class="i-paid" style="color:var(--muted)">{dt(inv.paid_at)}</td>
                     <td class="i-dunning">

@@ -364,7 +364,12 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       a = sso_only_account!()
       {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
-      conn = get(client(), "/verify/#{raw}")
+      # opening the link leaves everything as it is
+      assert client() |> get("/verify/#{raw}") |> html_response(200) =~ "confirm-submit"
+      assert length(identities(a.credential.id)) == 1
+      refute session_revoked?(a.session.id)
+
+      conn = post(client(), "/verify/#{raw}")
       assert location(conn) =~ "verified="
       assert identities(a.credential.id) == []
       assert session_revoked?(a.session.id)
@@ -401,13 +406,13 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       a = sso_only_account!()
       {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, a.credential.id, :email_verify, a.bidx, 3600)
 
-      page = client() |> get(location(get(client(), "/verify/#{raw}"))) |> html_response(200)
+      page = client() |> get(location(post(client(), "/verify/#{raw}"))) |> html_response(200)
       assert page =~ "Email verified"
       assert page =~ "Sign in with your identity provider"
       assert page =~ "Forgot password"
 
       account = register_only!()
-      confirmed = client() |> get(location(get(client(), "/verify/#{account.raw_verify_token}"))) |> html_response(200)
+      confirmed = client() |> get(location(post(client(), "/verify/#{account.raw_verify_token}"))) |> html_response(200)
       assert confirmed =~ "Email verified"
       refute confirmed =~ "Sign in with your identity provider"
     end

@@ -1,0 +1,19 @@
+# SABOTAGE: An invoice in euros is shown in dollars.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_settings_live_test.exs
+# MUST_FAIL: BILLINGCURRENCY
+diff --git a/samen_web/lib/samen/web/billing/live.ex b/samen_web/lib/samen/web/billing/live.ex
+index fc9802349..fafa0fc11 100644
+--- a/samen_web/lib/samen/web/billing/live.ex
++++ b/samen_web/lib/samen/web/billing/live.ex
+@@ -32,7 +32,7 @@ defmodule Samen.Web.Billing.Live do
+   @doc false
+   # An amount of `invoice` as a page shows it: in the currency of the invoice, whatever the others are in.
+   @spec invoice_amount(map(), integer() | nil) :: String.t()
+-  def invoice_amount(invoice, cents), do: Samen.Format.cents(cents || 0, currency: currency(Map.get(invoice, :currency)))
++  def invoice_amount(invoice, cents), do: Samen.Format.cents(cents || 0, currency: "USD")
+ 
+   defp currency(code) when is_binary(code) and code != "", do: String.upcase(code)
+   defp currency(_none), do: "USD"

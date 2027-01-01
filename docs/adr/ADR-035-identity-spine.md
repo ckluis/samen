@@ -281,7 +281,7 @@ discipline). Duplicate email → the same generic "check your inbox" response as
 ### A2 — Email verification (spec §WS-A A2)
 
 Tokenized confirm loop on the §4.2 scheme (`:email_verify`, 7 days, single-use, bidx-bound).
-`GET /verify/:token` consumes → sets `Credential.verified_at` → `auth.email_verified` event.
+`GET /verify/:token` shows a button (a mail scanner that opens the link changes nothing); its `POST /verify/:token` consumes → sets `Credential.verified_at` → `auth.email_verified` event.
 **Capability-limited while unverified** (bounded set, enforced fail-closed): an unverified
 principal may complete onboarding, edit own profile, resend verification, and log out;
 it may NOT send invitations (policy check on the invite action), mint API keys, or pass

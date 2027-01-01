@@ -1,0 +1,19 @@
+# SABOTAGE: A page opened without being signed in leads to the sign-in page and not back.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_return_test.exs
+# MUST_FAIL: RETURNLANDS
+diff --git a/samen_web/lib/samen/web/tenant_authz.ex b/samen_web/lib/samen/web/tenant_authz.ex
+index e6753f594..518c2f426 100644
+--- a/samen_web/lib/samen/web/tenant_authz.ex
++++ b/samen_web/lib/samen/web/tenant_authz.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Web.TenantAuthz do
+       # ARMED + no authenticated principal → render NOTHING. This is the halt that closes the
+       # `handle_params`-on-dead-render bypass.
+       not CurrentOrg.principal?(mount, session) ->
+-        {:halt, Phoenix.LiveView.redirect(socket, to: Samen.Web.ReturnPath.login(login_path(mount), socket))}
++        {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
+ 
+       true ->
+         {:cont,

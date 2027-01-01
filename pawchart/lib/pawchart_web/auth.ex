@@ -66,7 +66,7 @@ defmodule PawChartWeb.Auth do
       not auth_required?() -> conn
       WebAuth.authenticated_user_id(get_session(conn)) -> conn
       spine_session?(get_session(conn)) -> conn
-      true -> conn |> redirect(to: "/login") |> halt()
+      true -> conn |> redirect(to: Samen.Web.ReturnPath.login("/login", conn)) |> halt()
     end
   end
 

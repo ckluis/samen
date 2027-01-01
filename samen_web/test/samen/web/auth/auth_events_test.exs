@@ -13,7 +13,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   | # | Category  | Event kind(s)                       | Real call site |
   |---|-----------|--------------------------------------|-----------------|
   | 1 | signup    | `auth.signup`                        | `Samen.Identity.Register.register/2` (inside the atomic signup transaction) |
-  | 2 | verify    | `auth.email_verified`                | `ConfirmLive.mount/3` (`GET /verify/:token`) |
+  | 2 | verify    | `auth.email_verified`                | `AccountController.confirm_email/2` (`POST /verify/:token`) |
   | 3 | reset     | `auth.password_reset`                | `ResetLive` "reset" (`PUT /reset/:token`) |
   | 4 | invite    | `auth.invite_accepted`               | `Samen.Identity.Invite.accept/3` (notifies org admins — see below) |
   | 5 | SSO link  | `auth.sso_linked`                    | `OidcController.callback/2` |
@@ -72,7 +72,6 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   alias Samen.Identity.Register
   alias Samen.Web.Auth
   alias Samen.Web.Auth.AccountController
-  alias Samen.Web.Auth.ConfirmLive
   alias Samen.Web.Auth.OidcController
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Auth.Totp
@@ -248,6 +247,15 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       |> Ash.read!(authorize?: false)
 
     user
+  end
+
+  # The button of the page a confirmation link leads to; where it leads.
+  defp confirm_email(token) do
+    session_conn(:post, "/verify/#{token}")
+    |> put_private(:samen_mount, mount())
+    |> AccountController.confirm_email(%{"token" => token})
+    |> get_resp_header("location")
+    |> List.first()
   end
 
   defp session_conn(method, path) do
@@ -599,17 +607,11 @@ defmodule Samen.Web.Auth.AuthEventsTest do
   # ===========================================================================
 
   describe "ADR-035 A10 — auth.email_verified (closes T03's notify half)" do
-    test "notified + audited on a real GET /verify/:token consume" do
+    test "notified + audited on a real POST /verify/:token consume" do
       result = register!()
       user = user_for!(result.credential.id)
-      session = mount_session(mount())
 
-      {:ok, socket} = ConfirmLive.mount(%{"token" => result.raw_verify_token}, session, %Phoenix.LiveView.Socket{})
-      # T126 — the dead-render consume now REDIRECTS to the ?verified=1 status
-      # flag (the double-mount guard). The consume itself still fired on this
-      # mount, proven by the audit + notify assertions below.
-      assert {:redirect, %{to: to}} = socket.redirected
-      assert to =~ "verified=1"
+      assert confirm_email(result.raw_verify_token) =~ "verified=1"
 
       assert_notified!(user.id, "auth.email_verified")
       assert_audited!(result.credential.id, "identity.auth.email_verified")
@@ -653,9 +655,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
     test "auth.email_verified's rendered_body is a vt_ vault token — never the plaintext account email at rest" do
       result = register!()
       user = user_for!(result.credential.id)
-      session = mount_session(mount())
-
-      {:ok, _socket} = ConfirmLive.mount(%{"token" => result.raw_verify_token}, session, %Phoenix.LiveView.Socket{})
+      confirm_email(result.raw_verify_token)
 
       [notification] =
         Notification

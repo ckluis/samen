@@ -81,7 +81,7 @@ defmodule PawChart.AuthSpineSessionGateTest do
 
     refused = gate("not-a-live-token")
     assert refused.halted
-    assert get_resp_header(refused, "location") == ["/login"]
+    assert get_resp_header(refused, "location") == ["/login?return_to=%2Fnotifications"]
   end
 
   test "an armed host refuses a REVOKED session and an EXPIRED one, while the live one beside them passes" do
@@ -100,7 +100,7 @@ defmodule PawChart.AuthSpineSessionGateTest do
     for {name, raw} <- [revoked: revoked_raw, expired: expired_raw] do
       refused = gate(raw)
       assert refused.halted, "#{name} session was admitted"
-      assert get_resp_header(refused, "location") == ["/login"]
+      assert get_resp_header(refused, "location") == ["/login?return_to=%2Fnotifications"]
     end
 
     refute gate(live_raw).halted

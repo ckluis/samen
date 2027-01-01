@@ -41,7 +41,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
-  import Samen.Web.Billing.Live, only: [acting: 3, assign_mount: 2, billing_sidebar: 1, writable?: 1]
+  import Samen.Web.Billing.Live, only: [acting: 3, assign_mount: 2, billing_sidebar: 1, invoice_amount: 2, writable?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Billing.Checkout
@@ -88,7 +88,7 @@ defmodule Samen.Web.Billing.SettingsLive do
     user_id = Samen.Web.Settings.Reads.reresolve_user(socket, params, org_id)
 
     {:noreply,
-     socket |> assign(org_id: org_id, user_id: user_id, return_to: return_path(uri), current_uri: uri) |> LoadOnce.params({org_id, user_id}, &load(&1, org_id))}
+     socket |> assign(org_id: org_id, user_id: user_id, return_to: return_path(uri), current_uri: uri, returned: params["checkout"]) |> LoadOnce.params({org_id, user_id}, &load(&1, org_id))}
   end
 
   @doc false
@@ -273,7 +273,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   end
 
   defp ensure_return_to(socket) do
-    if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
+    socket |> assign_new(:return_to, fn -> nil end) |> assign_new(:returned, fn -> nil end)
   end
 
   defp ensure_current_uri(socket) do
@@ -381,9 +381,8 @@ defmodule Samen.Web.Billing.SettingsLive do
   defp dollars(cents) when is_integer(cents), do: Samen.Format.cents(cents)
   defp dollars(_), do: Samen.Format.cents(0)
 
-  defp tax_display(nil), do: "—"
-  defp tax_display(cents) when is_integer(cents), do: dollars(cents)
-  defp tax_display(_), do: "—"
+  defp tax_display(%{tax_amount_cents: cents} = invoice) when is_integer(cents), do: invoice_amount(invoice, cents)
+  defp tax_display(_none), do: "—"
 
   defp format_date(nil), do: "—"
   defp format_date(%DateTime{} = dt), do: Samen.Format.date(dt, zone: "Etc/UTC")
@@ -425,6 +424,12 @@ defmodule Samen.Web.Billing.SettingsLive do
               <div :if={@portal_error} class="card form-error" id="portal-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px;margin-bottom:14px">
                 {@portal_error}
               </div>
+              <p :if={@returned == "success"} id="checkout-returned" role="status" class="card" style="padding:10px 14px;margin-bottom:14px">
+                {gettext("You are back from the checkout. The subscription and its invoice count here as soon as the payment provider reports them; that takes a moment.")}
+              </p>
+              <p :if={@returned == "cancel"} id="checkout-cancelled" role="status" class="card" style="padding:10px 14px;margin-bottom:14px">
+                {gettext("The checkout was left before it was finished. Nothing was charged.")}
+              </p>
               <.error_state :if={@billing_actor_failed?} class="billing-role-error" body={gettext("We couldn't check your role right now. Billing actions are hidden until we can.")} retry_event="retry_load" />
 
               <div id="plan-picker">
@@ -530,8 +535,8 @@ defmodule Samen.Web.Billing.SettingsLive do
                   </:head>
                   <tr :for={inv <- @recent_invoices.items} class="settings-invoice-row" id={"settings-invoice-#{inv.id}"}>
                     <td>{render_billing_name(inv.__customer__)}</td>
-                    <td style="font-weight:500;color:#3a3b45">{dollars(inv.amount_due_cents || 0)}</td>
-                    <td style="color:var(--muted);font-size:12px">{tax_display(inv.tax_amount_cents)}</td>
+                    <td style="font-weight:500;color:#3a3b45">{invoice_amount(inv, inv.amount_due_cents)}</td>
+                    <td style="color:var(--muted);font-size:12px">{tax_display(inv)}</td>
                     <td><.pill variant={if inv.status == :paid, do: "ok", else: "info"}>{Samen.UI.Names.name(inv.status)}</.pill></td>
                     <td style="color:var(--muted);font-size:12px">{format_date(inv.due_date)}</td>
                     <td style="font-size:12px">

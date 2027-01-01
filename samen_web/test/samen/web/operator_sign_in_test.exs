@@ -146,10 +146,12 @@ defmodule Samen.Web.OperatorSignInTest do
     paths
   end
 
-  defp assert_refused_everywhere(conn) do
+  defp assert_refused_everywhere(conn, carried? \\ false) do
     for path <- console_paths() do
       refused = get(conn, path)
-      assert redirected_to(refused) == "/login", "#{path} was not refused: #{refused.status}"
+      # nobody is signed in: the page that was asked for goes along; somebody without the role gets the sign-in page alone
+      login = if carried?, do: "/login?" <> URI.encode_query(return_to: path), else: "/login"
+      assert redirected_to(refused) == login, "#{path} was not refused: #{refused.status}"
     end
   end
 
@@ -160,7 +162,7 @@ defmodule Samen.Web.OperatorSignInTest do
 
       case answer.status do
         200 -> :ok
-        302 -> refute redirected_to(answer) == "/login", "#{path} refused the operator"
+        302 -> refute String.starts_with?(redirected_to(answer), "/login"), "#{path} refused the operator"
         other -> flunk("#{path} answered #{other}")
       end
     end
@@ -191,7 +193,7 @@ defmodule Samen.Web.OperatorSignInTest do
   describe "the console is for the operator organisation's owner or admin" do
     test "anonymous is sent to the sign-in page on every route; control: the operator is not" do
       operator = operator!()
-      assert_refused_everywhere(build_conn())
+      assert_refused_everywhere(build_conn(), true)
 
       assert_admitted_everywhere(signed_in(operator))
       assert html_response(get(signed_in(operator), "/operator/accounts"), 200) =~ "Operator plane"
@@ -268,7 +270,7 @@ defmodule Samen.Web.OperatorSignInTest do
       credential = credential_id(operator.email)
 
       conn = Phoenix.ConnTest.init_test_session(build_conn(), %{"samen_current_user" => credential})
-      assert_refused_everywhere(conn)
+      assert_refused_everywhere(conn, true)
 
       # control: the same person through the framework session is admitted
       assert_admitted_everywhere(signed_in(operator))

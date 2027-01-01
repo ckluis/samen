@@ -95,6 +95,9 @@ defmodule Samen.Web.TenantAuthzLiveTest do
     %{victim_org: victim_org, attacker_org: attacker_org}
   end
 
+  # The sign-in page, with the page that was asked for.
+  defp asked(path), do: "/login?" <> URI.encode_query(return_to: path)
+
   defp person!(org_id, display_name, first, last) do
     Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
@@ -147,7 +150,7 @@ defmodule Samen.Web.TenantAuthzLiveTest do
 
       # The on_mount halt fires BEFORE handle_params/3 can overwrite the org.
       assert conn.status == 302, "an armed, unauthenticated tenant dead render must not render"
-      assert redirected_to(conn) == "/login"
+      assert redirected_to(conn) == asked("/crm/contacts?org=#{ctx.victim_org}")
 
       body = response(conn, 302)
       refute body =~ @victim_name
@@ -159,15 +162,19 @@ defmodule Samen.Web.TenantAuthzLiveTest do
     test "the LIVE mount is REFUSED", ctx do
       SecurityHost.arm!()
 
-      assert {:error, {:redirect, %{to: "/login"}}} =
+      assert {:error, {:redirect, %{to: to}}} =
                live(build_conn(), "/crm/contacts?org=#{ctx.victim_org}")
+
+      assert to == asked("/crm/contacts?org=#{ctx.victim_org}")
     end
 
     test "the same request on the CRM DASHBOARD (a sibling mounted surface) is REFUSED too", ctx do
       SecurityHost.arm!()
 
-      assert {:error, {:redirect, %{to: "/login"}}} =
+      assert {:error, {:redirect, %{to: to}}} =
                live(build_conn(), "/crm/dashboard?org=#{ctx.victim_org}")
+
+      assert to == asked("/crm/dashboard?org=#{ctx.victim_org}")
     end
   end
 
@@ -253,11 +260,13 @@ defmodule Samen.Web.TenantAuthzLiveTest do
     test "armed + unauthenticated: the settings invitations surface is REFUSED", ctx do
       SecurityHost.arm!()
 
-      assert {:error, {:redirect, %{to: "/login"}}} =
+      assert {:error, {:redirect, %{to: to}}} =
                live(
                  build_conn(),
                  "/settings/invitations?org=#{ctx.victim_org}&user=some-victim-admin"
                )
+
+      assert to == asked("/settings/invitations?org=#{ctx.victim_org}&user=some-victim-admin")
     end
 
     test "armed + authenticated: a `?user=` cannot re-derive identity", ctx do
@@ -300,8 +309,10 @@ defmodule Samen.Web.TenantAuthzLiveTest do
     test "unauthenticated `?credential_id=<victim>` is REFUSED on an ARMED host" do
       SecurityHost.arm!()
 
-      assert {:error, {:redirect, %{to: "/login"}}} =
+      assert {:error, {:redirect, %{to: to}}} =
                live(build_conn(), "/settings/security/2fa?credential_id=#{Ash.UUID.generate()}")
+
+      assert to =~ ~r"^/login\?return_to=%2Fsettings%2Fsecurity%2F2fa"
     end
 
     test "unauthenticated `?credential_id=<victim>` is REFUSED while DISARMED too" do
@@ -309,8 +320,10 @@ defmodule Samen.Web.TenantAuthzLiveTest do
       # disables 2FA and re-enrolls secrets on a named credential.
       SecurityHost.disarm!()
 
-      assert {:error, {:redirect, %{to: "/login"}}} =
+      assert {:error, {:redirect, %{to: to}}} =
                live(build_conn(), "/settings/security/2fa?credential_id=#{Ash.UUID.generate()}")
+
+      assert to =~ ~r"^/login\?return_to=%2Fsettings%2Fsecurity%2F2fa"
     end
 
     test "the dead render is refused too (no page, no credential id echoed)" do
@@ -320,8 +333,10 @@ defmodule Samen.Web.TenantAuthzLiveTest do
       conn = get(build_conn(), "/settings/security/2fa?credential_id=#{victim_credential}")
 
       assert conn.status == 302
-      assert redirected_to(conn) == "/login"
-      refute response(conn, 302) =~ victim_credential
+      # the address that was asked for goes along to the sign-in page; the answer names the credential nowhere else
+      asked = asked("/settings/security/2fa?credential_id=#{victim_credential}")
+      assert redirected_to(conn) == asked
+      refute conn |> response(302) |> String.replace(asked, "") =~ victim_credential
     end
   end
 
@@ -373,10 +388,12 @@ defmodule Samen.Web.TenantAuthzLiveTest do
       for path <- ["/ai/agents", "/ai/agents/#{Ash.UUID.generate()}"] do
         conn = get(build_conn(), "#{path}?org=#{ctx.victim_org}")
         assert conn.status == 302, "#{path} served an armed, unauthenticated dead render"
-        assert redirected_to(conn) == "/login"
+        assert redirected_to(conn) == asked("#{path}?org=#{ctx.victim_org}")
 
-        assert {:error, {:redirect, %{to: "/login"}}} =
+        assert {:error, {:redirect, %{to: to}}} =
                  live(build_conn(), "#{path}?org=#{ctx.victim_org}")
+
+        assert to == asked("#{path}?org=#{ctx.victim_org}")
       end
     end
 

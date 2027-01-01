@@ -122,6 +122,7 @@ defmodule Samen.Web.Auth.SessionController do
   alias Samen.Web.Auth.TotpStepUp
   alias Samen.Web.Mount
   alias Samen.Web.RateLimit
+  alias Samen.Web.ReturnPath
 
   @default_return "/"
 
@@ -167,11 +168,11 @@ defmodule Samen.Web.Auth.SessionController do
 
           _ ->
             audit_login_failed(mount, email)
-            redirect(conn, to: "#{login_path(conn)}?error=1")
+            redirect(conn, to: ReturnPath.with_return("#{login_path(conn)}?error=1", params["return_to"]))
         end
 
       {:error, :rate_limited} ->
-        rate_limited(conn, login_path(conn))
+        redirect(conn, to: ReturnPath.with_return("#{login_path(conn)}?error=rate_limited", params["return_to"]))
     end
   end
 
@@ -884,7 +885,7 @@ defmodule Samen.Web.Auth.SessionController do
   # What counts as a same-site path is the one rule in `Samen.Web.ReturnPath` (Phoenix's
   # `classify_local_path/1`): a path starting `//`, a backslash or a tab directly after the slash, an absolute URL and a bare host are the
   # landing, never the supplied value.
-  defp safe_return(path, mount), do: Samen.Web.ReturnPath.safe(path, default_return(mount))
+  defp safe_return(path, mount), do: ReturnPath.safe(path, default_return(mount))
 
   defp default_return(mount), do: Mount.label(mount, :tenant_landing, @default_return)
 end

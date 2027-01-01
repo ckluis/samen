@@ -4,35 +4,12 @@ defmodule Samen.Web.Auth.ConfirmLive do
   `GET /verify/:token` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor
   public** (ADR-035 §6): no org data rendered.
 
-  On the disconnected (dead) render mount, consumes the raw `:token` path param
-  through `Samen.Identity.Confirm.consume/2` — a single atomic, single-use,
-  expiring token consume (`Samen.Auth.TokenConsume`) that sets
-  `Credential.verified_at` on success — and then **redirects** to a NON-secret
-  `?verified=1` / `?error=invalid_token` status flag. `{:error, :invalid_token}`
-  renders the SAME generic "this link is invalid or has expired" copy whether
-  the token was never real, already consumed, or expired — no distinguishing
-  oracle.
-
-  ## Double-mount guard (T126, ADR-042)
-
-  Since ADR-042 the platform ships a real LiveSocket client, so a `live(...)`
-  route mounts TWICE in a browser: the disconnected (dead) HTTP render, then the
-  connected socket join. A naive consume-on-EVERY-mount consumed the token on the
-  dead render (success) and RE-consumed the now-spent token on the connected
-  mount (`{:error, :invalid_token}`) — the connected render is authoritative, so
-  a real user saw a FALSE "Couldn't verify this link" even though the account WAS
-  verified server-side (the T49 dogfood re-walk regression).
-
-  The fix mirrors the T110 controller-POST paths (`AccountController`): the
-  mutating consume runs EXACTLY ONCE on the dead render, then `redirect/2`s to a
-  `?verified=1` / `?error=invalid_token` status flag. Because the dead render
-  returns a 302, no socket ever connects to `/verify/:token`, so the connected
-  re-mount never fires a second consume. The redirect target's own dead+connected
-  double-mount is inert — it only READS the flag (`verified?/error` clauses
-  below). Single-use is UNWEAKENED: a genuine second click is a separate request
-  whose consume legitimately fails → `?error=invalid_token`. No-JS is unbroken:
-  the dead render still consumes and the 302 + status render both work without a
-  socket.
+  Opening the link changes nothing: a mail program that looks at links beforehand must not answer for the person, and the page
+  mounts twice in a browser (ADR-042). The page looks whether the link is still good (`Samen.Identity.Confirm.open?/2`, reads only)
+  and shows a button; the button posts to `Samen.Web.Auth.AccountController.confirm_email/2`, the one place the token is consumed
+  (single-use, expiring), which redirects back to a NON-secret `?verified=1` / `?verified=no_sign_in` / `?error=invalid_token`
+  status flag. It is a plain form, so it works without JavaScript. A token that was never real, was used or has expired gets the
+  SAME "this link is invalid or has expired" copy: no distinguishing oracle.
   """
   use Phoenix.LiveView
   use Gettext, backend: Samen.Web.Gettext
@@ -40,62 +17,42 @@ defmodule Samen.Web.Auth.ConfirmLive do
   alias Samen.Identity.Confirm
   alias Samen.Web.Mount
 
-  # Status-flag render clauses (the redirect target) — flag-first so
-  # `/verify/:token?verified=1` reads the flag and NEVER re-runs the consume.
+  # Status-flag render clauses (the redirect target): the flag is read before the token.
   @impl true
-  def mount(%{"verified" => "1"}, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
-    {:ok, assign(socket, verified?: true, no_sign_in?: false, error: nil)}
-  end
+  def mount(%{"verified" => flag}, session, socket) when flag in ["1", "no_sign_in"],
+    do: {:ok, socket |> Samen.Web.Live.assign_mount(session) |> assign(state: :verified, no_sign_in?: flag == "no_sign_in")}
 
-  def mount(%{"verified" => "no_sign_in"}, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
-    {:ok, assign(socket, verified?: true, no_sign_in?: true, error: nil)}
-  end
-
-  def mount(%{"error" => code}, session, socket) do
-    socket = Samen.Web.Live.assign_mount(socket, session)
-    {:ok, assign(socket, verified?: false, no_sign_in?: false, error: consume_error_code(code))}
-  end
+  def mount(%{"error" => _code}, session, socket), do: {:ok, socket |> Samen.Web.Live.assign_mount(session) |> assign(state: :invalid)}
 
   def mount(%{"token" => token}, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
-    mount = socket.assigns.samen_mount
-
-    # The ONE mutating consume, on the dead render only, then redirect to the
-    # status flag (see moduledoc "Double-mount guard").
-    flag =
-      case Confirm.consume(token, mods(mount, socket)) do
-        # an account with no password has no way to sign in once its identities are gone: the page says so
-        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
-        {:ok, _} -> "verified=1"
-        # a token that is not valid and any other refusal of the proof read alike: no crash page, no detail
-        {:error, _reason} -> "error=invalid_token"
-      end
-
-    {:ok, redirect(socket, to: "#{verify_action(mount, token)}?#{flag}")}
+    open? = Confirm.open?(mods(socket.assigns.samen_mount, socket), token)
+    {:ok, assign(socket, state: if(open?, do: :open, else: :invalid), token: token)}
   end
 
-  # Generic, no-oracle copy — an absent, expired, wrong-context, or
-  # already-consumed token all collapse to the SAME message.
-  defp consume_error_code(_code), do: gettext("This link is invalid or has expired.")
+  @doc "The page's path for `mount` and `token`."
+  @spec path(Mount.t(), String.t()) :: String.t()
+  def path(%Mount{} = mount, token), do: "#{Mount.label(mount, :verify_path, "/verify")}/#{token}"
 
-  defp verify_action(%Mount{} = mount, token), do: "#{Mount.label(mount, :verify_path, "/verify")}/#{token}"
-
-  defp mods(%Mount{} = mount, socket) do
+  @doc false
+  # `source` is the page's socket or the request's conn.
+  def mods(%Mount{} = mount, source) do
     %{
       credential: Mount.resource(mount, Credential),
       auth_token: Mount.resource(mount, AuthToken),
       # ADR-035 §5 A10 (T09) — optional notify seam (`Samen.Identity.Confirm`'s
-      # `mods[:user]`): wires the real `GET /verify/:token` surface to the
+      # `mods[:user]`): wires the real `/verify/:token` surface to the
       # welcome notification, in addition to the existing `email_verified` audit.
       user: Mount.resource(mount, User),
       user_identity: Mount.resource(mount, UserIdentity),
       session: Mount.resource(mount, Session),
-      on_sessions_revoked: &Samen.Web.Auth.SessionSockets.disconnect(socket.endpoint, &1),
+      on_sessions_revoked: &disconnect(source, &1),
       repo: mount.repo
     }
   end
+
+  defp disconnect(%Phoenix.LiveView.Socket{endpoint: endpoint}, digests), do: Samen.Web.Auth.SessionSockets.disconnect(endpoint, digests)
+  defp disconnect(conn, digests), do: Samen.Web.Auth.SessionSockets.disconnect(conn, digests)
 
   # -- render ------------------------------------------------------------------
 
@@ -104,18 +61,27 @@ defmodule Samen.Web.Auth.ConfirmLive do
     ~H"""
     <div id="auth-confirm" class="wrap" style="max-width:420px;margin:60px auto">
       <div class="card" style="padding:28px 24px">
-        <h2 :if={@verified?} id="confirm-ok" style="margin:0 0 4px">{gettext("Email verified")}</h2>
-        <p :if={@verified?} style="margin:0;color:var(--muted)">
-          {gettext("Your email address is confirmed — you're all set.")}
-        </p>
-        <p :if={@verified? and @no_sign_in?} id="confirm-no-sign-in" style="margin:12px 0 0">
-          {gettext("Sign in with your identity provider, or set a password with \"Forgot password\".")}
-        </p>
-
-        <h2 :if={not @verified?} id="confirm-error-title" style="margin:0 0 4px">
-          {gettext("Couldn't verify this link")}
-        </h2>
-        <p :if={not @verified?} id="confirm-error" style="margin:0;color:#B91C1C">{@error}</p>
+        <%= case @state do %>
+          <% :open -> %>
+            <h2 style="margin:0 0 4px">{gettext("Confirm your email address")}</h2>
+            <p style="margin:0 0 14px;color:var(--muted)">{gettext("One click, and your address is confirmed.")}</p>
+            <form id="confirm-form" method="post" action={path(@samen_mount, @token)}>
+              <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token_for(path(@samen_mount, @token))} />
+              <button type="submit" class="btn primary" id="confirm-submit">{gettext("Confirm my address")}</button>
+            </form>
+          <% :verified -> %>
+            <h2 id="confirm-ok" style="margin:0 0 4px">{gettext("Email verified")}</h2>
+            <p style="margin:0;color:var(--muted)">
+              {gettext("Your email address is confirmed — you're all set.")}
+            </p>
+            <p :if={@no_sign_in?} id="confirm-no-sign-in" style="margin:12px 0 0">
+              {gettext("Sign in with your identity provider, or set a password with \"Forgot password\".")}
+            </p>
+            <p style="margin:16px 0 0"><a href={Mount.label(@samen_mount, :login_path, "/login")} id="confirm-sign-in">{gettext("Sign in")}</a></p>
+          <% :invalid -> %>
+            <h2 id="confirm-error-title" style="margin:0 0 4px">{gettext("Couldn't verify this link")}</h2>
+            <p id="confirm-error" style="margin:0;color:#B91C1C">{gettext("This link is invalid or has expired.")}</p>
+        <% end %>
       </div>
     </div>
     """

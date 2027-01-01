@@ -260,7 +260,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
       refute redirected_to(sign_in("demo@example.com", old)) == "/home"
       assert redirected_to(sign_in("demo@example.com", new)) == "/home"
-      assert signed_in |> get("/home") |> redirected_to() == "/login"
+      assert signed_in |> get("/home") |> redirected_to() == "/login?return_to=%2Fhome"
       refute changed.log =~ new
     end
 
@@ -345,7 +345,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
 
       refute redirected_to(sign_in(address, old)) == "/home"
       assert redirected_to(sign_in(address, new)) == "/home"
-      assert session |> get("/home") |> redirected_to() == "/login"
+      assert session |> get("/home") |> redirected_to() == "/login?return_to=%2Fhome"
       refute result.log =~ new
 
       credential = credential_for(address)

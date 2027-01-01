@@ -1,0 +1,19 @@
+# SABOTAGE: Somebody without the operator role signs in and lands on the sign-in page again.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: a page asks for the operator role itself
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index b430df939..6ef729b4d 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Web.Operator.Authz do
+       # Nobody is signed in: the sign-in leads back here. Somebody without the role is not sent here again.
+       _ ->
+         login = login_path(mount)
+-        {:halt, Phoenix.LiveView.redirect(socket, to: if(principal, do: login, else: Samen.Web.ReturnPath.login(login, socket)))}
++        {:halt, Phoenix.LiveView.redirect(socket, to: Samen.Web.ReturnPath.login(login, socket))}
+     end
+   end
+ 
