@@ -154,8 +154,10 @@ samen_core/lib/samen/crm/account_link.ex	domain_match/2	1	billing,crm	asks	Samen
 samen_core/lib/samen/delivery/marketing_receipt_lookup.ex	lookup/2	1	marketing	open	a bounce or a complaint is recorded, so nobody is mailed again
 samen_core/lib/samen/factory.ex	*	1	none
 samen_core/lib/samen/feature_flags/cache.ex	*	1	none
-samen_core/lib/samen/files.ex	*	3	none
+samen_core/lib/samen/files.ex	*	4	none
 samen_core/lib/samen/files/erasure.ex	*	1	none
+samen_core/lib/samen/files/scan_sweep_worker.ex	*	1	none
+samen_core/lib/samen/files/scan_worker.ex	*	1	none
 samen_core/lib/samen/fleet/registry.ex	*	5	none
 samen_core/lib/samen/fleet/resolution.ex	*	1	none
 samen_core/lib/samen/identity/account_command.ex	*	2	none

@@ -5,9 +5,10 @@
 # TEST_FILES: test/samen/web/tenant_role_files_test.exs
 # MUST_FAIL: uploading is a member's
 diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/web/files/upload_live.ex
+index 0b743c718..fe6044907 100644
 --- a/samen_web/lib/samen/web/files/upload_live.ex
 +++ b/samen_web/lib/samen/web/files/upload_live.ex
-@@ -155,7 +155,7 @@
+@@ -160,7 +160,7 @@ defmodule Samen.Web.Files.UploadLive do
          {:noreply, assign(socket, upload_error: gettext("upload not permitted on this plane"))}
  
        # Uploading is a member's (the kernel's `File` create is `RoleAtLeast :member`); the handler checks it itself.
@@ -15,4 +16,4 @@ diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/
 +      not (TenantActor.member?(socket) or true) ->
          {:noreply, assign(socket, upload_error: gettext("your role can view files but not upload them"), upload_result: nil)}
  
-       true ->
+       Samen.Files.ready() != :ok ->

@@ -160,6 +160,11 @@ defmodule Samen.Web.Files.PreviewLive do
                       <.sentence text={gettext("<strong>Quarantined</strong> — this file is held pending a virus scan. Preview and download are refused until the file is promoted to :active.")} />
                     </div>
 
+                  <% @file.status == :infected -> %>
+                    <div id="preview-infected" style="border:1px solid #B91C1C;padding:12px;border-radius:6px;margin-top:16px">
+                      <.sentence text={gettext("<strong>Locked</strong> — the virus scanner found something in this file. Nobody can open or download it.")} />
+                    </div>
+
                   <% operator_plane?(@samen_mount) -> %>
                     <div id="preview-operator-refused" style="border:1px solid #B91C1C;padding:12px;border-radius:6px;margin-top:16px">
                       {gettext("Byte download refused on the operator plane — bytes have no partial reveal representation. To view the file, use the tenant plane.")}

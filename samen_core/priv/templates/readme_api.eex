@@ -87,7 +87,7 @@ do on `/settings/feedback`. A key needs the scope `support.feedback`, and its te
 listed only when the key's scopes and role allow its route. It is read-only, and a protected field is always `••••`.
 `GET /api/help` lists what a key may do, and `GET /api/help/openapi.json` is the same as an OpenAPI 3.1 document, for
 client generators. The committed `openapi.v1.json` describes the whole API, with every protected field as masked; the
-gate's `samen.verify.openapi` step fails when it and the API differ.<%= payments_readme %>
+gate's `samen.verify.openapi` step fails when it and the API differ.<%= payments_readme %><%= files_readme %>
 
 # @@row-security-begin@@
 ## The second lock

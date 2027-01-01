@@ -1,0 +1,19 @@
+# SABOTAGE: files on a volume that is not mounted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_storage_test.exs
+# MUST_FAIL: ROOTMUSTEXIST
+diff --git a/samen_core/lib/samen/files/storage/local.ex b/samen_core/lib/samen/files/storage/local.ex
+index 404709ee7..f2ec4288f 100644
+--- a/samen_core/lib/samen/files/storage/local.ex
++++ b/samen_core/lib/samen/files/storage/local.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Files.Storage.Local do
+   end
+ 
+   defp existing(root, config) do
+-    if Map.get(config, :root_must_exist) == true and not File.dir?(root),
++    if Map.get(config, :root_must_exist) == true and not is_binary(root),
+       do: {:error, :not_configured},
+       else: {:ok, root}
+   end

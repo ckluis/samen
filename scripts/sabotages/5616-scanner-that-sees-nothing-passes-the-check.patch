@@ -1,0 +1,19 @@
+# SABOTAGE: scanner that sees nothing passes the check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SCANNERASKED
+diff --git a/samen_core/lib/samen/files.ex b/samen_core/lib/samen/files.ex
+index 0972817ac..e4d3fc719 100644
+--- a/samen_core/lib/samen/files.ex
++++ b/samen_core/lib/samen/files.ex
+@@ -251,7 +251,7 @@ defmodule Samen.Files do
+          {:ok, harmless} <- run_scan(scanner, "a harmless line of text\n", config),
+          {:ok, test_file} <- run_scan(scanner, Enum.join(@test_file), config) do
+       cond do
+-        test_file == :clean -> {:error, :missed_the_test_file}
++        test_file == :none -> {:error, :missed_the_test_file}
+         harmless != :clean -> {:error, :refused_a_harmless_file}
+         true -> :ok
+       end

@@ -10,9 +10,18 @@ defmodule Samen.Files.Storage.Local do
   ## Root resolution
 
   The storage root is taken from `config[:root]` (a host- or per-env-supplied
-  directory). Absent an explicit root it falls back to a stable subdirectory of the
-  system temp dir, so the adapter is always `configured?/1 == true` and works out of
-  the box in dev/CI. Keys are stored as files beneath the root.
+  directory). In development and test an absent root falls back to a stable
+  subdirectory of the system temp dir, so the adapter works out of the box there.
+  Keys are stored as files beneath the root.
+
+  In a production build (`Samen.Kms.prod?/1`) there is no such fallback: a host clears
+  its temp dir, so a file kept there is a file that will be lost. Without a root
+  `configured?/1` is `false` and every operation answers `{:error, :not_configured}`.
+
+  `root_must_exist: true` in the config also refuses while the root is not an existing
+  directory. Set it when the root is on a mounted volume: without it a forgotten mount
+  goes unnoticed, and the files land on the disk the next deploy throws away.
+  `:env_reader` is a test-only seam (default `&Mix.env/0`).
 
   ## Key safety
 
@@ -37,7 +46,7 @@ defmodule Samen.Files.Storage.Local do
   @default_subdir "samen_core_files"
 
   @impl Samen.Files.Storage
-  def configured?(config) when is_map(config), do: is_binary(root(config))
+  def configured?(config) when is_map(config), do: match?({:ok, _}, root(config))
   def configured?(_), do: false
 
   @impl Samen.Files.Storage
@@ -85,10 +94,10 @@ defmodule Samen.Files.Storage.Local do
   def presign_get(key, config) when is_binary(key) and is_map(config) do
     # Local storage serves bytes through the app's plane-gated /files route; there
     # is no external signed URL. Return the framework-relative path the web layer
-    # mounts. Fail-closed on an unsafe key.
-    case safe_relative_key(key) do
-      {:ok, safe} -> {:ok, "/files/" <> safe}
-      {:error, reason} -> {:error, reason}
+    # mounts. Fail-closed on an unsafe key, and without a root there is nothing to serve.
+    with {:ok, safe} <- safe_relative_key(key),
+         {:ok, _root} <- root(config) do
+      {:ok, "/files/" <> safe}
     end
   end
 
@@ -98,8 +107,9 @@ defmodule Samen.Files.Storage.Local do
 
   # Resolve the on-disk absolute path for a key, refusing traversal/unsafe keys.
   defp resolve_path(key, config) do
-    with {:ok, safe} <- safe_relative_key(key) do
-      {:ok, Path.join(root(config), safe)}
+    with {:ok, safe} <- safe_relative_key(key),
+         {:ok, root} <- root(config) do
+      {:ok, Path.join(root, safe)}
     end
   end
 
@@ -117,8 +127,20 @@ defmodule Samen.Files.Storage.Local do
 
   defp root(config) do
     case Map.get(config, :root) do
-      root when is_binary(root) and root != "" -> root
-      _ -> Path.join(System.tmp_dir!(), @default_subdir)
+      root when is_binary(root) and root != "" -> existing(root, config)
+      _ -> temp_root(config)
     end
+  end
+
+  defp existing(root, config) do
+    if Map.get(config, :root_must_exist) == true and not File.dir?(root),
+      do: {:error, :not_configured},
+      else: {:ok, root}
+  end
+
+  defp temp_root(config) do
+    if Samen.Kms.prod?(Map.get(config, :env_reader) || (&Mix.env/0)),
+      do: {:error, :not_configured},
+      else: {:ok, Path.join(System.tmp_dir!(), @default_subdir)}
   end
 end

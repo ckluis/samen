@@ -1,0 +1,19 @@
+# SABOTAGE: upload enqueues no scan
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SCANENQUEUED
+diff --git a/samen_core/lib/samen/files.ex b/samen_core/lib/samen/files.ex
+index 0972817ac..19fd6ee3e 100644
+--- a/samen_core/lib/samen/files.ex
++++ b/samen_core/lib/samen/files.ex
+@@ -722,7 +722,7 @@ defmodule Samen.Files do
+         # built from values we already hold (the org_id in hand + the resource's
+         # quarantine default) so the token-only row lands regardless of load state.
+         emit_audit(meta.repo, %{id: file.id, org_id: meta.org_id, status: :quarantined}, meta.actor_id)
+-        enqueue_scan(file.id, meta.org_id)
++        if meta.org_id == nil, do: enqueue_scan(file.id, meta.org_id)
+         {:ok, ensure_loaded(file, meta.org_id)}
+ 
+       {:error, reason} ->

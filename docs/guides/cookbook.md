@@ -461,7 +461,10 @@ Each end-user surface needs a mount it can render over — Files/Search need a P
 (materializes `File`/`SearchIndex`), CSV needs any domain with servable resources, Settings
 needs an Identity namespace. Once that mount exists, adding the surface is one macro call. This
 is PawChart's actual router (`pawchart/lib/pawchart_web/router.ex`) — the SECOND vertical's
-proof that these surfaces inherit framework-first, zero PawChart LiveView code:
+proof that these surfaces inherit framework-first, zero PawChart LiveView code.
+
+The Files page takes a file only when the app says which ones and where they go (`config :samen_core, Samen.Files`, see `pawchart/config/config.exs`), and in production
+only with a `root:` for them; until then it says so in place of the form:
 
 ```elixir
 import Samen.Web.Router

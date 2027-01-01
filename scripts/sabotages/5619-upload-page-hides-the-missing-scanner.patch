@@ -1,0 +1,19 @@
+# SABOTAGE: upload page hides the missing scanner
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/files_upload_submit_test.exs
+# MUST_FAIL: UPLOADNOSCANNER
+diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/web/files/upload_live.ex
+index d861169c4..5ade88bf9 100644
+--- a/samen_web/lib/samen/web/files/upload_live.ex
++++ b/samen_web/lib/samen/web/files/upload_live.ex
+@@ -294,7 +294,7 @@ defmodule Samen.Web.Files.UploadLive do
+                 </p>
+               <% end %>
+ 
+-              <%= if not Samen.Files.scanner_set_up?() do %>
++              <%= if Samen.Files.scanner_set_up?() do %>
+                 <p id="no-scanner" style="color:var(--muted)">
+                   {gettext("This app has no virus scanner, so files stay locked and nobody can open them. Whoever runs the app can set one up.")}
+                 </p>

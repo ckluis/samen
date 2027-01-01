@@ -314,6 +314,17 @@ defmodule Samen.Web.FilesSurfaceTest do
       refute html =~ ~s(id="download-link")
     end
 
+    test "PREVIEWINFECTED a file in which the scanner found something is locked, on the page and at the byte route" do
+      org_id = Ash.UUID.generate()
+      file = seed_file(org_id, storage_root(), filename: "bad.txt", content_type: "text/plain")
+      {:ok, _} = file |> Ash.Changeset.for_update(:mark_infected, %{}) |> Ash.update(authorize?: false)
+
+      html = render_html(PreviewLive, preview_socket(org_id, file.id).assigns)
+      assert html =~ ~s(id="preview-infected")
+      refute html =~ ~s(id="preview-byte-view")
+      refute html =~ ~s(id="download-link")
+    end
+
     test "an :active file on TENANT plane shows the byte-view block (anti-tautology)" do
       org_id = Ash.UUID.generate()
       root = storage_root()

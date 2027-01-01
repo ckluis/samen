@@ -179,6 +179,10 @@ defmodule Samen.Web.Auth.RegistrationLive do
           <input id="resend-email" type="email" name="resend[email]" required style="width:100%;margin-bottom:10px" />
           <.button type="submit" id="resend-submit">{gettext("Send a new link")}</.button>
         </form>
+
+        <p style="margin:18px 0 0;font-size:13px">
+          {gettext("Already have an account?")} <a href={Mount.label(@samen_mount, :login_path, "/login")} id="registration-login">{gettext("Sign in")}</a>
+        </p>
       </div>
     </div>
     """

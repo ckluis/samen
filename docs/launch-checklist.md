@@ -96,6 +96,12 @@ An app from `mix samen.gen.app` has sign-in, sign-up, invitations, two-factor co
       goes through a transaction pooler (PgBouncer, Neon's `-pooler` host), also set `DATABASE_DIRECT_URL` to the DIRECT
       connection string (`Samen.SingleNode`'s `lease_url`): a pooled lease is a misconfiguration: it latches `single_node: UNKNOWN (connection_pooler)` once its statements land on different server connections, and until then (or, for the OTHER instances, once the pooler recycles the server connection that holds its locks) an instance can read `single` while a second one serves. An empty `DATABASE_DIRECT_URL` counts as unset.
 
+- [ ] **Uploaded files, if the app has the Files page:** make a directory on storage that outlives a deploy, owned by the user the app runs as, and set `SAMEN_FILES_DIR` to it.
+      Without it the page says that the app cannot take files. Back the files up together with the database.
+- [ ] **Choose a virus scanner for them.** A file is locked, and nobody can open it, until a scanner calls it clean. Samen brings none. Choose: none (files stay locked);
+      a ClamAV that you install as a program of its own, under its own licence, with `SAMEN_FILE_SCANNER=clamav` and `SAMEN_CLAMAV_ADDRESS`; or a module of yours
+      (`Samen.Files.Scanner`). Then run `bin/<app> rpc 'IO.inspect(Samen.Files.check_scanner())'`: it answers `:ok` when the scanner clears a harmless line and reports the test file.
+
 ## 6 · Production drills **[DRILL]**
 
 - [ ] **Neon PITR** restore drill (the crypto-shred game-day rehearses the erasure math locally), with `kms.after_restore`

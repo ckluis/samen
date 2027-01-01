@@ -556,8 +556,8 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           attribute(:status, :atom,
             public?: true,
             default: :quarantined,
-            constraints: [one_of: [:active, :archived, :deleted, :quarantined]],
-            description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
+            constraints: [one_of: [:active, :archived, :deleted, :quarantined, :infected]],
+            description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict and infected when the scanner found something, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
           )
 
           # Opaque reference to the creating actor. Bounded ID.
@@ -616,6 +616,13 @@ defmodule Samen.Scopes.Primitives.Blueprint do
             accept([])
             change(set_attribute(:status, :active))
           end
+
+          # The same path's write after a scan that found something.
+          update :mark_infected do
+            require_atomic?(false)
+            accept([])
+            change(set_attribute(:status, :infected))
+          end
         end
 
         # ADR-026 §2 decision 2 / RP-FI-1 / AC-G14-2 — governed-by-construction. The
@@ -646,8 +653,8 @@ defmodule Samen.Scopes.Primitives.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # `:promote` marks a file clean: the scan verdict, never a request. No actor, an admin included.
-          policy action(:promote) do
+          # `:promote` marks a file clean, `:mark_infected` the opposite: the scan verdict, never a request. No actor, an admin included.
+          policy action([:promote, :mark_infected]) do
             forbid_if(always())
           end
 

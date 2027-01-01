@@ -7090,10 +7090,11 @@
             "active",
             "archived",
             "deleted",
-            "quarantined"
+            "quarantined",
+            "infected"
           ],
           "column_name": "ffl_status",
-          "description": "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only.",
+          "description": "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict and infected when the scanner found something, and no person can set it. Samen.Files previews or fetches the bytes of an active file only.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,

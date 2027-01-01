@@ -244,6 +244,18 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
   end
 
   test "files: an upload from an operator socket is refused; a tenant admin's reaches the upload", ctx do
+    # The page takes the event only on a deployment that can take a file.
+    prev = Application.get_env(:samen_core, Samen.Files, [])
+    on_exit(fn -> Application.put_env(:samen_core, Samen.Files, prev) end)
+
+    Application.put_env(:samen_core, Samen.Files,
+      file_module: Samen.Scopes.Primitives.File,
+      repo: Samen.WebTest.Repo,
+      storage: Samen.Files.Storage.Local,
+      allowed_content_types: ~w(text/plain),
+      max_bytes: 1_048_576
+    )
+
     op = H.live_event(UploadLive, "upload", %{}, operator_socket(ctx, UploadLive, "/files"))
     assert refused?(op)
     assert op.assigns.upload_error == nil

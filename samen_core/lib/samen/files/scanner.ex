@@ -8,23 +8,32 @@ defmodule Samen.Files.Scanner do
   **clean** verdict and the file is promoted to `:active` through
   `Samen.Files.promote/3`. The system never asserts a file is clean it has not scanned.
 
-  A host selects a scanner per environment. The kernel ships two impls:
+  A host selects a scanner per environment. The kernel ships three impls:
 
     * `Samen.Files.Scanner.Reject` — the **DEFAULT**. Fail-closed: every scan returns
       `{:ok, :held}`, so nothing ever promotes. Absent an explicitly-wired scanner, a
       file stays `:quarantined` forever — the honest posture until a real AV scanner is
-      operator-wired (ClamAV/S3-scan are operator TODOs; no scanner dep ships in WS-E).
+      operator-wired.
+    * `Samen.Files.Scanner.ClamAV` — asks a ClamAV the operator installed as a program of its
+      own. Nothing of ClamAV (GPL version 2) is part of samen: this is a client of its socket.
     * `Samen.Files.Scanner.Noop` — an **explicit operator opt-in**. Every scan returns
       `{:ok, :clean}` — i.e. "I am not actually scanning; promote regardless." This is
       honest by name (`Noop`) and honestly logged (`primitives.file.promoted` audit),
       and MUST be explicitly configured; it is never the default. It exists so dev/CI
       and operators who accept the risk can exercise the promotion lifecycle.
 
+  With a scanner other than `Reject`, `Samen.Files.upload/3` enqueues the scan of each new file
+  (`Samen.Files.ScanWorker`), and a file that still waits is enqueued again by
+  `Samen.Files.ScanSweepWorker`. `Samen.Files.check_scanner/1` asks a scanner with a harmless
+  file and with the test file every virus scanner knows.
+
   ## The verdict contract (fail-honest)
 
   `scan/2` returns one of:
 
     * `{:ok, :clean}`  — the file passed; it MAY be promoted to `:active`.
+    * `{:ok, :infected}` — the scanner found something. The file becomes `:infected`: it stays
+      locked, and is not scanned again by itself.
     * `{:ok, :held}`   — the scanner declines to clear the file; it STAYS `:quarantined`.
     * `{:error, reason}` — the scan could not run (adapter not configured, backend
       down, …). This is fail-closed: a scan that could not run NEVER promotes.
@@ -44,7 +53,7 @@ defmodule Samen.Files.Scanner do
   """
 
   @typedoc "The scanner's verdict for a file's bytes."
-  @type verdict :: :clean | :held
+  @type verdict :: :clean | :infected | :held
 
   @typedoc "Scanner configuration supplied by the host (socket, endpoint, creds, …)."
   @type config :: map()
@@ -54,6 +63,7 @@ defmodule Samen.Files.Scanner do
 
   Returns `{:ok, :clean}` ONLY when the scanner actually cleared the file (a real
   scanner that ran and found nothing, or the explicit `Noop` opt-in). Returns
+  `{:ok, :infected}` when it found something. Returns
   `{:ok, :held}` when the scanner declines to clear it (the `Reject` default), and
   `{:error, reason}` when the scan could not run. It must NEVER return `{:ok, :clean}`
   for a file it did not actually scan — that is the fail-honest rule the promotion

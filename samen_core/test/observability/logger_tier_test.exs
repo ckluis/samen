@@ -116,6 +116,11 @@ defmodule Samen.NoPlaintextPii.Tiers.LoggerGovernanceTest do
       assert payments =~ "config :samen_core, :billing_provider"
       for part <- ["", payments], do: assert(runtime(deploy_runtime_exs(part)) == [])
 
+      # The one of an app that takes files, as it is generated.
+      with_files = File.read!(Path.expand("../fixtures/templates_golden/web_api_modules/config/runtime.exs.golden", __DIR__))
+      assert with_files =~ "SAMEN_FILES_DIR"
+      assert runtime(with_files) == []
+
       assert runtime("""
              import Config
              if config_env() == :prod do
@@ -233,7 +238,7 @@ defmodule Samen.NoPlaintextPii.Tiers.LoggerGovernanceTest do
       Samen.Gen.Templates.files(true, false, true)
       |> Enum.find(&match?({"config/runtime.exs", _}, &1))
 
-    names = [module: "MyApp", otp_app: "my_app"]
+    names = [module: "MyApp", otp_app: "my_app", files_runtime: ""]
     Samen.Gen.App.render(template, [{:payments_runtime, Samen.Gen.App.render(payments, names)} | names])
   end
 end

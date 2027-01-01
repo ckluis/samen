@@ -27,6 +27,14 @@ The question is four-fold: (a) where the storage abstraction lives and what its 
 
 5. **Type/size limits are bounded config, enforced at the chokepoint, fail-closed on unknown.** `config :samen_core, Samen.Files, max_bytes:, allowed_content_types:` — an upload whose `content_type` is not in the allowlist or whose size exceeds `max_bytes` is refused BEFORE `Storage.put`. Allowlist-by-default: an empty/unknown content_type is refused, never silently stored.
 
+## 2b · Amendment 2026-12-31: a scanner the operator chooses
+
+- **Nothing under the GPL is part of samen.** ClamAV is GPL version 2. samen contains a client of its socket (`Samen.Files.Scanner.ClamAV`, our own code, MIT) and neither contains, downloads nor installs ClamAV; the generated image and the workflows do not either. `scripts/licenses` holds that line.
+- **The choice is a step of setting the app up:** none (the default, files stay locked), a ClamAV the operator installed, or a module of the host (`SAMEN_FILE_SCANNER`, `scanner:`). `Samen.Files.check_scanner/1` asks the chosen one about a harmless file and the test file every scanner reports.
+- **The scan is a job** (`Samen.Files.ScanWorker`, queue `file_scans`), enqueued by `upload/3` when a scanner is set up. `Samen.Files.ScanSweepWorker` enqueues what still waits, so a scanner that was away, or came later, misses no file.
+- **A third verdict, `:infected`,** gives the row a status of its own through the system action `:mark_infected`. No person can set it. It is locked by the same rule as every status other than `:active`.
+- Not done: a run against a real ClamAV. The tests use a stand-in that follows its documented protocol.
+
 ## 3 · Rationale
 
 - **Behaviour + Local-default + S3-skeleton** matches the four shipped adapter precedents and the standing "real deploy is operator-TODO" carry: WS-E ships a working (Local) engine + an honest (S3) skeleton, never a live-S3 claim.

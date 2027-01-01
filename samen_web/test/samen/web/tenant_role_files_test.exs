@@ -21,19 +21,25 @@ defmodule Samen.Web.TenantRoleFilesTest do
     ctx = H.setup_accounts()
     root = Path.join(System.tmp_dir!(), "files_role_#{System.unique_integer([:positive])}")
     Elixir.File.mkdir_p!(root)
-    on_exit(fn -> Elixir.File.rm_rf!(root) end)
+    prev = Application.get_env(:samen_core, Samen.Files, [])
+
+    on_exit(fn ->
+      Application.put_env(:samen_core, Samen.Files, prev)
+      Elixir.File.rm_rf!(root)
+    end)
+
+    # The page offers its form only on a deployment that can take a file.
+    Application.put_env(:samen_core, Samen.Files,
+      file_module: FileResource,
+      repo: Samen.WebTest.Repo,
+      storage: Samen.Files.Storage.Local,
+      storage_config: %{root: root},
+      allowed_content_types: ~w(text/plain),
+      max_bytes: 1_048_576
+    )
 
     {:ok, file} =
-      Samen.Files.upload(
-        %{org_id: ctx.org_id},
-        %{filename: "zebra-notes.txt", content_type: "text/plain", binary: "hello"},
-        file_module: FileResource,
-        repo: Samen.WebTest.Repo,
-        storage: Samen.Files.Storage.Local,
-        storage_config: %{root: root},
-        allowed_content_types: ~w(text/plain),
-        max_bytes: 1_048_576
-      )
+      Samen.Files.upload(%{org_id: ctx.org_id}, %{filename: "zebra-notes.txt", content_type: "text/plain", binary: "hello"})
 
     Map.put(ctx, :stored, file)
   end

@@ -1,0 +1,19 @@
+# SABOTAGE: sweep stops after one batch
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SWEEPALL
+diff --git a/samen_core/lib/samen/files/scan_sweep_worker.ex b/samen_core/lib/samen/files/scan_sweep_worker.ex
+index 6e2e176a9..88d478fab 100644
+--- a/samen_core/lib/samen/files/scan_sweep_worker.ex
++++ b/samen_core/lib/samen/files/scan_sweep_worker.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Files.ScanSweepWorker do
+ 
+     with {:ok, files} <- Ash.read(query, authorize?: false),
+          :ok <- enqueue_all(files) do
+-      if length(files) < @batch, do: :ok, else: sweep(file_mod, before, List.last(files).id)
++      if length(files) <= @batch, do: :ok, else: sweep(file_mod, before, List.last(files).id)
+     end
+   end
+ 

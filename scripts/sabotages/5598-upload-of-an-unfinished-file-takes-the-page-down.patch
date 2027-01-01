@@ -1,0 +1,19 @@
+# SABOTAGE: upload of an unfinished file takes the page down
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/files_upload_submit_test.exs
+# MUST_FAIL: UPLOADUNFINISHED
+diff --git a/samen_web/lib/samen/web/files/upload_live.ex b/samen_web/lib/samen/web/files/upload_live.ex
+index 0b743c718..ee03ea6ef 100644
+--- a/samen_web/lib/samen/web/files/upload_live.ex
++++ b/samen_web/lib/samen/web/files/upload_live.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Web.Files.UploadLive do
+     cond do
+       error = Enum.find_value(conf.entries, &List.first(upload_errors(conf, &1))) -> upload_error_text(error)
+       error = List.first(upload_errors(conf)) -> upload_error_text(error)
+-      Enum.any?(conf.entries, &(not &1.done?)) -> gettext("the file has not arrived completely. Try again.")
++      Enum.any?(conf.entries, &(&1.done? == :never)) -> gettext("the file has not arrived completely. Try again.")
+       true -> nil
+     end
+   end

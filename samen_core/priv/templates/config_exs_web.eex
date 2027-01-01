@@ -160,7 +160,7 @@ config :samen_core, Samen.Notifications.Engine,
   repo: <%= module %>.Repo,
   broadcaster: Samen.Web.Notifications.PubSubBroadcaster
 
-config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: <%= module %>.PubSub
+config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: <%= module %>.PubSub<%= files_config %>
 
 config :phoenix, :json_library, Jason<%= payments_config %>
 

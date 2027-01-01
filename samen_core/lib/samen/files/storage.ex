@@ -6,8 +6,9 @@ defmodule Samen.Files.Storage do
 
     * `Samen.Files.Storage.Local` — the CI/dev default. A REAL implementation:
       it writes bytes to a configured root directory and round-trips them back.
-      `configured?/1` is `true` whenever a root dir is resolvable (it always is,
-      via `System.tmp_dir!/0`), so the local engine works out of the box.
+      In development and test an absent root is a folder in `System.tmp_dir!/0`, so the
+      local engine works out of the box. In production there is no such fallback:
+      without a root `configured?/1` is `false` and nothing is stored.
     * `Samen.Files.Storage.S3` — a **skeleton** (operator TODO). No `ex_aws`/`req`
       dependency is added (ADR-026, ratified). `configured?/1` returns `false`
       absent creds, and every write/read/presign returns `{:error, :not_configured}`

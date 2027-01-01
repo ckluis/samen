@@ -1,0 +1,19 @@
+# SABOTAGE: sweep takes judged files
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SWEEPWAITING
+diff --git a/samen_core/lib/samen/files/scan_sweep_worker.ex b/samen_core/lib/samen/files/scan_sweep_worker.ex
+index 6e2e176a9..21538fd73 100644
+--- a/samen_core/lib/samen/files/scan_sweep_worker.ex
++++ b/samen_core/lib/samen/files/scan_sweep_worker.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Files.ScanSweepWorker do
+   defp sweep(file_mod, before, last_id) do
+     query =
+       file_mod
+-      |> Ash.Query.filter(status == :quarantined and inserted_at < ^before)
++      |> Ash.Query.filter(status in [:quarantined, :infected] and inserted_at < ^before)
+       |> Ash.Query.sort(id: :asc)
+       |> Ash.Query.limit(@batch)
+       |> Ash.Query.select([:id, :org_id])

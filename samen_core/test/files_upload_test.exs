@@ -572,4 +572,34 @@ defmodule Samen.FilesTest do
       assert archived.storage_key == file.storage_key
     end
   end
+
+  describe "ready/1 and limits/1 — what a page can say before a file is picked" do
+    test "FILESREADY names the first thing that is missing, and is :ok only when a file could be stored", ctx do
+      opts = base_opts(ctx)
+      assert Files.ready(opts) == :ok
+      assert Files.ready(Keyword.put(opts, :file_module, nil)) == {:error, :no_file_module}
+      assert Files.ready(Keyword.put(opts, :allowed_content_types, [])) == {:error, :no_content_types}
+      assert Files.ready(Keyword.put(opts, :storage, Samen.Files.Storage.S3)) == {:error, :not_configured}
+      assert Files.ready(Keyword.put(opts, :storage_config, %{env_reader: fn -> :prod end})) == {:error, :not_configured}
+      # it looks and stores nothing
+      assert Local.get("anything", ctx.storage_config) == {:error, :not_found}
+      refute Elixir.File.exists?(ctx.root)
+    end
+
+    test "limits/1 are the limits upload/3 holds a file to", ctx do
+      opts = base_opts(ctx, max_bytes: 5, allowed_content_types: ~w(text/plain))
+      assert Files.limits(opts) == %{max_bytes: 5, allowed_content_types: ["text/plain"]}
+      assert {:error, {:too_large, 6, 5}} = Files.upload(scope(), payload(%{binary: "123456"}), opts)
+      assert {:ok, _} = Files.upload(scope(), payload(%{binary: "12345"}), opts)
+    end
+  end
+
+  test "FILENOORPHAN when the row cannot be written, the stored bytes go too: nothing would ever find them", ctx do
+    key = "orphan/a.txt"
+    opts = base_opts(ctx, key: key)
+    assert {:error, _} = Files.upload(scope(%{org_id: "not-a-uuid"}), payload(), opts)
+    assert Local.get(key, ctx.storage_config) == {:error, :not_found}
+    # it had been written: the folder of the key is there
+    assert Elixir.File.dir?(Path.join(ctx.root, "orphan"))
+  end
 end

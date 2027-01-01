@@ -1,0 +1,19 @@
+# SABOTAGE: infected file shows its link
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/files_surface_test.exs
+# MUST_FAIL: PREVIEWINFECTED
+diff --git a/samen_web/lib/samen/web/files/preview_live.ex b/samen_web/lib/samen/web/files/preview_live.ex
+index 52690b576..21d31e0dd 100644
+--- a/samen_web/lib/samen/web/files/preview_live.ex
++++ b/samen_web/lib/samen/web/files/preview_live.ex
+@@ -160,7 +160,7 @@ defmodule Samen.Web.Files.PreviewLive do
+                       <.sentence text={gettext("<strong>Quarantined</strong> — this file is held pending a virus scan. Preview and download are refused until the file is promoted to :active.")} />
+                     </div>
+ 
+-                  <% @file.status == :infected -> %>
++                  <% @file.status == :nothing -> %>
+                     <div id="preview-infected" style="border:1px solid #B91C1C;padding:12px;border-radius:6px;margin-top:16px">
+                       <.sentence text={gettext("<strong>Locked</strong> — the virus scanner found something in this file. Nobody can open or download it.")} />
+                     </div>

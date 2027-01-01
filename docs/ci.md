@@ -629,6 +629,14 @@ path, a macOS temp dir (`/private/tmp`, `/private/var`) or an agent scratchpad. 
 repo by its GitHub URL (`https://github.com/ckluis/samen/blob/<sha>/<path>`, a commit permalink, or `blob/main/…`);
 name a file that never left a laptop by what it is, not where it was. Placeholders like `/Users/<name>` pass.
 
+### Licences — `scripts/licenses`
+
+The `licenses` step (quick/pr/full, about 1 s, no network) keeps everything under a GPL-like licence out of samen. Every package in every
+tracked `mix.lock` needs a row in `scripts/licenses.tsv` with a licence the script allows (MIT, Apache 2.0, BSD, ISC); a package on disk must
+say in its own metadata what its row says; a row that no lock needs fails. No tracked file may carry the text of such a licence, and none may
+install ClamAV or start from its image: whoever runs an app can install ClamAV as a program of its own. A new package: look at its licence,
+then run `scripts/licenses --write`.
+
 ### Dependency advisories — `scripts/dep_audit`
 
 The `dep_audit` step (quick/pr/full, every `quick` run, about 1 s) reads every tracked `mix.lock` (the apps, the adapters, the
@@ -879,6 +887,7 @@ test suites, then samen_core's tree-wide keys; a test-only edit no longer re-run
 | `dep_audit` red | the digest names the project and `<package> <version> - <advisory id>`, `retired (<reason>)`, `could not be audited: <why>` or `<package> has advisories up to <v> and no requirement ... reaches <fixed>`. Advisory or retired: `mix deps.update <package>` in that project (step A6 of `docs/upgrade/from-v0.1.0.md` for hosts), keep the templates on the same versions. Missing floor: add `"~> x.y and >= x.y.z"` to samen_core's `mix.exs`. Could not be audited: reach repo.hex.pm (proxy, VPN), have `openssl` on PATH, and re-run; "the registry signature does not verify" after a hex.pm key rotation means replacing `scripts/dep_audit_hexpm_public_key.pem`. |
 | `docs_check` red | the line names the file, line and missing command/step/path; fix the doc. |
 | `no_local_paths` red | the line names the file and the local path; replace it with the file's GitHub URL (or describe a file that was never published). |
+| `licenses` red | the line names the package or the file. A new package: look at its licence, then `scripts/licenses --write`. One under a licence that is not allowed: use another package. |
 | lane leftovers | lane trees `.git/samen-lanes/<key>/<b|c|d>` are kept on purpose (warm `_build`). Drop them with `git worktree remove --force .git/samen-lanes/<key>/b` (then `git worktree prune`) and the `*_scratch_lane_<k>` databases with `psql -d postgres -Atc "select datname from pg_database where datname ~ '_scratch_lane_[0-9]+$'"` → `dropdb <name>` per row. Never while a replay is running. |
 | a chunk passed earlier is re-running | its inputs changed (any edit re-keys a `**` step), or `--no-cache` was given: a rising per-item rate alone no longer voids finished chunks (§3, `_ci/partition/`). |
 | patch N fails once under lanes, passes alone | the lanes print `scripts/sabotage.sh --range N-N` to re-check it alone; a flaky guard still fails the run — fix the timing dependence (patch 368 is a known compile-vs-run race). |

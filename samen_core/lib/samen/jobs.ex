@@ -24,6 +24,7 @@ defmodule Samen.Jobs do
       automation_emails  |         3          | the runs that send emails (ADR-061 §9)
       automation_timers  |         2          | E4/E5/outreach timer fan-out (ADR-039 §6.3/§7.3)
       campaigns          |         2          | marketing campaigns, one job per batch (ADR-014 §7)
+      file_scans         |         2          | the scan of each uploaded file (ADR-026)
 
   `default_queue_config/0` is the SINGLE SOURCE OF TRUTH for that taxonomy, and it
   is not advisory: a job enqueued to a queue no producer is configured for sits in
@@ -166,7 +167,9 @@ defmodule Samen.Jobs do
       automation_emails: 3,
       automation_timers: 2,
       # ADR-014 §7: a campaign's job runs for minutes at the configured rate, so it does not share a queue with the webhooks.
-      campaigns: 2
+      campaigns: 2,
+      # A scan waits for a program outside the app, minutes when it is away: its own queue, so that nothing else waits with it.
+      file_scans: 2
     ]
   end
 
@@ -213,6 +216,8 @@ defmodule Samen.Jobs do
       re-embeds ONLY `aie_embedding` rows whose stamped model has drifted from the currently
       configured embedder — never a full-table re-embed. A no-op / self-discarding job on a
       host with no embedder wired (ADR-014 fail-honest: nothing to re-embed against).)
+    - `"*/15 * * * *"` → `Samen.Files.ScanSweepWorker` (enqueues the scan of uploaded files that still wait for one; nothing in an
+      app without a scanner.)
     - `Samen.Kms.ErasureList.ExportWorker` (the erasure list, stored outside the database; hourly or as configured), only when
       `config :samen_core, :kms_erasure_list_export` names a storage: absent otherwise.
   """
@@ -227,7 +232,8 @@ defmodule Samen.Jobs do
       {"0 3 * * *", Samen.Retention.SweepWorker},
       {"0 1 * * *", Samen.AuditEvent.PartitionManager},
       {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker},
-      {"*/10 * * * *", Samen.Automation.RunRecoveryWorker}
+      {"*/10 * * * *", Samen.Automation.RunRecoveryWorker},
+      {"*/15 * * * *", Samen.Files.ScanSweepWorker}
     ] ++ Samen.Kms.ErasureList.ExportWorker.crontab()
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: stored bytes without a row stay
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_upload_test.exs
+# MUST_FAIL: FILENOORPHAN
+diff --git a/samen_core/lib/samen/files.ex b/samen_core/lib/samen/files.ex
+index 80ad30dd8..fe44f5074 100644
+--- a/samen_core/lib/samen/files.ex
++++ b/samen_core/lib/samen/files.ex
+@@ -624,7 +624,7 @@ defmodule Samen.Files do
+       {:ok, _put_meta} ->
+         with {:error, reason} <- create_row(key, meta) do
+           # No row names these bytes, so no page and no erasure would ever find them again.
+-          _ = storage.delete(key, storage_config)
++          _ = storage_config
+           {:error, reason}
+         end
+ 

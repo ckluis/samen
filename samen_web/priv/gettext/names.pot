@@ -2740,3 +2740,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "suspended_at"
 msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "infected"
+msgstr ""

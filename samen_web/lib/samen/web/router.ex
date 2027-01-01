@@ -1655,7 +1655,8 @@ defmodule Samen.Web.Router do
     # `oidc_config` is an OPTIONAL compile-time literal override handed to the
     # controller (mainly the test stub); `nil` → the controller falls back to
     # app env (`config :samen_web, Samen.Web.Auth.Oidc, providers: %{...}`).
-    oidc_enabled? = Keyword.get(opts, :oidc, []) != []
+    oidc_providers = Keyword.get(opts, :oidc, [])
+    oidc_enabled? = oidc_providers != []
     oidc_config = Keyword.get(opts, :oidc_config)
     oidc_base = Keyword.get(opts, :oidc_path, "/auth/oidc")
 
@@ -1671,6 +1672,7 @@ defmodule Samen.Web.Router do
             totp_path: totp_path,
             session_name: session_name,
             oidc_enabled?: oidc_enabled?,
+            oidc_providers: oidc_providers,
             oidc_config: oidc_config,
             oidc_base: oidc_base
           ] do
@@ -1703,7 +1705,9 @@ defmodule Samen.Web.Router do
               # the single-use consume (the double-mount guard).
               verify_path: verify_path,
               # The six-digit code page; `ConfirmCodeLive` builds its form actions off this label.
-              confirm_code_path: "#{verify_path}/code"
+              confirm_code_path: "#{verify_path}/code",
+              # The sign-in page links to each of them that is configured.
+              oidc_providers: Map.new(oidc_providers, &{to_string(&1), "#{oidc_base}/#{&1}"})
             })
         )
 

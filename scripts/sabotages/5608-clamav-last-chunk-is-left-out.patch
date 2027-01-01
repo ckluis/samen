@@ -1,0 +1,19 @@
+# SABOTAGE: clamav last chunk is left out
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: CLAMCHUNKS
+diff --git a/samen_core/lib/samen/files/scanner/clam_av.ex b/samen_core/lib/samen/files/scanner/clam_av.ex
+index 86f81d686..d21223225 100644
+--- a/samen_core/lib/samen/files/scanner/clam_av.ex
++++ b/samen_core/lib/samen/files/scanner/clam_av.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Files.Scanner.ClamAV do
+   end
+ 
+   defp send_chunks(socket, <<chunk::binary-size(@chunk), rest::binary>>) do
+-    with :ok <- :gen_tcp.send(socket, [<<@chunk::32>>, chunk]), do: send_chunks(socket, rest)
++    with :ok <- :gen_tcp.send(socket, [<<@chunk::32>>, chunk]), do: send_chunks(socket, if(byte_size(rest) < @chunk, do: "", else: rest))
+   end
+ 
+   defp send_chunks(socket, ""), do: :gen_tcp.send(socket, <<0::32>>)

@@ -1,0 +1,20 @@
+# SABOTAGE: infected file becomes active
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_scan_test.exs
+# MUST_FAIL: SCANOPENS
+diff --git a/samen_core/lib/samen/files.ex b/samen_core/lib/samen/files.ex
+index 0972817ac..ce915fb16 100644
+--- a/samen_core/lib/samen/files.ex
++++ b/samen_core/lib/samen/files.ex
+@@ -618,7 +618,8 @@ defmodule Samen.Files do
+           do_promote(file, ctx)
+ 
+         :infected ->
+-          mark_infected(file, ctx)
++          _ = &mark_infected/2
++          do_promote(file, ctx)
+ 
+         :held ->
+           # The scanner declined (the `Reject` default). Fail-closed: the file stays

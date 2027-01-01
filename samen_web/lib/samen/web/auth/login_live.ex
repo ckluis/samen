@@ -13,12 +13,18 @@ defmodule Samen.Web.Auth.LoginLive do
   `SignIn.authenticate/3` ahead of the POST would be an unthrottled
   password-guessing oracle over the websocket (it reveals ok/error), so there is
   none; the JS-on and JS-off paths are the same request.
+
+  Below the form are the ways on for a person who cannot fill it in: a link per identity provider the host mounted
+  (`oidc:`) and configured, "Forgot your password?" and "Create an account". Sign-up and reset both need mail, so a
+  deployment that declared it sends none (`Samen.Delivery.MailDeclaredNone`) shows who sets accounts instead.
   """
   use Phoenix.LiveView
   use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
+  alias Samen.Delivery.MailDeclaredNone
+  alias Samen.Web.Auth.Oidc
   alias Samen.Web.Mount
 
   @impl true
@@ -29,7 +35,7 @@ defmodule Samen.Web.Auth.LoginLive do
 
   @doc false
   def load(socket) do
-    assign(socket, form: blank_form(), error: nil)
+    assign(socket, form: blank_form(), error: nil, mail_none?: MailDeclaredNone.declared?())
   end
 
   @impl true
@@ -47,11 +53,25 @@ defmodule Samen.Web.Auth.LoginLive do
   defp error_copy("email_unverified"),
     do: gettext("Your identity provider did not confirm your email address. Sign up with a password, or ask your administrator.")
 
+  defp error_copy("oidc_not_configured"),
+    do: gettext("This way to sign in is not set up here. Use your email and password, or ask your administrator.")
+
+  defp error_copy("oidc_failed"), do: gettext("Signing in through your identity provider did not work. Please try again.")
+
   defp error_copy(_), do: gettext("Invalid email or password.")
 
   defp blank_form, do: to_form(%{}, as: :login)
 
   defp login_action(%Mount{} = mount), do: Mount.label(mount, :login_path, "/login")
+  defp reset_path(%Mount{} = mount), do: Mount.label(mount, :reset_path, "/reset")
+  defp signup_path(%Mount{} = mount), do: Mount.label(mount, :signup_path, "/signup")
+
+  # `{name, path}` of each mounted provider that has its credentials: a provider without them would be a dead button.
+  defp providers(%Mount{} = mount) do
+    for {provider, path} <- mount |> Mount.label(:oidc_providers, %{}) |> Enum.sort(), Oidc.configured?(provider), do: {provider_name(provider), path}
+  end
+
+  defp provider_name(provider), do: provider |> String.split("_") |> Enum.map_join(" ", &String.capitalize/1)
 
   # -- render ------------------------------------------------------------------
 
@@ -84,6 +104,16 @@ defmodule Samen.Web.Auth.LoginLive do
             <.button type="submit" variant="primary" id="login-submit">{gettext("Sign in")}</.button>
           </:actions>
         </.simple_form>
+
+        <p :for={{name, path} <- providers(@samen_mount)} class="login-provider" style="margin:14px 0 0">
+          <a class="btn" href={path}>{gettext("Continue with %{provider}", provider: name)}</a>
+        </p>
+
+        <p :if={not @mail_none?} id="login-links" style="margin:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px">
+          <a href={reset_path(@samen_mount)} id="login-forgot">{gettext("Forgot your password?")}</a>
+          <a href={signup_path(@samen_mount)} id="login-signup">{gettext("Create an account")}</a>
+        </p>
+        <p :if={@mail_none?} id="login-mail-none" style="margin:18px 0 0;font-size:13px;color:var(--muted)">{MailDeclaredNone.notice()}</p>
       </div>
     </div>
     """

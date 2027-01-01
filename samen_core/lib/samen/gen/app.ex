@@ -586,6 +586,7 @@ defmodule Samen.Gen.App do
       "menu_nav_items" => menu_nav_items_binding(s)
     }
     |> Map.merge(payment_bindings(s))
+    |> Map.merge(files_bindings(s))
   end
 
   # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
@@ -599,6 +600,151 @@ defmodule Samen.Gen.App do
       "onboarding_labels" =>
         if(s.billing, do: "Map.put(@current_org_labels, :plan_labels, {#{s.module}.Plans, :choices, []})", else: "@current_org_labels")
     })
+  end
+
+  # The seams of `--modules files`, each "" without it: what an upload needs (`Samen.Files`), and in production the directory it is
+  # kept in. Without SAMEN_FILES_DIR a production app starts and its Files page says that it cannot take files.
+  defp files_bindings(%__MODULE__{} = s) do
+    parts = %{
+      "files_config" => files_config(s),
+      "files_runtime" => files_runtime(s),
+      "files_fly" => files_fly(s),
+      "files_runbook" => files_runbook(s),
+      "files_readme" => files_readme()
+    }
+
+    if :files in s.modules, do: parts, else: Map.new(parts, fn {key, _} -> {key, ""} end)
+  end
+
+  defp files_config(s) do
+    """
+
+
+    # Uploads (`/files`): which files the app takes, and where it keeps them. Any other type is refused. In development and test they go to
+    # a folder under the system temp directory; in production config/runtime.exs reads the directory from SAMEN_FILES_DIR.
+    # An uploaded file is locked until a virus scanner calls it clean. Samen has none of its own: choose one in production with
+    # SAMEN_FILE_SCANNER (config/runtime.exs), or name a module of yours here (`scanner:`, `Samen.Files.Scanner`).
+    config :samen_core, Samen.Files,
+      file_module: Samen.Scopes.Primitives.File,
+      repo: #{s.module}.Repo,
+      storage: Samen.Files.Storage.Local,
+      max_bytes: 26_214_400,
+      allowed_content_types: ~w(image/png image/jpeg application/pdf text/plain text/csv)\
+    """
+  end
+
+  defp files_runtime(s) do
+    """
+
+
+      # --- uploaded files (SAMEN_FILES_DIR) --------------------------------------------------
+      # An absolute path on storage that outlives a deploy (a mounted volume in a container), writable by the user the app runs as.
+      # Without it the app starts and the Files page says that it cannot take files: nothing is kept in a temporary folder.
+      # `root_must_exist`: a volume that is not mounted is noticed, instead of files being written to a disk the next deploy throws away.
+      files_dir = String.trim(System.get_env("SAMEN_FILES_DIR") || "")
+
+      if files_dir != "" do
+        if Path.type(files_dir) != :absolute do
+          raise "#{s.module}: SAMEN_FILES_DIR must be an absolute path, got \#{inspect(files_dir)}."
+        end
+
+        config :samen_core, Samen.Files, storage_config: %{root: files_dir, root_must_exist: true}
+      end
+
+      # --- virus scanner (SAMEN_FILE_SCANNER) ------------------------------------------------
+      # "clamav": a ClamAV you installed as a program of its own; SAMEN_CLAMAV_ADDRESS is its host:port or the path of its socket. "none", or
+      # nothing: uploaded files stay locked. A scanner of your own is named in config/config.exs (`Samen.Files.Scanner`); leave this unset then.
+      case String.trim(System.get_env("SAMEN_FILE_SCANNER") || "") do
+        "" ->
+          :ok
+
+        "none" ->
+          config :samen_core, Samen.Files, scanner: Samen.Files.Scanner.Reject
+
+        "clamav" ->
+          address = String.trim(System.get_env("SAMEN_CLAMAV_ADDRESS") || "")
+
+          if Samen.Files.Scanner.ClamAV.address(address) == {:error, :not_configured} do
+            raise "#{s.module}: SAMEN_FILE_SCANNER is clamav, so SAMEN_CLAMAV_ADDRESS must be its host:port or the absolute path of its socket."
+          end
+
+          config :samen_core, Samen.Files, scanner: Samen.Files.Scanner.ClamAV, scanner_config: %{address: address}
+
+        _other ->
+          raise "#{s.module}: SAMEN_FILE_SCANNER must be clamav or none. A scanner of your own is named in config/config.exs."
+      end\
+    """
+  end
+
+  defp files_fly(%__MODULE__{key_store: :file}) do
+    """
+
+    # Uploaded files need a volume too, and a Fly Machine takes ONE volume. Mount it one level up and give each its own directory:
+    #   destination = "/data", SAMEN_KMS_KEY_DIR = "/data/keys", SAMEN_FILES_DIR = "/data/files"
+    # (docs/runbooks/deploy.md, "Uploaded files").
+    """
+  end
+
+  defp files_fly(%__MODULE__{}) do
+    """
+
+    # Uploaded files are kept on a volume (docs/runbooks/deploy.md, "Uploaded files"). Create a volume named data, uncomment the mount and
+    # set SAMEN_FILES_DIR = "/data/files".
+    # [mounts]
+    #   source = "data"
+    #   destination = "/data"
+    """
+  end
+
+  defp files_runbook(s) do
+    """
+
+
+    ## Uploaded files
+
+    - [ ] `SAMEN_FILES_DIR` — the directory uploaded files are kept in: an absolute path on storage that outlives a deploy (a mounted volume in
+          a container). Without it the app starts, and its Files page says that it cannot take files. A path that is not absolute refuses the start.
+
+    Make the directory once and give it to the user the app runs as (`nobody`, uid 65534, in the image). The app does not make it itself: when it
+    is not there, because the volume is not mounted, an upload is refused. As root on the machine:
+
+        mkdir -p <files_dir> && chown 65534 <files_dir> && chmod 700 <files_dir>
+
+    On Fly a machine takes one volume. The key directory, if the app has one, and the files are two directories on it, for example `/data/keys` and
+    `/data/files` with the volume mounted at `/data`. Back the files up together with the database: a row without its file cannot be opened.
+
+    ### Choose a virus scanner
+
+    An uploaded file is locked, and nobody can open it, until a virus scanner calls it clean. `#{s.module}` brings none. Choose one:
+
+    - [ ] **None.** Do nothing. People can upload, and nobody can open what they upload; the Files page says so.
+    - [ ] **ClamAV.** A free scanner under a licence of its own (GPL version 2). It is not part of this app: you install and update it as a program
+          of its own ([docs.clamav.net](https://docs.clamav.net)), on the same machine or in the same private network, and the app asks it over a
+          socket. Set `SAMEN_FILE_SCANNER=clamav` and `SAMEN_CLAMAV_ADDRESS` to its `host:port` or to the path of its socket.
+          In its `clamd.conf` set `StreamMaxLength 100M` (more than the largest file the app takes) and `AlertExceedsMax yes`. It has no
+          password: nobody but the app may reach its port. It keeps its list of viruses in memory, so give it a few gigabytes.
+    - [ ] **A scanner of your own.** Write a module with `@behaviour Samen.Files.Scanner`, name it in `config/config.exs`
+          (`config :samen_core, Samen.Files, scanner: ...`) and leave `SAMEN_FILE_SCANNER` unset.
+
+    Then ask the running app whether the scanner works. It sends a harmless line and the test file every scanner knows, and answers `:ok`:
+
+        bin/#{s.otp_app} rpc 'IO.inspect(Samen.Files.check_scanner())'
+
+    Files uploaded before there was a scanner are scanned within a quarter of an hour. When the scanner is away, new files wait, locked.\
+    """
+  end
+
+  defp files_readme do
+    """
+
+
+    ## Uploaded files (`/files`)
+
+    `config/config.exs` lists the types and the size the app takes. In production set `SAMEN_FILES_DIR` to an absolute path on storage that outlives a
+    deploy, and make the directory first; without it the Files page says that the app cannot take files. An uploaded file is
+    locked until a virus scanner calls it clean. The app brings none: `SAMEN_FILE_SCANNER=clamav` with `SAMEN_CLAMAV_ADDRESS` asks a ClamAV you
+    installed yourself, or name a module of your own (`Samen.Files.Scanner`).\
+    """
   end
 
   # The `<%= routes_step %>` seam of `ci.sh`: a headless app has no router to judge ("" there).

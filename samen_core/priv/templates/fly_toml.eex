@@ -44,7 +44,7 @@ primary_region = "iad"
 # No volume is needed: the managed key store keeps each person's key in the database, encrypted under the master key in the secret
 # SAMEN_KMS_MASTER_KEYS (see docs/runbooks/deploy.md).
 # @@kms-database-end@@
-
+<%= files_fly %>
 [env]
   PHX_HOST = "<%= otp_app %>.fly.dev"
   PORT = "<%= http_port %>"
