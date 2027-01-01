@@ -57,7 +57,7 @@ defmodule Samen.Web.TenantIndexPlanTest do
     Repo.query!(
       """
       INSERT INTO wsk_ticket (wsk_org_id, wsk_subject, wsk_inserted_at, wsk_updated_at)
-      SELECT o, md5(i::text), now(), now()
+      SELECT o, md5(i::text), now() - (i || ' seconds')::interval, now()
         FROM unnest($1::uuid[]) AS o, generate_series(1, $2) AS i
       """,
       [Enum.map(orgs, &Ecto.UUID.dump!/1), @rows_per_org]
@@ -206,18 +206,24 @@ defmodule Samen.Web.TenantIndexPlanTest do
            "without the index the page must fall back to a sequential scan: #{inspect(summary(nodes))}"
   end
 
-  # -- ticket: ORDER BY subject ASC, id ASC ---------------------------------------------------
+  # -- ticket: ORDER BY inserted_at DESC, id DESC (newest first), and by subject on request ---------------------------------------------------
 
   @tag seed: :ticket
   test "ticket — the support list page is an ordered index scan", %{scope: scope} do
     index = index_of(Ticket)
-    state = %ListState{sort: {:subject, :asc}, page_size: 25}
+    state = %ListState{sort: {:inserted_at, :desc}, page_size: 25}
 
     {%{next_cursor: cursor}, sql} = page(Ticket, scope, state)
-    assert_index_page!(explain(sql), "wsk_ticket", index, "Forward")
+    assert_index_page!(explain(sql), "wsk_ticket", index, "Backward")
 
     {_page, sql2} = page(Ticket, scope, %{state | cursor: cursor})
-    assert_index_page!(explain(sql2), "wsk_ticket", index, "Forward")
+    assert_index_page!(explain(sql2), "wsk_ticket", index, "Backward")
+  end
+
+  @tag seed: :ticket
+  test "ticket — the order by subject still has its own index", %{scope: scope} do
+    {_page, sql} = page(Ticket, scope, %ListState{sort: {:subject, :asc}, page_size: 25})
+    assert_index_page!(explain(sql), "wsk_ticket", "wsk_ticket_org_subject_id_idx", "Forward")
   end
 
   @tag seed: :ticket
@@ -226,10 +232,10 @@ defmodule Samen.Web.TenantIndexPlanTest do
     Repo.query!(~s(DROP INDEX "#{index}"))
     Repo.query!("ANALYZE wsk_ticket")
 
-    {_page, sql} = page(Ticket, scope, %ListState{sort: {:subject, :asc}, page_size: 25})
+    {_page, sql} = page(Ticket, scope, %ListState{sort: {:inserted_at, :desc}, page_size: 25})
     nodes = explain(sql)
 
-    assert_raise ExUnit.AssertionError, fn -> assert_index_page!(nodes, "wsk_ticket", index, "Forward") end
+    assert_raise ExUnit.AssertionError, fn -> assert_index_page!(nodes, "wsk_ticket", index, "Backward") end
     assert Enum.any?(nodes, &(&1["Node Type"] == "Seq Scan" and &1["Relation Name"] == "wsk_ticket"))
   end
 
