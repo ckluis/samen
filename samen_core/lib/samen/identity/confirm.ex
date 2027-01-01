@@ -151,8 +151,12 @@ defmodule Samen.Identity.Confirm do
     end
   end
 
+  @doc "Is the link with `raw_token` still good? Reads only."
+  @spec open?(%{required(:auth_token) => module(), optional(atom()) => term()}, String.t()) :: boolean()
+  def open?(mods, raw_token) when is_binary(raw_token), do: TokenConsume.live_rows(mods.auth_token, :email_verify, {:digest, TokenMint.digest(raw_token)}) != []
+
   @doc """
-  Consume a raw `:email_verify` token (`GET /verify/:token`): atomic
+  Consume a raw `:email_verify` token (`POST /verify/:token`): atomic
   single-use/expiring consume (`Samen.Auth.TokenConsume`), then sets
   `Credential.verified_at` and audits `auth.email_verified`. `{:error,
   :invalid_token}` for an absent, expired, wrong-context, or already-consumed

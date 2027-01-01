@@ -624,6 +624,7 @@ function Samen.Web.Replay.Access.authorize/2
 function Samen.Web.Replay.Access.authorize/3
 function Samen.Web.Replay.Access.operator_mount?/1
 function Samen.Web.RequestLog.level/1
+function Samen.Web.ReturnPath.login/2
 function Samen.Web.ReturnPath.safe/2
 function Samen.Web.Rows.of_mount/1
 function Samen.Web.Rows.of_org/2

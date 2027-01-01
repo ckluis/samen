@@ -17,6 +17,7 @@ defmodule Samen.Web.Auth.AccountController do
   `SessionController` pattern was never applied to:
 
     * `POST /signup`         → `register/2`      — `Samen.Identity.Register.register/2` (A1)
+    * `POST /verify/:token`  → `confirm_email/2` — `Samen.Identity.Confirm.consume/2` (A2)
     * `POST /verify/resend`  → `resend_verification/2` — `Samen.Identity.Confirm.resend/2` (A2)
     * `POST /verify/code/resend` → `resend_code/2` — the same request, from the code page
     * `POST /reset`          → `request_reset/2`  — `Samen.Identity.Reset.request/2` (A3)
@@ -61,11 +62,13 @@ defmodule Samen.Web.Auth.AccountController do
 
   alias Samen.Delivery.AuthMailer
   alias Samen.Delivery.MailDeclaredNone
+  alias Samen.Identity.Confirm
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.Identity.Reset
   alias Samen.Observability.Failure
   alias Samen.Web.Auth.ConfirmCode
+  alias Samen.Web.Auth.ConfirmLive
   alias Samen.Web.Mount
   alias Samen.Web.RateLimit
 
@@ -142,6 +145,27 @@ defmodule Samen.Web.Auth.AccountController do
             redirect(conn, to: "#{path}?error=1")
         end
     end
+  end
+
+  # -- A2 confirm the address by the link of the mail ----------------------------
+
+  @doc """
+  `POST /verify/:token` - the button of `Samen.Web.Auth.ConfirmLive`, and the one place a link's token is consumed
+  (`Samen.Identity.Confirm.consume/2`, single-use). Redirects back to the page with a non-secret flag; it signs nobody in.
+  """
+  def confirm_email(conn, %{"token" => token}) do
+    mount = conn.private.samen_mount
+
+    flag =
+      case Confirm.consume(token, ConfirmLive.mods(mount, conn)) do
+        # an account with no password has no way to sign in once its identities are gone: the page says so
+        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
+        {:ok, _} -> "verified=1"
+        # a token that is not valid and any other refusal of the proof read alike: no crash page, no detail
+        {:error, _reason} -> "error=invalid_token"
+      end
+
+    redirect(conn, to: "#{ConfirmLive.path(mount, token)}?#{flag}")
   end
 
   # -- A2 resend the verify link -----------------------------------------------

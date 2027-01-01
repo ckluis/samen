@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/auth/login_links_test.exs
 # MUST_FAIL: LOGINNOMAIL
 diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
-index 39683fcc3..e294ac3a3 100644
+index 8cdc4633b..59b07ae7a 100644
 --- a/samen_web/lib/samen/web/auth/login_live.ex
 +++ b/samen_web/lib/samen/web/auth/login_live.ex
-@@ -109,7 +109,7 @@ defmodule Samen.Web.Auth.LoginLive do
-           <a class="btn" href={path}>{gettext("Continue with %{provider}", provider: name)}</a>
+@@ -114,7 +114,7 @@ defmodule Samen.Web.Auth.LoginLive do
+           <a class="btn" href={ReturnPath.with_return(path, @return_to)}>{gettext("Continue with %{provider}", provider: name)}</a>
          </p>
  
 -        <p :if={not @mail_none?} id="login-links" style="margin:18px 0 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px">

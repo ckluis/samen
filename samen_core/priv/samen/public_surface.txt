@@ -3390,6 +3390,7 @@ function Samen.Identity.Confirm.finish_proof/4
 function Samen.Identity.Confirm.lock_claim/2
 function Samen.Identity.Confirm.max_code_attempts/0
 function Samen.Identity.Confirm.mint/3
+function Samen.Identity.Confirm.open?/2
 function Samen.Identity.Confirm.password_fingerprint/1
 function Samen.Identity.Confirm.prove/2
 function Samen.Identity.Confirm.prove/3

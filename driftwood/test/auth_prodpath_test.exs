@@ -160,7 +160,8 @@ defmodule Driftwood.AuthProdPathTest do
         |> DriftwoodWeb.Auth.call([])
 
       assert conn.halted
-      assert get_resp_header(conn, "location") == ["/login"]
+      # the page that was asked for goes along
+      assert get_resp_header(conn, "location") == ["/login?return_to=%2Fcrm%2Fcontacts"]
     end
 
     test "prod: /login itself is exempt (no redirect loop)" do

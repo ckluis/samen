@@ -73,7 +73,7 @@ defmodule Samen.Web.AuthGateTest do
 
       assert conn.halted, "an anonymous operator request must be halted in prod"
       assert conn.status == 302
-      assert get_resp_header(conn, "location") == ["/login"]
+      assert get_resp_header(conn, "location") == ["/login?return_to=%2Foperator%2Faccounts"]
     end
 
     test "RED (T146) — an AUTHENTICATED TENANT user without operator role is redirected + halted" do
@@ -149,7 +149,7 @@ defmodule Samen.Web.AuthGateTest do
 
       assert_received {:conn, conn}
       assert conn.halted
-      assert get_resp_header(conn, "location") == ["/login"]
+      assert get_resp_header(conn, "location") == ["/login?return_to=%2Foperator%2Faccounts"]
       assert log =~ "auth_gate_principal"
       refute log =~ "a-token"
     end

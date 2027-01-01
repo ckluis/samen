@@ -1,0 +1,18 @@
+# SABOTAGE: The sign-in form does not carry the page that was asked for.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_return_test.exs
+# MUST_FAIL: RETURNLANDS
+diff --git a/samen_web/lib/samen/web/auth/login_live.ex b/samen_web/lib/samen/web/auth/login_live.ex
+index 8cdc4633b..a2ee2a4cc 100644
+--- a/samen_web/lib/samen/web/auth/login_live.ex
++++ b/samen_web/lib/samen/web/auth/login_live.ex
+@@ -95,7 +95,6 @@ defmodule Samen.Web.Auth.LoginLive do
+           method="post"
+         >
+           <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+-          <input :if={@return_to} type="hidden" name="return_to" value={@return_to} />
+ 
+           <.form_field field={@form[:email]} label={gettext("Email")} type="email" required />
+           <.form_field field={@form[:password]} label={gettext("Password")} type="password" required />

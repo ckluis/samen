@@ -72,7 +72,7 @@ defmodule Samen.Web.AuthGate do
     end
   end
 
-  defp admit(conn, nil, _otp_app, login_path), do: conn |> redirect(to: login_path) |> halt()
+  defp admit(conn, nil, _otp_app, login_path), do: conn |> redirect(to: Samen.Web.ReturnPath.login(login_path, conn)) |> halt()
 
   defp admit(conn, principal_id, otp_app, login_path) do
     if operator_role(principal_id, otp_app), do: conn, else: conn |> redirect(to: login_path) |> halt()

@@ -30,6 +30,10 @@ All notable changes to Samen are recorded here. The format follows
 - **"Back to inbox" on a ticket and "Back to tasks" on a task lead back.** They were buttons without an address. `Samen.UI.button/1` now takes `href` and is then a link.
 - **A restore that restores nothing says so** on the lists of contacts and plans.
 - **The pipeline page's value counts open deals only**, as the dashboard's does. It added won, lost and held ones.
+- **After signing in, a person lands on the page they asked for.** A page opened without being signed in led to the sign-in page and from there to the start page. The address now goes along, also past a wrong password, the code page, the
+  second factor and an identity provider. Only a page of the same site is followed. `Samen.Web.ReturnPath.login/2` does the same for a check of your own that sends people to the sign-in page.
+- **The link that confirms an address asks before it confirms.** Opening it was enough, so a mail program that looks at links beforehand confirmed the address and the person was told that the link is invalid. The page has a button now.
+- **The billing page says what happened after a checkout**, and an invoice is shown in its own currency instead of always in dollars.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

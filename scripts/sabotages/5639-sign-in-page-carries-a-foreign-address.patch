@@ -1,0 +1,18 @@
+# SABOTAGE: The sign-in page carries an address of another site.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/sign_in_return_test.exs
+# MUST_FAIL: RETURNFOREIGN
+diff --git a/samen_web/lib/samen/web/return_path.ex b/samen_web/lib/samen/web/return_path.ex
+index c28c782bd..a0086f323 100644
+--- a/samen_web/lib/samen/web/return_path.ex
++++ b/samen_web/lib/samen/web/return_path.ex
+@@ -47,6 +47,6 @@ defmodule Samen.Web.ReturnPath do
+   @doc false
+   # `return_to` when it is a path to carry through the sign-in, else `nil`.
+   @spec kept(term()) :: String.t() | nil
+-  def kept(return_to) when is_binary(return_to) and byte_size(return_to) <= @longest, do: safe(return_to, nil)
++  def kept(return_to) when is_binary(return_to) and byte_size(return_to) <= @longest, do: return_to
+   def kept(_return_to), do: nil
+ end

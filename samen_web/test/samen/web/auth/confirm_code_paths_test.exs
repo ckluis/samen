@@ -369,7 +369,7 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
       token_key = Auth.session_token_key()
 
       stale = client() |> Plug.Test.init_test_session(%{token_key => session_row_for!(unconfirmed.credential.id)}) |> get("/home")
-      assert location(stale) == "/login"
+      assert location(stale) == "/login?return_to=%2Fhome"
 
       # positive control: the same kind of row for a confirmed account is signed in (a new owner goes to setup)
       live = client() |> Plug.Test.init_test_session(%{token_key => session_row_for!(confirmed.credential.id)}) |> get("/home")

@@ -4,12 +4,13 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/auth/oidc_unverified_email_test.exs
 # MUST_FAIL: says what is left to do after an account with no password is confirmed by link; a password account is not told it
-diff --git a/samen_web/lib/samen/web/auth/confirm_live.ex b/samen_web/lib/samen/web/auth/confirm_live.ex
---- a/samen_web/lib/samen/web/auth/confirm_live.ex
-+++ b/samen_web/lib/samen/web/auth/confirm_live.ex
-@@ -66,7 +66,6 @@
+diff --git a/samen_web/lib/samen/web/auth/account_controller.ex b/samen_web/lib/samen/web/auth/account_controller.ex
+index 862ab780c..e90bb8161 100644
+--- a/samen_web/lib/samen/web/auth/account_controller.ex
++++ b/samen_web/lib/samen/web/auth/account_controller.ex
+@@ -159,7 +159,6 @@ defmodule Samen.Web.Auth.AccountController do
      flag =
-       case Confirm.consume(token, mods(mount, socket)) do
+       case Confirm.consume(token, ConfirmLive.mods(mount, conn)) do
          # an account with no password has no way to sign in once its identities are gone: the page says so
 -        {:ok, %{password_hash: nil}} -> "verified=no_sign_in"
          {:ok, _} -> "verified=1"

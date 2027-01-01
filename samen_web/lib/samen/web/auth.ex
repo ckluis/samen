@@ -327,7 +327,7 @@ defmodule Samen.Web.Auth do
         {:cont, Phoenix.Component.assign(socket, samen_current_user_id: user_id)}
 
       :error ->
-        {:halt, Phoenix.LiveView.redirect(socket, to: "/login")}
+        {:halt, Phoenix.LiveView.redirect(socket, to: Samen.Web.ReturnPath.login("/login", socket))}
     end
   end
 end

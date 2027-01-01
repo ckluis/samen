@@ -29,6 +29,14 @@ defmodule Samen.Web.Billing.Live do
   def writable?(%Mount{plane: %{kind: :operator}}), do: false
   def writable?(_), do: true
 
+  @doc false
+  # An amount of `invoice` as a page shows it: in the currency of the invoice, whatever the others are in.
+  @spec invoice_amount(map(), integer() | nil) :: String.t()
+  def invoice_amount(invoice, cents), do: Samen.Format.cents(cents || 0, currency: currency(Map.get(invoice, :currency)))
+
+  defp currency(code) when is_binary(code) and code != "", do: String.upcase(code)
+  defp currency(_none), do: "USD"
+
   @doc """
   Who acts when a billing page starts a payment: `{actor | nil, failed?}`, the tenant actor `Samen.Billing.Checkout` and
   `Samen.Billing.PaymentMethod` judge by its role.

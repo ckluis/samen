@@ -87,6 +87,9 @@ defmodule Samen.Web.Auth.LoginLinksTest do
     refute html =~ "/sso/azure_ad"
     refute html =~ "s3cret"
 
+    # the page that was asked for goes along
+    assert mount_smoke(LoginLive, mount, %{"return_to" => "/plan?x=1"}) =~ ~s(href="/sso/google?return_to=%2Fplan%3Fx%3D1")
+
     # a host that mounted no provider offers none, whatever is configured
     refute mount_smoke(LoginLive, build_mount(:auth)) =~ "Continue with"
   end

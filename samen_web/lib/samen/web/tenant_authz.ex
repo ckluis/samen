@@ -101,7 +101,7 @@ defmodule Samen.Web.TenantAuthz do
       # ARMED + no authenticated principal → render NOTHING. This is the halt that closes the
       # `handle_params`-on-dead-render bypass.
       not CurrentOrg.principal?(mount, session) ->
-        {:halt, Phoenix.LiveView.redirect(socket, to: login_path(mount))}
+        {:halt, Phoenix.LiveView.redirect(socket, to: Samen.Web.ReturnPath.login(login_path(mount), socket))}
 
       true ->
         {:cont,

@@ -37,22 +37,25 @@ defmodule Samen.Web.Auth.OidcController do
   alias Samen.Web.Auth.Oidc
   alias Samen.Web.Auth.TotpStepUp
   alias Samen.Web.Mount
+  alias Samen.Web.ReturnPath
 
   @session_params_key "samen_oidc_session_params"
+  @return_key "samen_oidc_return_to"
   @default_return "/"
 
   @doc "`GET /auth/oidc/:provider` — redirect to the IdP (fail-honest if unconfigured)."
-  def request(conn, %{"provider" => provider}) do
+  def request(conn, %{"provider" => provider} = params) do
     config = oidc_config(conn)
 
     case Oidc.authorize_url(provider, config) do
       {:ok, url, session_params} ->
         conn
         |> put_session(@session_params_key, stringify(session_params))
+        |> put_session(@return_key, ReturnPath.kept(params["return_to"]))
         |> redirect(external: url)
 
       {:error, _reason} ->
-        redirect(conn, to: "#{login_path(conn)}?error=oidc_not_configured")
+        back_to_login(conn, "oidc_not_configured")
     end
   end
 
@@ -87,7 +90,7 @@ defmodule Samen.Web.Auth.OidcController do
       |> start_for_identity(claims, result)
     else
       {:error, reason} ->
-        redirect(conn, to: "#{login_path(conn)}?error=#{error_code(reason)}")
+        back_to_login(conn, error_code(reason))
     end
   end
 
@@ -102,7 +105,7 @@ defmodule Samen.Web.Auth.OidcController do
            finish_or_step_up(conn, credential_id)
          end) do
       {:ok, conn} -> conn
-      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
+      {:error, _reason} -> back_to_login(conn, "oidc_failed")
     end
   end
 
@@ -122,12 +125,18 @@ defmodule Samen.Web.Auth.OidcController do
     end
   end
 
-  defp unconfirmed(conn), do: redirect(conn, to: "#{login_path(conn)}?error=oidc_unconfirmed")
+  defp unconfirmed(conn), do: back_to_login(conn, "oidc_unconfirmed")
+
+  # The sign-in page with what went wrong; the page that was asked for stays with it.
+  defp back_to_login(conn, error), do: redirect(conn, to: ReturnPath.with_return("#{login_path(conn)}?error=#{error}", get_session(conn, @return_key)))
+
+  # The page asked for before the sign-in began, which `request/2` kept in the session.
+  defp return_to(conn), do: conn |> get_session(@return_key) |> ReturnPath.safe(@default_return)
 
   defp step_up(conn, mount, credential_id, basis) do
-    case TotpStepUp.challenge(conn, mount, credential_id, return_to: @default_return, proved: basis) do
+    case TotpStepUp.challenge(conn, mount, credential_id, return_to: return_to(conn), proved: basis) do
       {:ok, conn} -> redirect(conn, to: totp_path(conn))
-      {:error, _reason} -> redirect(conn, to: "#{login_path(conn)}?error=oidc_failed")
+      {:error, _reason} -> back_to_login(conn, "oidc_failed")
     end
   end
 
@@ -148,10 +157,11 @@ defmodule Samen.Web.Auth.OidcController do
         conn
         |> Auth.start_signed_in_session(raw_token)
         |> Samen.Web.SignedInEvent.signed_in(conn.private.samen_mount)
-        |> redirect(to: @default_return)
+        |> delete_session(@return_key)
+        |> redirect(to: return_to(conn))
 
       {:error, reason} ->
-        redirect(conn, to: "#{login_path(conn)}?error=#{error_code(reason)}")
+        back_to_login(conn, error_code(reason))
     end
   end
 

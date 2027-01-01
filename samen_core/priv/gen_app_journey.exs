@@ -413,7 +413,7 @@ defmodule Journey.Steps do
 
   def t0(ctx) do
     for path <- ["/plan", "/plan?org=x"] do
-      Http.get(:anon, path) |> redirect!("/login")
+      Http.get(:anon, path) |> redirect!("/login?" <> URI.encode_query(return_to: path))
     end
 
     Http.get(:anon, "/login") |> status!(200) |> has_raw!("login-form")
@@ -545,7 +545,7 @@ defmodule Journey.Steps do
     old = submit(:owner, form, %{"code[code]" => first_code}, "/verify/code") |> redirect!("/verify/code?error=wrong")
     Http.get(:owner, old.location) |> status!(200) |> has_text!("That code is not right")
     # ...and so does the older link
-    Http.get(:anon, "/verify/#{first}") |> redirect!("/verify/#{first}?error=invalid_token")
+    Http.get(:anon, "/verify/#{first}") |> status!(200) |> has_text!("Couldn't verify this link")
 
     ctx |> put_in([:owner, :verify_token], second) |> put_in([:owner, :code], second_code)
   end
@@ -579,8 +579,7 @@ defmodule Journey.Steps do
     Http.get(:owner, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/onboarding")))
 
     # the link of the same mail was ended by the code
-    again = Http.get(:anon, "/verify/#{token}") |> redirect!("/verify/#{token}?error=invalid_token")
-    Http.get(:anon, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
+    Http.get(:anon, "/verify/#{token}") |> status!(200) |> has_text!("Couldn't verify this link")
     ctx
   end
 
@@ -632,11 +631,13 @@ defmodule Journey.Steps do
         other -> fail!("the sign-up of #{s.email} sent #{length(other)} /verify/<token> links, expected exactly one")
       end
 
-    link = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?verified=1")
+    # opening the link asks; the button confirms
+    asked = Http.get(:stranger, "/verify/#{stranger_token}") |> status!(200) |> form!(&(&1.id == "confirm-form"), "the form that confirms the address")
+    link = submit(:stranger, asked, %{}, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?verified=1")
     Http.get(:stranger, link.location) |> status!(200) |> has_text!("Email verified")
     # the used link is refused on a second visit
-    again = Http.get(:stranger, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?error=invalid_token")
-    Http.get(:stranger, again.location) |> status!(200) |> has_text!("Couldn't verify this link")
+    submit(:stranger, asked, %{}, "/verify/#{stranger_token}") |> redirect!("/verify/#{stranger_token}?error=invalid_token")
+    Http.get(:stranger, "/verify/#{stranger_token}") |> status!(200) |> has_text!("Couldn't verify this link")
     Http.get(:stranger, "/home") |> redirect!(&(is_binary(&1) and String.starts_with?(&1, "/login")))
 
     r = login!(ctx, :stranger, s)
@@ -801,7 +802,7 @@ defmodule Journey.Steps do
   # -------------------------------------------------------------------------- operator
 
   def o0(ctx) do
-    Http.get(:anon, "/operator/accounts") |> redirect!("/login")
+    Http.get(:anon, "/operator/accounts") |> redirect!("/login?return_to=%2Foperator%2Faccounts")
     Http.get(:anon, "/login") |> status!(200) |> has_raw!("login-form")
     ctx
   end

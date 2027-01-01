@@ -218,7 +218,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                   <td class="i-customer" style="font-weight:500;color:#3a3b45">
                     {customer_name(inv.__customer__)}
                   </td>
-                  <td class="i-amount" style="color:var(--muted)">{dollars(inv.amount_due_cents)}</td>
+                  <td class="i-amount" style="color:var(--muted)">{Samen.Web.Billing.Live.invoice_amount(inv, inv.amount_due_cents)}</td>
                   <td class="i-due" style="color:var(--muted);font-size:12px">{due_date(inv.due_date)}</td>
                   <td class="i-status">
                     <.pill variant={invoice_variant(inv.status)}>{Samen.UI.Names.name(inv.status)}</.pill>

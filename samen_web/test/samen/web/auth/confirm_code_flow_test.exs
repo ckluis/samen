@@ -452,7 +452,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       assert is_binary(minted)
       refute minted == "a-token-the-client-brought"
 
-      assert location(brought |> get("/home")) == "/login"
+      assert location(brought |> get("/home")) == "/login?return_to=%2Fhome"
       # signed in: a new owner is sent to set up the organisation, not to the sign-in page
       assert location(conn |> recycle() |> get("/home")) =~ "/onboarding"
     end
@@ -466,17 +466,20 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
       done = signed |> next() |> post_code(code)
       assert location(done) == "/home"
-      assert location(get(build_conn(), "/verify/#{token}")) == "/verify/#{token}?error=invalid_token"
+      assert location(post(build_conn(), "/verify/#{token}")) == "/verify/#{token}?error=invalid_token"
 
       # the other way round, on a second account
       email2 = unique_email()
       signed2 = signup(client(), email2)
       credential2 = credential_for(email2)
 
-      link = get(build_conn(), "/verify/#{mail_link_token(credential2.id)}")
+      # a mail scanner that opens the link changes nothing; the button of the page does
+      assert build_conn() |> get("/verify/#{mail_link_token(credential2.id)}") |> html_response(200) =~ "confirm-submit"
+      refute verified?(email2)
+      link = post(build_conn(), "/verify/#{mail_link_token(credential2.id)}")
       assert location(link) =~ "?verified=1"
       assert verified?(email2)
-      # opening the link never signs anyone in
+      # the link never signs anyone in
       assert is_nil(session_token(link))
 
       refused = signed2 |> next() |> post_code(mail_code(credential2.id))
@@ -697,7 +700,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
       stale = resent |> next() |> post_code(old_code)
       assert location(stale) == "/verify/code?error=wrong"
-      assert location(get(build_conn(), "/verify/#{old_token}")) == "/verify/#{old_token}?error=invalid_token"
+      assert location(post(build_conn(), "/verify/#{old_token}")) == "/verify/#{old_token}?error=invalid_token"
 
       done = stale |> next() |> post_code(new_code)
       assert location(done) == "/home"

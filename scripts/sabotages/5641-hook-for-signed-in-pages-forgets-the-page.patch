@@ -1,0 +1,19 @@
+# SABOTAGE: The hook of a page that needs a sign-in does not pass on which page it was.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_authz_live_test.exs
+# MUST_FAIL: the dead render is refused too (no page, no credential id echoed)
+diff --git a/samen_web/lib/samen/web/auth.ex b/samen_web/lib/samen/web/auth.ex
+index 9526369a3..661364f76 100644
+--- a/samen_web/lib/samen/web/auth.ex
++++ b/samen_web/lib/samen/web/auth.ex
+@@ -327,7 +327,7 @@ defmodule Samen.Web.Auth do
+         {:cont, Phoenix.Component.assign(socket, samen_current_user_id: user_id)}
+ 
+       :error ->
+-        {:halt, Phoenix.LiveView.redirect(socket, to: Samen.Web.ReturnPath.login("/login", socket))}
++        {:halt, Phoenix.LiveView.redirect(socket, to: "/login")}
+     end
+   end
+ end

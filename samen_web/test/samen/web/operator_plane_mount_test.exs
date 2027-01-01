@@ -85,7 +85,8 @@ defmodule Samen.Web.OperatorPlaneMountTest do
     open_impersonation!(ctx.visitor, ctx.org)
     path = "/desk/crm/contacts?org=#{ctx.org}"
 
-    assert redirected_to(get(build_conn(), path)) == "/login"
+    assert redirected_to(get(build_conn(), path)) == "/login?" <> URI.encode_query(return_to: path)
+    # somebody who is signed in and has no role is not sent here again
     assert redirected_to(get(as(ctx.visitor), path)) == "/login"
 
     html = html_response(get(as(ctx.operator), path), 200)
