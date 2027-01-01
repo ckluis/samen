@@ -47,7 +47,7 @@ defmodule Samen.Web.Work.TaskLive do
   @doc false
   def load(socket, nil, _task_id) do
     socket
-    |> assign(form: nil, form_mode: nil, people: [], person: nil)
+    |> assign(form: nil, form_mode: nil, people: {:ok, []}, person: {:ok, nil})
     |> assign(
       no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil),
       task: nil,
@@ -79,7 +79,7 @@ defmodule Samen.Web.Work.TaskLive do
 
   defp load_refused(socket, org_id) do
     socket
-    |> assign(form: nil, form_mode: nil, people: [], person: nil)
+    |> assign(form: nil, form_mode: nil, people: {:ok, []}, person: {:ok, nil})
     |> assign(
       no_org: false,
       org_id: org_id,
@@ -93,7 +93,7 @@ defmodule Samen.Web.Work.TaskLive do
 
   defp load_for(socket, task_id, scope) do
     mount = socket.assigns.samen_mount
-    socket = assign(socket, form: nil, form_mode: nil, people: [], person: nil)
+    socket = assign(socket, form: nil, form_mode: nil, people: {:ok, []}, person: {:ok, nil})
 
     # A FAILED read is the error state (retry), never "Task not found."; the subtasks read
     # fails on its own and blanks only its own list.
@@ -247,7 +247,7 @@ defmodule Samen.Web.Work.TaskLive do
                   </div>
                   <div :if={@task.owner_id} id="task-person">
                     <span style="font-size:11px;color:var(--muted);display:block">{gettext("Person")}</span>
-                    {@person || gettext("Somebody who cannot be named here")}
+                    {person(@person)}
                   </div>
                   <div :if={@task.due_at}>
                     <span style="font-size:11px;color:var(--muted);display:block">{gettext("Due")}</span>
@@ -287,6 +287,10 @@ defmodule Samen.Web.Work.TaskLive do
     </div>
     """
   end
+
+  defp person({:ok, nil}), do: gettext("Somebody who cannot be named here")
+  defp person({:ok, name}), do: name
+  defp person({:error, _}), do: gettext("The name could not be read right now.")
 
   defp crumbs(_mount, _org_id, nil), do: [gettext("Work"), gettext("Task")]
   defp crumbs(mount, org_id, task), do: [CurrentOrg.name(mount, org_id), gettext("Work"), task.title || gettext("Task")]

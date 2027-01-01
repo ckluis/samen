@@ -10,16 +10,24 @@ defmodule Samen.Web.Work.TaskForm do
 
   attr :form, :any, required: true
   attr :mount, :any, required: true
-  attr :people, :list, default: [], doc: "`Samen.Web.Work.People.options/2`; the field is left out when there are none"
+  attr :people, :any, default: {:ok, []}, doc: "what `Samen.Web.Work.People.options/2` answered; the field is left out when there are none"
 
   def fields(assigns) do
-    assigns = assign(assigns, :people, with_current(assigns.people, assigns.form[:owner_id].value))
+    {people, failed?} =
+      case assigns.people do
+        {:ok, people} -> {with_current(people, assigns.form[:owner_id].value), false}
+        {:error, _} -> {[], true}
+      end
+    assigns = assign(assigns, people: people, people_failed?: failed?)
 
     ~H"""
     <.form_field field={@form[:title]} label={gettext("Title")} />
     <.form_field field={@form[:body]} label={gettext("Description")} type="textarea" rows="4" />
     <.form_field field={@form[:due_at]} label={gettext("Due")} type="datetime-local" in_zone />
     <.form_field :if={@people != []} field={@form[:owner_id]} label={gettext("Person")} type="select" prompt={gettext("Nobody")} options={@people} />
+    <p :if={@people_failed?} id="task-people-failed" role="alert" style="color:var(--muted);font-size:12px">
+      {gettext("The people could not be read right now, so the person of this task stays as it is.")}
+    </p>
     <.form_field
       field={@form[:priority]}
       label={gettext("Priority")}

@@ -73,15 +73,30 @@ defmodule Samen.Web.TaskFormTest do
     end
   end
 
+  defp options(scope) do
+    {:ok, people} = People.options(build_mount(:work), scope)
+    people
+  end
+
   describe "the people of the list" do
+    test "a list that could not be read is said to be so, and the person of the task stays", ctx do
+      ctx.task |> Ash.Changeset.for_update(:update, %{owner_id: id_of(ctx, :owner)}, authorize?: false) |> Ash.update!()
+      socket = TaskLive |> event("edit_task", %{}, page(ctx, :member)) |> Phoenix.Component.assign(people: {:error, :unavailable}, person: {:error, :unavailable})
+      html = html(socket)
+      assert html =~ ~s(id="task-people-failed") and html =~ "The name could not be read right now."
+      refute html =~ ~s(name="form[owner_id]")
+      event(TaskLive, "save_form", %{"form" => %{"title" => "Renamed"}}, socket)
+      assert stored(ctx, "Renamed").owner_id == id_of(ctx, :owner)
+    end
+
     test "are the active members alone, by name", ctx do
       SpineAccounts.suspend!(ctx.viewer, ctx.org_id)
       scope = page(ctx, :member).assigns.acting_scope
-      ids = for {_name, id} <- People.options(build_mount(:work), scope), do: id
+      ids = for {_name, id} <- options(scope), do: id
       assert Enum.sort(ids) == Enum.sort(for role <- [:owner, :admin, :member], do: id_of(ctx, role))
 
       # who was invited and has no name yet is shown by their address
-      assert Enum.sort(for {name, _id} <- People.options(build_mount(:work), scope), do: name) == Enum.sort(["Ada Lovelace", ctx.admin.email, ctx.member.email])
+      assert Enum.sort(for {name, _id} <- options(scope), do: name) == Enum.sort(["Ada Lovelace", ctx.admin.email, ctx.member.email])
     end
 
     test "there is no list, and no field, in an app that names no memberships", ctx do
@@ -89,7 +104,7 @@ defmodule Samen.Web.TaskFormTest do
       socket = page(ctx, :member)
       Application.delete_env(:samen_core, Samen.Identity.ActiveMember)
       on_exit(fn -> Application.put_env(:samen_core, Samen.Identity.ActiveMember, seam) end)
-      assert People.options(build_mount(:work), socket.assigns.acting_scope) == []
+      assert options(socket.assigns.acting_scope) == []
       html = TaskLive |> event("edit_task", %{}, socket) |> html()
       assert html =~ ~s(name="form[title]")
       refute html =~ ~s(name="form[owner_id]")

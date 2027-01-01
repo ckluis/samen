@@ -101,7 +101,7 @@ defmodule Samen.Web.Work.TasksLive do
     |> assign_new(:show_new, fn -> false end)
     |> assign_new(:delete_error, fn -> nil end)
     |> assign(new_form: TaskForm.create(mount, scope))
-    |> assign_new(:people, fn -> [] end)
+    |> assign_new(:people, fn -> {:ok, []} end)
     |> init_list(mount, scope)
   end
 

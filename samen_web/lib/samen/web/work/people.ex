@@ -13,39 +13,38 @@ defmodule Samen.Web.Work.People do
 
   @most 200
 
-  # `[{name, user_id}]` of the active members, by name; `[]` when the app names no membership resource or the read failed.
+  # `{:ok, [{name, user_id}]}` of the active members, by name, none when the app names no membership resource; `{:error, _}` when the read failed.
   def options(mount, scope) do
-    with {membership, user} <- resources(),
-         {:ok, people} <- Guard.run(:work_people, scope, fn -> read(mount, scope, membership, user) end) do
-      people |> Enum.map(&{to_string(label(&1)), &1.id}) |> Enum.sort_by(fn {name, _id} -> String.downcase(name) end)
-    else
-      _ -> []
-    end
+    Guard.run(:work_people, scope, fn ->
+      resources()
+      |> read(mount, scope)
+      |> Enum.map(&{to_string(label(&1)), &1.id})
+      |> Enum.sort_by(fn {name, _id} -> String.downcase(name) end)
+    end)
   end
 
-  # What the page shows for the person `id`: a name, `••••` on the plane of support, or `nil` when nobody can be named.
-  def shown(_mount, _scope, nil), do: nil
+  # What the page shows for the person `id`: `{:ok, name}`, `••••` on the plane of support and `nil` when nobody can be named, or `{:error, _}`
+  # when the read failed.
+  def shown(_mount, _scope, nil), do: {:ok, nil}
 
   def shown(mount, scope, id) do
-    with {_membership, user} <- resources(),
-         {:ok, [person | _]} <- Guard.run(:work_person, scope, fn -> users(mount, scope, user, [id]) end) do
-      label(person)
-    else
-      _ -> nil
-    end
+    Guard.run(:work_person, scope, fn ->
+      case resources() do
+        {_membership, user} -> mount |> users(scope, user, [id]) |> Enum.map(&label/1) |> List.first()
+        nil -> nil
+      end
+    end)
   end
 
   defp resources do
-    with seam when is_atom(seam) and not is_nil(seam) <- ActiveMember.seam(),
-         true <- Ash.Resource.Info.resource?(seam),
-         %{destination: user} <- Ash.Resource.Info.relationship(seam, :user) do
-      {seam, user}
-    else
-      _ -> nil
-    end
+    seam = ActiveMember.seam()
+    user = if is_atom(seam) and not is_nil(seam) and Ash.Resource.Info.resource?(seam), do: Ash.Resource.Info.relationship(seam, :user)
+    if user, do: {seam, user.destination}
   end
 
-  defp read(mount, scope, membership, user) do
+  defp read(nil, _mount, _scope), do: []
+
+  defp read({membership, user}, mount, scope) do
     ids =
       membership
       |> Ash.Query.filter(status == "active")
