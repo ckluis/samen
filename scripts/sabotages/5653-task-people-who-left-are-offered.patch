@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/task_form_test.exs
 # MUST_FAIL: are the active members alone, by name
 diff --git a/samen_web/lib/samen/web/work/people.ex b/samen_web/lib/samen/web/work/people.ex
-index c1fb65226..aa56273fb 100644
+index 1718056bf..7fbfe46aa 100644
 --- a/samen_web/lib/samen/web/work/people.ex
 +++ b/samen_web/lib/samen/web/work/people.ex
-@@ -48,7 +48,6 @@ defmodule Samen.Web.Work.People do
-   defp read(mount, scope, membership, user) do
+@@ -47,7 +47,6 @@ defmodule Samen.Web.Work.People do
+   defp read({membership, user}, mount, scope) do
      ids =
        membership
 -      |> Ash.Query.filter(status == "active")

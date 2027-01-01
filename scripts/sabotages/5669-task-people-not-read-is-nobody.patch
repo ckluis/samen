@@ -1,0 +1,19 @@
+# SABOTAGE: A list of people that could not be read looks like an organization without people.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: a list that could not be read is said to be so, and the person of the task stays
+diff --git a/samen_web/lib/samen/web/work/task_form.ex b/samen_web/lib/samen/web/work/task_form.ex
+index 3e1f468a1..12a808ea3 100644
+--- a/samen_web/lib/samen/web/work/task_form.ex
++++ b/samen_web/lib/samen/web/work/task_form.ex
+@@ -16,7 +16,7 @@ defmodule Samen.Web.Work.TaskForm do
+     {people, failed?} =
+       case assigns.people do
+         {:ok, people} -> {with_current(people, assigns.form[:owner_id].value), false}
+-        {:error, _} -> {[], true}
++        {:error, _} -> {[], false}
+       end
+     assigns = assign(assigns, people: people, people_failed?: failed?)
+ 
