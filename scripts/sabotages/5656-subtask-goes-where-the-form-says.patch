@@ -1,0 +1,19 @@
+# SABOTAGE: A crafted form puts a subtask under another task.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: makes a subtask under this task, whatever the form says
+diff --git a/samen_web/lib/samen/web/work/task_live.ex b/samen_web/lib/samen/web/work/task_live.ex
+index b7266b431..23bcbd4d4 100644
+--- a/samen_web/lib/samen/web/work/task_live.ex
++++ b/samen_web/lib/samen/web/work/task_live.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Web.Work.TaskLive do
+ 
+   # Where a subtask belongs is the page's to say, not the form's.
+   defp form_params(params, %{assigns: %{form_mode: :subtask} = assigns}),
+-    do: assigns.samen_mount |> TaskForm.params(params) |> Map.merge(%{"org_id" => assigns.org_id, "parent_id" => assigns.task.id})
++    do: assigns.samen_mount |> TaskForm.params(params) |> Map.put_new("parent_id", assigns.task.id) |> Map.put("org_id", assigns.org_id)
+ 
+   defp form_params(params, %{assigns: assigns}), do: assigns.samen_mount |> TaskForm.params(params) |> Map.drop(["org_id", "parent_id"])
+ 

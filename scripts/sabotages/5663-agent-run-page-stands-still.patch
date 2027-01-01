@@ -1,0 +1,18 @@
+# SABOTAGE: The page of an agent run does not follow it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/asking_test.exs
+# MUST_FAIL: an open page looks again while the run goes on, and stops at its end
+diff --git a/samen_web/lib/samen/web/ai/agent_live.ex b/samen_web/lib/samen/web/ai/agent_live.ex
+index abe37fe69..847a05597 100644
+--- a/samen_web/lib/samen/web/ai/agent_live.ex
++++ b/samen_web/lib/samen/web/ai/agent_live.ex
+@@ -172,7 +172,6 @@ defmodule Samen.Web.AI.AgentLive do
+ 
+   defp wait_ms(states) do
+     cond do
+-      Enum.any?(states, &(&1 in [:queued, :running])) -> @at_work_ms
+       :awaiting_approval in states -> @waiting_ms
+       true -> nil
+     end

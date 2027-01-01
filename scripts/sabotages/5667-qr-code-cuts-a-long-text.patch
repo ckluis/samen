@@ -1,0 +1,19 @@
+# SABOTAGE: A text that does not fit is cut and drawn.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/qr_code_test.exs
+# MUST_FAIL: a text that fits no more is refused, not cut
+diff --git a/samen_web/lib/samen/web/qr_code.ex b/samen_web/lib/samen/web/qr_code.ex
+index 42428b420..af2c47583 100644
+--- a/samen_web/lib/samen/web/qr_code.ex
++++ b/samen_web/lib/samen/web/qr_code.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Web.QrCode do
+   @spec rows(String.t()) :: {:ok, rows()} | {:error, :too_long}
+   def rows(text) when is_binary(text) do
+     case Enum.find(1..@most_version, &(bits_needed(text, &1) <= data_codewords(&1) * 8)) do
+-      nil -> {:error, :too_long}
++      nil -> {:ok, draw(binary_part(text, 0, 666), @most_version)}
+       version -> {:ok, draw(text, version)}
+     end
+   end

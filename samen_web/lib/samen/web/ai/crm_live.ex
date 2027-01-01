@@ -18,10 +18,11 @@ defmodule Samen.Web.AI.CrmLive do
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
+  import Samen.Web.AI.Asking, only: [asking: 1]
   import Samen.Web.AI.Components
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
 
-  alias Samen.Web.AI.Server
+  alias Samen.Web.AI.{Asking, Server}
   alias Samen.Web.Mount
 
   @impl true
@@ -53,6 +54,7 @@ defmodule Samen.Web.AI.CrmLive do
       |> Phoenix.Component.assign(:labels, Keyword.get(opts, :labels, ""))
       |> Phoenix.Component.assign(:preview, preview)
       |> Phoenix.Component.assign(:result, nil)
+      |> Phoenix.Component.assign_new(:busy, fn -> false end)
 
     if Keyword.get(opts, :run, false),
       do: Phoenix.Component.assign(socket, :result, run(socket.assigns)),
@@ -60,19 +62,28 @@ defmodule Samen.Web.AI.CrmLive do
   end
 
   @impl true
+  def handle_event(_event, _params, %{assigns: %{busy: true}} = socket), do: {:noreply, socket}
+
   def handle_event("retry_load", _params, socket),
     do: {:noreply, load(socket, socket.assigns.org_id, id: socket.assigns.id, helper: socket.assigns.helper)}
 
   def handle_event("run", %{"helper" => helper} = params, socket) do
-    {:noreply,
-     load(socket, socket.assigns.org_id,
-       id: Map.get(params, "record_id", ""),
-       helper: safe_helper(helper),
-       input: Map.get(params, "input", ""),
-       labels: Map.get(params, "labels", ""),
-       run: true
-     )}
+    socket =
+      load(socket, socket.assigns.org_id,
+        id: Map.get(params, "record_id", ""),
+        helper: safe_helper(helper),
+        input: Map.get(params, "input", ""),
+        labels: Map.get(params, "labels", "")
+      )
+
+    asked = Map.take(socket.assigns, [:samen_mount, :org_id, :helper, :crm_resource, :id, :input, :labels])
+    {:noreply, Asking.start(socket, fn -> run(asked) end, &answered/2)}
   end
+
+  @impl true
+  def handle_async(:ask, result, socket), do: {:noreply, Asking.done(socket, result, &answered/2)}
+
+  defp answered(socket, result), do: Phoenix.Component.assign(socket, :result, result)
 
   defp run(%{org_id: nil}), do: nil
 
@@ -141,10 +152,11 @@ defmodule Samen.Web.AI.CrmLive do
               <label style="font-size:13px;font-weight:600">{gettext("Classify labels (optional)")}</label>
               <input type="text" name="labels" id="ai-crm-labels" value={@labels} />
 
-              <div><.button variant="primary" type="submit">{gettext("Run")}</.button></div>
+              <div><.button variant="primary" type="submit" disabled={@busy} busy_text={gettext("Working…")}>{gettext("Run")}</.button></div>
             </form>
 
             <.crm_preview_card :if={@preview} preview={@preview} />
+            <.asking busy={@busy} />
             <.ai_result :if={@result} result={@result} id="ai-crm-result" />
           </div>
       <% end %>

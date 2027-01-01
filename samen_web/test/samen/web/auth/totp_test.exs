@@ -681,6 +681,21 @@ defmodule Samen.Web.Auth.TotpTest do
       assert is_nil(reread_credential(result.credential.id).totp_enabled_at)
     end
 
+    test "the page shows a QR code of the address of the secret, the same one after a reconnect" do
+      params = %{"credential_id" => Ash.UUID.generate()}
+      open = fn -> TotpEnrollLive.mount(params, mount_session(build_mount(:auth)), %Phoenix.LiveView.Socket{}) |> elem(1) end
+      socket = open.()
+      {:ok, rows} = Samen.Web.QrCode.rows(socket.assigns.provisioning_uri)
+      {path, side} = Samen.Web.QrCode.path(rows)
+      html = render_html(TotpEnrollLive, socket.assigns)
+      assert html =~ ~s(id="totp-enroll-qr") and html =~ ~s(viewBox="0 0 #{side} #{side}") and html =~ path
+      assert render_html(TotpEnrollLive, open.().assigns) =~ path
+
+      # an address too long for a code: the text alone
+      long = Phoenix.Component.assign(socket, :provisioning_uri, String.duplicate("a", 700))
+      refute render_html(TotpEnrollLive, long.assigns) =~ "totp-enroll-qr"
+    end
+
     test "the page has no events: a socket changes no factor" do
       refute function_exported?(TotpEnrollLive, :handle_event, 3)
       {:ok, socket} = TotpEnrollLive.mount(%{"credential_id" => Ash.UUID.generate()}, mount_session(build_mount(:auth)), %Phoenix.LiveView.Socket{})

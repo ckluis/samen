@@ -38,6 +38,11 @@ All notable changes to Samen are recorded here. The format follows
   search fields of the operator pages that did nothing are gone.
 - **The chat page calls nobody online.** It showed everybody as online and knew nothing about it. The newest message stays in view, the box empties after a message was sent, and a
   message has at most 4,000 characters.
+- **A task can be given a due time, a person and a description**, in the form for a new one and with Edit on its page, where "New subtask" makes one under it. The tree and the
+  timeline lead to the task, and the list shows the due date of a task that is done as well.
+- **The pages that ask an AI say that it is at work.** They stood still until the answer came, a second click asked and paid twice, and an answer that took more than 30 seconds was
+  lost. The page of an agent's runs now follows a run that goes on.
+- **Setting up two-step sign-in shows a QR code.** The page said "scan this" above a line of text. The code is drawn by samen itself; the secret goes to no service.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

@@ -1319,6 +1319,11 @@ msgid "Work"
 msgstr ""
 
 #: lib/samen/ui/table.ex
+#: lib/samen/web/ai/agent_live.ex
+#: lib/samen/web/ai/analytics_live.ex
+#: lib/samen/web/ai/crm_live.ex
+#: lib/samen/web/ai/support_draft_live.ex
+#: lib/samen/web/ai/verbs_live.ex
 #, elixir-autogen, elixir-format
 msgid "Working…"
 msgstr ""
@@ -1806,6 +1811,7 @@ msgstr ""
 #: lib/samen/web/support/kb_live.ex
 #: lib/samen/web/support/tickets_live.ex
 #: lib/samen/web/work/projects_live.ex
+#: lib/samen/web/work/task_live.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -2015,6 +2021,7 @@ msgstr ""
 
 #: lib/samen/web/object_ref/cards/invoice.ex
 #: lib/samen/web/operator/account_detail_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/task_live.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
@@ -2897,6 +2904,7 @@ msgstr ""
 #: lib/samen/web/marketing/leads_live.ex
 #: lib/samen/web/object_ref/cards/person.ex
 #: lib/samen/web/support/kb_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
 msgid "Title"
@@ -3495,6 +3503,7 @@ msgstr ""
 #: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/support/ticket_live.ex
 #: lib/samen/web/support/tickets_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/task_live.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
@@ -3512,6 +3521,7 @@ msgstr ""
 msgid "Save project"
 msgstr ""
 
+#: lib/samen/web/work/task_live.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
 msgid "Save task"
@@ -3606,6 +3616,7 @@ msgstr ""
 #: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/support/ticket_live.ex
 #: lib/samen/web/support/tickets_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/tasks_live.ex
 #: lib/samen/web/work/timeline_live.ex
 #, elixir-autogen, elixir-format
@@ -3621,6 +3632,7 @@ msgstr ""
 #: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/support/ticket_live.ex
 #: lib/samen/web/support/tickets_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/tasks_live.ex
 #: lib/samen/web/work/timeline_live.ex
 #, elixir-autogen, elixir-format
@@ -3630,6 +3642,7 @@ msgstr ""
 #: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/support/ticket_live.ex
 #: lib/samen/web/support/tickets_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/tasks_live.ex
 #: lib/samen/web/work/timeline_live.ex
 #, elixir-autogen, elixir-format
@@ -3647,6 +3660,7 @@ msgstr ""
 msgid "save that project"
 msgstr ""
 
+#: lib/samen/web/work/task_live.ex
 #: lib/samen/web/work/tasks_live.ex
 #, elixir-autogen, elixir-format
 msgid "save that task"
@@ -3680,6 +3694,7 @@ msgstr ""
 #: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/support/ticket_live.ex
 #: lib/samen/web/support/tickets_live.ex
+#: lib/samen/web/work/task_form.ex
 #: lib/samen/web/work/tasks_live.ex
 #: lib/samen/web/work/timeline_live.ex
 #, elixir-autogen, elixir-format
@@ -3912,6 +3927,7 @@ msgstr ""
 #: lib/samen/web/marketing/campaigns_live.ex
 #: lib/samen/web/marketing/segments_live.ex
 #: lib/samen/web/support/portal_kb_live.ex
+#: lib/samen/web/work/task_form.ex
 #, elixir-autogen, elixir-format
 msgid "Description"
 msgstr ""
@@ -3931,6 +3947,7 @@ msgstr ""
 
 #: lib/samen/web/automation/builder_live.ex
 #: lib/samen/web/billing/plans_live.ex
+#: lib/samen/web/work/task_live.ex
 #, elixir-autogen, elixir-format
 msgid "Edit"
 msgstr ""
@@ -9629,6 +9646,8 @@ msgid "People reached"
 msgstr ""
 
 #: lib/samen/web/home/home_live.ex
+#: lib/samen/web/work/task_form.ex
+#: lib/samen/web/work/task_live.ex
 #, elixir-autogen, elixir-format
 msgid "Person"
 msgstr ""
@@ -15632,4 +15651,64 @@ msgstr ""
 #: lib/samen/web/chat/components.ex
 #, elixir-autogen, elixir-format
 msgid "online"
+msgstr ""
+
+#: lib/samen/web/work/timeline_live.ex
+#, elixir-autogen, elixir-format
+msgid "A task without a due date stands on the day it was made, so an older one is in an earlier window."
+msgstr ""
+
+#: lib/samen/web/work/task_live.ex
+#, elixir-autogen, elixir-format
+msgid "Edit task"
+msgstr ""
+
+#: lib/samen/web/work/task_live.ex
+#, elixir-autogen, elixir-format
+msgid "New subtask"
+msgstr ""
+
+#: lib/samen/web/work/task_form.ex
+#, elixir-autogen, elixir-format
+msgid "Nobody"
+msgstr ""
+
+#: lib/samen/web/auth/totp_enroll_live.ex
+#, elixir-autogen, elixir-format
+msgid "QR code for your authenticator app"
+msgstr ""
+
+#: lib/samen/web/ai/search_live.ex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr ""
+
+#: lib/samen/web/work/task_live.ex
+#, elixir-autogen, elixir-format
+msgid "Somebody who cannot be named here"
+msgstr ""
+
+#: lib/samen/web/work/task_form.ex
+#, elixir-autogen, elixir-format
+msgid "Somebody who is not in this list"
+msgstr ""
+
+#: lib/samen/web/ai/agent_live.ex
+#, elixir-autogen, elixir-format
+msgid "Stopping…"
+msgstr ""
+
+#: lib/samen/web/ai/asking.ex
+#, elixir-autogen, elixir-format
+msgid "The AI is working on this. It can take a minute, and the answer appears here."
+msgstr ""
+
+#: lib/samen/web/work/task_live.ex
+#, elixir-autogen, elixir-format
+msgid "The name could not be read right now."
+msgstr ""
+
+#: lib/samen/web/work/task_form.ex
+#, elixir-autogen, elixir-format
+msgid "The people could not be read right now, so the person of this task stays as it is."
 msgstr ""

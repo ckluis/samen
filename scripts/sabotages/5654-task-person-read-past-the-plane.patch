@@ -1,0 +1,19 @@
+# SABOTAGE: The name of the person of a task is shown to support.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: red: masked for support, never the name or a token
+diff --git a/samen_web/lib/samen/web/work/people.ex b/samen_web/lib/samen/web/work/people.ex
+index c1fb65226..a7294cee6 100644
+--- a/samen_web/lib/samen/web/work/people.ex
++++ b/samen_web/lib/samen/web/work/people.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Web.Work.People do
+     |> Ash.Query.ensure_selected([:id, :org_id, :handle, :full_name, :emails])
+     |> Ash.Query.limit(@most)
+     |> Ash.read!(scope: scope)
+-    |> Samen.Api.PiiResolution.resolve(user, scope.actor, repo: mount.repo)
++    |> Samen.Api.PiiResolution.resolve(user, %{scope.actor | plane: :tenant, kind: :tenant}, repo: mount.repo)
+   end
+ 
+   # Somebody who was invited and has not filled in their profile has no name yet: then their address says who it is.

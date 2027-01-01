@@ -1,0 +1,19 @@
+# SABOTAGE: A task in the tree cannot be opened.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: the tree and the timeline lead to the task
+diff --git a/samen_web/lib/samen/web/work/task_tree_live.ex b/samen_web/lib/samen/web/work/task_tree_live.ex
+index b1013a7f6..59bbbc082 100644
+--- a/samen_web/lib/samen/web/work/task_tree_live.ex
++++ b/samen_web/lib/samen/web/work/task_tree_live.ex
+@@ -214,7 +214,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
+               expand_prefix={@expand_prefix}
+             >
+               <:node :let={node}>
+-                <a href={"#{work_path(@samen_mount)}/tasks/#{node.id}?org=#{@org_id}"} class="mono tree-task-name" id={"tree-task-#{node.id}"}>{node.record.title || "(untitled)"}</a>
++                <a class="mono tree-task-name" id={"tree-task-#{node.id}"}>{node.record.title || "(untitled)"}</a>
+                 <.pill variant={status_variant(node.record.status)}>{status_label(node.record.status)}</.pill>
+               </:node>
+             </.tree>

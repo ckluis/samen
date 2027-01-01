@@ -1,0 +1,19 @@
+# SABOTAGE: The due time somebody types is taken as UTC.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: is given a description, a person and a due time typed in the reader's own zone
+diff --git a/samen_web/lib/samen/web/work/task_form.ex b/samen_web/lib/samen/web/work/task_form.ex
+index a0d7d43da..78db60220 100644
+--- a/samen_web/lib/samen/web/work/task_form.ex
++++ b/samen_web/lib/samen/web/work/task_form.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Web.Work.TaskForm do
+   defp with_current(people, id), do: if(Enum.any?(people, &(elem(&1, 1) == id)), do: people, else: people ++ [{gettext("Somebody who is not in this list"), id}])
+ 
+   # What the form sent: times in UTC, and of the operator's own fields those a person may write.
+-  def params(mount, params), do: mount |> Mount.resource(Task) |> OperatorFields.params(Samen.UI.Form.params(params))
++  def params(mount, params), do: mount |> Mount.resource(Task) |> OperatorFields.params(params)
+ 
+   def create(mount, scope) do
+     Mount.resource(mount, Task) |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context()) |> to_form()

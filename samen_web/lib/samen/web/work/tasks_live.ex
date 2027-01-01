@@ -24,13 +24,11 @@ defmodule Samen.Web.Work.TasksLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.LoadOnce
   alias Samen.Web.Reads.Guard
-  alias Samen.Web.Mount
-  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
-  alias Samen.Web.Work.Reads
+  alias Samen.Web.Work.{People, Reads, TaskForm}
 
   use Samen.Web.ListLive,
     resource: Task,
@@ -102,7 +100,8 @@ defmodule Samen.Web.Work.TasksLive do
     |> assign(no_org: false, org_id: org_id)
     |> assign_new(:show_new, fn -> false end)
     |> assign_new(:delete_error, fn -> nil end)
-    |> assign(new_form: new_task_form(mount, scope))
+    |> assign(new_form: TaskForm.create(mount, scope))
+    |> assign_new(:people, fn -> {:ok, []} end)
     |> init_list(mount, scope)
   end
 
@@ -113,7 +112,7 @@ defmodule Samen.Web.Work.TasksLive do
 
   def handle_event("new_task", _params, socket) do
     %{samen_mount: mount, acting_scope: scope} = socket.assigns
-    {:noreply, assign(socket, show_new: true, new_form: new_task_form(mount, scope))}
+    {:noreply, assign(socket, show_new: true, new_form: TaskForm.create(mount, scope), people: People.options(mount, scope))}
   end
 
   def handle_event("cancel_new", _params, socket) do
@@ -154,17 +153,9 @@ defmodule Samen.Web.Work.TasksLive do
   # load holds the scope it was built with, so it is built again with the fresh one.
   @doc false
   def actor_changed(%{assigns: %{samen_mount: mount, acting_scope: scope}} = socket),
-    do: assign(socket, new_form: new_task_form(mount, scope))
+    do: assign(socket, new_form: TaskForm.create(mount, scope))
 
-  defp new_task_form(mount, scope) do
-    Mount.resource(mount, Task)
-    |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context())
-    |> to_form()
-  end
-
-  defp with_org(params, socket) do
-    socket.assigns.samen_mount |> Mount.resource(Task) |> OperatorFields.params(params) |> Map.put("org_id", socket.assigns.org_id)
-  end
+  defp with_org(params, socket), do: socket.assigns.samen_mount |> TaskForm.params(params) |> Map.put("org_id", socket.assigns.org_id)
 
   defp ensure_return_to(socket) do
     if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
@@ -259,14 +250,7 @@ defmodule Samen.Web.Work.TasksLive do
 
           <.modal :if={@show_new and @new_form != nil and @can_write} id="new-task-modal" title={gettext("New task")} on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-task-form" phx-change="validate_new" phx-submit="save_new">
-              <.form_field field={f[:title]} label={gettext("Title")} />
-              <.form_field
-                field={f[:priority]}
-                label={gettext("Priority")}
-                type="select"
-                options={[{gettext("low"), "low"}, {gettext("normal"), "normal"}, {gettext("high"), "high"}, {gettext("urgent"), "urgent"}]}
-              />
-              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Task)} form={f} />
+              <TaskForm.fields form={f} mount={@samen_mount} people={@people} />
               <:actions>
                 <.button variant="primary" type="submit">{gettext("Save task")}</.button>
                 <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
@@ -315,5 +299,7 @@ defmodule Samen.Web.Work.TasksLive do
     end
   end
 
+  # Of a task that is done or given up, the date alone: nothing is left and nothing is late.
+  defp due_cell(%{due_at: %DateTime{} = dt}), do: Samen.UI.Value.show(dt)
   defp due_cell(_), do: "—"
 end

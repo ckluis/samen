@@ -12,9 +12,10 @@ defmodule Samen.Web.AI.VerbsLive do
   import Samen.UI
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
+  import Samen.Web.AI.Asking, only: [asking: 1]
   import Samen.Web.AI.Components
 
-  alias Samen.Web.AI.Server
+  alias Samen.Web.AI.{Asking, Server}
   alias Samen.Web.Mount
 
   @impl true
@@ -34,6 +35,7 @@ defmodule Samen.Web.AI.VerbsLive do
       |> Phoenix.Component.assign(:input, Keyword.get(opts, :input, ""))
       |> Phoenix.Component.assign(:labels, Keyword.get(opts, :labels, ""))
       |> Phoenix.Component.assign(:result, nil)
+      |> Phoenix.Component.assign_new(:busy, fn -> false end)
 
     if Keyword.get(opts, :run, false),
       do: Phoenix.Component.assign(socket, :result, run(socket.assigns)),
@@ -41,15 +43,18 @@ defmodule Samen.Web.AI.VerbsLive do
   end
 
   @impl true
+  def handle_event("run", _params, %{assigns: %{busy: true}} = socket), do: {:noreply, socket}
+
   def handle_event("run", %{"verb" => verb, "input" => input} = params, socket) do
-    {:noreply,
-     load(socket, socket.assigns.org_id,
-       verb: safe_verb(verb),
-       input: input,
-       labels: Map.get(params, "labels", ""),
-       run: true
-     )}
+    socket = load(socket, socket.assigns.org_id, verb: safe_verb(verb), input: input, labels: Map.get(params, "labels", ""))
+    asked = Map.take(socket.assigns, [:samen_mount, :org_id, :verb, :input, :labels])
+    {:noreply, Asking.start(socket, fn -> run(asked) end, &answered/2)}
   end
+
+  @impl true
+  def handle_async(:ask, result, socket), do: {:noreply, Asking.done(socket, result, &answered/2)}
+
+  defp answered(socket, result), do: Phoenix.Component.assign(socket, :result, result)
 
   defp run(%{org_id: nil}), do: nil
 
@@ -96,10 +101,11 @@ defmodule Samen.Web.AI.VerbsLive do
             <input type="text" name="labels" id="ai-verb-labels" value={@labels} placeholder={gettext("billing, sales, bug")} />
 
             <div>
-              <.button variant="primary" type="submit">{gettext("Run verb")}</.button>
+              <.button variant="primary" type="submit" disabled={@busy} busy_text={gettext("Working…")}>{gettext("Run verb")}</.button>
             </div>
           </form>
 
+          <.asking busy={@busy} />
           <.ai_result :if={@result} result={@result} id="ai-verbs-result" />
         </div>
       <% end %>

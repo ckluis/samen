@@ -1,0 +1,19 @@
+# SABOTAGE: A crafted edit moves the task.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: an edit cannot move the task under another one
+diff --git a/samen_web/lib/samen/web/work/task_live.ex b/samen_web/lib/samen/web/work/task_live.ex
+index b7266b431..3dc5c2db8 100644
+--- a/samen_web/lib/samen/web/work/task_live.ex
++++ b/samen_web/lib/samen/web/work/task_live.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Web.Work.TaskLive do
+   defp form_params(params, %{assigns: %{form_mode: :subtask} = assigns}),
+     do: assigns.samen_mount |> TaskForm.params(params) |> Map.merge(%{"org_id" => assigns.org_id, "parent_id" => assigns.task.id})
+ 
+-  defp form_params(params, %{assigns: assigns}), do: assigns.samen_mount |> TaskForm.params(params) |> Map.drop(["org_id", "parent_id"])
++  defp form_params(params, %{assigns: assigns}), do: assigns.samen_mount |> TaskForm.params(params) 
+ 
+   @impl true
+   def render(assigns) do

@@ -1,0 +1,19 @@
+# SABOTAGE: A question to the AI stops the page until the answer is there.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/asking_test.exs
+# MUST_FAIL: an open page says that it works, asks once, and shows the answer
+diff --git a/samen_web/lib/samen/web/ai/asking.ex b/samen_web/lib/samen/web/ai/asking.ex
+index 0f062a910..2617d5f6b 100644
+--- a/samen_web/lib/samen/web/ai/asking.ex
++++ b/samen_web/lib/samen/web/ai/asking.ex
+@@ -16,7 +16,7 @@ defmodule Samen.Web.AI.Asking do
+   def start(%{assigns: %{busy: true}} = socket, _work, _answered), do: socket
+ 
+   def start(socket, work, answered) do
+-    if Phoenix.LiveView.connected?(socket) do
++    if Phoenix.LiveView.connected?(socket) and socket.assigns == %{} do
+       socket |> assign(:busy, true) |> Phoenix.LiveView.start_async(:ask, fn -> finish(work) end)
+     else
+       answered.(socket, work.())

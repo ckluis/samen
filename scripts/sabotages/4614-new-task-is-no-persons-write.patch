@@ -4,16 +4,16 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/operator_fields_work_test.exs
 # MUST_FAIL: the new-task form has the inputs a person may fill in, and saves them
-diff --git a/samen_web/lib/samen/web/work/tasks_live.ex b/samen_web/lib/samen/web/work/tasks_live.ex
-index 7e0e74f2..c7a21f94 100644
---- a/samen_web/lib/samen/web/work/tasks_live.ex
-+++ b/samen_web/lib/samen/web/work/tasks_live.ex
-@@ -157,7 +157,7 @@ defmodule Samen.Web.Work.TasksLive do
+diff --git a/samen_web/lib/samen/web/work/task_form.ex b/samen_web/lib/samen/web/work/task_form.ex
+index a0d7d43da..2c3ea725c 100644
+--- a/samen_web/lib/samen/web/work/task_form.ex
++++ b/samen_web/lib/samen/web/work/task_form.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Web.Work.TaskForm do
+   def params(mount, params), do: mount |> Mount.resource(Task) |> OperatorFields.params(Samen.UI.Form.params(params))
  
-   defp new_task_form(mount, scope) do
-     Mount.resource(mount, Task)
--    |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context())
-+    |> AshPhoenix.Form.for_create(:create, scope: scope)
-     |> to_form()
+   def create(mount, scope) do
+-    Mount.resource(mount, Task) |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context()) |> to_form()
++    Mount.resource(mount, Task) |> AshPhoenix.Form.for_create(:create, scope: scope) |> to_form()
    end
  
+   def update(task, scope) do

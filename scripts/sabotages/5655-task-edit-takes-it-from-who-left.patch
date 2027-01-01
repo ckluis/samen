@@ -1,0 +1,19 @@
+# SABOTAGE: Saving a task takes it from a person who is not in the list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: a person who is no longer in the list keeps the task when something else is changed
+diff --git a/samen_web/lib/samen/web/work/task_form.ex b/samen_web/lib/samen/web/work/task_form.ex
+index a0d7d43da..1d40812af 100644
+--- a/samen_web/lib/samen/web/work/task_form.ex
++++ b/samen_web/lib/samen/web/work/task_form.ex
+@@ -33,7 +33,7 @@ defmodule Samen.Web.Work.TaskForm do
+   # Somebody who has the task and is not in the list (they left, or the list is cut) stays chosen: saving must not take it from them.
+   defp with_current([], _id), do: []
+   defp with_current(people, id) when id in [nil, ""], do: people
+-  defp with_current(people, id), do: if(Enum.any?(people, &(elem(&1, 1) == id)), do: people, else: people ++ [{gettext("Somebody who is not in this list"), id}])
++  defp with_current(people, id), do: if(Enum.any?(people, &(elem(&1, 1) == id)), do: people, else: people)
+ 
+   # What the form sent: times in UTC, and of the operator's own fields those a person may write.
+   def params(mount, params), do: mount |> Mount.resource(Task) |> OperatorFields.params(Samen.UI.Form.params(params))

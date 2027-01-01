@@ -83,6 +83,10 @@ defmodule Samen.Web.AI.AgentLive do
   alias Samen.Web.AI.AgentReads
   alias Samen.Web.{LoadOnce, Mount, TenantActor}
 
+  # A run at work changes by the second; one that waits for a person may do so for days.
+  @at_work_ms 3_000
+  @waiting_ms 15_000
+
   @impl true
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
@@ -152,7 +156,36 @@ defmodule Samen.Web.AI.AgentLive do
     |> Phoenix.Component.assign(:run_id, run_id)
     |> Phoenix.Component.assign(:detail, detail)
     |> Phoenix.Component.assign(:outcome, Keyword.get(opts, :outcome, nil))
+    |> schedule_refresh()
   end
+
+  # While a run goes on, the open page looks again on its own. One timer at a time; the first, dead render has nobody to send a message to.
+  defp schedule_refresh(socket) do
+    if ref = socket.assigns[:refresh_timer], do: Process.cancel_timer(ref)
+    wait = socket.assigns |> shown_states() |> wait_ms()
+    Phoenix.Component.assign(socket, :refresh_timer, if(wait != nil and connected?(socket), do: Process.send_after(self(), :refresh, wait)))
+  end
+
+  defp shown_states(%{detail: %{run: run}}), do: [run.state]
+  defp shown_states(%{run_id: nil, runs: runs}), do: Enum.map(runs, & &1.state)
+  defp shown_states(_assigns), do: []
+
+  defp wait_ms(states) do
+    cond do
+      Enum.any?(states, &(&1 in [:queued, :running])) -> @at_work_ms
+      :awaiting_approval in states -> @waiting_ms
+      true -> nil
+    end
+  end
+
+  # A message of the page's own timer. It loads like a navigation does, so who acts is asked again; what was said about a click stays.
+  @impl true
+  def handle_info(:refresh, socket) do
+    %{org_id: org_id, run_id: run_id, outcome: outcome} = socket.assigns
+    {:noreply, load(socket, org_id, run_id: run_id, outcome: outcome)}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event(event, _params, socket) when event in ["retry_load", "retry_actor"],
@@ -363,7 +396,7 @@ defmodule Samen.Web.AI.AgentLive do
       <.honesty_note run={@run} />
 
       <div :if={@run.state in [:queued, :running]} style="margin-top:10px">
-        <.button variant="secondary" phx-click="cancel" phx-value-id={@run.id} id="agent-cancel">
+        <.button variant="secondary" phx-click="cancel" phx-value-id={@run.id} id="agent-cancel" busy_text={gettext("Stopping…")}>
           {gettext("Stop after the current step")}
         </.button>
         <span style="margin-left:8px;color:var(--muted);font-size:12px">
@@ -506,11 +539,11 @@ defmodule Samen.Web.AI.AgentLive do
       </p>
 
       <div style="margin-top:10px;display:flex;gap:8px">
-        <.button variant="primary" phx-click="approve" phx-value-id={@approval.id} id="agent-approve"
+        <.button variant="primary" phx-click="approve" phx-value-id={@approval.id} id="agent-approve" busy_text={gettext("Working…")}
           data-confirm={gettext("Approve this write? It will execute once, as you.")}>
           {gettext("Approve + execute")}
         </.button>
-        <.button variant="secondary" phx-click="reject" phx-value-id={@approval.id} id="agent-reject">
+        <.button variant="secondary" phx-click="reject" phx-value-id={@approval.id} id="agent-reject" busy_text={gettext("Working…")}>
           {gettext("Reject")}
         </.button>
       </div>

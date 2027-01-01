@@ -448,6 +448,10 @@ svg { display: block; }
   padding: 0 7px; font-size: 11px; white-space: nowrap;
 }
 .gantt-bar-point .gantt-bar-in { padding: 0; overflow: hidden; }
+a.gantt-bar-name, a.tree-task-name { color: inherit; text-decoration: none; }
+a.gantt-bar-name:hover, a.tree-task-name:hover { text-decoration: underline; }
+/* a point has no room for a name: the whole of it is the link, and its title says which task */
+.gantt-bar-point a.gantt-bar-name { position: absolute; inset: 0; font-size: 0; }
 .gantt-now {
   position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
   background: var(--accent, #17A06E); opacity: 0.55; z-index: 1;

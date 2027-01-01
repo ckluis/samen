@@ -1,0 +1,18 @@
+# SABOTAGE: Somebody who was suspended can be given a task.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/task_form_test.exs
+# MUST_FAIL: are the active members alone, by name
+diff --git a/samen_web/lib/samen/web/work/people.ex b/samen_web/lib/samen/web/work/people.ex
+index 1718056bf..7fbfe46aa 100644
+--- a/samen_web/lib/samen/web/work/people.ex
++++ b/samen_web/lib/samen/web/work/people.ex
+@@ -47,7 +47,6 @@ defmodule Samen.Web.Work.People do
+   defp read({membership, user}, mount, scope) do
+     ids =
+       membership
+-      |> Ash.Query.filter(status == "active")
+       |> Ash.Query.ensure_selected([:user_id])
+       |> Ash.Query.sort(id: :asc)
+       |> Ash.Query.limit(@most)

@@ -1,0 +1,19 @@
+# SABOTAGE: The error correction of the QR code is counted in another field.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/qr_code_test.exs
+# MUST_FAIL: what is drawn can be read back, and its error correction is right
+diff --git a/samen_web/lib/samen/web/qr_code.ex b/samen_web/lib/samen/web/qr_code.ex
+index 42428b420..90d52f549 100644
+--- a/samen_web/lib/samen/web/qr_code.ex
++++ b/samen_web/lib/samen/web/qr_code.ex
+@@ -10,7 +10,7 @@ defmodule Samen.Web.QrCode do
+   @blocks {1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16}
+ 
+   # exponents and logarithms of the field with 256 elements the error correction counts in (x^8 + x^4 + x^3 + x^2 + 1)
+-  @exp Enum.scan(1..254, 1, fn _, x -> if x * 2 > 255, do: bxor(x * 2, 0x11D), else: x * 2 end) |> then(&List.to_tuple([1 | &1]))
++  @exp Enum.scan(1..254, 1, fn _, x -> if x * 2 > 255, do: bxor(x * 2, 0x12B), else: x * 2 end) |> then(&List.to_tuple([1 | &1]))
+   @log @exp |> Tuple.to_list() |> Enum.with_index() |> Map.new()
+ 
+   @type rows :: [[0 | 1]]

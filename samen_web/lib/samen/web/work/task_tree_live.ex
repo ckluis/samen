@@ -35,7 +35,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
   use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
-  import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1]
+  import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1, work_path: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
@@ -214,7 +214,7 @@ defmodule Samen.Web.Work.TaskTreeLive do
               expand_prefix={@expand_prefix}
             >
               <:node :let={node}>
-                <span class="mono tree-task-name" id={"tree-task-#{node.id}"}>{node.record.title || "(untitled)"}</span>
+                <a href={"#{work_path(@samen_mount)}/tasks/#{node.id}?org=#{@org_id}"} class="mono tree-task-name" id={"tree-task-#{node.id}"}>{node.record.title || "(untitled)"}</a>
                 <.pill variant={status_variant(node.record.status)}>{status_label(node.record.status)}</.pill>
               </:node>
             </.tree>
