@@ -1,9 +1,10 @@
 defmodule PawChart.OperatorSortColumnsNotNullTest do
   @moduledoc """
-  `pbl_plan.pbl_name` and `vsa_ticket.vsa_subject` are the keyset sort columns of the framework's `Plan` / `Ticket`, whose
+  `pbl_plan.pbl_name` and `vsa_ticket.vsa_subject` were the keyset sort columns of the framework's `Plan` / `Ticket`, whose
   attributes say `allow_nil? false`. The rows of the operator's own mount are in these two tables; its columns were nullable once, and
   `20261117100000_operator_sort_columns_not_null.exs` set them NOT NULL before the rows moved. And `mix samen.verify.indexes` now FAILS on a
-  sort attribute that says non-nil over a nullable column (it was an advisory note).
+  sort attribute that says non-nil over a nullable column (it was an advisory note). The ticket list has since got another order, newest first,
+  so its sort column is `vsa_inserted_at`; the subject stays NOT NULL.
 
   Postgres DDL is transactional, so the "before" state is re-created inside the sandbox transaction and rolls back with the
   test: the red path (the verifier flags each mismatch, naming the table and attribute) is paired with the positive control
@@ -25,9 +26,10 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
 
   defp ddl!(sql), do: PawChart.Repo.query!(sql, [])
 
-  test "POSITIVE CONTROL: the migrated database has both sort columns NOT NULL and the verifier reports no violation" do
+  test "POSITIVE CONTROL: the migrated database has the sort columns NOT NULL and the verifier reports no violation" do
     refute nullable?("pbl_plan", "pbl_name")
     refute nullable?("vsa_ticket", "vsa_subject")
+    refute nullable?("vsa_ticket", "vsa_inserted_at")
     assert Indexes.violations(opts()) == []
   end
 
@@ -36,14 +38,14 @@ defmodule PawChart.OperatorSortColumnsNotNullTest do
     assert [plan] = Indexes.violations(opts())
     assert plan =~ "Samen.Scopes.Billing.Plan (pbl_plan): sort attribute :name is `allow_nil? false`"
 
-    ddl!("ALTER TABLE vsa_ticket ALTER COLUMN vsa_subject DROP NOT NULL")
+    ddl!("ALTER TABLE vsa_ticket ALTER COLUMN vsa_inserted_at DROP NOT NULL")
     violations = Indexes.violations(opts())
     assert length(violations) == 2
-    assert Enum.any?(violations, &(&1 =~ "Samen.Scopes.Support.Ticket (vsa_ticket): sort attribute :subject"))
+    assert Enum.any?(violations, &(&1 =~ "Samen.Scopes.Support.Ticket (vsa_ticket): sort attribute :inserted_at"))
 
     # recovery: the constraint back, and the verifier is clean again
     ddl!("ALTER TABLE pbl_plan ALTER COLUMN pbl_name SET NOT NULL")
-    ddl!("ALTER TABLE vsa_ticket ALTER COLUMN vsa_subject SET NOT NULL")
+    ddl!("ALTER TABLE vsa_ticket ALTER COLUMN vsa_inserted_at SET NOT NULL")
     assert Indexes.violations(opts()) == []
   end
 
