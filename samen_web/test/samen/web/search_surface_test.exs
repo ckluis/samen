@@ -1,3 +1,14 @@
+defmodule Samen.Web.SearchSurfaceTest.Router do
+  use Phoenix.Router
+  import Phoenix.LiveView.Router
+  import Samen.Web.Router
+
+  scope "/app" do
+    samen_files_routes(:files, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo)
+    samen_search_routes(:search, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo)
+  end
+end
+
 defmodule Samen.Web.SearchSurfaceTest do
   @moduledoc """
   WS-E E4.3 — the ⌘K SEARCH surface (`Samen.Web.Search.SearchLive` +
@@ -62,6 +73,46 @@ defmodule Samen.Web.SearchSurfaceTest do
     refute html =~ "unrelated meeting notes.pdf"
     # The palette shell is present.
     assert html =~ "cmdk"
+  end
+
+  describe "where a hit leads" do
+    setup do
+      org = Ash.UUID.generate()
+      register!(org)
+      upload!(org, "quarterly invoice report.pdf")
+      [hit] = loaded(search_mount(), org).assigns.results
+      %{org: org, hit: hit}
+    end
+
+    defp loaded(mount, org) do
+      Samen.Web.Search.SearchLive.load(Phoenix.Component.assign(%Phoenix.LiveView.Socket{}, samen_mount: mount, samen_acting_as: nil), org, "invoice")
+    end
+
+    defp page(mount, org, router) do
+      mount = %{mount | labels: Map.put(mount.labels, :__router__, router)}
+      render_html(Samen.Web.Search.SearchLive, Map.put(loaded(search_mount(), org).assigns, :samen_mount, mount))
+    end
+
+    test "HITLEADS to the page of the record, where the app's router has it, in the same organization", %{org: org, hit: hit} do
+      page = page(search_mount(), org, Samen.Web.SearchSurfaceTest.Router)
+      assert page =~ ~s(<a href="/app/files/#{hit.id}?org=#{org}" class="cmdk-link">)
+      assert page =~ "quarterly invoice report.pdf"
+    end
+
+    test "HITPLAIN a hit is text where no page for it is known, and for support, whose pages are others", %{org: org} do
+      support = %{search_mount() | plane: Plane.operator(Ash.UUID.generate(), org)}
+
+      for page <- [page(search_mount(), org, nil), page(support, org, Samen.Web.SearchSurfaceTest.Router)] do
+        assert page =~ "quarterly invoice report.pdf"
+        refute page =~ "cmdk-link"
+      end
+    end
+
+    test "HITOTHER a page of another namespace is not the page of this record", %{hit: hit} do
+      routes = Samen.UI.Routes.for(Samen.Web.SearchSurfaceTest.Router)
+      assert Samen.UI.Routes.record_path(routes, hit.resource, "a/b") == "/app/files/a%2Fb"
+      assert Samen.UI.Routes.record_path(routes, Samen.Scopes.Chat.ChatThread, hit.id) == nil
+    end
   end
 
   test "the org switcher's return_to is the search page's own path (taken from the URI, not the params map)" do

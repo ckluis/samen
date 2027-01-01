@@ -34,6 +34,10 @@ All notable changes to Samen are recorded here. The format follows
   second factor and an identity provider. Only a page of the same site is followed. `Samen.Web.ReturnPath.login/2` does the same for a check of your own that sends people to the sign-in page.
 - **The link that confirms an address asks before it confirms.** Opening it was enough, so a mail program that looks at links beforehand confirmed the address and the person was told that the link is invalid. The page has a button now.
 - **The billing page says what happened after a checkout**, and an invoice is shown in its own currency instead of always in dollars.
+- **A search hit leads to its page**: a file, contact, company, ticket, task, campaign or conversation the same app has a page for. ⌘K no longer sends an empty search, and the
+  search fields of the operator pages that did nothing are gone.
+- **The chat page calls nobody online.** It showed everybody as online and knew nothing about it. The newest message stays in view, the box empties after a message was sent, and a
+  message has at most 4,000 characters.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

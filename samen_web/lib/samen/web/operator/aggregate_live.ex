@@ -87,16 +87,6 @@ defmodule Samen.Web.Operator.AggregateLive do
       <.app_shell>
         <:sidebar>
           <.sidebar title={sidebar_title(@samen_mount)} subtitle={gettext("Operator control plane")}>
-            <:search>
-              <div class="search">
-                <svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
-                </svg>
-                {gettext("Search tenants…")}
-                <span class="kbd">⌘K</span>
-              </div>
-            </:search>
-
             <.nav_group label={gettext("Operator plane")}>
               <.nav_item label={gettext("Aggregate · portfolio")} href="#" active>
                 <:icon>

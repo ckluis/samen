@@ -73,14 +73,14 @@
 
   // (e) The GLOBAL ⌘K (Ctrl+K) focus shortcut, relocated verbatim from the inline
   //     root-layout <script> (WS-E E6 / ADR-027). Focuses the ⌘K palette input when
-  //     present, else the per-list search box, else submits its search form. Purely a
+  //     present, else the per-list search box. It sends nothing. Purely a
   //     focus/navigation affordance — it renders/reads no value, so it cannot touch
   //     masking.
   document.addEventListener("keydown", function (e) {
     if (!(e.metaKey || e.ctrlKey) || (e.key !== "k" && e.key !== "K")) return;
+    // In a text area or an editor the keys belong to the text.
+    if (e.target && (e.target.isContentEditable || e.target.tagName === "TEXTAREA")) return;
     var el = document.getElementById("cmdk-input") || document.querySelector("input[data-cmdk]");
-    if (el) { e.preventDefault(); el.focus(); if (el.select) el.select(); return; }
-    var form = document.querySelector("form.search[action]");
-    if (form) { e.preventDefault(); form.submit(); }
+    if (el) { e.preventDefault(); el.focus(); if (el.select) el.select(); }
   });
 })();

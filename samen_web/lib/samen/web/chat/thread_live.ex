@@ -38,6 +38,9 @@ defmodule Samen.Web.Chat.ThreadLive do
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
   require TenantActor
 
+  # Characters of one message.
+  @longest_message 4_000
+
   @impl true
   def mount(params, session, socket) do
     socket =
@@ -133,6 +136,7 @@ defmodule Samen.Web.Chat.ThreadLive do
     |> assign_new(:actor_state, fn -> :ok end)
     |> assign_new(:can_write, fn -> false end)
     |> assign_new(:can_admin, fn -> false end)
+    |> assign_new(:sent, fn -> 0 end)
   end
 
   defp assign_no_actor(socket), do: assign(socket, acting_scope: nil, actor_state: :ok, can_write: false, can_admin: false)
@@ -242,6 +246,37 @@ defmodule Samen.Web.Chat.ThreadLive do
     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.thread_id)}
 
   def handle_event("send", %{"body" => body}, socket) when is_binary(body) and body != "" do
+    if String.length(body) > @longest_message do
+      {:noreply, put_flash(socket, :error, gettext("A message can have %{count} characters. Yours is longer, so it wasn't sent.", count: @longest_message))}
+    else
+      send_message(socket, body)
+    end
+  end
+
+  def handle_event("send", _params, socket), do: {:noreply, socket}
+
+  # Closing and reopening are the tenant's: `can_write` is false on the operator plane, whose session reads.
+  def handle_event("close_conversation", _params, socket), do: {:noreply, set_status(socket, :closed)}
+  def handle_event("reopen_conversation", _params, socket), do: {:noreply, set_status(socket, :open)}
+
+  # T153 — the open-session-with-reason affordance the OPERATOR denied state renders.
+  def handle_event("open_session", %{"reason" => reason}, socket) do
+    org_id = socket.assigns[:org_id]
+    operator_id = gate_operator_id(socket)
+
+    # R-B: a scoped-out operator can never mint a session (§16.4a) — refuse before open even on
+    # a crafted submit. Inert when no product scope is configured.
+    if Impersonation.scope_ok?(socket, operator_id, org_id) do
+      case Impersonation.open(operator_id, socket.assigns[:samen_operator_role], org_id, reason) do
+        {:ok, _session} -> {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
+        {:error, why} -> {:noreply, assign(socket, open_error: open_error_copy(why))}
+      end
+    else
+      {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
+    end
+  end
+
+  defp send_message(socket, body) do
     mount = socket.assigns.samen_mount
     scope = socket.assigns.acting_scope
     party = plane_party(mount)
@@ -269,7 +304,7 @@ defmodule Samen.Web.Chat.ThreadLive do
            end) do
       # Optimistically append for the sender (its own scope). Remote subscribers get the
       # broadcast → handle_info re-read.
-      {:noreply, append_message(socket, mount, scope, message)}
+      {:noreply, socket |> append_message(mount, scope, message) |> update(:sent, &(&1 + 1))}
     else
       # A refused / failed post tells the sender (flash group) — never a silently dropped message —
       # and each cause gets its OWN true copy: a lapsed gate, a participants outage, a genuine
@@ -310,29 +345,6 @@ defmodule Samen.Web.Chat.ThreadLive do
 
       _ ->
         {:noreply, put_flash(socket, :error, gettext("Your message wasn't sent. Nothing was posted — check it and try again."))}
-    end
-  end
-
-  def handle_event("send", _params, socket), do: {:noreply, socket}
-
-  # Closing and reopening are the tenant's: `can_write` is false on the operator plane, whose session reads.
-  def handle_event("close_conversation", _params, socket), do: {:noreply, set_status(socket, :closed)}
-  def handle_event("reopen_conversation", _params, socket), do: {:noreply, set_status(socket, :open)}
-
-  # T153 — the open-session-with-reason affordance the OPERATOR denied state renders.
-  def handle_event("open_session", %{"reason" => reason}, socket) do
-    org_id = socket.assigns[:org_id]
-    operator_id = gate_operator_id(socket)
-
-    # R-B: a scoped-out operator can never mint a session (§16.4a) — refuse before open even on
-    # a crafted submit. Inert when no product scope is configured.
-    if Impersonation.scope_ok?(socket, operator_id, org_id) do
-      case Impersonation.open(operator_id, socket.assigns[:samen_operator_role], org_id, reason) do
-        {:ok, _session} -> {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
-        {:error, why} -> {:noreply, assign(socket, open_error: open_error_copy(why))}
-      end
-    else
-      {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
     end
   end
 
@@ -521,6 +533,8 @@ defmodule Samen.Web.Chat.ThreadLive do
             <div class="wrap chat-layout">
             <div class="chat-main">
               <.error_state :if={:messages in @section_errors} class="messages-error" body={Guard.message()} retry_event="retry_load" />
+              <%!-- The outer element is laid out from its end, so the newest message stays in view without a script. --%>
+              <div id="chat-scroll" class="chat-scroll" tabindex="0" role="log" aria-label={gettext("Messages")}>
               <div id="chat-messages" class="chat-messages">
                 <div :if={@earlier_hidden} id="earlier-messages-hidden" class="chat-earlier" style="text-align:center;color:var(--muted);font-size:12px;padding:8px 0">
                   {gettext("Earlier messages are not shown — this is the latest part of the conversation.")}
@@ -533,10 +547,12 @@ defmodule Samen.Web.Chat.ThreadLive do
                   mine={m.sender_party == plane_party(@samen_mount)}
                 />
               </div>
+              </div>
 
               <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
               <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
-                <input type="text" name="body" placeholder={gettext("Message… (paste a samen:crm.person:<id> ref to unfurl)")} autocomplete="off" />
+                <%!-- A new id after each message that was sent: an input that has the focus keeps its text otherwise. --%>
+                <input type="text" name="body" id={"chat-body-#{@sent}"} maxlength={longest_message()} phx-mounted={@sent > 0 && Phoenix.LiveView.JS.focus()} aria-label={gettext("Message")} placeholder={gettext("Message… (paste a samen:crm.person:<id> ref to unfurl)")} autocomplete="off" />
                 <.button variant="primary" type="submit">{gettext("Send")}</.button>
               </form>
             </div>
@@ -544,7 +560,7 @@ defmodule Samen.Web.Chat.ThreadLive do
             <aside class="chat-aside">
               <div class="gtitle"><h3>{gettext("Participants")}</h3><span class="n">{length(@participants)}</span></div>
               <.error_state :if={:participants in @section_errors} class="participants-error" body={Guard.message()} retry_event="retry_load" />
-              <.presence_roster :if={:participants not in @section_errors} participants={@participants} online_ids={online_ids(@participants)} />
+              <.presence_roster :if={:participants not in @section_errors} participants={@participants} />
               <OperatorFields.more_fields resource={Mount.resource(@samen_mount, ChatThread)} record={@thread} />
             </aside>
           </div>
@@ -620,8 +636,6 @@ defmodule Samen.Web.Chat.ThreadLive do
 
   defp handle_map(participants), do: Map.new(participants, fn p -> {p.id, p.handle} end)
 
-  defp online_ids(participants), do: Enum.map(participants, & &1.id)
-
   # The first participant on THIS viewer's plane is treated as "self" for the composer send.
   # (A real host wires the authenticated participant; this is the framework default seam.)
   defp self_participant_id(socket, party) do
@@ -630,6 +644,8 @@ defmodule Samen.Web.Chat.ThreadLive do
       _ -> :error
     end
   end
+
+  defp longest_message, do: @longest_message
 
   defp plane_party(%Mount{plane: %{kind: :operator}}), do: :operator
   defp plane_party(_), do: :tenant

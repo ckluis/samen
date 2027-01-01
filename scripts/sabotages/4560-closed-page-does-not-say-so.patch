@@ -5,14 +5,15 @@
 # TEST_FILES: test/samen/web/tenant_role_chat_test.exs
 # MUST_FAIL: a closed conversation says so and offers no composer; a send from a page still open is answered with that sentence
 diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index b2d1c1c18..e0b61788d 100644
 --- a/samen_web/lib/samen/web/chat/thread_live.ex
 +++ b/samen_web/lib/samen/web/chat/thread_live.ex
-@@ -534,7 +534,7 @@
-                 />
+@@ -549,7 +549,7 @@ defmodule Samen.Web.Chat.ThreadLive do
+               </div>
                </div>
  
 -              <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
 +              <p :if={@thread.status == :gone} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
                <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
-                 <input type="text" name="body" placeholder={gettext("Message… (paste a samen:crm.person:<id> ref to unfurl)")} autocomplete="off" />
-                 <.button variant="primary" type="submit">{gettext("Send")}</.button>
+                 <%!-- A new id after each message that was sent: an input that has the focus keeps its text otherwise. --%>
+                 <input type="text" name="body" id={"chat-body-#{@sent}"} maxlength={longest_message()} phx-mounted={@sent > 0 && Phoenix.LiveView.JS.focus()} aria-label={gettext("Message")} placeholder={gettext("Message… (paste a samen:crm.person:<id> ref to unfurl)")} autocomplete="off" />

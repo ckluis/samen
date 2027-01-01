@@ -1,0 +1,19 @@
+# SABOTAGE: A message of any length is taken.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: CHATLENGTH
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index b2d1c1c18..9385c7189 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -246,7 +246,7 @@ defmodule Samen.Web.Chat.ThreadLive do
+     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.thread_id)}
+ 
+   def handle_event("send", %{"body" => body}, socket) when is_binary(body) and body != "" do
+-    if String.length(body) > @longest_message do
++    if body == nil do
+       {:noreply, put_flash(socket, :error, gettext("A message can have %{count} characters. Yours is longer, so it wasn't sent.", count: @longest_message))}
+     else
+       send_message(socket, body)

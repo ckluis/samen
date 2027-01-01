@@ -1,0 +1,19 @@
+# SABOTAGE: The text stays in the box after the message was sent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: CHATEMPTIED
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index b2d1c1c18..419969f05 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -304,7 +304,7 @@ defmodule Samen.Web.Chat.ThreadLive do
+            end) do
+       # Optimistically append for the sender (its own scope). Remote subscribers get the
+       # broadcast → handle_info re-read.
+-      {:noreply, socket |> append_message(mount, scope, message) |> update(:sent, &(&1 + 1))}
++      {:noreply, socket |> append_message(mount, scope, message)}
+     else
+       # A refused / failed post tells the sender (flash group) — never a silently dropped message —
+       # and each cause gets its OWN true copy: a lapsed gate, a participants outage, a genuine

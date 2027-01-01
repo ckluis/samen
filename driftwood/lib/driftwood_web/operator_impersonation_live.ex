@@ -249,18 +249,8 @@ defmodule DriftwoodWeb.OperatorImpersonationLive do
       <.app_shell>
         <:sidebar>
           <.sidebar title="Driftwood Ops" subtitle="Operator control plane">
-            <:search>
-              <div class="search">
-                <svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
-                </svg>
-                Search tenants, drivers…
-                <span class="kbd">⌘K</span>
-              </div>
-            </:search>
-
             <.nav_group label="Operator plane">
-              <.nav_item label="Tenants" href="/operator/aggregate" count="42">
+              <.nav_item label="Tenants" href="/operator/aggregate">
                 <:icon>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /></svg>
                 </:icon>

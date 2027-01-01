@@ -1,0 +1,19 @@
+# SABOTAGE: A hit leads to the page of another kind of record.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/search_surface_test.exs
+# MUST_FAIL: HITOTHER
+diff --git a/samen_web/lib/samen/ui/routes.ex b/samen_web/lib/samen/ui/routes.ex
+index 803682969..e4c09c1d3 100644
+--- a/samen_web/lib/samen/ui/routes.ex
++++ b/samen_web/lib/samen/ui/routes.ex
+@@ -115,7 +115,7 @@ defmodule Samen.UI.Routes do
+     Enum.find_value(pages, fn %{page: page, path: path, mount: raw} ->
+       mount = Samen.Web.Mount.from_session(raw)
+ 
+-      if mount.plane.kind == :tenant and Samen.Web.Mount.resource(mount, @record_pages[page]) == resource and Samen.Web.SuiteGate.on?(page),
++      if mount.plane.kind == :tenant and is_atom(resource) and Samen.Web.SuiteGate.on?(page),
+         do: String.replace(path, ":id", URI.encode(id, &URI.char_unreserved?/1))
+     end)
+   end
