@@ -48,6 +48,7 @@ All notable changes to Samen are recorded here. The format follows
   there may be more, instead of ending silently.
 - **Tickets show the newest first**, for the team and on the operator's desk, with the date they came in. They were in the order of their subjects. They can be narrowed by status and by priority, and files by status.
   [Step D110](docs/upgrade/from-v1.0.0.md) for an app you have: a migration with an index (version 16 of the framework's schema).
+- **A message of a ticket starts at the margin.** Its first line stood far to the right.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.
