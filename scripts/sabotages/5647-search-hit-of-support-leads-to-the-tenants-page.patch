@@ -1,0 +1,19 @@
+# SABOTAGE: A hit on the search page of support leads to a page of the tenant.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/search_surface_test.exs
+# MUST_FAIL: HITPLAIN
+diff --git a/samen_web/lib/samen/web/search/search_live.ex b/samen_web/lib/samen/web/search/search_live.ex
+index 3678e9d7e..ee41bb6a9 100644
+--- a/samen_web/lib/samen/web/search/search_live.ex
++++ b/samen_web/lib/samen/web/search/search_live.ex
+@@ -147,7 +147,7 @@ defmodule Samen.Web.Search.SearchLive do
+   end
+ 
+   # Where a hit leads: the page of that record in the same app. Support's view of a tenant has pages of its own, so there a hit is text.
+-  defp hit_path(%Mount{plane: %{kind: :tenant}} = mount, org_id, hit) do
++  defp hit_path(%Mount{} = mount, org_id, hit) do
+     case mount |> Mount.label(:__router__, nil) |> Samen.UI.Routes.for() |> Samen.UI.Routes.record_path(hit.resource, hit.id) do
+       nil -> nil
+       path -> path <> "?" <> URI.encode_query(org: org_id)

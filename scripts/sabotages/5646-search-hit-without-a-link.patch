@@ -1,0 +1,19 @@
+# SABOTAGE: A search hit cannot be opened.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/search_surface_test.exs
+# MUST_FAIL: HITLEADS
+diff --git a/samen_web/lib/samen/web/search/search_live.ex b/samen_web/lib/samen/web/search/search_live.ex
+index 3678e9d7e..57cacb7c3 100644
+--- a/samen_web/lib/samen/web/search/search_live.ex
++++ b/samen_web/lib/samen/web/search/search_live.ex
+@@ -188,7 +188,7 @@ defmodule Samen.Web.Search.SearchLive do
+       <% else %>
+         <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title={gettext("Search")} nothing={gettext("there is nothing to search")} />
+         <div :if={@actor_state == :ok} class="pane">
+-          <.command_palette id="cmdk" q={@q} results={@results} href={&hit_path(@samen_mount, @org_id, &1)} event="search" error={@search_error} retry_event="retry_search" />
++          <.command_palette id="cmdk" q={@q} results={@results} event="search" error={@search_error} retry_event="retry_search" />
+         </div>
+       <% end %>
+     </.app_shell>
