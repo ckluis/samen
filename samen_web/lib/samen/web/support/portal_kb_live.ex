@@ -175,6 +175,7 @@ defmodule Samen.Web.Support.PortalKbLive do
                 <div style="font-weight:600;font-size:14px;color:#2a2b35">{a.title}</div>
                 <div style="font-size:13px;color:var(--muted);margin-top:6px;white-space:pre-wrap">{excerpt(a.body)}</div>
               </div>
+              <.list_cut shown={@articles} />
             <% end %>
           </div>
       <% end %>

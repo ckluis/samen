@@ -23,6 +23,7 @@ Rules.
   keeps files without a `root:`. Never delete or move an uploaded file.
 - A virus scanner (guide step D108): the change in the config and the code is yours. Choosing the scanner, installing ClamAV and setting `SAMEN_FILE_SCANNER` are mine. Never set `Samen.Files.Scanner.Noop`, and add no package or
   image of ClamAV to the app.
+- The ticket list (guide step D110): the migration and the tests are yours. Running it on production is mine. Adapt a test to the new order only where it expected the order by subject, and say which.
 - Never create, copy, move, delete or overwrite key material (`master.key`, a key directory, `.dek` or tombstone files) in any environment other than the
   app's own development and test setup.
 - If a start or a migration is refused, report the refusal message verbatim and stop: the refusal is the product working.

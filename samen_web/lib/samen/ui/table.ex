@@ -134,6 +134,7 @@ defmodule Samen.UI.Table do
   attr :row_class, :string, default: nil, doc: "extra class on each row <tr> (e.g. \"contact-row\")"
   attr :bulk_actions, :list, default: []
   attr :filter_placeholder, :string, default: nil
+  attr :choices, :list, default: [], doc: "what the list can be narrowed to: `[%{field: :status, label: \"Status\", options: [{\"open\", :open}]}]`, of the `:choices` of `Samen.Web.ListLive`"
   attr :empty_text, :string, default: nil
   attr :empty_icon, :string, default: nil
   attr :empty_body, :string, default: nil
@@ -150,6 +151,7 @@ defmodule Samen.UI.Table do
       assigns
       |> assign(:filter, assigns.filter || list_state_get(assigns.state, :filter, ""))
       |> assign(:selected, assigns.selected || list_state_get(assigns.state, :selected, MapSet.new()))
+      |> assign(:chosen, list_state_get(assigns.state, :chosen, %{}))
       |> assign(:items, page_items(assigns.page))
       |> assign_page_error()
       |> assign(:prev?, list_prev?(assigns.state, assigns.page))
@@ -168,6 +170,12 @@ defmodule Samen.UI.Table do
             autocomplete="off"
             aria-label={gettext("Filter list")}
           />
+        </form>
+        <form :if={@choices != []} class="list-choices" phx-change="choose" phx-submit="choose" style="display:flex;gap:8px;flex-wrap:wrap">
+          <select :for={choice <- @choices} name={"only[#{choice.field}]"} aria-label={choice.label}>
+            <option value="">{gettext("%{field}: all", field: choice.label)}</option>
+            <option :for={{label, value} <- choice.options} value={value} selected={@chosen[choice.field] == value}>{label}</option>
+          </select>
         </form>
         <div
           :if={@selectable and MapSet.size(@selected) > 0}
@@ -210,9 +218,15 @@ defmodule Samen.UI.Table do
             body={gettext("Nothing matches “%{filter}”.", filter: @filter)}
           >
             <:actions>
-              <.button phx-click="filter" phx-value-filter="">
+              <.button phx-click={if @chosen == %{}, do: "filter", else: "clear_filters"} phx-value-filter="">
                 {gettext("Clear filter")}
               </.button>
+            </:actions>
+          </.empty_state>
+        <% @items == [] and @chosen != %{} -> %>
+          <.empty_state class="list-empty list-no-match" title={@no_match_text || gettext("No matches")} body={gettext("Nothing in this list is what you chose.")}>
+            <:actions>
+              <.button phx-click="clear_filters">{gettext("Show all")}</.button>
             </:actions>
           </.empty_state>
         <% @items == [] and @empty != [] -> %>
@@ -274,6 +288,41 @@ defmodule Samen.UI.Table do
         </div>
       <% end %>
     </div>
+    """
+  end
+
+  @doc """
+  How many rows the whole list of `page` has, in the small badge of a list's heading. A page that was read without `count: true` shows how many rows are
+  on it, with a plus when there are more.
+  """
+  attr :page, :any, required: true, doc: "a %Samen.Web.Page{}"
+
+  def list_count(assigns) do
+    most = Samen.Web.Reads.most_counted()
+
+    assigns =
+      assign(assigns, :text,
+        case assigns.page do
+          %{total_estimate: n} when is_integer(n) and n > most -> "#{most}+"
+          %{total_estimate: n} when is_integer(n) -> "#{n}"
+          page -> "#{length(page_items(page))}#{if Map.get(page, :has_more), do: "+"}"
+        end
+      )
+
+    ~H"""
+    <span class="n">{@text}</span>
+    """
+  end
+
+  @doc """
+  The line under a list that is read up to `most` rows without pages: it says so when the list is that long, and nothing otherwise.
+  """
+  attr :shown, :list, required: true, doc: "the rows of the list"
+  attr :most, :integer, default: 200, doc: "where its read stops"
+
+  def list_cut(assigns) do
+    ~H"""
+    <p :if={length(@shown) >= @most} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The list stops at %{most}. There may be more.", most: @most)}</p>
     """
   end
 

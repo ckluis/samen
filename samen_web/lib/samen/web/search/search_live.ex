@@ -63,7 +63,7 @@ defmodule Samen.Web.Search.SearchLive do
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
     socket = assign(socket, :return_to, CurrentOrg.return_path(uri))
-    q = params["q"] || socket.assigns[:q] || ""
+    q = params["q"] || ""
     {:noreply, LoadOnce.params(socket, {org_id, q}, &load(&1, org_id, q))}
   end
 
@@ -115,12 +115,22 @@ defmodule Samen.Web.Search.SearchLive do
   TenantActor.refuse_events()
 
   def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, load(socket, socket.assigns.org_id, q)}
+    {:noreply, search(socket, q)}
   end
 
   def handle_event("retry_search", _params, socket) do
     {:noreply, load(socket, socket.assigns.org_id, socket.assigns.q)}
   end
+
+  # The term goes to the address, in place of the one before, and the navigation searches: a reload and the way back from a hit show the same hits.
+  # A page that has no address (inside another one) searches where it is.
+  defp search(%{router: router, assigns: %{acting_uri: uri}} = socket, q) when not is_nil(router) and is_binary(uri) do
+    %URI{path: path, query: query} = URI.parse(uri)
+    query = (query || "") |> URI.decode_query() |> Map.delete("q") |> Map.merge(if(q == "", do: %{}, else: %{"q" => q})) |> URI.encode_query()
+    push_patch(socket, to: if(query == "", do: path, else: "#{path}?#{query}"), replace: true)
+  end
+
+  defp search(socket, q), do: load(socket, socket.assigns.org_id, q)
 
   # The one call into the engine — mount facts + acting scope in, ranked masked-safe
   # results out. No org / blank term → no results (the engine is fail-closed anyway).

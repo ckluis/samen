@@ -64,7 +64,8 @@ defmodule Samen.Web.Files.UploadLive do
     resource: File,
     reads: &Samen.Web.Files.Reads.files_page/3,
     sortable: [:inserted_at, :status, :content_type],
-    filter_fields: [:status, :content_type],
+    filter_fields: [:content_type],
+    choices: [status: [:quarantined, :active, :infected, :archived, :deleted]],
     default_sort: {:inserted_at, :desc}
   use Gettext, backend: Samen.Web.Gettext
 
@@ -345,6 +346,7 @@ defmodule Samen.Web.Files.UploadLive do
             <div id="files-list-panel" style="margin-top:24px">
               <div class="gtitle">
                 <h3>{gettext("Files")}</h3>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("status · via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
@@ -352,7 +354,8 @@ defmodule Samen.Web.Files.UploadLive do
                 page={@page}
                 state={@list_state}
                 row_class="file-row"
-                filter_placeholder={gettext("Filter by status or content type…")}
+                filter_placeholder={gettext("Filter by type…")}
+                choices={[%{field: :status, label: gettext("Status"), options: for(s <- [:quarantined, :active, :infected, :archived, :deleted], do: {Samen.UI.Names.name(s), s})}]}
                 empty_text={gettext("No files yet.")}
                 empty_icon="⊡"
                 empty_body={gettext("Upload a file above. All new files are quarantined until a scanner promotes them.")}

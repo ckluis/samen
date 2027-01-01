@@ -160,7 +160,7 @@ defmodule Samen.Web.Billing.Reads do
     page =
       mount
       |> subscription_query()
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [], count: true)
 
     %{page | items: join_subscriptions(page.items, mount, scope)}
   end
@@ -227,7 +227,7 @@ defmodule Samen.Web.Billing.Reads do
         :hosted_invoice_url,
         :hosted_receipt_url
       ])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:currency])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:currency], count: true)
 
     %{page | items: join_invoices(page.items, mount, scope)}
   end
@@ -274,7 +274,7 @@ defmodule Samen.Web.Billing.Reads do
     page =
       base
       |> Ash.Query.ensure_selected([:name, :label, :description, :interval, :enabled, :features, :archived_at])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :label])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :label], count: true)
 
     # A read of its own: a plan whose prices cannot be read is still on the page.
     prices = prices_by_plan_result(mount, scope, Enum.map(page.items, & &1.id))

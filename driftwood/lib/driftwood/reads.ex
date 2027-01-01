@@ -73,7 +73,7 @@ defmodule Driftwood.Reads do
         :status,
         :eld_provider
       ])
-      |> Ash.Query.sort(inserted_at: :asc)
+      |> Ash.Query.sort(inserted_at: :desc)
       |> Ash.Query.limit(bounded_limit(opts))
       |> Ash.read!(scope: scope)
       |> resolve_pii(scope)
@@ -272,7 +272,7 @@ defmodule Driftwood.Reads do
 
     Samen.Scopes.Crm.Opportunity
     |> Ash.Query.ensure_selected([:name, :value, :status, :close_date, :custom])
-    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.sort(inserted_at: :desc)
     |> maybe_filter_status(status)
     |> filter_by_query(q)
     |> Ash.Query.limit(@limit)
@@ -331,7 +331,7 @@ defmodule Driftwood.Reads do
 
   defp read_settlements(scope) do
     Samen.Context.reshaped_query(Driftwood.Context, Driftwood.Freight.Settlement)
-    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(@limit)
     |> Ash.read!(scope: scope)
     |> Enum.map(fn s ->

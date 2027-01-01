@@ -207,7 +207,7 @@ defmodule Samen.Web.Automation.BuilderLive do
             <div id="workflows">
               <div class="gtitle">
                 <h3>{gettext("Workflows")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· what starts them, and the steps they take")}</span>
               </div>
               <.list_view

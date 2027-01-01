@@ -43,6 +43,11 @@ All notable changes to Samen are recorded here. The format follows
 - **The pages that ask an AI say that it is at work.** They stood still until the answer came, a second click asked and paid twice, and an answer that took more than 30 seconds was
   lost. The page of an agent's runs now follows a run that goes on.
 - **Setting up two-step sign-in shows a QR code.** The page said "scan this" above a line of text. The code is drawn by samen itself; the secret goes to no service.
+- **A list keeps what you chose.** What a person searches, sorts and filters in a list is in the address of the page, so Back, a reload and a link lead to the same list. The term of a search page too.
+- **A list says how many there are, and where it stops.** Under a list with pages stood the number of rows on the page; now it is the number of all of them, counted up to 10,000. A list without pages that shows 200 rows says that
+  there may be more, instead of ending silently.
+- **Tickets show the newest first**, for the team and on the operator's desk, with the date they came in. They were in the order of their subjects. They can be narrowed by status and by priority, and files by status.
+  [Step D110](docs/upgrade/from-v1.0.0.md) for an app you have: a migration with an index (version 16 of the framework's schema).
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

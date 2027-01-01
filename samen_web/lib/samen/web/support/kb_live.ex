@@ -303,6 +303,7 @@ defmodule Samen.Web.Support.KbLive do
                       </td>
                     </tr>
                   </.data_table>
+                  <.list_cut shown={@articles} />
                 <% end %>
                 <% end %>
               </div>

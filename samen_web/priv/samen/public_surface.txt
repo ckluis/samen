@@ -110,6 +110,8 @@ function Samen.UI.State.read_error/1
 function Samen.UI.State.state_view/1
 function Samen.UI.State.state_view/2
 function Samen.UI.Table.data_table/1
+function Samen.UI.Table.list_count/1
+function Samen.UI.Table.list_cut/1
 function Samen.UI.Table.list_view/1
 function Samen.UI.Table.sort_header/1
 function Samen.UI.Tree.tree/1
@@ -142,6 +144,8 @@ function Samen.UI.host_nav_extra/1
 function Samen.UI.lifecycle_pill/1
 function Samen.UI.lifecycle_stages/0
 function Samen.UI.line_chart/1
+function Samen.UI.list_count/1
+function Samen.UI.list_cut/1
 function Samen.UI.list_view/1
 function Samen.UI.map/1
 function Samen.UI.mask_bar/1
@@ -596,6 +600,7 @@ function Samen.Web.Reads.max_timeline_days/0
 function Samen.Web.Reads.max_tree_max_depth/0
 function Samen.Web.Reads.max_tree_max_nodes/0
 function Samen.Web.Reads.max_tree_sibling_limit/0
+function Samen.Web.Reads.most_counted/0
 function Samen.Web.Reads.newest_window/3
 function Samen.Web.Reads.other_key/0
 function Samen.Web.Reads.page!/3

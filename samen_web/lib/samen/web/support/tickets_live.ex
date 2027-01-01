@@ -42,9 +42,10 @@ defmodule Samen.Web.Support.TicketsLive do
   use Samen.Web.ListLive,
     resource: Ticket,
     reads: &Samen.Web.Support.Reads.tickets_page/3,
-    sortable: [:subject, :status, :priority],
+    sortable: [:inserted_at, :subject, :status, :priority],
     filter_fields: [:subject],
-    default_sort: {:subject, :asc}
+    choices: [status: [:open, :pending, :on_hold, :resolved, :closed], priority: [:urgent, :high, :normal, :low]],
+    default_sort: {:inserted_at, :desc}
   use Gettext, backend: Samen.Web.Gettext
 
   @impl true
@@ -266,7 +267,7 @@ defmodule Samen.Web.Support.TicketsLive do
             <div id="tickets">
               <div class="gtitle">
                 <h3>{gettext("Ticket Inbox")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· agent PII via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view
@@ -277,6 +278,10 @@ defmodule Samen.Web.Support.TicketsLive do
                 retry_event="list_retry"
                 row_class="ticket-row"
                 filter_placeholder={gettext("Filter tickets…")}
+                choices={[
+                  %{field: :status, label: gettext("Status"), options: for(s <- [:open, :pending, :on_hold, :resolved, :closed], do: {status_label(s), s})},
+                  %{field: :priority, label: gettext("Priority"), options: for(p <- [:urgent, :high, :normal, :low], do: {priority_label(p), p})}
+                ]}
                 empty_text={gettext("No tickets yet.")}
                 empty_icon="⚑"
                 empty_body={gettext("Support tickets from your customers land here with status and SLA state.")}
@@ -285,11 +290,12 @@ defmodule Samen.Web.Support.TicketsLive do
                   <.button variant="primary" phx-click="new_ticket" id="empty-new-ticket">{gettext("New ticket")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:subject} label={gettext("Subject")} sort={@list_state.sort} width="30%" />
+                  <.sort_header field={:subject} label={gettext("Subject")} sort={@list_state.sort} width="26%" />
                   <.sort_header field={:status} label={gettext("Status")} sort={@list_state.sort} width="12%" />
                   <.sort_header field={:priority} label={gettext("Priority")} sort={@list_state.sort} width="12%" />
-                  <th scope="col" style="width:20%">{gettext("SLA")}</th>
-                  <th scope="col" style="width:16%">{gettext("Answered by")}</th>
+                  <.sort_header field={:inserted_at} label={gettext("Created")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:16%">{gettext("SLA")}</th>
+                  <th scope="col" style="width:14%">{gettext("Answered by")}</th>
                   <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={ticket}>
@@ -304,6 +310,7 @@ defmodule Samen.Web.Support.TicketsLive do
                   <td class="tk-priority">
                     <.pill variant={priority_variant(ticket.priority)}>{priority_label(ticket.priority)}</.pill>
                   </td>
+                  <td class="tk-created" style="font-size:12px;color:var(--muted)">{Samen.Format.datetime(ticket.inserted_at)}</td>
                   <td class="tk-sla" style="font-size:12px;color:var(--muted)">
                     {sla_cell(ticket)}
                   </td>

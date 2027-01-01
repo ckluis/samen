@@ -284,7 +284,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
             <div id="invoices">
               <div class="gtitle">
                 <h3>{gettext("Invoices")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· customer name via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view

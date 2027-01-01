@@ -13,6 +13,9 @@ defmodule Samen.Web.Page do
   server (see `Samen.Web.ListState`). `has_more` is derived from the read's
   `limit(page_size + 1)` probe row.
 
+  `total_estimate` is how many rows the whole list has with its filter, for a read that asked for it (`count: true` of `Samen.Web.Reads.page!/3`): the exact
+  number up to `Samen.Web.Reads.most_counted/0`, and one more than that for every longer list. `Samen.UI.list_count/1` shows it.
+
   `error` is `nil` for every page a read actually produced (including an honestly empty
   one). A read that FAILED returns an empty page with `error: :unavailable`
   (`Samen.Web.Reads.Guard.page/4`), so a screen can tell "no rows" from "could not read"

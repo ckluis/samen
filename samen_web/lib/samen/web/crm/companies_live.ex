@@ -268,7 +268,7 @@ defmodule Samen.Web.CRM.CompaniesLive do
             <div id="companies">
               <div class="gtitle">
                 <h3>{gettext("Companies")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· org-scoped · no PII")}</span>
               </div>
               <.list_view

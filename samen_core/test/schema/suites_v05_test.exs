@@ -115,8 +115,9 @@ defmodule Samen.Schema.SuitesV05Test do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
         assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
         assert {:ok, spec} = Samen.Indexing.spec(module)
-        # the token of a survey link is read by its digest, never as a list of an organisation
-        assert Map.has_key?(table["indexes"], spec.name) or module == Support.CsatSurveyToken, spec.name
+        # the token of a survey link is read by its digest, never as a list of an organisation; step 16 brings the index of the ticket list
+        later = module == Support.Ticket and Enum.any?(Samen.Schema.V16.indexes(:support), &(SuiteMove.render(&1.name, Support.__samen_suite__().prefixes) == spec.name))
+        assert Map.has_key?(table["indexes"], spec.name) or later or module == Support.CsatSurveyToken, spec.name
       end
 
       prefixes = Map.new(Support.__samen_suite__().prefixes, fn {role, _} -> {role, "abc"} end)

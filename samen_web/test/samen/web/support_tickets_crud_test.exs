@@ -173,6 +173,11 @@ defmodule Samen.Web.SupportTicketsCrudTest do
     socket = mount_socket(org_id)
     assert length(socket.assigns.page.items) == WebReads.default_page_size()
     assert socket.assigns.page.has_more
+    times = Enum.map(socket.assigns.page.items, & &1.inserted_at)
+    assert times == Enum.sort(times, {:desc, NaiveDateTime})
+    # the last page of the order by subject is not on the first
+    socket = list_event(socket, "sort", %{"field" => "subject"})
+    assert socket.assigns.list_state.sort == {:subject, :asc}
     refute html(socket) =~ "Ticket 51"
 
     socket = list_event(socket, "paginate", %{"dir" => "next"})

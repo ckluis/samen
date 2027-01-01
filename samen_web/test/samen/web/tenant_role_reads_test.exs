@@ -100,12 +100,17 @@ defmodule Samen.Web.TenantRoleReadsTest do
   test "OPEN PAGE: a member suspended while Search is open is refused at the next event; an unchanged member is not", ctx do
     open = H.open_socket(H.log_in(ctx.member), SearchLive, "/search", ctx.org_id)
     searched = H.live_event(SearchLive, "search", %{"q" => "zebra"}, open)
+    # the term goes to the address, and the navigation there searches
+    assert {:live, :patch, %{to: to}} = searched.redirected
+    assert URI.decode_query(URI.parse(to).query)["q"] == "zebra"
+    searched = H.params(SearchLive, %{searched | redirected: nil}, %{"q" => "zebra"})
     assert searched.assigns.actor_state == :ok
     assert searched.assigns.q == "zebra"
 
     SpineAccounts.suspend!(ctx.member, ctx.org_id)
     gone = H.live_event(SearchLive, "search", %{"q" => "yak"}, searched)
     assert gone.assigns.actor_state == :denied
+    assert gone.redirected == nil
     assert gone.assigns.q == "zebra", "the refused page did not run the new search"
     assert gone.assigns.results == []
   end

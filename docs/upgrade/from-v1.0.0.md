@@ -3,7 +3,7 @@
 <!-- upgrade: 1.0.0 to 1.1.0 -->
 
 This guide takes an app that runs on samen 1.0.0 to 1.1.0, which is not released yet: the guide grows with it. Within 1.x nothing your app uses goes away
-([compatibility.md](../compatibility.md)), so there are two steps so far: one you may leave out, and one for an app that keeps uploaded files. Read [README.md](README.md) first for how upgrading works. To hand the work to an AI coding agent, give it the prompt in
+([compatibility.md](../compatibility.md)), so there are few steps, and most apps need only some of them. Read [README.md](README.md) first for how upgrading works. To hand the work to an AI coding agent, give it the prompt in
 [prompts/from-v1.0.0.md](prompts/from-v1.0.0.md).
 
 `<app>` is your OTP app name, `<App>` its module.
@@ -16,6 +16,7 @@ whoever edits the app and the rest is for a person. The marked steps, in order:
 - **D106** Optional: the second lock in the database — The agent changes the code, writes the migration and runs the tests with the lock on; the person decides whether the app gets it, makes the second database user and sets two addresses before the deploy.
 - **D107** Uploaded files get a place of their own — The agent sets the directory in the config; the person makes it on the deployment and copies the files that are there before the deploy.
 - **D108** Uploaded files are scanned by the scanner you choose — The agent adds the choice to the config; the person chooses a scanner, installs it if it is ClamAV, and asks the running app whether it works.
+- **D110** The ticket list shows the newest ticket first — The agent writes the migration and adapts the tests; the person runs the migration with the deploy.
 
 ## D. What the app may take
 
@@ -134,6 +135,37 @@ A request with such a secret in its path then has no line in the log; every othe
 
 If skipped: the log goes on showing those paths. (CHANGELOG: "The links of a mail stay out of the request log")
 
+### D110. The ticket list shows the newest ticket first
+
+**Operator part.** The agent writes the migration and adapts the tests; the person runs the migration with the deploy.
+
+<!-- applies: `Scopes\.Support\b` in lib config -->
+
+**When this applies.** The app has Support.
+
+The list of tickets was in the order of the subjects, so a new ticket could stand anywhere in it. It now starts with the newest, and so does the operator's desk. That order has an index of its own, in version 16 of the framework's schema:
+
+    defmodule <App>.Repo.Migrations.TicketsNewestFirst do
+      use Ecto.Migration
+
+      def up, do: Samen.Schema.up(__MODULE__, version: 16, otp_app: :<app>, repo: <App>.Repo)
+      def down, do: Samen.Schema.down(__MODULE__, version: 15, otp_app: :<app>, repo: <App>.Repo)
+    end
+
+If the app made its ticket table itself and lists no suite, this builds nothing: run `mix samen.gen.indexes` on a migrated database, and it writes the migration. Either way `mix samen.verify.indexes` says whether an index is missing.
+
+A test of your own that expects the tickets in the order of their subjects sorts by the subject first, or expects the newest. A list page of your own that is a `Samen.Web.ListLive` keeps what a person searches, sorts and
+filters in its address from now on, without a change in your code.
+
+**On the deployment, the person** applies the migration with the release: `bin/<app> eval '<App>.Release.migrate'`. Writes to the tickets wait while the index is built. With more than a million tickets the migration refuses, and
+prints the statement to run first, which does not hold up writes; then migrate again. The release before runs with the new index too.
+
+**Check.** `mix samen.schema.status` prints `installed at version 16`, and the page Tickets has the newest one on top.
+
+**Back.** `mix ecto.rollback` removes the index. The index of the order by subject stays as it is, before and after.
+
+If skipped: an app that lists Support in its `suites` does not start and names this step. In another the list works, but reads all tickets of the organization for one page. (CHANGELOG: "Tickets show the newest first")
+
 ## G. Verify
 
 ### G1. The app's gate
@@ -152,5 +184,8 @@ For step D107 the config was read as a build and a release read it, and tests as
 running app was not done.
 
 For step D109 a test asks the rule about every address a mail links to, and the generated endpoint has the line. Step D109 was not done on a running app.
+
+For step D110 the three apps of this repository ran the migration, and tests run it on a scratch database: forwards, back, with the index already there, with another index under its name, and over the limit of rows. It was not done on a
+running app.
 
 For step D108 the tests speak with a stand-in that follows the protocol of ClamAV's manual. No real ClamAV was used.

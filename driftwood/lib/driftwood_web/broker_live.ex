@@ -587,6 +587,7 @@ defmodule DriftwoodWeb.BrokerLive do
                         </td>
                       </tr>
                     </.data_table>
+                    <.list_cut shown={@loads} />
                 <% end %>
               </div>
             </div>
@@ -647,6 +648,7 @@ defmodule DriftwoodWeb.BrokerLive do
                     </td>
                   </tr>
                 </.data_table>
+                <.list_cut shown={@drivers} />
               </div>
             </div>
           <% end %>
@@ -688,6 +690,7 @@ defmodule DriftwoodWeb.BrokerLive do
                           </td>
                         </tr>
                       </.data_table>
+                      <.list_cut shown={@settlements} />
                     </div>
                   </div>
 

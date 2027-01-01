@@ -190,7 +190,7 @@ defmodule Samen.Web.Operator.AccountsLive do
             <div id="accounts">
               <div class="gtitle">
                 <h3>{gettext("Accounts")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· each account IS a tenant org · primary contact (tenant-admin) in the clear")}</span>
               </div>
               <.list_view

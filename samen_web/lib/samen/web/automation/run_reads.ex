@@ -88,7 +88,7 @@ defmodule Samen.Web.Automation.RunReads do
           if typed == "", do: query, else: Ash.Query.filter(query, state in ^states or ^named)
         end)
         |> Ash.Query.ensure_selected(@run_fields)
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [], count: true)
 
       ids = page.items |> Enum.map(& &1.workflow_id) |> Enum.uniq()
       workflows = workflow |> Ash.Query.filter(id in ^ids) |> Ash.Query.limit(max(length(ids), 1)) |> Ash.read!(scope: scope) |> Map.new(&{&1.id, &1})

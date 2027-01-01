@@ -453,6 +453,7 @@ defmodule DriftwoodWeb.OperatorImpersonationLive do
                 </td>
               </tr>
             </.data_table>
+            <.list_cut shown={@drivers} />
 
             <div class="gtitle">
               <h3>Load board</h3><span :if={is_nil(@loads_error)} class="n">{length(@loads)}</span>
@@ -475,6 +476,7 @@ defmodule DriftwoodWeb.OperatorImpersonationLive do
                 <td class="l-status"><.pill variant={status_variant(l.status)}>{l.status}</.pill></td>
               </tr>
             </.data_table>
+            <.list_cut shown={@loads} />
           </div>
         <% end %>
       </.app_shell>

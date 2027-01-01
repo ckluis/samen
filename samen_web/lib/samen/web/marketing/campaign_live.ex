@@ -331,6 +331,8 @@ defmodule Samen.Web.Marketing.CampaignLive do
                         <option :for={s <- @segments} value={s.id}>{gettext("%{name} (%{audience} subscribers)", name: s.name, audience: s.__audience__)}</option>
                       </select>
                     </label>
+                    <.list_cut shown={@templates} />
+                    <.list_cut shown={@segments} />
                     <div>
                       <.button variant="primary" type="submit" phx-disable-with={gettext("Starting…")}>{gettext("Send to segment")}</.button>
                     </div>

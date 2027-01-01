@@ -322,7 +322,7 @@ defmodule Samen.Web.Operator.RecordsLive do
 
               <div class="gtitle">
                 <h3>{gettext("Records")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <.button :if={@archivable?} type="button" phx-click="toggle_archived" id="toggle-archived">
                   {if @list_state.show_archived, do: gettext("Show current"), else: gettext("Show archived")}
                 </.button>

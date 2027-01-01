@@ -314,7 +314,7 @@ defmodule Samen.Web.CRM.ContactsLive do
             <div id="contacts-panel">
               <div class="gtitle">
                 <h3>{gettext("Contacts")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· name / email / phone via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view

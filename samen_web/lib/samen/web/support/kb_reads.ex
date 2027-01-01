@@ -207,11 +207,12 @@ defmodule Samen.Web.Support.KbReads do
 
   # --- portal view (unauthenticated, sees ONLY public+published) ----------------------------
 
-  @doc "Public, published KB articles for `org_id` — the unauthenticated portal read."
+  @doc "Public, published KB articles for `org_id` — the unauthenticated portal read. The 200 that changed last."
   def public_articles(kb_mount, org_id) do
     Mount.resource(kb_mount, Post)
     |> Ash.Query.for_read(:read_public, %{org_id: org_id})
     |> Ash.Query.sort(updated_at: :desc)
+    |> Ash.Query.limit(200)
     |> Ash.read!(actor: nil, authorize?: true)
   end
 

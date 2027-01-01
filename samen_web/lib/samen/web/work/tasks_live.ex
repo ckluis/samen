@@ -203,7 +203,7 @@ defmodule Samen.Web.Work.TasksLive do
             <div id="tasks">
               <div class="gtitle">
                 <h3>{gettext("Task Inbox")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
               </div>
               <.list_view
                 id="tasks-list"

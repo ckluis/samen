@@ -170,7 +170,7 @@ defmodule Samen.Web.Marketing.LeadsLive do
             <div id="leads">
               <div class="gtitle">
                 <h3>{gettext("Leads")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· lifecycle lead / mql / sql · name+email via PiiResolution · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
               <.list_view

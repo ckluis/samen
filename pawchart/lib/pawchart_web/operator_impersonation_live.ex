@@ -45,7 +45,7 @@ defmodule PawChartWeb.OperatorImpersonationLive do
   alias Samen.Web.Operator.Impersonation, as: OperatorGate
   alias Samen.Web.Reads.Guard
 
-  import Samen.UI, only: [error_state: 1, read_error: 1]
+  import Samen.UI, only: [error_state: 1, list_cut: 1, read_error: 1]
 
   @impl true
   def mount(params, session, socket) do
@@ -128,6 +128,8 @@ defmodule PawChartWeb.OperatorImpersonationLive do
     )
   end
 
+  @limit 200
+
   # The masked patient roster on the impersonation scope. Mirrors `Driftwood.Reads.driver_roster/1`:
   # an Ash read returns vault-routed fields as %Masked{}; `Samen.Api.PiiResolution` then applies the
   # two-key-classes rule keyed on the scope's actor — on the operator plane it KEEPS the owner's
@@ -141,7 +143,8 @@ defmodule PawChartWeb.OperatorImpersonationLive do
     Guard.run(:pawchart_patient_roster, scope, fn ->
       PawChart.Clinic.Patient
       |> Ash.Query.ensure_selected([:full_name, :emails, :phones, :marketing_opt_in])
-      |> Ash.Query.sort(inserted_at: :asc)
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(@limit)
       |> Ash.read!(scope: scope)
       |> resolve_pii(scope)
     end)
@@ -262,6 +265,7 @@ defmodule PawChartWeb.OperatorImpersonationLive do
             </tr>
           </tbody>
         </table>
+        <.list_cut shown={@patients} />
       <% end %>
     </div>
     """

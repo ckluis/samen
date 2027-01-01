@@ -392,6 +392,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                       <td style="font-size:12px;color:var(--muted)">{workflow_steps(@workflows[s.workflow_id])}</td>
                     </tr>
                   </.data_table>
+                  <.list_cut shown={@sequences} />
                 <% end %>
               </section>
 
@@ -437,6 +438,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                       </td>
                     </tr>
                   </.data_table>
+                  <.list_cut shown={@enrollments} />
                 <% end %>
               </section>
 

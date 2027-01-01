@@ -557,6 +557,7 @@ defmodule Samen.Web.CRM.ContactLive do
                         <td style="color:var(--muted)">{dollars(opp.value)}</td>
                       </tr>
                     </.data_table>
+                    <.list_cut shown={@deals} />
                   <% end %>
                 </div>
               <% _ -> %>

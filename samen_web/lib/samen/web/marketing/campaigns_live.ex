@@ -241,7 +241,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
             <div id="campaigns">
               <div class="gtitle">
                 <h3>{gettext("Campaigns & sequences")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· consent + suppression enforced on every send · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
 
