@@ -5,14 +5,14 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: a resource whose policy lets reads through shows only the acting organisation
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index 94f6a4ca..9c49de77 100644
+index 6544d81b4..361354831 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -128,7 +128,6 @@ defmodule Samen.Web.Records do
+@@ -151,7 +151,6 @@ defmodule Samen.Web.Records do
  
        page =
          base
 -        |> in_org(scope)
          |> Ash.Query.ensure_selected(Enum.map(columns(resource), & &1.name))
-         |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource))
+         |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource), count: true)
  

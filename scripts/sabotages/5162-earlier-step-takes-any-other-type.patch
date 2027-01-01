@@ -5,7 +5,7 @@
 # TEST_FILES: test/schema/suites_v10_test.exs
 # MUST_FAIL: stay wide on the way back, and the steps before take them as they are when they run again
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index 92b412a..3a6ac8d 100644
+index 39a4c98a7..7cc96a143 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
 @@ -136,7 +136,7 @@ defmodule Samen.Schema.Adopt do
@@ -16,4 +16,4 @@ index 92b412a..3a6ac8d 100644
 +  defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: actual}), do: Map.put(expected, "type", actual["type"]) == actual
    defp wider?(_difference), do: false
  
-   # `Samen.Schema.V10` adds the index, or somebody built it before the step ran: exactly that one, under its own name
+   # `Samen.Schema.V10` or `Samen.Schema.V16` adds the index, or somebody built it before the step ran: exactly that one, under its own name
