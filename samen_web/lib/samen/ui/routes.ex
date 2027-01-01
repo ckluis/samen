@@ -25,7 +25,19 @@ defmodule Samen.UI.Routes do
 
   @type surface :: %{key: atom(), label: String.t(), page: module(), path: String.t(), nav?: boolean()}
   @type record_screen :: %{path: String.t(), mount: map()}
-  @type t :: %{surfaces: [surface()], logout: String.t() | nil, records: [record_screen()]}
+  @type record_page :: %{page: module(), path: String.t(), mount: map()}
+  @type t :: %{surfaces: [surface()], logout: String.t() | nil, records: [record_screen()], record_pages: [record_page()]}
+
+  # The page of ONE record, by the name its resource has in a mount's namespace.
+  @record_pages %{
+    Samen.Web.CRM.CompanyLive => Company,
+    Samen.Web.CRM.ContactLive => Person,
+    Samen.Web.Support.TicketLive => Ticket,
+    Samen.Web.Work.TaskLive => Task,
+    Samen.Web.Marketing.CampaignLive => Campaign,
+    Samen.Web.Chat.ThreadLive => ChatThread,
+    Samen.Web.Files.PreviewLive => File
+  }
 
   # `{key, label, page module, nav?}`: `nav?` marks the eight groups of `Samen.UI.module_nav/1`; the rest are listed on the
   # home page only. `csv` is not here: its only page takes a resource name in its path, so there is no page to link to.
@@ -95,6 +107,21 @@ defmodule Samen.UI.Routes do
   def record_screens(%{records: records}), do: records
   def record_screens(_), do: []
 
+  @doc false
+  # The path of the page that shows the record `id` of `resource` to the people of a tenant, or `nil` when the router has none
+  # or its suite is off.
+  @spec record_path(t() | nil, module(), String.t()) :: String.t() | nil
+  def record_path(%{record_pages: pages}, resource, id) when is_binary(id) do
+    Enum.find_value(pages, fn %{page: page, path: path, mount: raw} ->
+      mount = Samen.Web.Mount.from_session(raw)
+
+      if mount.plane.kind == :tenant and Samen.Web.Mount.resource(mount, @record_pages[page]) == resource and Samen.Web.SuiteGate.on?(page),
+        do: String.replace(path, ":id", URI.encode(id, &URI.char_unreserved?/1))
+    end)
+  end
+
+  def record_path(_, _, _), do: nil
+
   defp build(router) do
     :telemetry.execute([:samen, :ui, :routes, :build], %{count: 1}, %{router: router})
     routes = Phoenix.Router.routes(router)
@@ -121,6 +148,13 @@ defmodule Samen.UI.Routes do
           %{extra: %{session: %{"samen_mount" => mount}}} <- [live_session],
           do: %{path: path, mount: mount}
 
-    %{surfaces: surfaces, logout: logout, records: records}
+    record_pages =
+      for %{verb: :get, path: path, metadata: %{phoenix_live_view: {page, _, _, live_session}}} <- routes,
+          is_map_key(@record_pages, page) and String.ends_with?(path, "/:id"),
+          [_, _] <- [String.split(path, ":")],
+          %{extra: %{session: %{"samen_mount" => mount}}} <- [live_session],
+          do: %{page: page, path: path, mount: mount}
+
+    %{surfaces: surfaces, logout: logout, records: records, record_pages: record_pages}
   end
 end

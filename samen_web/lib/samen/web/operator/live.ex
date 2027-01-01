@@ -88,16 +88,6 @@ defmodule Samen.Web.Operator.Live do
       logo={label(@mount, :operator_glyph, "S")}
       logo_style={label(@mount, :operator_logo_style, "background:linear-gradient(150deg,#3B4CCA,#5B6EE8)")}
     >
-      <:search>
-        <div class="search">
-          <svg class="i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
-          </svg>
-          {gettext("Search accounts, tenants…")}
-          <span class="kbd">⌘K</span>
-        </div>
-      </:search>
-
       <.nav_group label={gettext("Operator plane")}>
         <.nav_item label={gettext("Accounts")} href="/operator/accounts" active={@active == :accounts}>
           <:icon>

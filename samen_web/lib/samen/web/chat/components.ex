@@ -9,6 +9,7 @@ defmodule Samen.Web.Chat.Components do
   message's resolved cards are rendered inline via that component, per viewer.
   """
   use Phoenix.Component
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI, only: [pill: 1, object_card: 1]
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
@@ -43,6 +44,10 @@ defmodule Samen.Web.Chat.Components do
   participant's HANDLE (always safe) + an identity chip (the plane-resolved name, or `••••` +
   a reveal affordance on the operator side under the masked floor). `participants` are ALREADY
   identity-resolved (via `Samen.Web.Chat.Identity.resolve_participants/4`).
+
+  Only a participant of `online_ids` gets the dot that says online. Pass the ids of those who are known to be
+  there (`Samen.Web.Chat.Presence`), or nothing: the chat page passes none, because it does not know which
+  signed-in person a participant is.
   """
   attr :participants, :list, default: []
   attr :online_ids, :list, default: []
@@ -51,7 +56,7 @@ defmodule Samen.Web.Chat.Components do
     ~H"""
     <div class="chat-roster" id="chat-roster">
       <div :for={p <- @participants} class="chat-roster-row" id={"roster-#{p.id}"} data-party={p.party}>
-        <span class={["chat-roster-dot", (p.id in @online_ids) && "online"]}></span>
+        <span :if={p.id in @online_ids} class="chat-roster-dot online" title={gettext("online")}></span>
         <span class="chat-roster-handle">{p.handle || "—"}</span>
         <.identity_chip participant={p} />
       </div>

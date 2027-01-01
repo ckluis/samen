@@ -146,6 +146,16 @@ defmodule Samen.Web.Search.SearchLive do
     |> Enum.reject(&(&1 == index))
   end
 
+  # Where a hit leads: the page of that record in the same app. Support's view of a tenant has pages of its own, so there a hit is text.
+  defp hit_path(%Mount{plane: %{kind: :tenant}} = mount, org_id, hit) do
+    case mount |> Mount.label(:__router__, nil) |> Samen.UI.Routes.for() |> Samen.UI.Routes.record_path(hit.resource, hit.id) do
+      nil -> nil
+      path -> path <> "?" <> URI.encode_query(org: org_id)
+    end
+  end
+
+  defp hit_path(_mount, _org_id, _hit), do: nil
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -178,7 +188,7 @@ defmodule Samen.Web.Search.SearchLive do
       <% else %>
         <.actor_refused :if={@actor_state in [:denied, :unavailable]} state={@actor_state} title={gettext("Search")} nothing={gettext("there is nothing to search")} />
         <div :if={@actor_state == :ok} class="pane">
-          <.command_palette id="cmdk" q={@q} results={@results} event="search" error={@search_error} retry_event="retry_search" />
+          <.command_palette id="cmdk" q={@q} results={@results} href={&hit_path(@samen_mount, @org_id, &1)} event="search" error={@search_error} retry_event="retry_search" />
         </div>
       <% end %>
     </.app_shell>

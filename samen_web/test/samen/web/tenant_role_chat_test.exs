@@ -94,6 +94,41 @@ defmodule Samen.Web.TenantRoleChatTest do
     assert Enum.any?(threads(ctx.org_id), &(&1.subject == "Member thread"))
   end
 
+  test "CHATLENGTH a message of 4,000 characters is sent, one more is refused with the reason and not stored", ctx do
+    socket = room(H.log_in(ctx.member), ctx)
+    assert html(ThreadLive, socket) =~ ~s(maxlength="4000")
+    before = message_count(ctx.chat.thread.id)
+
+    socket = H.event(ThreadLive, "send", %{"body" => String.duplicate("é", 4_001)}, socket)
+    assert message_count(ctx.chat.thread.id) == before
+    assert Phoenix.Flash.get(socket.assigns.flash, :error) =~ "A message can have 4000 characters."
+
+    H.event(ThreadLive, "send", %{"body" => String.duplicate("é", 4_000)}, socket)
+    assert message_count(ctx.chat.thread.id) == before + 1
+  end
+
+  test "CHATEMPTIED the box is a new one after a message that was sent, and the same one after a refusal", ctx do
+    socket = room(H.log_in(ctx.member), ctx)
+    assert html(ThreadLive, socket) =~ ~s(id="chat-body-0")
+
+    refused = H.event(ThreadLive, "send", %{"body" => String.duplicate("a", 4_001)}, socket)
+    assert html(ThreadLive, refused) =~ ~s(id="chat-body-0")
+
+    sent = H.event(ThreadLive, "send", %{"body" => "Hello"}, socket)
+    assert html(ThreadLive, sent) =~ ~s(id="chat-body-1")
+  end
+
+  test "CHATONLINE nobody is shown as online, because the page does not know who is there", ctx do
+    page = html(ThreadLive, room(H.log_in(ctx.member), ctx))
+    assert page =~ ~s(class="chat-roster-row")
+    refute page =~ "chat-roster-dot"
+
+    import Phoenix.LiveViewTest, only: [render_component: 2]
+    people = [%{id: "a", party: :tenant, handle: "ada", full_name: nil}, %{id: "b", party: :operator, handle: "bo", full_name: nil}]
+    roster = render_component(&Samen.Web.Chat.Components.presence_roster/1, participants: people, online_ids: ["b"])
+    assert roster |> String.split("chat-roster-dot online") |> length() == 2
+  end
+
   test "the org-wide disclosure flip is an admin's: a member's and a viewer's crafted event changes nothing, an admin's does", ctx do
     for role <- [:viewer, :member] do
       socket = inbox(H.log_in(Map.fetch!(ctx, role)), ctx)

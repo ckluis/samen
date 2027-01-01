@@ -641,13 +641,15 @@ td.right { text-align: right; }
 .chat-layout { display: flex; gap: 18px; align-items: flex-start; }
 .chat-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .chat-aside { flex: 0 0 240px; }
+/* Laid out from the end: the newest message stays in view, also when one arrives. */
+.chat-scroll { display: flex; flex-direction: column-reverse; max-height: 65vh; overflow-y: auto; }
 .chat-messages { display: flex; flex-direction: column; gap: 10px; }
 .chat-msg { background: #fff; border: 1px solid var(--line, #E7E9EE); border-radius: 10px;
   padding: 10px 12px; max-width: 560px; }
 .chat-msg-mine { align-self: flex-end; background: #F3F8F5; }
 .chat-msg-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .chat-msg-handle { font-size: 12.5px; font-weight: 650; color: var(--ink); }
-.chat-msg-body { font-size: 13.5px; color: var(--ink2, #475569); line-height: 1.4; white-space: pre-wrap; }
+.chat-msg-body { font-size: 13.5px; color: var(--ink2, #475569); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-msg-unfurls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .chat-composer { display: flex; gap: 8px; }
 .chat-composer input { flex: 1 1 auto; padding: 9px 11px; border: 1px solid var(--line, #E7E9EE);

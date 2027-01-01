@@ -4055,6 +4055,7 @@ msgid "Managed on your billing provider's hosted portal — samen never stores c
 msgstr ""
 
 #: lib/samen/web/billing/usage_live.ex
+#: lib/samen/web/chat/thread_live.ex
 #, elixir-autogen, elixir-format
 msgid "Messages"
 msgstr ""
@@ -13653,16 +13654,6 @@ msgstr ""
 msgid "Save account"
 msgstr ""
 
-#: lib/samen/web/operator/live.ex
-#, elixir-autogen, elixir-format
-msgid "Search accounts, tenants…"
-msgstr ""
-
-#: lib/samen/web/operator/aggregate_live.ex
-#, elixir-autogen, elixir-format
-msgid "Search tenants…"
-msgstr ""
-
 #: lib/samen/web/operator/account_detail_live.ex
 #, elixir-autogen, elixir-format
 msgid "Send invitation"
@@ -15626,4 +15617,19 @@ msgstr ""
 #: lib/samen/web/billing/settings_live.ex
 #, elixir-autogen, elixir-format
 msgid "You are back from the checkout. The subscription and its invoice count here as soon as the payment provider reports them; that takes a moment."
+msgstr ""
+
+#: lib/samen/web/chat/thread_live.ex
+#, elixir-autogen, elixir-format
+msgid "A message can have %{count} characters. Yours is longer, so it wasn't sent."
+msgstr ""
+
+#: lib/samen/web/chat/thread_live.ex
+#, elixir-autogen, elixir-format
+msgid "Message"
+msgstr ""
+
+#: lib/samen/web/chat/components.ex
+#, elixir-autogen, elixir-format
+msgid "online"
 msgstr ""
