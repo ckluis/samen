@@ -220,6 +220,8 @@ defmodule Samen.Web.Operator.AnalyticsLive do
             </div>
           </div>
 
+          <.figures_from at={@analytics.as_of} />
+
           <div id="activation-funnel">
             <div class="gtitle">
               <h3>{gettext("Activation funnel")}</h3>
@@ -290,6 +292,7 @@ defmodule Samen.Web.Operator.AnalyticsLive do
                 </td>
               </tr>
             </.data_table>
+            <.only_newest :if={length(@analytics.retention) >= AnalyticsReads.weeks_shown()} id="older-weeks" text={gettext("The newest %{count} weeks are shown.", count: AnalyticsReads.weeks_shown())} />
           </div>
         </div>
       </.app_shell>

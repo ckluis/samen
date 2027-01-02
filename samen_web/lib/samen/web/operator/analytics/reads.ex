@@ -59,8 +59,8 @@ defmodule Samen.Web.Operator.AnalyticsReads do
 
   # Hard caps on top of the by-construction bounds (3 stages; 5 offsets × cohort weeks).
   @funnel_row_limit 10
-  # 52 cohort weeks × offsets 0..4 — one year of weekly cohorts, the read hard cap.
-  @retention_row_limit 260
+  # The newest 52 cohort weeks, each with its offsets 0..4: one year of weekly cohorts.
+  @weeks_shown 52
   @max_week_offset 4
 
   # The funnel cohort: orgs reached per stage; the releasable value: the actor sum.
@@ -84,8 +84,12 @@ defmodule Samen.Web.Operator.AnalyticsReads do
       %{
         funnel: [%{stage: "signup", org_count: n, actor_count: n | %Suppressed{}}, ...]
         retention: [%{cohort_week: ~D[], size: n,
-                      weeks: [%{offset: 0..4, actors: n, rate: f}] | %Suppressed{}}, ...]
+                      weeks: [%{offset: 0..4, actors: n, rate: f}] | %Suppressed{}}, ...],
+        as_of: ~U[] | nil
       }
+
+  `retention` has the newest #{@weeks_shown} cohort weeks, the oldest of them first. `as_of` is when the rollup was last calculated; it is `nil`
+  when there is nothing to show or that time could not be read.
 
   `funnel` is `[]` only when the rollup has NO funnel rows at all (the empty state);
   otherwise all three stages appear in funnel order (an unreached stage is a 0-org
@@ -110,12 +114,23 @@ defmodule Samen.Web.Operator.AnalyticsReads do
       retention: Guard.run(:operator_analytics_retention, nil, fn -> retention(mount, opts) end)
     ]
 
-    {Map.new(parts, fn {key, result} -> {key, Guard.value(result, [])} end),
-     for({key, result} <- parts, Guard.unavailable?(result), do: key)}
+    panes = Map.new(parts, fn {key, result} -> {key, Guard.value(result, [])} end)
+
+    {Map.put(panes, :as_of, if(panes.funnel != [] or panes.retention != [], do: as_of(mount))), for({key, result} <- parts, Guard.unavailable?(result), do: key)}
   end
 
+  defp as_of(%Mount{repo: repo}) do
+    :operator_analytics_as_of
+    |> Guard.run(nil, fn -> repo.query!("SELECT MAX(paf_refreshed_at) FROM #{@rollup_table}", []).rows end)
+    |> Guard.value([[nil]])
+    |> then(fn [[at]] -> at end)
+  end
+
+  @doc "How many cohort weeks the page has room for; older ones are left out."
+  def weeks_shown, do: @weeks_shown
+
   @doc "The empty surface shape (no mount / read error)."
-  def empty, do: %{funnel: [], retention: []}
+  def empty, do: %{funnel: [], retention: [], as_of: nil}
 
   @doc "How many funnel stages arrived `%Suppressed{}` (feeds the suppression note)."
   def funnel_suppressed(funnel) when is_list(funnel),
@@ -166,15 +181,22 @@ defmodule Samen.Web.Operator.AnalyticsReads do
   # -- retention (weekly signup cohorts × offsets 0..4, floored per cohort) --------
 
   defp retention(%Mount{repo: repo}, opts) do
+    # The weeks are chosen first and then read whole, so the limit never cuts the curve of a week.
     sql = """
     SELECT paf_cohort_week, paf_week_offset, COALESCE(SUM(paf_actor_count), 0)::int AS actor_count
     FROM #{@rollup_table}
     WHERE paf_kind = 'retention' AND paf_suppressed = FALSE
       AND paf_cohort_week IS NOT NULL
       AND paf_week_offset BETWEEN 0 AND #{@max_week_offset}
+      AND paf_cohort_week IN (
+        SELECT DISTINCT paf_cohort_week FROM #{@rollup_table}
+        WHERE paf_kind = 'retention' AND paf_suppressed = FALSE AND paf_cohort_week IS NOT NULL
+          AND paf_week_offset BETWEEN 0 AND #{@max_week_offset}
+        ORDER BY paf_cohort_week DESC
+        LIMIT #{@weeks_shown}
+      )
     GROUP BY paf_cohort_week, paf_week_offset
     ORDER BY paf_cohort_week ASC, paf_week_offset ASC
-    LIMIT #{@retention_row_limit}
     """
 
     case repo.query(sql, []) do

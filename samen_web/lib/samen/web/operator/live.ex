@@ -186,6 +186,25 @@ defmodule Samen.Web.Operator.Live do
     """
   end
 
+  @doc "When the figures of a page were calculated. They come from a table that a job rebuilds, so they are never of this moment."
+  attr :at, :any, required: true, doc: "a `DateTime`; nothing is shown without one"
+
+  def figures_from(assigns) do
+    ~H"""
+    <p :if={@at} id="figures-from" style="margin:0 0 12px;font-size:12px;color:var(--muted)">{gettext("Figures calculated %{when}.", when: Samen.Format.datetime(@at))}</p>
+    """
+  end
+
+  @doc "The line under a table that shows the newest rows only."
+  attr :id, :string, required: true
+  attr :text, :string, required: true
+
+  def only_newest(assigns) do
+    ~H"""
+    <p id={@id} class="list-cut" style="font-size:12px;color:var(--muted)">{@text}</p>
+    """
+  end
+
   @doc "Dollars from cents, for the operator money columns."
   def dollars(cents) when is_integer(cents),
     do: Samen.Format.cents(cents)
