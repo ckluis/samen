@@ -235,6 +235,20 @@ defmodule Samen.Schema.AdoptionTest do
     assert Map.take(Scratch.everything(), ["whk_event", "imp_impersonation_session"]) == kept
   end
 
+  test "the index a later step adds is no difference; another one under its name is" do
+    q("CREATE TABLE stk_ticket (stk_id uuid PRIMARY KEY, stk_org_id uuid, stk_inserted_at timestamp)")
+    shape = Samen.Schema.Introspect.snapshot(repo(), ["stk_ticket"], app_role: Scratch.role())
+    ctx = %Samen.Schema.Ctx{repo: repo(), caller: __MODULE__, component: "samen", version: 5, snapshot: shape, app_role: Scratch.role(), existing: MapSet.new(["stk_ticket"])}
+    assert {:adopt, _} = Samen.Schema.Adopt.plan(ctx, ["stk_ticket"])
+
+    q("CREATE INDEX stk_ticket_org_inserted_at_id_idx ON stk_ticket (stk_org_id, stk_inserted_at, stk_id)")
+    assert {:adopt, _} = Samen.Schema.Adopt.plan(ctx, ["stk_ticket"])
+
+    q("DROP INDEX stk_ticket_org_inserted_at_id_idx")
+    q("CREATE INDEX stk_ticket_org_inserted_at_id_idx ON stk_ticket (stk_org_id)")
+    assert {:refuse, _, [%{name: "stk_ticket_org_inserted_at_id_idx"}]} = Samen.Schema.Adopt.plan(ctx, ["stk_ticket"])
+  end
+
   test "an integer column that was made BIGINT is adopted as it is; one that lost its NOT NULL as well is refused" do
     q(@deployed_ledger)
     q("CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)")
