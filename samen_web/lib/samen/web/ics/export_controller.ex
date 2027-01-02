@@ -59,6 +59,7 @@ defmodule Samen.Web.Ics.ExportController do
     # param needed (unlike CSV, which serves ANY resource of a domain).
     resource = Mount.resource(mount, Event)
 
+    # text: the name of the resource, for the audit record
     line = %{actor_id: scope.actor.id, resource: "Event"}
 
     case Ics.export_counted(resource, scope, repo: mount.repo) do
