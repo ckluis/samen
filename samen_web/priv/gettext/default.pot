@@ -734,6 +734,7 @@ msgstr ""
 #: lib/samen/ui/board.ex
 #: lib/samen/ui/feedback.ex
 #: lib/samen/ui/gallery.ex
+#: lib/samen/web/crm/company_live.ex
 #, elixir-autogen, elixir-format
 msgid "Loading…"
 msgstr ""
@@ -3059,6 +3060,7 @@ msgid "export failed"
 msgstr ""
 
 #: lib/samen/web/csv/export_controller.ex
+#: lib/samen/web/ics/export_controller.ex
 #, elixir-autogen, elixir-format
 msgid "export too large"
 msgstr ""
@@ -15765,4 +15767,14 @@ msgstr ""
 #: lib/samen/web/operator/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "The newest %{count} weeks are shown."
+msgstr ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "Show the totals of all customers"
+msgstr ""
+
+#: lib/samen/web/files/bytes_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This app has no place set up for its files, so this file cannot be opened. Tell the people who run it."
 msgstr ""

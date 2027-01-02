@@ -399,6 +399,8 @@ function Samen.Web.Geo.TileSource.resolve/1
 function Samen.Web.Home.RootPage.render/2
 function Samen.Web.Ics.export/2
 function Samen.Web.Ics.export/3
+function Samen.Web.Ics.export_counted/2
+function Samen.Web.Ics.export_counted/3
 function Samen.Web.Language.init/1
 function Samen.Web.Language.on_mount/4
 function Samen.Web.Language.page_session/2

@@ -79,6 +79,12 @@ defmodule Samen.Web.CRM.CompanyLive do
     {:noreply, load(socket, socket.assigns.org_id, socket.assigns.company_id)}
   end
 
+  def handle_event("show_portfolio", _params, %{assigns: %{company: nil}} = socket), do: {:noreply, socket}
+
+  def handle_event("show_portfolio", _params, socket) do
+    {:noreply, assign(socket, portfolio_open: true, portfolio_health: AccountHealth.snapshot(socket.assigns.samen_mount, socket.assigns.acting_scope))}
+  end
+
   def handle_event("switch_tab", %{"tab" => tab}, socket) do
     {:noreply, assign(socket, active_tab: tab)}
   end
@@ -231,6 +237,7 @@ defmodule Samen.Web.CRM.CompanyLive do
       delete_error: nil,
       link_error: nil,
       account_health: nil,
+      portfolio_open: false,
       portfolio_health: nil
     )
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
@@ -277,6 +284,7 @@ defmodule Samen.Web.CRM.CompanyLive do
       delete_error: nil,
       link_error: nil,
       account_health: nil,
+      portfolio_open: false,
       portfolio_health: nil
     )
   end
@@ -325,7 +333,9 @@ defmodule Samen.Web.CRM.CompanyLive do
     # customer/support book) — kept as a CLEARLY SEPARATED secondary view (see
     # `Samen.Web.AccountHealth`'s moduledoc "T160" section): the per-company panel
     # above is now the default/primary view T160 delivers.
-    portfolio_health = LoadOnce.read(:portfolio_health, scope, fn -> AccountHealth.snapshot(mount, scope) end)
+    # It adds up the whole book, so it is read when somebody opens it, and not for every company page.
+    portfolio_open = socket.assigns[:portfolio_open] == true
+    portfolio_health = if portfolio_open, do: AccountHealth.snapshot(mount, scope)
 
     socket
     |> ensure_return_to()
@@ -346,6 +356,7 @@ defmodule Samen.Web.CRM.CompanyLive do
       delete_error: nil,
       link_error: nil,
       account_health: account_health,
+      portfolio_open: portfolio_open,
       portfolio_health: portfolio_health
     )
     |> assign_new(:show_edit, fn -> false end)
@@ -530,8 +541,9 @@ defmodule Samen.Web.CRM.CompanyLive do
             <!-- T77 (spec §I4) — the org-wide PORTFOLIO view, kept as a CLEARLY SEPARATED
                  secondary panel (see AccountHealth's "T160" moduledoc section). -->
             <div class="wrap" style="margin-bottom:0;padding-top:8px" id="portfolio-health-panel">
-              <details>
-                <summary style="cursor:pointer;font-size:12px;color:var(--muted)">{gettext("Portfolio view — totals across ALL of this org's customers")}</summary>
+              <.button :if={not @portfolio_open} id="show-portfolio" phx-click="show_portfolio" busy_text={gettext("Loading…")}>{gettext("Show the totals of all customers")}</.button>
+              <div :if={@portfolio_open}>
+                <h3 style="margin:0;font-size:12px;color:var(--muted)">{gettext("Portfolio view — totals across ALL of this org's customers")}</h3>
                 <div class="metrics" style="margin-top:8px">
                   <div id="portfolio-mrr">
                     <.metric
@@ -576,7 +588,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                 <div class="lane" id="portfolio-health-disclosure" style="font-size:11px;color:var(--muted);padding:4px 2px 0">
                   {gettext("org-wide totals across this org's ENTIRE customer & support book (spec §I4) — NOT this specific company's numbers; link this company to a billing account above for its OWN numbers")}
                 </div>
-              </details>
+              </div>
             </div>
 
             <div class="wrap" style="margin-bottom:0;padding-top:8px">

@@ -1,7 +1,7 @@
 defmodule Samen.Web.AccessAudit do
   @moduledoc """
-  The audit line of a tenant-plane BULK READ: a CSV export (`csv_export`) or a file-bytes download (`file_download`).
-  Both hand the person a copy of the org's data in the clear, so each is recorded through the same tamper-evident
+  The audit line of a tenant-plane BULK READ: a CSV export (`csv_export`), a calendar file (`calendar_export`) or a
+  file-bytes download (`file_download`). Each hands the person a copy of the org's data in the clear, so it is recorded through the same tamper-evident
   sink the other governed accesses use (`Samen.AuditChain.Writer`, as `Samen.Web.SampleData` and the DSAR export do):
   token-only (actor id, org, a file id, a count, a bounded outcome; never a row, a value or a file name).
 
@@ -16,15 +16,15 @@ defmodule Samen.Web.AccessAudit do
   fault tests use to make the write fail).
   """
 
-  @type kind :: :csv_export | :file_download
+  @type kind :: :csv_export | :calendar_export | :file_download
 
   @doc """
   Record one access. `attrs`: `:actor_id` (the resolved user, or the principal that was refused), `:subject_id` (the
-  file id; `nil` for a CSV), `:resource` (a validated resource name), `:rows` / `:bytes` (the size delivered) and
+  file id; `nil` for an export), `:resource` (a validated resource name), `:rows` / `:bytes` (the size delivered) and
   `:outcome` (`:ok` or the refusal: `:denied`, `:quarantined`, `:operator_refused`, `:too_large`, `:failed`), `:limit`.
   """
   @spec record(Samen.Web.Mount.t(), kind(), String.t() | nil, map()) :: :ok | {:error, :audit_unavailable}
-  def record(mount, kind, org_id, attrs) when kind in [:csv_export, :file_download] and is_map(attrs) do
+  def record(mount, kind, org_id, attrs) when kind in [:csv_export, :calendar_export, :file_download] and is_map(attrs) do
     repo = Application.get_env(:samen_web, __MODULE__, [])[:repo] || mount.repo
 
     result =

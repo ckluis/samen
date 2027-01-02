@@ -29,7 +29,8 @@ defmodule Samen.Web.Ics do
 
   Rows are read exclusively via `Samen.Web.Reads.page!/3` keyset iteration —
   the same bounded-read seam CSV export uses. There is no `Ash.read!` of the
-  full set anywhere in this module.
+  full set anywhere in this module. The file is built in memory, so an org with more events than `Samen.Web.Csv.max_export_rows/0` is refused,
+  after one count and before any event is read.
 
   ## Recurrence — RRULE, not pre-expanded instances
 
@@ -55,6 +56,7 @@ defmodule Samen.Web.Ics do
   endings, `,;\\` and newlines escaped in text values per §3.3.11.
   """
 
+  alias Samen.Web.Csv
   alias Samen.Web.ListState
   alias Samen.Web.Reads
   alias Samen.Scopes.Calendar.Recurrence
@@ -66,7 +68,7 @@ defmodule Samen.Web.Ics do
   @doc """
   Export `resource` (a Calendar `Event`-shaped resource: `starts_at`/
   `ends_at`/`title`/`description`/`location`/`recurrence`/`attendees`) rows
-  for `scope` as a `text/calendar` binary — `{:ok, ics}`.
+  for `scope` as a `text/calendar` binary — `{:ok, ics}`, or `{:error, {:too_many_rows, max}}` / `{:error, :count_failed}`.
 
   Options:
 
@@ -74,8 +76,19 @@ defmodule Samen.Web.Ics do
     * `:page_size` — keyset page size (clamped by `Reads`; default
       `#{Reads.default_page_size()}`).
     * `:query`     — optional pre-scoped `Ash.Query` base (defaults to `resource`).
+    * `:max_rows`  — the limit on events (default `Samen.Web.Csv.max_export_rows/0`).
   """
   def export(resource, scope, opts \\ []) do
+    with {:ok, ics, _events} <- export_counted(resource, scope, opts), do: {:ok, ics}
+  end
+
+  @doc "`export/3` with the number of events in the file: `{:ok, ics, events}`."
+  def export_counted(resource, scope, opts \\ []) do
+    max_rows = Keyword.get(opts, :max_rows) || Csv.max_export_rows()
+    with :ok <- Csv.within_limit(Keyword.get(opts, :query, resource), scope, max_rows), do: build(resource, scope, opts)
+  end
+
+  defp build(resource, scope, opts) do
     page_size = Keyword.get(opts, :page_size, Reads.default_page_size())
     base = Keyword.get(opts, :query, resource)
     cols = [:id, :kind, :title, :description, :starts_at, :ends_at, :location, :recurrence, :timezone, :attendees]
@@ -91,7 +104,7 @@ defmodule Samen.Web.Ics do
         Enum.map_join(events, "", &vevent/1) <>
         "END:VCALENDAR\r\n"
 
-    {:ok, ics}
+    {:ok, ics, length(events)}
   end
 
   # -- internals ---------------------------------------------------------------
@@ -112,12 +125,12 @@ defmodule Samen.Web.Ics do
         repo: Keyword.fetch!(opts, :repo)
       )
 
-    acc = acc ++ resolved
+    acc = [resolved | acc]
 
     if page.has_more do
       export_rows(base, resource, scope, cols, page_size, opts, page.next_cursor, acc)
     else
-      acc
+      acc |> Enum.reverse() |> Enum.concat()
     end
   end
 

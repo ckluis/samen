@@ -1850,6 +1850,7 @@ event auth.two_factor_change_failed
 event billing_manual_entry
 event billing_platform_row
 event break_glass
+event calendar_export
 event csv_export
 event denied
 event dsar_export
