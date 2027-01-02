@@ -94,7 +94,7 @@ defmodule Scale.Visit do
       end
       |> Enum.reject(&is_nil/1)
 
-    more = ["/search?q=contact", "/crm/contacts?q=ada", "/crm/contacts?sort=display_name", "/support?q=ticket", "/crm/companies?q=company", "/csv/export/Person", "/operator/accounts?q=account"]
+    more = ["/search?q=contact", "/crm/contacts?filter=ada", "/crm/contacts?sort=display_name&dir=desc", "/support?filter=ticket", "/support?filter=nothing-like-it", "/support?only_status=closed", "/crm/companies?filter=company", "/csv/export/Person", "/operator/accounts?filter=account"]
     {operator, tenant} = Enum.split_with(Enum.uniq(routes ++ more), &String.starts_with?(&1, "/operator"))
     {tenant, operator}
   end

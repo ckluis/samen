@@ -153,17 +153,19 @@ defmodule Samen.Web.OperatorBookTest do
   end
 
   describe "what a page reads" do
-    # the same page, before and after the book grew: as many statements, and as many rows
+    # the same page, before and after the book grew: as many statements, and as many rows. A list that now has a next page also counts itself: one statement, one row.
     defp unchanged(ctx, page) do
       {before, statements} = Crowd.statements(page)
       {_, rows} = Crowd.rows(page)
       crowd!(ctx)
       {after_crowd, later} = Crowd.statements(page)
       assert before == after_crowd, "the page shows something else"
+      {counts, later} = Enum.split_with(later, &(&1 =~ "count(*)" and &1 not in statements))
+      assert length(counts) <= 1
       assert length(later) == length(statements)
       # one row more says that there is a next page
       {_, later_rows} = Crowd.rows(page)
-      assert later_rows in rows..(rows + 1)
+      assert (later_rows - length(counts)) in rows..(rows + 1)
     end
 
     test "a page of the accounts reads no more in a book of 63 than in one of 3", ctx do

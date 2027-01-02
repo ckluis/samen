@@ -634,6 +634,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                         <td style="color:var(--muted)">{dollars(opp.value)}</td>
                       </tr>
                     </.data_table>
+                    <.list_cut shown={@deals} />
                   <% end %>
                 </div>
               <% _ -> %>
@@ -684,6 +685,7 @@ defmodule Samen.Web.CRM.CompanyLive do
                           <td style="font-size:12px;color:var(--muted)">{p.job_title || "—"}</td>
                         </tr>
                       </.data_table>
+                      <.list_cut shown={@contacts} />
                     <% end %>
                   </div>
                 </div>

@@ -97,7 +97,7 @@ defmodule Samen.Web.CRM.Reads do
     Guard.page(:crm_companies_page, scope, state, fn ->
       Mount.resource(mount, Company)
       |> Ash.Query.ensure_selected([:name, :domain, :industry, :size, :website, :custom])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :industry])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :industry], count: true)
     end)
   end
 
@@ -160,7 +160,7 @@ defmodule Samen.Web.CRM.Reads do
           :custom,
           :archived_at
         ])
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title], count: true)
 
       # A read of its own: the contacts are on the page also when their companies cannot be read.
       names = company_names(mount, scope, Enum.map(page.items, & &1.company_id))
@@ -626,7 +626,7 @@ defmodule Samen.Web.CRM.Reads do
           :custom
         ])
         |> Ash.Query.filter(expr(get_path(custom, ["lifecycle_stage"]) in ^stages))
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title], count: true)
 
       %{page | items: resolve_pii(page.items, mount, Person, scope)}
     end)

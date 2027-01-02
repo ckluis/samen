@@ -1,0 +1,19 @@
+# SABOTAGE: A board with many loads hides the new ones.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/load_board_filter_test.exs
+# MUST_FAIL: the search looks at every load, also past the 200 that a board shows
+diff --git a/driftwood/lib/driftwood/reads.ex b/driftwood/lib/driftwood/reads.ex
+index 7592c0203..a32fac735 100644
+--- a/driftwood/lib/driftwood/reads.ex
++++ b/driftwood/lib/driftwood/reads.ex
+@@ -272,7 +272,7 @@ defmodule Driftwood.Reads do
+ 
+     Samen.Scopes.Crm.Opportunity
+     |> Ash.Query.ensure_selected([:name, :value, :status, :close_date, :custom])
+-    |> Ash.Query.sort(inserted_at: :desc)
++    |> Ash.Query.sort(inserted_at: :asc)
+     |> maybe_filter_status(status)
+     |> filter_by_query(q)
+     |> Ash.Query.limit(@limit)

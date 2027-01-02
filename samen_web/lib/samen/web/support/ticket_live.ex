@@ -547,9 +547,7 @@ defmodule Samen.Web.Support.TicketLive do
                                     <span style="font-size:11px;color:var(--muted)">{sender_type_label(msg.sender_type)}</span>
                                     <span style="font-size:11px;color:var(--muted);margin-left:auto">{message_type_label(msg.message_type)}</span>
                                   </div>
-                                  <div class="msg-body" style="font-size:13px;color:#3a3b45;line-height:1.6;white-space:pre-wrap;word-break:break-word">
-                                    {render_body(msg.body)}
-                                  </div>
+                                  <div class="msg-body" style="font-size:13px;color:#3a3b45;line-height:1.6;white-space:pre-wrap;word-break:break-word">{render_body(msg.body)}</div>
                                 </div>
                               </div>
                             </div>

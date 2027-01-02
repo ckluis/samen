@@ -139,8 +139,8 @@ defmodule Samen.Schema.Adopt do
   defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: %{"type" => "bigint"} = actual}), do: Map.put(expected, "type", "bigint") == actual
   defp wider?(_difference), do: false
 
-  # `Samen.Schema.V10` adds the index, or somebody built it before the step ran: exactly that one, under its own name
-  defp later_index?(%{kind: :index, table: table, name: name, expected: :absent, actual: definition}), do: Samen.Schema.V10.adds?(table, name, definition)
+  # `Samen.Schema.V10` or `Samen.Schema.V16` adds the index, or somebody built it before the step ran: exactly that one, under its own name
+  defp later_index?(%{kind: :index, table: table, name: name, expected: :absent, actual: definition}), do: Samen.Schema.V10.adds?(table, name, definition) or Samen.Schema.V16.adds?(table, name, definition)
   defp later_index?(_difference), do: false
 
   defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")

@@ -510,7 +510,7 @@ defmodule Samen.Web.Billing.SettingsLive do
               <div id="settings-invoice-history">
                 <div class="gtitle">
                   <h3>{gettext("Recent invoices")}</h3>
-                  <span class="n">{length(@recent_invoices.items)}</span>
+                  <.list_count page={@recent_invoices} />
                   <a href={"#{billing_path(@return_to)}/invoices?org=#{@org_id}"} class="lane" id="view-all-invoices">{gettext("View all invoices →")}</a>
                 </div>
 

@@ -162,7 +162,8 @@ defmodule Samen.Web.Operator.Reads do
               scope: scope,
               account_scope: operator_org_id,
               include_unfiled: true,
-              filter_fields: [:name]
+              filter_fields: [:name],
+              count: true
             )
 
           %{page | items: account_rows(mount, scope, page.items, DateTime.utc_now())}
@@ -325,8 +326,8 @@ defmodule Samen.Web.Operator.Reads do
     Guard.page(:operator_desk_page, scope, state, fn ->
       page =
         Mount.resource(mount, Ticket)
-        |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
+        |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom, :inserted_at])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject], count: true)
 
       %{page | items: desk_rows(mount, scope, page.items)}
     end)
@@ -368,6 +369,7 @@ defmodule Samen.Web.Operator.Reads do
       subject: ticket.subject,
       status: ticket.status,
       priority: ticket.priority,
+      inserted_at: ticket.inserted_at,
       sla_breach_at: ticket.sla_breach_at,
       breached: ticket.breached,
       tags: Map.get(joins.tags_by_ticket, ticket.id, []),

@@ -10,6 +10,9 @@ defmodule Samen.Web.ListLive do
         sortable: [:display_name, :job_title],
         filter_fields: [:display_name]
 
+  `choices: [status: [:open, :closed]]` adds a field with its values to pick from next to the filter box. The view names them for people with the
+  `choices` of `list_view/1`; a field or a value that is not declared here is never asked of the database.
+
   `restore` (ADR-040 §5.8, T37h) additionally accepts `:write_scope` — a 1-arity
   `(scope) -> scope` elevator, default identity. Most resources' writes are gated the
   SAME as their reads (CRM `Person`: `RoleAtLeast :member` — the plain list `scope`
@@ -44,6 +47,8 @@ defmodule Samen.Web.ListLive do
       (matched against the BOUNDED compile-time list — user input never mints an
       atom); toggles asc/desc, resets to the first page.
     * `"filter"`     — `%{"filter" => q}`; sets the filter box, resets to page one.
+    * `"choose"`     — `%{"only" => %{field => value}}`; narrows the list to one value of a `:choices` field (`""` = all), resets to page one.
+    * `"clear_filters"` — no params; an empty filter box and no choice.
     * `"paginate"`   — `%{"dir" => "next" | "prev"}`; keyset next/prev via the
       server-side cursor stack (cursors never round-trip through the client).
     * `"select"`     — `%{"id" => id}`; toggles one row in the selection set.
@@ -68,6 +73,14 @@ defmodule Samen.Web.ListLive do
     * `"list_retry"` — no params; re-runs the read for the CURRENT `%ListState{}` (filter text,
       sort, cursor and selection are exactly as the failed attempt left them). The kit error
       state's "Try again" button fires it.
+
+  ## The address keeps the list
+
+  On a page of the router the filter text, the choices, the sort order and the archive switch are in the address of the page
+  (`?filter=…&only_status=…&sort=…&dir=…&archived=1`), so a reload shows the same list and so does the way back from a record. What the page starts with is
+  left out. Each change replaces the entry in the browser's history, so "back" leaves the page instead of undoing a filter letter by letter.
+  It takes `use Phoenix.LiveView` above `use Samen.Web.ListLive`. The address is only a wish: a sort field the view does not name in `:sortable` is ignored. A filter text of more than 200 characters stays out of the address,
+  and so do the place in the list and the selection: a reload starts at the first page.
 
   ## A failed read is not an empty list (WP6)
 
@@ -105,15 +118,22 @@ defmodule Samen.Web.ListLive do
   alias Samen.Web.Reads.Guard
 
   @hook_id :samen_list_live
-  @events ~w(sort filter paginate select select_all bulk toggle_archived restore list_retry)
+  @address_params ~w(filter sort dir archived)
+  @longest_filter 200
+  @events ~w(sort filter choose clear_filters paginate select select_all bulk toggle_archived restore list_retry)
 
   defmacro __using__(opts) do
     # ADR-052 P2 — the replay keep-list's closed set for "sort": the view's literal `:sortable`
     # field names (a non-literal declaration keeps no sort value — shape only).
     sort_values = replay_sort_values(opts)
 
+    # a view that says `use Phoenix.LiveView` after this, or not at all, has a list without an address
+    address = if Macro.Env.lookup_import(__CALLER__, {:on_mount, 1}) != [], do: quote(do: on_mount({Samen.Web.ListLive, :address}))
+
     quote do
       @samen_list_opts unquote(opts)
+
+      unquote(address)
 
       @doc false
       def __list_config__, do: Samen.Web.ListLive.build_config(@samen_list_opts)
@@ -172,6 +192,7 @@ defmodule Samen.Web.ListLive do
       reads: reads,
       sortable: sortable,
       filter_fields: Keyword.get(opts, :filter_fields, []),
+      choices: Keyword.get(opts, :choices, []),
       default_sort: Keyword.get(opts, :default_sort, {hd(sortable), :asc}),
       page_size: Reads.bounded_page_size(Keyword.get(opts, :page_size, Reads.default_page_size())),
       # ADR-040 §5.8 (T37h) — `restore`'s write-scope elevator, default identity. ADR-045 §4.4
@@ -180,6 +201,31 @@ defmodule Samen.Web.ListLive do
       # hardcoded `:admin`). See moduledoc.
       write_scope: Keyword.get(opts, :write_scope, fn scope, _socket -> scope end)
     }
+  end
+
+  @doc false
+  # A page inside another one has no address of its own (`router: nil`): it starts as its view says, and changes none.
+  def on_mount(:address, params, _session, %{router: router, private: %{lifecycle: _}} = socket) when is_map(params) and not is_nil(router) do
+    {:cont,
+     socket
+     |> Phoenix.LiveView.put_private(:samen_list_address, %{params: list_params(params), uri: nil})
+     |> Phoenix.LiveView.attach_hook(@hook_id, :handle_params, &__MODULE__.follow_address/3)}
+  end
+
+  def on_mount(:address, _params, _session, socket), do: {:cont, socket}
+
+  @doc false
+  # Every navigation tells the list its address. The one the list asked for itself stops here: the page already shows it, and the view would read all of it again.
+  def follow_address(params, uri, socket) do
+    address = %{params: list_params(params), uri: uri}
+    own? = Map.get(socket.private.samen_list_address, :asked) == address.params
+    socket = Phoenix.LiveView.put_private(socket, :samen_list_address, address)
+
+    cond do
+      not own? -> {:cont, socket}
+      Map.has_key?(socket.assigns, :acting_uri) -> {:halt, Phoenix.Component.assign(socket, :acting_uri, uri)}
+      true -> {:halt, socket}
+    end
   end
 
   @doc """
@@ -191,10 +237,7 @@ defmodule Samen.Web.ListLive do
   def init(socket, view, mount, scope) do
     config = view.__list_config__()
 
-    state = %ListState{
-      sort: config.default_sort,
-      page_size: config.page_size
-    }
+    state = addressed(%ListState{sort: config.default_sort, page_size: config.page_size}, config, address_params(socket))
 
     socket
     |> Phoenix.Component.assign(:samen_list_ctx, %{view: view, mount: mount, scope: scope})
@@ -222,7 +265,12 @@ defmodule Samen.Web.ListLive do
   # (or whose actor lookup failed) takes the context away, so the scope of the person/org it acted for
   # BEFORE the denial can never be reused by a later event.
   def handle_list_event(event, params, socket) do
-    if refused?(socket), do: {:noreply, socket}, else: do_list_event(event, params, socket)
+    if refused?(socket) do
+      {:noreply, socket}
+    else
+      {:noreply, socket} = do_list_event(event, params, socket)
+      {:noreply, to_address(socket)}
+    end
   end
 
   defp refused?(socket) do
@@ -251,6 +299,16 @@ defmodule Samen.Web.ListLive do
     socket = reread(socket, %{state | filter: filter, cursor: nil, cursor_stack: []})
     emit_search_used(socket, filter)
     {:noreply, socket}
+  end
+
+  defp do_list_event("choose", %{"only" => only}, socket) when is_map(only) do
+    %{state: state, config: config} = list_assigns(socket)
+    {:noreply, reread(socket, %{state | chosen: chosen(config, &only[&1]), cursor: nil, cursor_stack: []})}
+  end
+
+  defp do_list_event("clear_filters", _params, socket) do
+    %{state: state} = list_assigns(socket)
+    {:noreply, reread(socket, %{state | filter: "", chosen: %{}, cursor: nil, cursor_stack: []})}
   end
 
   defp do_list_event("paginate", %{"dir" => "next"}, socket) do
@@ -365,6 +423,57 @@ defmodule Samen.Web.ListLive do
 
   @doc "The list events this mixin owns (the hook halts exactly these)."
   def events, do: @events
+
+  # -- the address ---------------------------------------------------------------
+
+  # A choice is in the address as `only_<field>`.
+  defp list_params(params), do: Map.filter(params, fn {name, _value} -> name in @address_params or String.starts_with?(name, "only_") end)
+
+  defp address_params(%{private: %{samen_list_address: %{params: params}}}), do: params
+  defp address_params(_socket), do: %{}
+
+  defp addressed(state, config, params) do
+    field = bounded_field(config.sortable, params["sort"])
+
+    %{
+      state
+      | filter: filter_param(params),
+        chosen: chosen(config, &params["only_#{&1}"]),
+        sort: if(field, do: {field, if(params["dir"] == "desc", do: :desc, else: :asc)}, else: state.sort),
+        show_archived: params["archived"] == "1"
+    }
+  end
+
+  # The event may have sent the person elsewhere already (`redirected`): then there is no address of this page to change.
+  defp to_address(%{private: %{samen_list_address: %{uri: uri, params: now}}, redirected: nil} = socket) when is_binary(uri) do
+    %{state: state, config: config} = list_assigns(socket)
+    wanted = state_params(state, config)
+
+    if wanted == now do
+      socket
+    else
+      %URI{path: path, query: query} = URI.parse(uri)
+      query = (query || "") |> URI.decode_query() |> Map.drop(Map.keys(now)) |> Map.merge(wanted) |> URI.encode_query()
+
+      socket
+      |> Phoenix.LiveView.put_private(:samen_list_address, %{uri: uri, params: now, asked: wanted})
+      |> Phoenix.LiveView.push_patch(to: if(query == "", do: path, else: "#{path}?#{query}"), replace: true)
+    end
+  end
+
+  defp to_address(socket), do: socket
+
+  defp state_params(%ListState{sort: {field, dir}} = state, config) do
+    sort = if state.sort == config.default_sort, do: %{}, else: %{"sort" => Atom.to_string(field), "dir" => Atom.to_string(dir)}
+    filter = if state.filter == "" or String.length(state.filter) > @longest_filter, do: %{}, else: %{"filter" => state.filter}
+    chosen = Map.new(state.chosen, fn {field, value} -> {"only_#{field}", to_string(value)} end)
+    sort |> Map.merge(filter) |> Map.merge(chosen) |> Map.merge(if state.show_archived, do: %{"archived" => "1"}, else: %{})
+  end
+
+  # What is picked of each declared field: the declared value of that text, and nothing for any other.
+  defp chosen(config, asked) do
+    for {field, values} <- config.choices, text = asked.(Atom.to_string(field)), value <- values, to_string(value) == text, into: %{}, do: {field, value}
+  end
 
   # -- internals ---------------------------------------------------------------
 

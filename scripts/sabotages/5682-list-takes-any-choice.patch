@@ -1,0 +1,19 @@
+# SABOTAGE: A value that is no choice narrows the list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: a field or a value that is no choice narrows nothing
+diff --git a/samen_web/lib/samen/web/list_live.ex b/samen_web/lib/samen/web/list_live.ex
+index e0c642d3a..94cc9b6c5 100644
+--- a/samen_web/lib/samen/web/list_live.ex
++++ b/samen_web/lib/samen/web/list_live.ex
+@@ -472,7 +472,7 @@ defmodule Samen.Web.ListLive do
+ 
+   # What is picked of each declared field: the declared value of that text, and nothing for any other.
+   defp chosen(config, asked) do
+-    for {field, values} <- config.choices, text = asked.(Atom.to_string(field)), value <- values, to_string(value) == text, into: %{}, do: {field, value}
++    for {field, values} <- config.choices, text = asked.(Atom.to_string(field)), value <- values, to_string(value) == text or is_binary(text) and text != "", into: %{}, do: {field, value}
+   end
+ 
+   # -- internals ---------------------------------------------------------------

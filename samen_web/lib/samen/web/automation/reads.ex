@@ -87,7 +87,7 @@ defmodule Samen.Web.Automation.Reads do
         :disabled_by_operator_at,
         :disabled_reason
       ])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :resource_key])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :resource_key], count: true)
     end)
   end
 

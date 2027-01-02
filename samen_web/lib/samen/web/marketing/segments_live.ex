@@ -267,7 +267,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
             <div id="segments">
               <div class="gtitle">
                 <h3>{gettext("Audience segments")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
               </div>
               <.list_view
                 id="segments-list"
@@ -306,7 +306,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
             <div id="subscribers">
               <div class="gtitle">
                 <h3>{gettext("Subscribers")}</h3>
-                <span class="n">{length(@sub_page.items)}</span>
+                <.list_count page={@sub_page} />
                 <span class="lane">{gettext("· email via PiiResolution · %{plane_note}", plane_note: marketing_plane_note(@samen_mount))}</span>
               </div>
               <%= if @subscribers_failed do %>

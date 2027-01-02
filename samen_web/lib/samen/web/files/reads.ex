@@ -38,7 +38,7 @@ defmodule Samen.Web.Files.Reads do
       page =
         Mount.resource(mount, File)
         |> Ash.Query.ensure_selected(@select)
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:status, :content_type])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:content_type], count: true)
 
       %{page | items: resolve_pii(page.items, mount, scope)}
     end)

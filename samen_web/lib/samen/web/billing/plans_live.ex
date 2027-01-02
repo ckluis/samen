@@ -393,7 +393,7 @@ defmodule Samen.Web.Billing.PlansLive do
             <div id="plans">
               <div class="gtitle">
                 <h3>{gettext("Billing Plans")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· Tier-0 config rows · admin-gated writes · no PII")}</span>
               </div>
               <.error_state :if={Enum.any?(@page.items, &(Reads.plan_prices(&1) == :unavailable))} class="prices-error" body={Guard.message()} retry_event="retry_load" />

@@ -269,6 +269,7 @@ defmodule Samen.Web.Work.TaskLive do
                     <.pill variant={if sub.status == :completed, do: "ok", else: "mut"}>{Samen.UI.Names.name(sub.status)}</.pill>
                   </li>
                 </ul>
+                <.list_cut shown={@subtasks} />
                 <p :if={@subtasks == [] and not @subtasks_failed} id="subtasks-empty" style="color:var(--muted);font-size:13px">{gettext("No subtasks.")}</p>
               </div>
             </div>

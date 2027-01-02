@@ -153,7 +153,7 @@ defmodule Samen.Web.Records do
         base
         |> in_org(scope)
         |> Ash.Query.ensure_selected(Enum.map(columns(resource), & &1.name))
-        |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource))
+        |> Reads.page!(state, scope: scope, filter_fields: filter_fields(resource), count: true)
 
       %{page | items: Samen.Api.PiiResolution.resolve(page.items, resource, actor_of(scope), repo: mount.repo)}
     end)

@@ -34,6 +34,14 @@ defmodule Samen.Web.SupportRenderTest do
     assert html =~ ~r{<a href="/support\?org=#{org_id}" class="btn"[^>]*>(?:(?!</a>).)*Back to inbox}s
   end
 
+  # its white space is shown as it is, so none of the page's own may stand before the text
+  test "a message of a ticket starts at the margin", %{org_id: org_id, ticket_id: ticket_id} do
+    html = render_live(Samen.Web.Support.TicketLive, build_mount(:support, plane: :tenant), [org_id, ticket_id])
+    bodies = Regex.scan(~r/class="msg-body"[^>]*>(.*?)<\/div>/s, html, capture: :all_but_first) |> List.flatten()
+    assert bodies != []
+    for body <- bodies, do: assert(body == String.trim(body))
+  end
+
   test "TENANT plane: ticket detail Details tab shows agent name/email in the clear", %{org_id: org_id, ticket_id: ticket_id} do
     mount = build_mount(:support, plane: :tenant)
     # Render the Details tab by pre-setting active_tab via a socket assign path.

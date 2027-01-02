@@ -36,9 +36,10 @@ defmodule Samen.Web.Operator.DeskLive do
   use Samen.Web.ListLive,
     resource: Ticket,
     reads: &Samen.Web.Operator.Reads.desk_page/3,
-    sortable: [:subject, :status, :priority],
+    sortable: [:inserted_at, :subject, :status, :priority],
     filter_fields: [:subject],
-    default_sort: {:subject, :asc}
+    choices: [status: [:open, :pending, :on_hold, :resolved, :closed], priority: [:urgent, :high, :normal, :low]],
+    default_sort: {:inserted_at, :desc}
   use Gettext, backend: Samen.Web.Gettext
 
   @impl true
@@ -214,7 +215,7 @@ defmodule Samen.Web.Operator.DeskLive do
             <div id="desk-tickets">
               <div class="gtitle">
                 <h3>{gettext("Tickets filed with us")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· requester = a tenant-admin (in the clear) · assigned to SaaS staff")}</span>
               </div>
               <.list_view
@@ -223,6 +224,10 @@ defmodule Samen.Web.Operator.DeskLive do
                 state={@list_state}
                 row_class="desk-ticket-row"
                 filter_placeholder={gettext("Filter tickets…")}
+                choices={[
+                  %{field: :status, label: gettext("Status"), options: for(s <- [:open, :pending, :on_hold, :resolved, :closed], do: {Samen.UI.Names.name(s), s})},
+                  %{field: :priority, label: gettext("Priority"), options: for(p <- [:urgent, :high, :normal, :low], do: {Samen.UI.Names.name(p), p})}
+                ]}
                 empty_text={gettext("No tickets yet.")}
                 empty_icon="⚑"
                 empty_body={gettext("Desk tickets from your tenant accounts land here with SLA state.")}
@@ -231,15 +236,17 @@ defmodule Samen.Web.Operator.DeskLive do
                   <.button variant="primary" phx-click="new_ticket" id="empty-new-desk-ticket">{gettext("New ticket")}</.button>
                 </:empty_actions>
                 <:head>
-                  <.sort_header field={:subject} label={gettext("Subject")} sort={@list_state.sort} width="28%" />
-                  <th scope="col" style="width:20%">{gettext("Requester (tenant-admin)")}</th>
-                  <th scope="col" style="width:18%">{gettext("Assignee (SaaS staff)")}</th>
+                  <.sort_header field={:subject} label={gettext("Subject")} sort={@list_state.sort} width="24%" />
+                  <.sort_header field={:inserted_at} label={gettext("Created")} sort={@list_state.sort} width="12%" />
+                  <th scope="col" style="width:16%">{gettext("Requester (tenant-admin)")}</th>
+                  <th scope="col" style="width:14%">{gettext("Assignee (SaaS staff)")}</th>
                   <.sort_header field={:priority} label={gettext("Priority")} sort={@list_state.sort} width="12%" />
                   <.sort_header field={:status} label={gettext("SLA / status")} sort={@list_state.sort} width="14%" />
                   <th :if={writable?(@samen_mount)} scope="col" style="width:8%"><span class="sr-only">{gettext("Actions")}</span></th>
                 </:head>
                 <:row :let={t}>
                   <td class="t-subject" style="font-weight:500;color:#3a3b45">{t.subject}</td>
+                  <td class="t-created" style="font-size:12px;color:var(--muted)">{Samen.Format.datetime(t.inserted_at)}</td>
                   <td class="t-requester" style="color:#3a3b45">
                     {requester_name(t.__requester__)}
                     <span :if={requester_email(t.__requester__) != "—"} class="t-requester-email" style="display:block;font-size:11px;color:var(--muted)">

@@ -271,7 +271,7 @@ defmodule Samen.Web.Flags.SettingsLive do
             <div id="flags">
               <div class="gtitle">
                 <h3>{gettext("Feature flags")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· Tier-0 config rows · admin-gated writes · non-PII targeting by construction")}</span>
               </div>
               <.list_view

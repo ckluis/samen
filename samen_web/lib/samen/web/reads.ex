@@ -141,6 +141,7 @@ defmodule Samen.Web.Reads do
 
   @default_page_size 50
   @max_page_size 200
+  @most_counted 10_000
 
   # Group-by (G4) bounds. A grouped board is per-COLUMN bounded (a hot column returns the cap
   # + a count + has_more, never the whole set) AND the number of columns is bounded.
@@ -319,13 +320,15 @@ defmodule Samen.Web.Reads do
 
     * `:filter_fields` — bounded, non-vaulted attributes the filter box matches
       (case-insensitive `contains`); `[]` (default) disables the filter box.
+
+  The choices of the state (`chosen`) narrow the query too. `Samen.Web.ListLive` takes them only from the fields and values its view declares.
   """
   def build(query, %ListState{} = state, opts \\ []) do
     size = bounded_page_size(state.page_size)
     sort = state.sort || {:id, :asc}
 
     query
-    |> apply_filter(state.filter, Keyword.get(opts, :filter_fields, []))
+    |> narrow(state, opts)
     |> apply_sort(sort)
     |> apply_cursor(state.cursor, sort)
     |> Ash.Query.limit(size + 1)
@@ -349,7 +352,8 @@ defmodule Samen.Web.Reads do
   either function — the cross-tenant path must be deliberately, visibly opted into and is always
   narrowed (see `reads_page_test.exs` "authorize?: false is REFUSED" + "pinned cross-tenant").
 
-  `opts` — `:scope` (required) plus `build/3` options.
+  `opts` — `:scope` (required) plus `build/3` options, and `count: true` for a list that shows how long it is: a second statement
+  counts its rows, up to `most_counted/0`, unless they all are on this page.
   """
   def page!(query, %ListState{} = state, opts) do
     if Keyword.has_key?(opts, :authorize?) do
@@ -443,8 +447,22 @@ defmodule Samen.Web.Reads do
       page_size: size,
       sort: state.sort,
       filter: state.filter,
-      total_estimate: nil
+      total_estimate: if(Keyword.get(opts, :count, false), do: total(query, state, opts, read_opts, items, has_more))
     }
+  end
+
+  @doc "How far a list is counted: a longer one is shown as more than this."
+  def most_counted, do: @most_counted
+
+  defp total(_query, %{cursor: nil}, _opts, _read_opts, items, false), do: length(items)
+
+  defp total(query, state, opts, read_opts, _items, _has_more),
+    do: query |> narrow(state, opts) |> Ash.Query.limit(@most_counted + 1) |> Ash.count!(read_opts)
+
+  defp narrow(query, state, opts) do
+    Enum.reduce(state.chosen, apply_filter(query, state.filter, Keyword.get(opts, :filter_fields, [])), fn {field, value}, query ->
+      Ash.Query.do_filter(query, expr(^ref(field) == ^value))
+    end)
   end
 
   @doc """

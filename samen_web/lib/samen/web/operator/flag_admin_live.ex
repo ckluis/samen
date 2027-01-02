@@ -297,7 +297,7 @@ defmodule Samen.Web.Operator.FlagAdminLive do
               <div id="platform-flags">
                 <div class="gtitle">
                   <h3>{gettext("Platform flags")}</h3>
-                  <span class="n">{length(@page.items)}</span>
+                  <.list_count page={@page} />
                   <span class="lane">{gettext("· the operator org's own config rows · kill switch is fail-safe (unconfirmed = OFF) · writes are kernel admin-gated")}</span>
                 </div>
                 <.list_view

@@ -93,7 +93,7 @@ defmodule Samen.Web.Marketing.Reads do
       page =
         Mount.resource(mount, Campaign)
         |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description], count: true)
 
       ids = Enum.map(page.items, & &1.id)
       sends = mount |> Mount.resource(Send) |> Ash.Query.filter(campaign_id in ^ids) |> Grouped.rows!([:campaign_id], [sends: :count], scope: scope, limit: :all) |> Map.new(&{&1.campaign_id, &1.sends})
@@ -203,7 +203,7 @@ defmodule Samen.Web.Marketing.Reads do
     Guard.page(:marketing_segments_page, scope, state, fn ->
       Mount.resource(mount, Segment)
       |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description], count: true)
       |> then(&%{&1 | items: with_audience(&1.items, mount, scope)})
     end)
   end
@@ -259,7 +259,7 @@ defmodule Samen.Web.Marketing.Reads do
       page =
         Mount.resource(mount, Subscriber)
         |> Ash.Query.ensure_selected([:email, :status, :consent_at, :source, :custom])
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:source])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:source], count: true)
 
       %{page | items: resolve_pii(page.items, mount, Subscriber, scope)}
     end)

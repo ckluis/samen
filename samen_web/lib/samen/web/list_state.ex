@@ -12,6 +12,7 @@ defmodule Samen.Web.ListState do
 
     * `sort`         — `{field :: atom, :asc | :desc}` (single sort — saved views are WS-E)
     * `filter`       — the single filter-box string (`""` = no filter)
+    * `chosen`       — `%{field => value}` of the choices next to the filter box (`:choices` of `Samen.Web.ListLive`); a field that is not there is not narrowed
     * `cursor`       — the keyset cursor of the CURRENT page (`nil` = first page)
     * `cursor_stack` — cursors of the pages BEFORE the current one (LIFO)
     * `page_size`    — bounded by `Samen.Web.Reads.max_page_size/0`
@@ -25,6 +26,7 @@ defmodule Samen.Web.ListState do
 
   defstruct sort: nil,
             filter: "",
+            chosen: %{},
             cursor: nil,
             cursor_stack: [],
             page_size: 50,
@@ -34,6 +36,7 @@ defmodule Samen.Web.ListState do
   @type t :: %__MODULE__{
           sort: {atom(), :asc | :desc} | nil,
           filter: String.t(),
+          chosen: %{atom() => term()},
           cursor: term() | nil,
           cursor_stack: [term()],
           page_size: pos_integer(),

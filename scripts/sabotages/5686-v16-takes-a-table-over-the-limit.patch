@@ -1,0 +1,19 @@
+# SABOTAGE: Building the index holds up writes to a large table.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v16_test.exs
+# MUST_FAIL: a table with more rows than the limit, with the statement to run first
+diff --git a/samen_core/lib/samen/schema/v16.ex b/samen_core/lib/samen/schema/v16.ex
+index 139533601..5e5b190b3 100644
+--- a/samen_core/lib/samen/schema/v16.ex
++++ b/samen_core/lib/samen/schema/v16.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Schema.V16 do
+       for %{table: table, name: name} <- present, definitions()[table][name] != found[name],
+         do: %{table: table, kind: :index, name: name, expected: definitions()[table][name], actual: found[name]}
+ 
+-    case SuiteMove.invalid(ctx, touched()) ++ other ++ Enum.flat_map(missing, &SuiteMove.blockers(ctx, &1)) do
++    case SuiteMove.invalid(ctx, touched()) ++ other do
+       [_ | _] = differences -> {:refuse, Enum.join(touched(), ", "), differences}
+       [] when missing == [] -> {:adopt, []}
+       [] -> {:converge, variant(missing), Enum.map(missing, &missing/1), []}

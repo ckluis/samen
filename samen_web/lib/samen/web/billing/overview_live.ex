@@ -277,7 +277,7 @@ defmodule Samen.Web.Billing.OverviewLive do
             <div id="subscriptions">
               <div class="gtitle">
                 <h3>{gettext("Customers & Subscriptions")}</h3>
-                <span class="n">{length(@page.items)}</span>
+                <.list_count page={@page} />
                 <span class="lane">{gettext("· billing_name / billing_email via PiiResolution · %{plane_note}", plane_note: plane_note(@samen_mount))}</span>
               </div>
               <.list_view

@@ -61,7 +61,8 @@ defmodule Samen.Web.LoadOnce do
   def mounted(%{router: nil} = socket, _session, _asked, load, _opts), do: load.(socket)
 
   def mounted(socket, session, asked, load, opts) do
-    key = key(socket, session, asked)
+    # a list starts as its address says (`Samen.Web.ListLive`), so another address is another question
+    key = key(socket, session, {asked, socket.private[:samen_list_address]})
 
     socket =
       cond do

@@ -1,0 +1,19 @@
+# SABOTAGE: Each short list costs a second statement.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: costs no statement when every row is on the page, and is not read unless it is asked for
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index 132685bd9..ea358b43b 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -454,8 +454,6 @@ defmodule Samen.Web.Reads do
+   @doc "How far a list is counted: a longer one is shown as more than this."
+   def most_counted, do: @most_counted
+ 
+-  defp total(_query, %{cursor: nil}, _opts, _read_opts, items, false), do: length(items)
+-
+   defp total(query, state, opts, read_opts, _items, _has_more),
+     do: query |> narrow(state, opts) |> Ash.Query.limit(@most_counted + 1) |> Ash.count!(read_opts)
+ 

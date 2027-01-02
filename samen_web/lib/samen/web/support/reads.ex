@@ -95,12 +95,13 @@ defmodule Samen.Web.Support.Reads do
           :subject,
           :status,
           :priority,
+          :inserted_at,
           :sla_breach_at,
           :breached,
           :resolved_at,
           :sla_id
         ])
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject], count: true)
 
       # A read of its own: the tickets are on the page also when the agents cannot be read.
       agents =

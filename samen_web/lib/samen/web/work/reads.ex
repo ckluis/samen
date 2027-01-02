@@ -57,7 +57,7 @@ defmodule Samen.Web.Work.Reads do
         :parent_id,
         :project_id
       ])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:title])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:title], count: true)
     end)
   end
 

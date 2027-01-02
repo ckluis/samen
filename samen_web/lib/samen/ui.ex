@@ -57,7 +57,7 @@ defmodule Samen.UI do
     * `Samen.UI.Shell`    — `app_shell/1`, `button/1`
     * `Samen.UI.Nav`      — `sidebar/1`, `nav_group/1`, `nav_item/1`, `module_nav/1`,
       `topbar/1`, `tabs/1`, `tab/1`
-    * `Samen.UI.Table`    — `data_table/1`, `list_view/1`, `sort_header/1`
+    * `Samen.UI.Table`    — `data_table/1`, `list_view/1`, `sort_header/1`, `list_count/1`, `list_cut/1`
     * `Samen.UI.Board`    — `board/1` (the generic `%Samen.Web.Board{}` grouped-columns
       renderer — G1 kanban first client, reusable by calendar/gallery/tree)
     * `Samen.UI.Calendar` — `calendar/1` (the day-keyed `%Samen.Web.Board{}` month grid — G2)
@@ -92,6 +92,8 @@ defmodule Samen.UI do
       pagination footer + bulk-select, as kit defaults (ADR-016; pairs with
       `Samen.Web.ListLive`)
     * `sort_header/1`    — a sortable `<th>` for `list_view/1`'s `:head` slot
+    * `list_count/1`     — how many rows the whole list has, for its heading
+    * `list_cut/1`       — the line under a list that stops at a fixed number of rows
     * `board/1`          — the generic grouped-columns board: one column per
       `%Samen.Web.Board{}` group (label + count + per-column-bounded cards + a
       `+N more`/load-more affordance); parameterized by a `:card` renderer slot
@@ -147,6 +149,8 @@ defmodule Samen.UI do
   defdelegate data_table(assigns), to: Samen.UI.Table
   defdelegate list_view(assigns), to: Samen.UI.Table
   defdelegate sort_header(assigns), to: Samen.UI.Table
+  defdelegate list_count(assigns), to: Samen.UI.Table
+  defdelegate list_cut(assigns), to: Samen.UI.Table
 
   # Board (grouped columns — the %Samen.Web.Board{} renderer, G1 kanban first client)
   defdelegate board(assigns), to: Samen.UI.Board

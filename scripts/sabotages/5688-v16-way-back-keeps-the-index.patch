@@ -1,0 +1,19 @@
+# SABOTAGE: The way back leaves the index.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v16_test.exs
+# MUST_FAIL: the way back removes the index of the step and no other
+diff --git a/samen_core/lib/samen/schema/v16.ex b/samen_core/lib/samen/schema/v16.ex
+index 139533601..ac80a54e4 100644
+--- a/samen_core/lib/samen/schema/v16.ex
++++ b/samen_core/lib/samen/schema/v16.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Schema.V16 do
+ 
+   @impl true
+   def down(ctx) do
+-    for _listed <- there(ctx.repo, ctx.component), index <- wanted(), do: Ecto.Migration.execute("DROP INDEX IF EXISTS #{index.name}")
++    for _listed <- there(ctx.repo, ctx.component), index <- wanted(), do: Ecto.Migration.execute("SELECT '#{index.name}'")
+     :ok
+   end
+ 

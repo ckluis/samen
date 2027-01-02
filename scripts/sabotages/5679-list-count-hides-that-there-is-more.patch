@@ -1,0 +1,19 @@
+# SABOTAGE: A list of more than ten thousand rows says that it has exactly that many.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: is shown with a plus where it is not the whole
+diff --git a/samen_web/lib/samen/ui/table.ex b/samen_web/lib/samen/ui/table.ex
+index e1694e2e7..f93c13712 100644
+--- a/samen_web/lib/samen/ui/table.ex
++++ b/samen_web/lib/samen/ui/table.ex
+@@ -303,7 +303,7 @@ defmodule Samen.UI.Table do
+     assigns =
+       assign(assigns, :text,
+         case assigns.page do
+-          %{total_estimate: n} when is_integer(n) and n > most -> "#{most}+"
++          %{total_estimate: n} when is_integer(n) and n > most -> "#{most}"
+           %{total_estimate: n} when is_integer(n) -> "#{n}"
+           page -> "#{length(page_items(page))}#{if Map.get(page, :has_more), do: "+"}"
+         end

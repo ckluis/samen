@@ -419,6 +419,12 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert page.error == nil
   end
 
+  test "a page says how many records the organisation has in all", %{org_id: org_id} do
+    for i <- 1..3, do: seed_note!(org_id, %{name: "note #{i}", secret: "s"})
+    page = Samen.Web.Records.page(mount(), Samen.Web.TenantActor.system_scope(mount(), org_id), %Samen.Web.ListState{page_size: 2, sort: {:inserted_at, :desc}})
+    assert {length(page.items), page.total_estimate} == {2, 3}
+  end
+
   # -- the screen holds the organisation boundary itself ------------------------------------------------------------
 
   defp skip_csrf(conn), do: Plug.Conn.put_private(conn, :plug_skip_csrf_protection, true)

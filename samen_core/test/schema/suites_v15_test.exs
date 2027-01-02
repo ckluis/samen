@@ -23,7 +23,12 @@ defmodule Samen.Schema.SuitesV15Test do
   @step 20_301_402_000_000
   @step_again 20_301_403_000_000
 
-  alias __MODULE__.{Before, Step, StepAgain}
+  alias __MODULE__.{Before, Step, StepAgain, UpToTheStep}
+
+  # The schema up to this step: what an app needs is asked of it, whatever a later step adds.
+  defmodule UpToTheStep do
+    use Samen.Schema.Component, id: "samen", steps: Enum.take_while(Samen.Schema.steps(), &(&1 != V15)) ++ [V15]
+  end
 
   defmodule Before do
     use Ecto.Migration
@@ -52,7 +57,7 @@ defmodule Samen.Schema.SuitesV15Test do
   defp q(sql, params \\ []), do: repo().query!(sql, params).rows
   defp migrate(steps), do: Scratch.migrate(repo(), steps)
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), component: UpToTheStep, app_role: Scratch.role())
   defp groups, do: q("SELECT sch_groups FROM samen_schema_version WHERE sch_component = 'samen'") |> hd() |> hd()
   defp columns, do: q("SELECT table_name::text, column_name::text, data_type::text, is_nullable::text FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 1, 2")
   defp ours, do: Enum.filter(columns(), fn [_, column | _] -> column =~ ~r/^(usr_new_email|ido_suspended_at|bsb_subscription_items)$/ end)
@@ -71,17 +76,17 @@ defmodule Samen.Schema.SuitesV15Test do
 
   test "an app that lists none of the suites does not need the step; one that does, does not start without it" do
     MovedSuites.run!([Approvals])
-    assert Samen.Schema.current_version() < @version
+    assert UpToTheStep.current_version() < @version
 
     for suite <- [Identity, Support, Billing] do
       Scratch.reset!()
       MovedSuites.run!([suite])
-      assert Samen.Schema.current_version() == @version
+      assert UpToTheStep.current_version() == @version
       migrate([{@before, Before}])
-      assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+      assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo(), component: UpToTheStep)
       assert Status.describe(reason) =~ ~r{docs/upgrade/from-v0\.9\.0\.md [^)]*step D104}
       migrate([{@step, Step}])
-      assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: @version}} = Status.check(repo(), component: UpToTheStep)
     end
   end
 

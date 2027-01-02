@@ -63,23 +63,23 @@ defmodule Driftwood.LoadBoardFilterTest do
 
   test "the search looks at every load, also past the 200 that a board shows" do
     scope = broker_scope(@org_a)
-    seed_load(@org_a, "BRL-OLD", "TX->CA", "open")
+    seed_load(@org_a, "BRL-NEXT", "TX->CA", "open")
+    seed_load(@org_a, "BRL-OLD 100%", "OR->WA", "open")
 
     Driftwood.Repo.query!("""
     INSERT INTO fop_opportunity
-    SELECT (jsonb_populate_record(t, jsonb_build_object('fop_id', gen_random_uuid(), 'fop_inserted_at', t.fop_inserted_at - interval '1 day'))).*
-    FROM fop_opportunity t, generate_series(1, 200) WHERE fop_name = 'BRL-OLD'
+    SELECT (jsonb_populate_record(t, jsonb_build_object('fop_id', gen_random_uuid(), 'fop_inserted_at', t.fop_inserted_at + interval '1 day'))).*
+    FROM fop_opportunity t, generate_series(1, 200) WHERE fop_name = 'BRL-NEXT'
     """)
 
-    seed_load(@org_a, "BRL-NEW 100%", "OR->WA", "open")
-
-    refute Enum.any?(Reads.load_board(scope), &(&1.name == "BRL-NEW 100%"))
-    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "brl-new"})
-    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "or->wa", status: "open"})
+    # the newest are shown, so an older one is past the end
+    refute Enum.any?(Reads.load_board(scope), &(&1.name == "BRL-OLD 100%"))
+    assert [%{name: "BRL-OLD 100%"}] = Reads.load_board(scope, %{q: "brl-old"})
+    assert [%{name: "BRL-OLD 100%"}] = Reads.load_board(scope, %{q: "or->wa", status: "open"})
 
     # the text is taken as it is written: these are no wildcards
-    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "100%"})
-    assert Reads.load_board(scope, %{q: "br_-new"}) == []
+    assert [%{name: "BRL-OLD 100%"}] = Reads.load_board(scope, %{q: "100%"})
+    assert Reads.load_board(scope, %{q: "br_-old"}) == []
   end
 
   test "HONEST empty: a filter matching nothing returns [] — never a fabricated row" do

@@ -51,7 +51,7 @@ defmodule Samen.Web.Notifications.Reads do
       page =
         Mount.resource(mount, Notification)
         |> Ash.Query.ensure_selected(@select)
-        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:event_type])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:event_type], count: true)
 
       %{page | items: resolve_pii(page.items, mount, scope)}
     end)

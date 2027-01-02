@@ -1,0 +1,19 @@
+# SABOTAGE: A list that stops at 200 rows does not say so.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/list_counts_test.exs
+# MUST_FAIL: a list without pages says that it stops, and a shorter one says nothing
+diff --git a/samen_web/lib/samen/ui/table.ex b/samen_web/lib/samen/ui/table.ex
+index e1694e2e7..a68c7eb96 100644
+--- a/samen_web/lib/samen/ui/table.ex
++++ b/samen_web/lib/samen/ui/table.ex
+@@ -322,7 +322,7 @@ defmodule Samen.UI.Table do
+ 
+   def list_cut(assigns) do
+     ~H"""
+-    <p :if={length(@shown) >= @most} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The list stops at %{most}. There may be more.", most: @most)}</p>
++    <p :if={length(@shown) > @most} class="list-cut" style="font-size:12px;color:var(--muted)">{gettext("The list stops at %{most}. There may be more.", most: @most)}</p>
+     """
+   end
+ 

@@ -481,6 +481,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
                   <td style="color:var(--muted)">{Samen.UI.Names.name(t.disclosure_mode)}</td>
                 </tr>
               </.data_table>
+              <.list_cut shown={@threads} />
             </div>
           </div>
           <% end %>

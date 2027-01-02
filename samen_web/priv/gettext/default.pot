@@ -2722,6 +2722,7 @@ msgstr ""
 #: lib/samen/web/operator/account_detail_live.ex
 #: lib/samen/web/operator/agent_health_live.ex
 #: lib/samen/web/operator/automation_health_live.ex
+#: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/operator/feedback_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #: lib/samen/web/operator/fleet_live.ex
@@ -9305,11 +9306,6 @@ msgstr ""
 msgid "Filter by event type…"
 msgstr ""
 
-#: lib/samen/web/files/upload_live.ex
-#, elixir-autogen, elixir-format
-msgid "Filter by status or content type…"
-msgstr ""
-
 #: lib/samen/web/flags/settings_live.ex
 #: lib/samen/web/operator/flag_admin_live.ex
 #, elixir-autogen, elixir-format
@@ -10789,7 +10785,9 @@ msgstr ""
 msgid "Create your account"
 msgstr ""
 
+#: lib/samen/web/operator/desk_live.ex
 #: lib/samen/web/settings/security_live.ex
+#: lib/samen/web/support/tickets_live.ex
 #, elixir-autogen, elixir-format
 msgid "Created"
 msgstr ""
@@ -11404,6 +11402,7 @@ msgstr ""
 msgid "Set up two-factor authentication →"
 msgstr ""
 
+#: lib/samen/ui/table.ex
 #: lib/samen/web/settings/privacy_live.ex
 #, elixir-autogen, elixir-format
 msgid "Show all"
@@ -15711,4 +15710,24 @@ msgstr ""
 #: lib/samen/web/work/task_form.ex
 #, elixir-autogen, elixir-format
 msgid "The people could not be read right now, so the person of this task stays as it is."
+msgstr ""
+
+#: lib/samen/ui/table.ex
+#, elixir-autogen, elixir-format
+msgid "%{field}: all"
+msgstr ""
+
+#: lib/samen/web/files/upload_live.ex
+#, elixir-autogen, elixir-format
+msgid "Filter by type…"
+msgstr ""
+
+#: lib/samen/ui/table.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing in this list is what you chose."
+msgstr ""
+
+#: lib/samen/ui/table.ex
+#, elixir-autogen, elixir-format
+msgid "The list stops at %{most}. There may be more."
 msgstr ""

@@ -50,7 +50,7 @@ defmodule Samen.Web.Flags.Reads do
     Guard.page(:flags_page, scope, state, fn ->
       Mount.resource(mount, FeatureFlag)
       |> Ash.Query.ensure_selected([:name, :description, :enabled, :rollout_pct, :stage, :target_rules, :variants])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description], count: true)
     end)
   end
 

@@ -457,6 +457,7 @@ defmodule PawChartWeb.ClinicLive do
                     </td>
                   </tr>
                 </.data_table>
+                <.list_cut shown={@owners} />
               <% end %>
             </section>
 
@@ -495,6 +496,7 @@ defmodule PawChartWeb.ClinicLive do
                     <td><.button :if={@can_write} phx-click="edit_pet" phx-value-id={p.id}>Edit</.button></td>
                   </tr>
                 </.data_table>
+                <.list_cut shown={@pets} />
               <% end %>
             </section>
           </div>

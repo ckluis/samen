@@ -1,0 +1,9 @@
+{
+  "tables": {
+    "support": {
+      "{ticket}_ticket": {
+        "{ticket}_ticket_org_inserted_at_id_idx": "CREATE INDEX {ticket}_ticket_org_inserted_at_id_idx ON {ticket}_ticket USING btree ({ticket}_org_id, {ticket}_inserted_at, {ticket}_id)"
+      }
+    }
+  }
+}

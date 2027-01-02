@@ -272,6 +272,7 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                     <td class="s-since" style="color:var(--muted)">{ts(s.inserted_at)}</td>
                   </tr>
                 </.data_table>
+                <.list_cut shown={@detail.suppressions} />
               </div>
 
               <div id="delivery-timeline" style="margin-top:18px">
@@ -333,6 +334,7 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                     <td class="e-occurred" style="color:var(--muted)">{ts(e.occurred_at)}</td>
                   </tr>
                 </.data_table>
+                <.list_cut shown={@detail.events} />
               </div>
             </div>
         <% end %>

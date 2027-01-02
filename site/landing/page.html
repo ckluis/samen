@@ -474,14 +474,14 @@ end</pre></div>
   <div class="two">
     <div><h3>One customer with 200,000 contacts</h3><p>And 100,000 tickets, 100,000 invoices and 50,000 deals, beside 200 smaller customers. This is how long the server took to build each page.</p>
       <dl class="ms">
-        <div><dt>Invoices</dt><dd>243 ms</dd><i style="--w:100"></i></div>
-        <div><dt>Dashboard</dt><dd>157 ms</dd><i style="--w:65"></i></div>
-        <div><dt>One company, with its deals and invoices</dt><dd>145 ms</dd><i style="--w:60"></i></div>
-        <div><dt>Deals by stage</dt><dd>107 ms</dd><i style="--w:44"></i></div>
-        <div><dt>Contact list</dt><dd>93 ms</dd><i style="--w:38"></i></div>
-        <div><dt>Ticket list</dt><dd>82 ms</dd><i style="--w:34"></i></div>
+        <div><dt>Invoices</dt><dd>103 ms</dd><i style="--w:100"></i></div>
+        <div><dt>Dashboard</dt><dd>98 ms</dd><i style="--w:95"></i></div>
+        <div><dt>One company, with its deals and invoices</dt><dd>78 ms</dd><i style="--w:76"></i></div>
+        <div><dt>Deals by stage</dt><dd>50 ms</dd><i style="--w:49"></i></div>
+        <div><dt>Contact list</dt><dd>50 ms</dd><i style="--w:49"></i></div>
+        <div><dt>Ticket list</dt><dd>45 ms</dd><i style="--w:44"></i></div>
       </dl>
-      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first one is the slowest page of the freight app. <code>scripts/scale_report.sh</code> repeats it.</p></div>
+      <p class="note">Measured on 1 January 2027 on an Apple M4 with 16 GB, app and database together, each page opened once. The first one is the slowest page a customer of the freight app opens. <code>scripts/scale_report.sh</code> repeats it.</p></div>
     <div><h3>An upgrade is a list, made for your app</h3><p>The command reads your code and names the steps that concern it.</p>
       <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.9.0 \
     --app ../driftwood</mark>
@@ -498,6 +498,20 @@ end</pre></div>
   …</pre></div>
       <p class="note">Every night, two old apps with data in them are upgraded to 0.9 and taken back again, and one of them goes on to the newest version. Releases are git tags; samen isn’t on Hex. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
   </div>
+</div></section>
+
+<section class="band" id="next"><div class="in">
+  <div class="head">
+    <h2>In the next release.</h2>
+    <p class="lead">Version 1.0.0 is from 29 December 2026. This is built since, and on the main branch today. The <a href="https://github.com/ckluis/samen/blob/main/CHANGELOG.md#unreleased">list of changes</a> has all of it.</p>
+  </div>
+  <dl class="lims">
+    <div><dt>Uploads work, and you choose the scanner</dt><dd>The Files page of 1.0.0 refuses every file. Now it takes them. While setting up you pick what clears them: a ClamAV you install, a module of your own, or nothing yet, and then they stay locked.</dd></div>
+    <div><dt>A second lock in the database</dt><dd>Postgres itself gives a query only the rows of one organization, even where your code forgets to ask. It is off until you turn it on, and pages took up to half as long again in our measurement. <a href="https://github.com/ckluis/samen/blob/main/docs/guides/row-security.md">The guide</a></dd></div>
+    <div><dt>Lists that keep their place</dt><dd>What you search, sort and filter is in the page’s address, so Back and reload show the same list. Counts are of the whole list, and new tickets come first.</dd></div>
+    <div><dt>Signing in leads where you were going</dt><dd>After the password you land on the page you asked for. Setting up two-step sign-in shows a code to scan, drawn by your own server.</dd></div>
+    <div><dt>Nothing under the GPL</dt><dd>Samen is MIT. A check now fails when a package or a file under a GPL licence comes in. ClamAV is GPL, so Samen neither contains nor installs it.</dd></div>
+  </dl>
 </div></section>
 
 <section class="band proof" id="proof"><div class="in">
@@ -531,9 +545,11 @@ end</pre></div>
     <div><dt>One app instance per database</dt><dd>Rate limits and kill switches live in memory, so an instance refuses to join a cluster. Postgres scales; the app tier doesn’t yet.</dd></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
-    <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
+    <div><dt>No real AI model has answered yet</dt><dd>The agent, its budgets and its approvals are tested with answers written by hand. No shipped screen or trigger starts a run: you connect it.</dd></div>
     <div><dt>No email has reached a real inbox</dt><dd>Email goes out through Postmark once you add a token. So far only Postmark’s test token was used, which delivers nothing. Production won’t start until you set email up or turn it off.</dd></div>
-    <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
+    <div><dt>Release 1.0.0 can’t take uploads</dt><dd>Its Files page refuses every file. That is fixed on the main branch and comes with the next release.</dd></div>
+    <div><dt>No virus scanner has been run for real</dt><dd>Uploads stay locked until a scanner clears them. The connection to ClamAV is tested against a stand-in that follows its manual, not against ClamAV.</dd></div>
+    <div><dt>Not tested in a real browser</dt><dd>The tests open each page on the server and read what comes back. A fault that only a browser shows can slip through.</dd></div>
     <div><dt>No translations included</dt><dd>Each person picks a language and a time zone, and gets pages and mail in them. The words are English until you translate them: one command writes the files.</dd></div>
   </dl>
 </div></section>
@@ -617,7 +633,7 @@ const groups=[
  ["Admin console for your staff","Accounts",T(["Account","Health","Monthly"],[["Blue Ridge Logistics","Watch","$190"],["Laurel Fork Freight","Healthy","$640"],["Cedar Hollow Vets","Healthy","$49"]]),"Suspend an account, change its plan, give money back and write notes: each leaves an audit entry. With health scores, revenue, your own help desk and failed webhooks.","samen_operator_routes(…)"],
  ["Public JSON API","GET /api/v1/drivers",T(["Field","Value"],[["full_name",P("Marcus Vale")],["cdl_number",P("D4471-8820")],["cdl_state","IL"]]),"Fields are hidden unless you list them, and a committed contract fails the build when one disappears. Staff keys get personal fields masked or left out.","/api/v1"]]],
 ["One flag on the generator","Add <code>--modules files,search,csv,settings</code>.",[
- ["Files","Files",T(["File","Size","State"],[[P("rate-con-BR-4471.pdf"),"212 KB","Quarantined"],[P("yard-photo.jpg"),"1.4 MB","Ready"],[P("reefer-log.csv"),"38 KB","Ready"]]),"Uploads wait in quarantine until the scanner you connect clears them. Staff can’t see the file name or open the file.","samen_files_routes(:files, …)"],
+ ["Files","Files",T(["File","Size","State"],[[P("rate-con-BR-4471.pdf"),"212 KB","Quarantined"],[P("yard-photo.jpg"),"1.4 MB","Ready"],[P("reefer-log.csv"),"38 KB","Ready"]]),"Uploads wait in quarantine until the scanner you choose clears them. Staff can’t see the file name or open the file.","samen_files_routes(:files, …)"],
  ["Search","Results for “reefer”",T(["Type","Result"],[["Ticket","Reefer alarm on load BR-4471"],["Deal","Shenandoah Cold, reefer capacity"],["Article","Reefer alarms: the first 15 minutes"]]),"One search box across every record, limited to the customer’s own organization. Personal fields are never put in the index.","samen_search_routes(:search, …)"],
  ["CSV import and export","contacts.csv",T(["full_name","email","job_title"],[[P("Lena Hartmann"),P("lena@shenandoah.example"),"Head of transport"],[P("Priya Raman"),mail("priya"),"Dispatcher"]]),"The file holds what the person exporting it is allowed to see. Each export is logged before it is sent.","samen_csv_routes(:csv, …)"],
  ["Settings and API keys","API keys",T(["Key","May","Made by"],[["9f3c2a71…","Read, write all","Admin"],["4be0d18c…","Read CRM","Member"]]),"A key is shown once and stored only as a digest. It can never do more than the person who made it.","samen_settings_routes(:settings, …)"]]],

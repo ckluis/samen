@@ -5,7 +5,7 @@
 # TEST_FILES: test/schema/adoption_test.exs
 # MUST_FAIL: an integer column that was made BIGINT is adopted as it is; one that lost its NOT NULL as well is refused
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index 92b412a01..99f5f582c 100644
+index 39a4c98a7..67b8903e4 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
 @@ -136,7 +136,7 @@ defmodule Samen.Schema.Adopt do
@@ -16,4 +16,4 @@ index 92b412a01..99f5f582c 100644
 +  defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: %{"type" => "bigint"} = actual}), do: is_map(expected) and is_map(actual)
    defp wider?(_difference), do: false
  
-   # `Samen.Schema.V10` adds the index, or somebody built it before the step ran: exactly that one, under its own name
+   # `Samen.Schema.V10` or `Samen.Schema.V16` adds the index, or somebody built it before the step ran: exactly that one, under its own name
