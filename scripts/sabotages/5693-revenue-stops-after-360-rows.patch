@@ -1,0 +1,19 @@
+# SABOTAGE: The revenue page reads the oldest 360 rows again: after five years the newest months are 
+#   missing and MRR is an old one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_revenue_render_test.exs
+# MUST_FAIL: after more than sixty months the newest are shown
+diff --git a/samen_web/lib/samen/web/operator/revenue/reads.ex b/samen_web/lib/samen/web/operator/revenue/reads.ex
+index 3a17e313e..aa5827bc9 100644
+--- a/samen_web/lib/samen/web/operator/revenue/reads.ex
++++ b/samen_web/lib/samen/web/operator/revenue/reads.ex
+@@ -133,6 +133,7 @@ defmodule Samen.Web.Operator.RevenueReads do
+     FROM #{@rollup_table}
+     WHERE mrr_org_id = $1 AND mrr_suppressed = FALSE
+     ORDER BY mrr_period_month ASC, mrr_kind ASC
++    LIMIT 360
+     """
+ 
+     with {:ok, org_uuid} <- Ecto.UUID.dump(operator_org_id),

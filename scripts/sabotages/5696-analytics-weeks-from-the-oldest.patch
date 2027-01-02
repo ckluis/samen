@@ -1,0 +1,19 @@
+# SABOTAGE: After a year the retention table leaves out the newest weeks.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_analytics_render_test.exs
+# MUST_FAIL: after more than a year the newest weeks are shown
+diff --git a/samen_web/lib/samen/web/operator/analytics/reads.ex b/samen_web/lib/samen/web/operator/analytics/reads.ex
+index 8621c2cf1..77fe5e8f4 100644
+--- a/samen_web/lib/samen/web/operator/analytics/reads.ex
++++ b/samen_web/lib/samen/web/operator/analytics/reads.ex
+@@ -192,7 +192,7 @@ defmodule Samen.Web.Operator.AnalyticsReads do
+         SELECT DISTINCT paf_cohort_week FROM #{@rollup_table}
+         WHERE paf_kind = 'retention' AND paf_suppressed = FALSE AND paf_cohort_week IS NOT NULL
+           AND paf_week_offset BETWEEN 0 AND #{@max_week_offset}
+-        ORDER BY paf_cohort_week DESC
++        ORDER BY paf_cohort_week ASC
+         LIMIT #{@weeks_shown}
+       )
+     GROUP BY paf_cohort_week, paf_week_offset

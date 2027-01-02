@@ -1,0 +1,19 @@
+# SABOTAGE: The webhook page stops at 100 envelopes and does not say so.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/webhook_dlq_org_column_test.exs
+# MUST_FAIL: a queue longer than the page says that it is cut
+diff --git a/samen_web/lib/samen/web/operator/webhook_dlq_live.ex b/samen_web/lib/samen/web/operator/webhook_dlq_live.ex
+index 1f9afe5e0..adec6d3e8 100644
+--- a/samen_web/lib/samen/web/operator/webhook_dlq_live.ex
++++ b/samen_web/lib/samen/web/operator/webhook_dlq_live.ex
+@@ -278,7 +278,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
+                   </td>
+                 </tr>
+               </.data_table>
+-              <.only_newest :if={length(@envelopes) >= shown()} id="older-envelopes" text={gettext("The list stops at %{count}: the dead ones first, then the newest. Replay or resolve a dead one to see the next.", count: shown())} />
++              <.only_newest :if={length(@envelopes) > shown()} id="older-envelopes" text={gettext("The list stops at %{count}: the dead ones first, then the newest. Replay or resolve a dead one to see the next.", count: shown())} />
+             </div>
+           </div>
+         <% end %>
