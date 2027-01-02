@@ -490,11 +490,11 @@ defmodule Samen.Web.Operator.AgentHealthLive do
                     <td class="a-tokens">{a.tokens}<span :if={Map.get(a, :cached_tokens, 0) > 0} class="a-cached"> {gettext("+%{count} cached", count: Map.get(a, :cached_tokens, 0))}</span></td>
                     <td class="a-last" style="color:var(--muted)">{ts(a.last_run_at)}</td>
                     <td class="a-actions">
-                      <button :if={a.kill_state == :active} class="btn-kill" id={"kill-#{a.agent}"} phx-click="kill" phx-value-agent={a.agent}
+                      <button :if={a.kill_state == :active} class="btn btn-kill" id={"kill-#{a.agent}"} phx-click="kill" phx-value-agent={a.agent}
                         data-confirm={gettext("Stop this agent for this tenant? Running runs stop at their next turn boundary.")}>
                         {gettext("Kill")}
                       </button>
-                      <button :if={a.kill_state == :killed} class="btn-rearm" id={"rearm-#{a.agent}"} phx-click="rearm" phx-value-agent={a.agent}>
+                      <button :if={a.kill_state == :killed} class="btn btn-rearm" id={"rearm-#{a.agent}"} phx-click="rearm" phx-value-agent={a.agent}>
                         {gettext("Re-arm")}
                       </button>
                     </td>

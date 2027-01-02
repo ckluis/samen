@@ -259,7 +259,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                   <td class="d-actions">
                     <button
                       :if={e.status == "dead"}
-                      class="btn-replay"
+                      class="btn btn-replay"
                       phx-click="replay"
                       phx-disable-with={gettext("Replaying…")}
                       phx-value-id={e.id}
@@ -268,7 +268,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                     </button>
                     <button
                       :if={e.status == "dead"}
-                      class="btn-resolve"
+                      class="btn btn-resolve"
                       phx-click="resolve"
                       phx-disable-with={gettext("Marking…")}
                       phx-value-id={e.id}
