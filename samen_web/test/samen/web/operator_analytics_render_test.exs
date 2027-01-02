@@ -142,8 +142,35 @@ defmodule Samen.Web.OperatorAnalyticsRenderTest do
     assert html =~ "33.3%"
   end
 
+  test "after more than a year the newest weeks are shown, each with its whole curve, and the page says when the figures are from" do
+    # 60 weeks; the newest four have no later offsets yet, so a limit on rows would cut the curve of a week
+    for back <- 0..59, offset <- 0..min(back, 4) do
+      insert_paf!(kind: "retention", cohort_week: Date.add(~D[2026-12-28], -7 * back), week_offset: offset, actor_count: 10 - offset)
+    end
+
+    {%{retention: weeks, as_of: as_of}, []} = Samen.Web.Operator.AnalyticsReads.analytics_status(analytics_mount())
+    assert length(weeks) == 52
+    assert List.last(weeks).cohort_week == ~D[2026-12-28]
+    assert hd(weeks).cohort_week == Date.add(~D[2026-12-28], -7 * 51)
+    assert Enum.map(hd(weeks).weeks, & &1.actors) == [10, 9, 8, 7, 6]
+    assert %DateTime{} = as_of
+
+    html = render_analytics()
+    assert html =~ ~s(id="older-weeks")
+    assert html =~ ~s(id="figures-from")
+    assert html =~ Samen.Format.datetime(as_of)
+  end
+
+  test "CONTROL: two weeks have no line about older ones" do
+    seed_retention!()
+    html = render_analytics()
+    assert html =~ "figures-from"
+    refute html =~ "older-weeks"
+  end
+
   test "zero data renders the kit empty states, never a crash or a raw table" do
     html = render_analytics()
+    refute html =~ "figures-from"
 
     assert html =~ "funnel-empty"
     assert html =~ "No product events yet."

@@ -15,6 +15,7 @@ defmodule Samen.AuditChain.Events do
     "approval_requested",
     "approval_self_decide_refused",
     "break_glass",
+    "calendar_export",
     "csv_export",
     "dsar_export",
     "erasure",

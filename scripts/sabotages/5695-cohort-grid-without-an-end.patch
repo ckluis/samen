@@ -1,0 +1,19 @@
+# SABOTAGE: The cohort grid has a row and a column for every month there ever was.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_revenue_render_test.exs
+# MUST_FAIL: the cohort grid has the newest twenty-four signup months
+diff --git a/samen_web/lib/samen/web/operator/revenue/reads.ex b/samen_web/lib/samen/web/operator/revenue/reads.ex
+index 3a17e313e..8657720c4 100644
+--- a/samen_web/lib/samen/web/operator/revenue/reads.ex
++++ b/samen_web/lib/samen/web/operator/revenue/reads.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Web.Operator.RevenueReads do
+ 
+     cohorts =
+       Guard.run(:operator_revenue_cohorts, scope, fn ->
+-        mount |> movement_timeline(scope) |> Metrics.cohort_retention() |> newest_cohorts()
++        mount |> movement_timeline(scope) |> Metrics.cohort_retention()
+       end)
+ 
+     {periods, as_of} = Guard.value(rollup, {[], nil})

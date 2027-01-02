@@ -48,17 +48,20 @@ defmodule Samen.Web.Operator.RevenueReads do
   # The raw rollup table (ADR-018; identical name in every host DB — the rol precedent).
   @rollup_table "mrr_revenue_rollup"
 
-  # Bounded by construction: 60 months × 6 kinds — the rollup read hard cap.
-  @rollup_row_limit 360
+  # What the page has room for: the newest 60 months of the waterfall, and the newest 24 signup months of the cohorts. The months before are
+  # read and counted all the same: a month opens with what the months before it left.
+  @months_shown 60
+  @cohorts_shown 24
 
   @doc """
   Assemble the whole revenue surface for the operator org:
 
       %{
         periods: [%{month:, waterfall: %Metrics.Waterfall{}, display:, nrr:,
-                    gross_churn:, net_churn:, logo_churn:}, ...]  # ascending
+                    gross_churn:, net_churn:, logo_churn:}, ...]  # ascending, the newest #{@months_shown}
         latest:  the last period (or nil),
-        cohorts: Metrics.cohort_retention/1 grid over the mov timeline
+        cohorts: Metrics.cohort_retention/1 grid over the mov timeline, the newest #{@cohorts_shown} signup months
+        as_of:   when the rollup was last calculated (or nil)
       }
 
   A pane whose read failed is EMPTY in this legacy shape; `revenue_status/2` names it.
@@ -79,20 +82,22 @@ defmodule Samen.Web.Operator.RevenueReads do
 
     rollup =
       Guard.run(:operator_revenue_rollup, scope, fn ->
-        mount |> rollup_rows(operator_org_id) |> periods()
+        rows = rollup_rows(mount, operator_org_id)
+        {rows |> periods() |> Enum.take(-@months_shown), rows |> Enum.map(& &1.refreshed_at) |> Enum.max(DateTime, fn -> nil end)}
       end)
 
     cohorts =
       Guard.run(:operator_revenue_cohorts, scope, fn ->
-        Metrics.cohort_retention(movement_timeline(mount, scope))
+        mount |> movement_timeline(scope) |> Metrics.cohort_retention() |> newest_cohorts()
       end)
 
-    periods = Guard.value(rollup, [])
+    {periods, as_of} = Guard.value(rollup, {[], nil})
 
     data = %{
       periods: periods,
       latest: List.last(periods),
-      cohorts: Guard.value(cohorts, empty().cohorts)
+      cohorts: Guard.value(cohorts, empty().cohorts),
+      as_of: as_of
     }
 
     {data, for({key, result} <- [rollup: rollup, cohorts: cohorts], Guard.unavailable?(result), do: key)}
@@ -100,29 +105,40 @@ defmodule Samen.Web.Operator.RevenueReads do
 
   @doc "The empty surface shape (no org / read error)."
   def empty do
-    %{periods: [], latest: nil, cohorts: %{cohorts: [], max_offset: 0}}
+    %{periods: [], latest: nil, cohorts: %{cohorts: [], max_offset: 0}, as_of: nil}
+  end
+
+  @doc "How many months of the waterfall the page has room for."
+  def months_shown, do: @months_shown
+
+  @doc "How many signup months of the cohort grid the page has room for."
+  def cohorts_shown, do: @cohorts_shown
+
+  # the columns follow the cohorts that stay: the oldest of them has the longest row
+  defp newest_cohorts(%{cohorts: cohorts}) do
+    kept = Enum.take(cohorts, -@cohorts_shown)
+    %{cohorts: kept, max_offset: for(%{retention: months} <- kept, %{month_offset: offset} <- months, reduce: 0, do: (most -> max(most, offset)))}
   end
 
   # -- rollup read (raw table, bounded SQL) --------------------------------------
 
-  # One org's rollup rows, ascending by period. Explicit LIMIT — bounded by
-  # construction; the org filter keeps this the operator's OWN book (tenant-book
-  # drill-down, no floor). Returns [%{period_month:, kind:, delta_cents:, count:}].
+  # One org's rollup rows, ascending by period: at most one per month and kind (the table's unique index), six a month. All of them are read: a
+  # limit would leave out the newest months, or start the sum in the middle. The org filter keeps this the operator's OWN book (tenant-book
+  # drill-down, no floor). Returns [%{period_month:, kind:, delta_cents:, count:, refreshed_at:}].
   defp rollup_rows(_mount, nil), do: []
 
   defp rollup_rows(%Mount{repo: repo}, operator_org_id) do
     sql = """
-    SELECT mrr_period_month, mrr_kind, mrr_delta_cents, mrr_count
+    SELECT mrr_period_month, mrr_kind, mrr_delta_cents, mrr_count, mrr_refreshed_at
     FROM #{@rollup_table}
     WHERE mrr_org_id = $1 AND mrr_suppressed = FALSE
     ORDER BY mrr_period_month ASC, mrr_kind ASC
-    LIMIT #{@rollup_row_limit}
     """
 
     with {:ok, org_uuid} <- Ecto.UUID.dump(operator_org_id),
          {:ok, %{rows: rows}} <- repo.query(sql, [org_uuid]) do
-      Enum.map(rows, fn [month, kind, delta, count] ->
-        %{period_month: month, kind: kind, delta_cents: delta, count: count}
+      Enum.map(rows, fn [month, kind, delta, count, refreshed_at] ->
+        %{period_month: month, kind: kind, delta_cents: delta, count: count, refreshed_at: refreshed_at}
       end)
     else
       {:error, error} ->

@@ -420,7 +420,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
     seed_ticket(org_id, status: :open, breached: true)
     seed_ticket(org_id, status: :open, breached: false)
 
-    html = render_live(CompanyLive, mount, [org_id, company.id])
+    html = render_live(CompanyLive, mount, [org_id, company.id], portfolio_open: true)
     portfolio = portfolio_panel(html)
 
     assert portfolio =~ "portfolio-mrr"
@@ -440,12 +440,33 @@ defmodule Samen.Web.CRMAccountHealthTest do
     assert per_company =~ "not linked to a billing account yet"
   end
 
+  test "the totals of the whole book are read when somebody opens them, not with every company page" do
+    mount = build_mount(:crm)
+    org_id = Ash.UUID.generate()
+    company = seed_company(org_id)
+    seed_subscription(org_id, amount_cents: 19_900, status: :active)
+
+    socket = %Phoenix.LiveView.Socket{} |> Phoenix.Component.assign(samen_mount: mount, samen_acting_as: false) |> CompanyLive.load(org_id, company.id)
+    assert socket.assigns.portfolio_health == nil
+    closed = render_html(CompanyLive, socket.assigns)
+    assert closed =~ ~s(phx-click="show_portfolio")
+    refute closed =~ "portfolio-mrr"
+
+    {:noreply, socket} = CompanyLive.handle_event("show_portfolio", %{}, socket)
+    open = render_html(CompanyLive, socket.assigns)
+    assert portfolio_panel(open) =~ "$199.00"
+    refute open =~ ~s(phx-click="show_portfolio")
+
+    # a later load of the same page keeps it open
+    assert CompanyLive.load(socket, org_id, company.id).assigns.portfolio_health.mrr_cents == 19_900
+  end
+
   test "FIRST-CLIENT HONEST EMPTY: a fresh org renders real zeros in the portfolio panel — never a fabricated MRR/health/ticket number" do
     mount = build_mount(:crm)
     org_id = Ash.UUID.generate()
     company = seed_company(org_id, "Fresh Co")
 
-    html = render_live(CompanyLive, mount, [org_id, company.id])
+    html = render_live(CompanyLive, mount, [org_id, company.id], portfolio_open: true)
     portfolio = portfolio_panel(html)
 
     # Rendered via an interpolated `{@sub}` expression (unlike the static disclosure
@@ -470,7 +491,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
 
     seed_subscription(org_id, amount_cents: 19_900, status: :active)
 
-    html = render_live(CompanyLive, mount, [org_id, company.id])
+    html = render_live(CompanyLive, mount, [org_id, company.id], portfolio_open: true)
     portfolio = portfolio_panel(html)
 
     # The corrected, honest labels/disclosure — now correctly scoped to the SECONDARY
@@ -556,7 +577,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
     seed_subscription(org_id, amount_cents: 10_000, status: :active)
     seed_subscription(org_id, amount_cents: 20_000, status: :past_due)
 
-    html = render_live(CompanyLive, mount, [org_id, company.id])
+    html = render_live(CompanyLive, mount, [org_id, company.id], portfolio_open: true)
     portfolio = portfolio_panel(html)
 
     assert portfolio =~ "worst status in book: past_due"

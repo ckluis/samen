@@ -36,6 +36,9 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   alias Samen.Web.Reads.Guard
   alias Samen.Webhook.Event
 
+  # how many envelopes the page shows
+  @shown 100
+
   @impl true
   def mount(_params, session, socket) do
     socket = assign_mount(socket, session)
@@ -166,7 +169,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   # ---------------------------------------------------------------------------
 
   defp list_envelopes(%Mount{repo: repo}) when is_atom(repo) and not is_nil(repo) do
-    Guard.run(:operator_dlq_envelopes, nil, fn -> {Event.list_for_operator(repo, limit: 100), Event.count_dead(repo)} end)
+    Guard.run(:operator_dlq_envelopes, nil, fn -> {Event.list_for_operator(repo, limit: @shown), Event.count_dead(repo)} end)
   end
 
   defp list_envelopes(_), do: {:ok, {[], 0}}
@@ -203,7 +206,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
             <div id="dlq-envelopes" style="margin-top:14px">
               <div class="gtitle">
                 <h3>{gettext("Webhook envelopes")}</h3>
-                <span class="n">{length(@envelopes)}</span>
+                <span class="n">{length(@envelopes)}{if length(@envelopes) >= shown(), do: "+"}</span>
                 <span class="lane">
                   {gettext("· %{dead_count} dead · replay is safe (processing is idempotent) · resolve marks handled", dead_count: @dead_count)}
                 </span>
@@ -222,48 +225,52 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
               <.data_table :if={@envelopes != []}>
                 <:head>
                   <th>{gettext("Status")}</th>
-                  <th>{gettext("Provider")}</th>
-                  <th>{gettext("Domain")}</th>
+                  <th>{gettext("Event")}</th>
                   <th>{gettext("Org")}</th>
-                  <th>{gettext("Kind")}</th>
-                  <th>{gettext("Event id")}</th>
                   <th>{gettext("Occurred")}</th>
-                  <th>{gettext("Attempts")}</th>
                   <th>{gettext("Error")}</th>
                   <th>{gettext("Payload (redacted)")}</th>
                   <th></th>
                 </:head>
                 <tr :for={e <- @envelopes} class="dlq-row" id={"dlq-#{e.id}"}>
                   <td class="d-status"><span class={"pill pill-#{e.status}"}>{Samen.UI.Names.name(e.status)}</span></td>
-                  <td class="d-provider">{e.provider}</td>
-                  <td class="d-domain">{e.domain}</td>
+                  <td class="d-event" style="overflow-wrap:anywhere">
+                    <span class="d-kind" style="font-weight:500">{Samen.UI.Names.name(e.kind)}</span>
+                    <div style="font-size:12px;color:var(--muted)"><span class="d-provider">{e.provider}</span> · <span class="d-domain">{e.domain}</span></div>
+                    <div class="d-event-id mono" style="font-size:11px;color:var(--muted)">{e.event_id}</div>
+                  </td>
                   <td class="d-org">
                     <a :if={e.org_id} href={"/operator/deliverability/#{e.org_id}"} class="mono" style="font-size:11px;color:#3B4CCA">
                       {short_org(e.org_id)}
                     </a>
                     <span :if={!e.org_id} style="color:var(--muted)">—</span>
                   </td>
-                  <td class="d-kind">{Samen.UI.Names.name(e.kind)}</td>
-                  <td class="d-event-id mono">{e.event_id}</td>
                   <td class="d-occurred" style="color:var(--muted)">{ts(e.occurred_at)}</td>
-                  <td class="d-attempts">{e.attempt_count}</td>
-                  <td class="d-error" style="color:#B42318;max-width:260px">{e.last_error}</td>
+                  <td class="d-error" style="max-width:260px;overflow-wrap:anywhere">
+                    <span style="color:#B42318">{e.last_error}</span>
+                    <div class="d-attempts" style="font-size:12px;color:var(--muted)">{ngettext("%{count} attempt", "%{count} attempts", e.attempt_count || 0)}</div>
+                  </td>
                   <td class="d-payload">
-                    <pre class="mono" style="max-width:320px;overflow:auto;white-space:pre-wrap">{payload_json(e.payload)}</pre>
+                    <details id={"dlq-payload-#{e.id}"}>
+                      <summary style="cursor:pointer">{gettext("Show")}</summary>
+                      <pre class="mono" style="max-width:320px;overflow:auto;white-space:pre-wrap">{payload_json(e.payload)}</pre>
+                    </details>
                   </td>
                   <td class="d-actions">
                     <button
                       :if={e.status == "dead"}
-                      class="btn-replay"
+                      class="btn btn-replay"
                       phx-click="replay"
+                      phx-disable-with={gettext("Replaying…")}
                       phx-value-id={e.id}
                     >
                       {gettext("Replay")}
                     </button>
                     <button
                       :if={e.status == "dead"}
-                      class="btn-resolve"
+                      class="btn btn-resolve"
                       phx-click="resolve"
+                      phx-disable-with={gettext("Marking…")}
                       phx-value-id={e.id}
                     >
                       {gettext("Resolve")}
@@ -271,6 +278,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
                   </td>
                 </tr>
               </.data_table>
+              <.only_newest :if={length(@envelopes) >= shown()} id="older-envelopes" text={gettext("The list stops at %{count}: the dead ones first, then the newest. Replay or resolve a dead one to see the next.", count: shown())} />
             </div>
           </div>
         <% end %>
@@ -280,6 +288,8 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   end
 
   # -- helpers -----------------------------------------------------------------
+
+  defp shown, do: @shown
 
   defp ts(nil), do: "—"
   defp ts(%DateTime{} = dt), do: Samen.Format.datetime(dt)

@@ -1,0 +1,19 @@
+# SABOTAGE: Every company page adds up the whole customer book again.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: the totals of the whole book are read when somebody opens them
+diff --git a/samen_web/lib/samen/web/crm/company_live.ex b/samen_web/lib/samen/web/crm/company_live.ex
+index 9072ba826..1f7703882 100644
+--- a/samen_web/lib/samen/web/crm/company_live.ex
++++ b/samen_web/lib/samen/web/crm/company_live.ex
+@@ -334,7 +334,7 @@ defmodule Samen.Web.CRM.CompanyLive do
+     # `Samen.Web.AccountHealth`'s moduledoc "T160" section): the per-company panel
+     # above is now the default/primary view T160 delivers.
+     # It adds up the whole book, so it is read when somebody opens it, and not for every company page.
+-    portfolio_open = socket.assigns[:portfolio_open] == true
++    portfolio_open = socket.assigns[:portfolio_open] != false
+     portfolio_health = if portfolio_open, do: AccountHealth.snapshot(mount, scope)
+ 
+     socket

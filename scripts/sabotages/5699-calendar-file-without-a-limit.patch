@@ -1,0 +1,20 @@
+# SABOTAGE: A calendar file of any size is built in memory.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_ics_test.exs
+# MUST_FAIL: a download is recorded with the number of events
+diff --git a/samen_web/lib/samen/web/ics.ex b/samen_web/lib/samen/web/ics.ex
+index 4a943b992..e7b304b89 100644
+--- a/samen_web/lib/samen/web/ics.ex
++++ b/samen_web/lib/samen/web/ics.ex
+@@ -85,7 +85,8 @@ defmodule Samen.Web.Ics do
+   @doc "`export/3` with the number of events in the file: `{:ok, ics, events}`."
+   def export_counted(resource, scope, opts \\ []) do
+     max_rows = Keyword.get(opts, :max_rows) || Csv.max_export_rows()
+-    with :ok <- Csv.within_limit(Keyword.get(opts, :query, resource), scope, max_rows), do: build(resource, scope, opts)
++    _ = Csv.within_limit(Keyword.get(opts, :query, resource), scope, max_rows)
++    build(resource, scope, opts)
+   end
+ 
+   defp build(resource, scope, opts) do

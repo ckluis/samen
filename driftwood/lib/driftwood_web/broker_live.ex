@@ -506,7 +506,7 @@ defmodule DriftwoodWeb.BrokerLive do
                 </div>
 
                 <%!-- T158: the REAL load-board filter (replaces T148's removed dead Filter
-                      button). `phx-change` fires on every keystroke/select change — always
+                      button). `phx-change` fires on a select change and 300 ms after the last keystroke — always
                       org-scoped underneath (`Reads.load_board/2` never widens past the
                       broker's own org; the filter only narrows within it). --%>
                 <form phx-change="filter_loads" id="load-filter-form" style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
@@ -514,6 +514,7 @@ defmodule DriftwoodWeb.BrokerLive do
                     type="text"
                     name="q"
                     id="load-filter-q"
+                    phx-debounce="300"
                     value={Map.get(@load_filter, :q, "")}
                     placeholder="Search load reference or lane…"
                     style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--border,#D0D5DD);border-radius:8px;font-size:13px"

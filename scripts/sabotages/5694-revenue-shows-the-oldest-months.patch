@@ -1,0 +1,19 @@
+# SABOTAGE: The waterfall shows the oldest sixty months.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_revenue_render_test.exs
+# MUST_FAIL: after more than sixty months the newest are shown
+diff --git a/samen_web/lib/samen/web/operator/revenue/reads.ex b/samen_web/lib/samen/web/operator/revenue/reads.ex
+index 3a17e313e..e6c7db1b1 100644
+--- a/samen_web/lib/samen/web/operator/revenue/reads.ex
++++ b/samen_web/lib/samen/web/operator/revenue/reads.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Web.Operator.RevenueReads do
+     rollup =
+       Guard.run(:operator_revenue_rollup, scope, fn ->
+         rows = rollup_rows(mount, operator_org_id)
+-        {rows |> periods() |> Enum.take(-@months_shown), rows |> Enum.map(& &1.refreshed_at) |> Enum.max(DateTime, fn -> nil end)}
++        {rows |> periods() |> Enum.take(@months_shown), rows |> Enum.map(& &1.refreshed_at) |> Enum.max(DateTime, fn -> nil end)}
+       end)
+ 
+     cohorts =

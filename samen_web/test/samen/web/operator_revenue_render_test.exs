@@ -159,6 +159,75 @@ defmodule Samen.Web.OperatorRevenueRenderTest do
     assert html =~ "No revenue movements yet."
   end
 
+  # -- many months ----------------------------------------------------------------
+
+  # one `:new` movement of $1 in each of `count` months up to December 2026, kept under every kind so that a limit on rows would be reached
+  defp seed_months!(count) do
+    org_id = Ash.UUID.generate()
+
+    Samen.WebTest.Repo.query!(
+      """
+      INSERT INTO mrr_revenue_rollup (mrr_org_id, mrr_period_month, mrr_kind, mrr_delta_cents, mrr_count, mrr_refreshed_at)
+      SELECT $1, (DATE '2026-12-01' - make_interval(months => m))::date, kind, CASE kind WHEN 'new' THEN 100 ELSE 0 END, 1, TIMESTAMPTZ '2027-01-02 03:04:00Z'
+        FROM generate_series(0, $2::int - 1) AS m, unnest(ARRAY['new','expansion','contraction','churn','reactivation','noop']) AS kind
+      """,
+      [Ecto.UUID.dump!(org_id), count]
+    )
+
+    org_id
+  end
+
+  test "after more than sixty months the newest are shown, and the first of them opens with what the older ones left" do
+    mount = revenue_mount(seed_months!(70))
+    {%{periods: periods, latest: latest, as_of: as_of}, []} = Samen.Web.Operator.RevenueReads.revenue_status(mount, Samen.Web.Operator.scope(mount))
+
+    assert latest.month == ~D[2026-12-01]
+    assert latest.waterfall.closing_cents == 7_000
+    assert length(periods) == 60
+    assert hd(periods).month == ~D[2022-01-01]
+    assert hd(periods).display.opening_cents == 1_000
+    assert as_of == ~U[2027-01-02 03:04:00.000000Z]
+
+    html = render_live(Samen.Web.Operator.RevenueLive, mount, [])
+    assert html =~ "$70.00"
+    assert html =~ ~s(id="older-months")
+    assert html =~ ~s(id="figures-from")
+    assert html =~ Samen.Format.datetime(as_of)
+    # the newest month comes first
+    assert [_, "2026-12-01"] = Regex.run(~r/id="waterfall-([^"]+)"/, html)
+  end
+
+  test "CONTROL: a short history has no line about older months, and a page without figures no time" do
+    html = render_live(Samen.Web.Operator.RevenueLive, revenue_mount(seed_months!(3)), [])
+    assert html =~ "waterfall-row"
+    refute html =~ "older-months"
+
+    refute render_live(Samen.Web.Operator.RevenueLive, revenue_mount(Ash.UUID.generate()), []) =~ "figures-from"
+  end
+
+  test "the cohort grid has the newest twenty-four signup months, and no more columns than they need" do
+    org_id = Ash.UUID.generate()
+
+    for back <- 0..29 do
+      at = ~U[2026-12-10 12:00:00Z] |> DateTime.shift(month: -back)
+
+      Op.SubscriptionEvent
+      |> Ash.Changeset.for_create(
+        :append,
+        %{org_id: org_id, subscription_id: Ash.UUID.generate(), customer_id: Ash.UUID.generate(), kind: :new, mrr_delta_cents: 100, mrr_before_cents: 0, mrr_after_cents: 100, occurred_at: at},
+        authorize?: false
+      )
+      |> Ash.create!()
+    end
+
+    mount = revenue_mount(org_id)
+    {%{cohorts: grid}, []} = Samen.Web.Operator.RevenueReads.revenue_status(mount, Samen.Web.Operator.scope(mount))
+    assert length(grid.cohorts) == 24
+    assert List.last(grid.cohorts).cohort_month == ~D[2026-12-01]
+    assert grid.max_offset == 23
+    assert render_live(Samen.Web.Operator.RevenueLive, mount, []) =~ ~s(id="older-cohorts")
+  end
+
   # -- cross-tenant: the k-anon suppression render contract (AC-G7-9) -------------
 
   test "a below-floor plan cohort renders ⊘ and its value NEVER reaches the HTML; a released cohort renders (positive control)" do

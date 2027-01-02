@@ -92,4 +92,32 @@ defmodule Samen.Web.TenantRoleIcsTest do
     assert unavailable.status == 503
     refute unavailable.resp_body =~ "Zebra"
   end
+
+  defp lines(ctx) do
+    import Ecto.Query
+    uid = SpineAccounts.user_id(ctx.member, ctx.org_id)
+    {uid, Samen.WebTest.Repo.all(from(e in Samen.AuditEvent, where: e.event_type == "calendar_export" and e.actor_id == ^uid, select: e.detail))}
+  end
+
+  test "a download is recorded with the number of events, a refusal too, and one that cannot be recorded is not sent", ctx do
+    login = H.log_in(ctx.member)
+    assert export(login, mount(), ctx.org_id).status == 200
+    assert {_, ["event=calendar_export resource=Event rows=1 outcome=ok"]} = lines(ctx)
+
+    previous = Application.get_env(:samen_web, Samen.Web.Csv, [])
+    on_exit(fn -> Application.put_env(:samen_web, Samen.Web.Csv, previous) end)
+    Application.put_env(:samen_web, Samen.Web.Csv, max_export_rows: 1)
+    assert export(login, mount(), ctx.org_id).status == 200
+    Samen.Scopes.Calendar.Event |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, title: "Second Zebra", starts_at: ~U[2026-04-02 15:00:00.000000Z]}, authorize?: false) |> Ash.create!()
+    refused = export(login, mount(), ctx.org_id)
+    assert {refused.status, refused.resp_body} == {413, "export too large"}
+    assert "event=calendar_export resource=Event outcome=too_large limit=1" in elem(lines(ctx), 1)
+    Application.put_env(:samen_web, Samen.Web.Csv, previous)
+
+    Application.put_env(:samen_web, Samen.Web.AccessAudit, repo: Samen.WebTest.NoSuchRepo)
+    on_exit(fn -> Application.delete_env(:samen_web, Samen.Web.AccessAudit) end)
+    {unrecorded, _log} = ExUnit.CaptureLog.with_log(fn -> export(login, mount(), ctx.org_id) end)
+    assert unrecorded.status == 503
+    refute unrecorded.resp_body =~ "Zebra"
+  end
 end

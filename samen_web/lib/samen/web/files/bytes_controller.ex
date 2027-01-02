@@ -24,7 +24,7 @@ defmodule Samen.Web.Files.BytesController do
 
     5. **`Samen.Files.fetch_bytes/3`** — reads through the configured storage adapter
        (fail-honest: an unconfigured adapter returns `{:error, :not_configured}`,
-       never `{:ok, _}`). A storage error → 500.
+       never `{:ok, _}`). A storage error → 500; storage that is not set up → 503 that says so.
 
   ## Mount / session
 
@@ -160,6 +160,11 @@ defmodule Samen.Web.Files.BytesController do
       {:error, :not_previewable} ->
         # Defensive: quarantine gate above should catch this first.
         conn |> put_status(403) |> text("quarantined")
+
+      # No storage is set up on this deployment: a person cannot put that right, and trying again does not help, so they are told.
+      {:error, reason} when reason in [:not_configured, :not_implemented] ->
+        Logger.error("[Samen.Web.Files] no storage is set up kind=#{reason_kind(reason)}")
+        conn |> put_status(503) |> text(gettext("This app has no place set up for its files, so this file cannot be opened. Tell the people who run it."))
 
       {:error, reason} ->
         # The body is fixed, value-free copy: a storage reason can carry a path, a key or a bucket.

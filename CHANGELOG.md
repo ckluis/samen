@@ -49,6 +49,13 @@ All notable changes to Samen are recorded here. The format follows
 - **Tickets show the newest first**, for the team and on the operator's desk, with the date they came in. They were in the order of their subjects. They can be narrowed by status and by priority, and files by status.
   [Step D110](docs/upgrade/from-v1.0.0.md) for an app you have: a migration with an index (version 16 of the framework's schema).
 - **A message of a ticket starts at the margin.** Its first line stood far to the right.
+- **The operator's revenue and analytics pages show the newest figures also after years.** The revenue page stopped after 360 rows and the analytics page after 260, from the oldest on: after five years, or one,
+  the newest months and weeks were missing, and "MRR" was an old one. Both pages now show the newest, and say when their figures were calculated. The months of the revenue page stand newest first.
+- **The webhook page fits.** Seven columns instead of eleven, with the payload folded. It says when its list is cut, and Replay and Resolve say that they work.
+- **A calendar file is recorded like a CSV export**: who downloaded it and how many events it held (`calendar_export` in the audit trail). An organization with more events than an export may have gets a refusal instead of a file that
+  takes the server's memory. Making the file no longer takes longer and longer with many events.
+- **A file that cannot be opened because no storage is set up says so**, instead of "storage error".
+- **A company's page opens without adding up the whole customer book.** The totals of all customers are read when somebody asks for them.
 - **A password reset also ends a sign-in that is under way.** A sign-in that began with the old password and finished at the same moment as the reset could keep its session. The session is now made while the account's row is
   held, and only when the password is still the one that was typed.
 - **The request for a reset link or a new confirmation takes as long for an address with an account as for one without.** What is written for an account is written after the answer.

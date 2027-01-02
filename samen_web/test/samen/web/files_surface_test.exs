@@ -485,6 +485,12 @@ defmodule Samen.Web.FilesSurfaceTest do
 
       assert conn.status == 500
       assert conn.resp_body == "storage error"
+
+      # a storage that is not set up is another matter: the answer says so
+      Application.put_env(:samen_core, Samen.Files, storage: Samen.Files.Storage.S3, storage_config: %{})
+      {unset, _log} = ExUnit.CaptureLog.with_log(fn -> bytes_conn(org_id) |> BytesController.serve(%{"id" => active.id}) end)
+      assert unset.status == 503
+      assert unset.resp_body =~ "no place set up for its files"
       refute conn.resp_body =~ active.storage_key
       refute conn.resp_body =~ root
       refute conn.resp_body =~ "{"

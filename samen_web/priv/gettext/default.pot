@@ -734,6 +734,7 @@ msgstr ""
 #: lib/samen/ui/board.ex
 #: lib/samen/ui/feedback.ex
 #: lib/samen/ui/gallery.ex
+#: lib/samen/web/crm/company_live.ex
 #, elixir-autogen, elixir-format
 msgid "Loading…"
 msgstr ""
@@ -2014,7 +2015,6 @@ msgstr ""
 
 #: lib/samen/web/crm/company_live.ex
 #: lib/samen/web/object_ref/cards/company.ex
-#: lib/samen/web/operator/webhook_dlq_live.ex
 #, elixir-autogen, elixir-format
 msgid "Domain"
 msgstr ""
@@ -2547,7 +2547,6 @@ msgstr ""
 #: lib/samen/web/crm/mailbox_live.ex
 #: lib/samen/web/operator/agent_health_live.ex
 #: lib/samen/web/operator/deliverability_live.ex
-#: lib/samen/web/operator/webhook_dlq_live.ex
 #, elixir-autogen, elixir-format
 msgid "Provider"
 msgstr ""
@@ -3061,6 +3060,7 @@ msgid "export failed"
 msgstr ""
 
 #: lib/samen/web/csv/export_controller.ex
+#: lib/samen/web/ics/export_controller.ex
 #, elixir-autogen, elixir-format
 msgid "export too large"
 msgstr ""
@@ -3458,7 +3458,6 @@ msgstr ""
 #: lib/samen/web/automation/editor_card.ex
 #: lib/samen/web/chat/threads_live.ex
 #: lib/samen/web/operator/deliverability_live.ex
-#: lib/samen/web/operator/webhook_dlq_live.ex
 #: lib/samen/web/work/task_live.ex
 #, elixir-autogen, elixir-format
 msgid "Kind"
@@ -9250,6 +9249,7 @@ msgstr ""
 
 #: lib/samen/web/notifications/inbox_live.ex
 #: lib/samen/web/notifications/preferences_live.ex
+#: lib/samen/web/operator/webhook_dlq_live.ex
 #: lib/samen/web/settings/security_live.ex
 #, elixir-autogen, elixir-format
 msgid "Event"
@@ -12514,11 +12514,6 @@ msgstr ""
 msgid "At risk"
 msgstr ""
 
-#: lib/samen/web/operator/webhook_dlq_live.ex
-#, elixir-autogen, elixir-format
-msgid "Attempts"
-msgstr ""
-
 #: lib/samen/web/operator/fleet_live.ex
 #, elixir-autogen, elixir-format
 msgid "Attention"
@@ -12774,11 +12769,6 @@ msgstr ""
 #: lib/samen/web/operator/flag_admin_live.ex
 #, elixir-autogen, elixir-format
 msgid "Evaluated state per tenant org"
-msgstr ""
-
-#: lib/samen/web/operator/webhook_dlq_live.ex
-#, elixir-autogen, elixir-format
-msgid "Event id"
 msgstr ""
 
 #: lib/samen/web/operator/revenue_live.ex
@@ -15730,4 +15720,61 @@ msgstr ""
 #: lib/samen/ui/table.ex
 #, elixir-autogen, elixir-format
 msgid "The list stops at %{most}. There may be more."
+msgstr ""
+
+#: lib/samen/web/operator/webhook_dlq_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} attempt"
+msgid_plural "%{count} attempts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/samen/web/operator/live.ex
+#, elixir-autogen, elixir-format
+msgid "Figures calculated %{when}."
+msgstr ""
+
+#: lib/samen/web/operator/webhook_dlq_live.ex
+#, elixir-autogen, elixir-format
+msgid "Marking…"
+msgstr ""
+
+#: lib/samen/web/operator/webhook_dlq_live.ex
+#, elixir-autogen, elixir-format
+msgid "Replaying…"
+msgstr ""
+
+#: lib/samen/web/operator/webhook_dlq_live.ex
+#, elixir-autogen, elixir-format
+msgid "Show"
+msgstr ""
+
+#: lib/samen/web/operator/webhook_dlq_live.ex
+#, elixir-autogen, elixir-format
+msgid "The list stops at %{count}: the dead ones first, then the newest. Replay or resolve a dead one to see the next."
+msgstr ""
+
+#: lib/samen/web/operator/revenue_live.ex
+#, elixir-autogen, elixir-format
+msgid "The newest %{count} months are shown. Older ones are counted in the opening amount."
+msgstr ""
+
+#: lib/samen/web/operator/revenue_live.ex
+#, elixir-autogen, elixir-format
+msgid "The newest %{count} signup months are shown."
+msgstr ""
+
+#: lib/samen/web/operator/analytics_live.ex
+#, elixir-autogen, elixir-format
+msgid "The newest %{count} weeks are shown."
+msgstr ""
+
+#: lib/samen/web/crm/company_live.ex
+#, elixir-autogen, elixir-format
+msgid "Show the totals of all customers"
+msgstr ""
+
+#: lib/samen/web/files/bytes_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This app has no place set up for its files, so this file cannot be opened. Tell the people who run it."
 msgstr ""

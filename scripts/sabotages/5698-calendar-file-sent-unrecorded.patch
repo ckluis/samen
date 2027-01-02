@@ -1,0 +1,19 @@
+# SABOTAGE: A calendar file whose line in the audit trail could not be written is sent all the same.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_ics_test.exs
+# MUST_FAIL: a download is recorded with the number of events
+diff --git a/samen_web/lib/samen/web/ics/export_controller.ex b/samen_web/lib/samen/web/ics/export_controller.ex
+index 556ce4e47..f7cf57858 100644
+--- a/samen_web/lib/samen/web/ics/export_controller.ex
++++ b/samen_web/lib/samen/web/ics/export_controller.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Web.Ics.ExportController do
+             |> send_resp(200, ics)
+ 
+           {:error, :audit_unavailable} ->
+-            conn |> put_status(503) |> text("unavailable")
++            conn |> put_resp_content_type("text/calendar") |> send_resp(200, ics)
+         end
+ 
+       # Fixed, value-free copy: the reason is for the log, never the body.

@@ -175,7 +175,8 @@ defmodule Samen.Web.Csv do
     end
   end
 
-  defp within_limit(base, scope, max_rows) do
+  @doc false
+  def within_limit(base, scope, max_rows) do
     case Ash.count(Ash.Query.new(base), scope: scope) do
       {:ok, n} when n > max_rows -> {:error, {:too_many_rows, max_rows}}
       {:ok, _} -> :ok
@@ -189,7 +190,7 @@ defmodule Samen.Web.Csv do
   @doc """
   The most rows one export may hold (`config :samen_web, Samen.Web.Csv, max_export_rows: n`; default
   #{@default_max_export_rows}). An export is assembled in memory, so a larger org is refused with
-  `{:error, {:too_many_rows, n}}` rather than built.
+  `{:error, {:too_many_rows, n}}` rather than built. A calendar file (`Samen.Web.Ics`) has the same limit.
   """
   @spec max_export_rows() :: pos_integer()
   def max_export_rows, do: Application.get_env(:samen_web, __MODULE__, [])[:max_export_rows] || @default_max_export_rows

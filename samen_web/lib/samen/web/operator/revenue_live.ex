@@ -151,6 +151,8 @@ defmodule Samen.Web.Operator.RevenueLive do
           </div>
 
           <div class="wrap">
+            <.figures_from at={@revenue.as_of} />
+
             <div id="mrr-waterfall">
               <div class="gtitle">
                 <h3>{gettext("MRR movement waterfall")}</h3>
@@ -177,7 +179,7 @@ defmodule Samen.Web.Operator.RevenueLive do
                   <th>{gettext("Net")}</th>
                   <th>{gettext("Closing")}</th>
                 </:head>
-                <tr :for={p <- @revenue.periods} class="waterfall-row" id={"waterfall-#{p.month}"}>
+                <tr :for={p <- Enum.reverse(@revenue.periods)} class="waterfall-row" id={"waterfall-#{p.month}"}>
                   <td class="w-period" style="font-weight:500;color:#3a3b45">{period_label(p.month)}</td>
                   <td class="w-opening" style="color:var(--muted)">{dollars(p.display.opening_cents)}</td>
                   <td class="w-new">{dollars(p.display.new_cents)}</td>
@@ -189,6 +191,7 @@ defmodule Samen.Web.Operator.RevenueLive do
                   <td class="w-closing" style="font-weight:500;color:#3a3b45">{dollars(p.display.closing_cents)}</td>
                 </tr>
               </.data_table>
+              <.only_newest :if={length(@revenue.periods) >= RevenueReads.months_shown()} id="older-months" text={gettext("The newest %{count} months are shown. Older ones are counted in the opening amount.", count: RevenueReads.months_shown())} />
             </div>
 
             <div id="cohort-retention" style="margin-top:18px">
@@ -219,6 +222,7 @@ defmodule Samen.Web.Operator.RevenueLive do
                   </td>
                 </tr>
               </.data_table>
+              <.only_newest :if={length(@revenue.cohorts.cohorts) >= RevenueReads.cohorts_shown()} id="older-cohorts" text={gettext("The newest %{count} signup months are shown.", count: RevenueReads.cohorts_shown())} />
             </div>
 
             <div id="plan-mrr" style="margin-top:18px">

@@ -395,7 +395,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                     <td class="w-actions">
                       <button
                         :if={!w.killed}
-                        class="btn-kill"
+                        class="btn btn-kill"
                         id={"kill-#{w.workflow_id}"}
                         phx-click="kill"
                         phx-value-id={w.workflow_id}
@@ -405,7 +405,7 @@ defmodule Samen.Web.Operator.AutomationHealthLive do
                       </button>
                       <button
                         :if={w.killed}
-                        class="btn-rearm"
+                        class="btn btn-rearm"
                         id={"rearm-#{w.workflow_id}"}
                         phx-click="rearm"
                         phx-value-id={w.workflow_id}
